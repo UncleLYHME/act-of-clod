@@ -1,0 +1,125 @@
+import * as THREE from 'three'
+import { makeRng, type Rng } from '../core/math.ts'
+import type { Thing } from '../physics/thing.ts'
+import type { TimeId, WeatherId } from '../rules/conditions.ts'
+import type { Building } from '../world/building.ts'
+import type { Site } from '../world/context.ts'
+import { Crowd } from './crowd.ts'
+import { Glaziers } from './glaziers.ts'
+import { Notices } from './notices.ts'
+import { Hoist } from './hoist.ts'
+import { Regulars } from './regulars.ts'
+import { likely, rhythm } from './rhythm.ts'
+import { Director } from './happenings/director.ts'
+import { Stage } from './happenings/stage.ts'
+import { Residents } from './residents.ts'
+import { Streets } from './streets.ts'
+import { Switchboard } from './switchboard.ts'
+import { Traffic } from './traffic.ts'
+
+/** Everybody in town, and whatever they are up to. Dealt again on every reset, so it is never the same place twice. */
+export class Life {
+  readonly residents: Residents
+  readonly lights: Switchboard
+  readonly streets: Streets
+  readonly traffic: Traffic
+  readonly director: Director
+  readonly hoist: Hoist
+  readonly glaziers: Glaziers
+  readonly regulars: Regulars
+  readonly notices: Notices
+  /** Off for tests that need the same town every time. */
+  wild = true
+  private readonly indoors: Crowd
+  private readonly site: Site
+  private time: TimeId = 'day'
+  private weather: WeatherId = 'clear'
+
+  constructor(site: Site, buildings: readonly Building[], tram: Thing, upset: (t: Thing) => void) {
+    const suites = buildings.flatMap((b) => [...b.shell.rooms.values()])
+    this.indoors = new Crowd(site.scene, 620, { shadow: false, far: 75 })
+    this.site = site
+    this.streets = new Streets(site, 46)
+    this.traffic = new Traffic(site, tram, upset)
+    this.streets.coming = (x, z) => this.traffic.coming(x, z)
+    this.lights = new Switchboard(site, suites)
+    this.residents = new Residents(site, this.indoors, suites, this.lights, 620)
+    this.hoist = new Hoist(site, this.streets)
+    this.glaziers = new Glaziers(site, this.streets, this.traffic.fleet)
+    this.regulars = new Regulars(site)
+    this.notices = new Notices(site)
+    const homes = buildings.flatMap((building) => [...building.shell.rooms].map(([cell, suite]) => ({ suite, building, cell })))
+    this.director = new Director(new Stage({ site, streets: this.streets, traffic: this.traffic, residents: this.residents, lights: this.lights, homes, size: 16 }))
+  }
+
+  private get rng(): Rng {
+    return makeRng(this.wild ? Math.floor(Math.random() * 2 ** 31) : 5)
+  }
+
+  /** What sort of evening it is decides who is in. */
+  setting(time: TimeId, weather: WeatherId): void {
+    if (time === this.time && weather === this.weather) return
+    this.time = time
+    this.weather = weather
+    this.reset()
+  }
+
+  /** Before each physics step. */
+  step(h: number): void {
+    this.streets.step(h)
+    this.traffic.step(h)
+    this.director.step(h)
+    this.hoist.step(h)
+    this.glaziers.step(h)
+    this.regulars.step(h)
+    this.notices.step(h, this.wild)
+  }
+
+  scare(at: THREE.Vector3, radius: number): void {
+    this.residents.scare(at, radius)
+    this.streets.scare(at, radius)
+    this.hoist.scare(at, radius)
+    this.regulars.scare(at, radius)
+    this.site.trees.scare(at, radius * 0.5)
+  }
+
+  /** Metres from which people indoors are worth drawing. */
+  see(far: number): void {
+    this.indoors.far = Math.min(75, far)
+  }
+  /** And from which they can do without their noses. */
+  set fine(metres: number) {
+    this.indoors.fine = metres
+  }
+
+  /** Once a frame, in game time. */
+  draw(dt: number, camera: THREE.PerspectiveCamera): void {
+    this.lights.update(dt, camera.position)
+    this.residents.update(dt, camera.position)
+    this.indoors.draw(camera)
+    this.streets.eye.copy(camera.position)
+    this.streets.animate(dt)
+    this.hoist.draw()
+    this.site.trees.draw(dt)
+    this.director.stage.eye.copy(camera.position)
+    this.director.stage.animate(dt)
+    for (const a of this.site.extras) if (a.shown) a.animate(dt)
+    this.site.crowd.draw(camera)
+  }
+
+  reset(): void {
+    this.lights.reset()
+    const r = this.rng, day = rhythm(this.time, this.weather)
+    this.residents.cast(r, this.time, day)
+    this.streets.cast(r, { rain: this.weather === 'rain' || this.weather === 'storm', cold: this.weather === 'snow' }, day)
+    this.traffic.cast(r, day.cars, this.weather !== 'clear')
+    this.hoist.cast(this.wild)
+    this.glaziers.cast(r, this.wild)
+    this.regulars.cast(r, day)
+    this.site.trees.cast(r, this.weather, this.wild)
+    this.notices.cast(r, this.time, this.weather, this.wild)
+    this.director.odds = (id) => likely(id, this.time, this.weather)
+    this.director.on = this.wild
+    this.director.reset(r)
+  }
+}

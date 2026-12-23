@@ -1,0 +1,168 @@
+import * as THREE from 'three'
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { Soft } from './soft.ts'
+import { hurry, peep, surfaceUniforms } from './surface.ts'
+import { TIERS, type Quality } from './tier.ts'
+
+const FINISH = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null }, tInk: { value: null as THREE.Texture | null }, stride: { value: new THREE.Vector2() },
+    ink: { value: new THREE.Color(0x1b1d3a) }, rush: { value: 0 }, punch: { value: 0 },
+    tSoft: { value: null as THREE.Texture | null }, tGlow: { value: null as THREE.Texture | null }, grid: { value: new THREE.Vector2() }, glow: { value: 0 }, shade: { value: 0 },
+  },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: /* glsl */ `
+    varying vec2 vUv; uniform sampler2D tDiffuse, tInk, tSoft, tGlow; uniform vec2 stride, grid; uniform float rush, punch, glow, shade; uniform vec3 ink;
+    void main() {
+      vec2 mid = vUv - .5; float r = length(mid); vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (rush > .01) { for (int i = 1; i < 9; i++) c += texture2D(tDiffuse, .5 + mid * (1. - rush * .0055 * float(i) * smoothstep(.18, .62, r))).rgb; c /= 9.; }
+      // half a dot over, because it was blurred half a dot the other way
+      if (shade > 0.) c *= mix(vec3(.2, .13, .3), vec3(1.), pow(texture2D(tSoft, vUv + grid * .5).r, shade));
+      if (glow > 0.) c += texture2D(tGlow, vUv).rgb * glow;
+      // twice between four dots each, or the pen would leave stairs
+      float line = .5 * (texture2D(tInk, vUv + stride * .5).r + texture2D(tInk, vUv - stride * .5).r);
+      c = mix(c, c * ink * 2.2, line);
+      float l = dot(c, vec3(.2126, .7152, .0722));
+      c = mix(vec3(l), c, 1.12);
+      c = mix(c * vec3(1.04, 1.02, 1.1) + vec3(.008, .005, .012), c * vec3(1.035, 1., .95), smoothstep(.03, .5, l));
+      c *= 1. - smoothstep(.42, .95, r) * .34; c += punch * vec3(.5, .42, .3) * (1. - r);
+      gl_FragColor = vec4(max(c, 0.), 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+}
+
+function compact(renderer: THREE.WebGLRenderer): boolean {
+  const gl = renderer.getContext()
+  if (!(gl instanceof WebGL2RenderingContext) || !gl.getExtension('EXT_color_buffer_float')) return false
+  const t = gl.createTexture(), f = gl.createFramebuffer()
+  gl.bindTexture(gl.TEXTURE_2D, t)
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R11F_G11F_B10F, 4, 4)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0)
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+  gl.deleteFramebuffer(f)
+  gl.deleteTexture(t)
+  renderer.resetState()
+  return ok
+}
+
+/** More dots than this, and two samples each will have to do. */
+const MANY = 1.3e6
+
+/** The town, then its glow and the shade in its corners from a much smaller copy, and then everything else in one go straight to the screen. */
+export class Post {
+  readonly uniforms = THREE.UniformsUtils.clone(FINISH.uniforms) as typeof FINISH.uniforms
+  quality: Quality = 'high'
+  private readonly renderer: THREE.WebGLRenderer
+  private readonly camera: THREE.PerspectiveCamera
+  private readonly scene: THREE.Scene
+  private readonly plain = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(4, 4) })
+  private readonly soft = new Soft()
+  private readonly last: FullScreenQuad
+  /** Share of the most pixels that this setting allows. */
+  private sharp = 1
+  /** Things left out because the machine cannot keep up even with the fewest pixels. */
+  private bare = 0
+  private frame = 0
+
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, quality: Quality) {
+    this.renderer = renderer
+    this.camera = camera
+    this.scene = scene
+    const last = new THREE.ShaderMaterial({ ...FINISH, uniforms: this.uniforms, depthTest: false, depthWrite: false })
+    this.last = new FullScreenQuad(last)
+    this.uniforms.tInk.value = this.soft.ink.texture
+    this.uniforms.tDiffuse.value = this.plain.texture
+    this.uniforms.tSoft.value = this.soft.shade.texture
+    this.uniforms.tGlow.value = this.soft.glow.texture
+    renderer.shadowMap.autoUpdate = false
+    // half the memory to write and read back, where the graphics card can draw to it
+    if (compact(renderer)) Object.assign(this.plain.texture, { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat })
+    this.setQuality(quality)
+  }
+
+  setQuality(q: Quality): void {
+    this.quality = q
+    this.sharp = 1
+    this.bare = 0
+    hurry(!TIERS[q].shiny)
+    this.dress()
+    this.resize()
+  }
+  private dress(): void {
+    const { shade, glow } = TIERS[this.quality], corners = this.bare < 2
+    this.uniforms.shade.value = corners ? shade.strength : 0
+    this.uniforms.glow.value = this.bare < 3 ? glow : 0
+    this.soft.set(shade.share, corners ? shade.taps : 0, this.uniforms.glow.value > 0)
+  }
+  /** Leave something out: smooth edges, then the shade in corners, then the glow. False when there is nothing left to leave out. */
+  strip(): boolean {
+    if (this.bare > 2) return false
+    this.bare++
+    this.dress()
+    this.resize()
+    return true
+  }
+
+  /** Build the shaders before anyone is looking, off the main thread where the browser can. */
+  async warm(): Promise<void> {
+    // for the target they will be drawn to, or they would be built twice
+    for (const holes of [true, false]) {
+      peep(holes)
+      this.renderer.setRenderTarget(this.plain)
+      const ready = this.renderer.compileAsync(this.scene, this.camera)
+      this.renderer.setRenderTarget(null)
+      await ready
+    }
+  }
+
+  resize(): void {
+    const w = innerWidth, h = innerHeight, tier = TIERS[this.quality]
+    const ratio = this.range[0] * this.sharp
+    this.renderer.setPixelRatio(ratio)
+    this.renderer.setSize(w, h)
+    const across = Math.floor(w * ratio), down = Math.floor(h * ratio), samples = this.bare ? 0 : across * down > MANY ? tier.smoothing[1] : tier.smoothing[0]
+    if (this.plain.samples !== samples) {
+      this.plain.samples = samples
+      this.plain.dispose()
+    }
+    this.plain.setSize(across, down)
+    this.soft.size(across, down, ratio)
+    this.uniforms.grid.value.set(1 / this.soft.small.width, 1 / this.soft.small.height)
+    this.uniforms.stride.value.set(1 / across, 1 / down)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+  }
+
+  /** Dots for every dot of the page, at best and at worst. A page can be wider than the screen it is on, and then most of them would be thrown away again. */
+  private get range(): readonly [most: number, least: number] {
+    const { pixels, dots } = TIERS[this.quality], real = Math.min(1, Math.max(screen.width, screen.height) / Math.max(innerWidth, innerHeight) || 1)
+    return [Math.min(devicePixelRatio * real, pixels[0] * real, Math.sqrt((dots * 1e6) / (innerWidth * innerHeight))), pixels[1] * real]
+  }
+  /** Fewer pixels, or more, within reason. Returns how many times as many there are now. */
+  sharpen(k: number): number {
+    const [most, least] = this.range, floor = Math.min(1, least / most)
+    const next = Math.min(1, Math.max(floor, this.sharp * k)), by = next / this.sharp
+    if (Math.abs(by - 1) < 0.01) return 1
+    this.sharp = next
+    this.resize()
+    return by
+  }
+  get pixels(): number {
+    return this.renderer.getPixelRatio()
+  }
+
+  render(_dt: number): void {
+    const { renderer, camera, scene } = this
+    // the sun is in no hurry
+    if (this.frame++ % TIERS[this.quality].shadow.every === 0) renderer.shadowMap.needsUpdate = true
+    renderer.getDrawingBufferSize(surfaceUniforms.uFrame.value)
+    peep(surfaceUniforms.uPeep.value.z > 0)
+    renderer.setRenderTarget(this.plain)
+    renderer.render(scene, camera)
+    this.soft.draw(renderer, this.plain, camera, scene.fog instanceof THREE.Fog ? Math.min(110, scene.fog.far * 0.7) : 110)
+    renderer.setRenderTarget(null)
+    this.last.render(renderer)
+  }
+}

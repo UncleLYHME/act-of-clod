@@ -1,0 +1,125 @@
+import type { Rng } from '../core/math.ts'
+import { RAPIER, type Physics } from '../physics/physics.ts'
+import { KERB } from '../world/ground.ts'
+
+interface Corner { x: number; z: number; next: number[] }
+
+/** Where there is pavement: x from and to, z from and to, and how far apart to try. */
+const PATCHES: readonly (readonly [number, number, number, number, number])[] = [
+  ...([-1, 1] as const).flatMap((e) => [
+    [e * 5.55, e * 8.6, -2, 45, 1.5], [e * 5.55, e * 8.7, -39.5, -12.6, 1.5], [e * 9, e * 30, -12.5, -13.9, 1.4],
+  ] as const),
+  [-34, 34, -96, -41, 3.6],
+]
+/** Painted on the road, for all the good it does. */
+const ZEBRAS: readonly (readonly [number, number, number, number])[] = [[-6.2, 31, 6.2, 31], [-6.4, -2, 6.4, -2], [-6.4, -3, -6.8, -12.7], [6.4, -3, 6.8, -12.7]]
+
+export const onRoad = (x: number, z: number): boolean => (Math.abs(x) < 4.95 && z > -40 && z < 47) || (z > -12.05 && z < -3.95 && Math.abs(x) < 75)
+export const groundAt = (x: number, z: number): number => (onRoad(x, z) ? 0.02 : KERB)
+const DOWN = { x: 0, y: 0, z: 0, w: 1 }, WAIST = 0.85
+
+/** Works out for itself where people can walk, by trying. */
+export class Pavement {
+  readonly corners: Corner[] = []
+  private readonly physics: Physics
+  private readonly ball = new RAPIER.Ball(0.34)
+
+  constructor(physics: Physics) {
+    this.physics = physics
+    const all: Corner[] = [], add = (x: number, z: number): number => all.push({ x, z, next: [] }) - 1
+    const join = (i: number, j: number): void => { all[i]?.next.push(j); all[j]?.next.push(i) }
+    for (const [x0, x1, z0, z1, gap] of PATCHES) {
+      const nx = Math.max(1, Math.round(Math.abs(x1 - x0) / gap)), nz = Math.max(1, Math.round(Math.abs(z1 - z0) / gap))
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+        const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz
+        if (!physics.world.intersectionWithShape({ x, y: WAIST, z }, DOWN, this.ball, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS)) add(x, z)
+      }
+    }
+    const zebras = ZEBRAS.map(([x0, z0, x1, z1]) => [add(x0, z0), add(x1, z1)] as const)
+    all.forEach((a, i) => {
+      for (let j = i + 1; j < all.length; j++) {
+        const b = all[j]
+        if (b && Math.hypot(b.x - a.x, b.z - a.z) < (a.z < -41 ? 5.3 : 2.3) && this.clear(a, b)) join(i, j)
+      }
+    })
+    for (const [i, j] of zebras) join(i, j)
+    // only the part of town that hangs together
+    const seen = new Set<number>()
+    let most: number[] = []
+    all.forEach((_, i) => {
+      if (seen.has(i)) return
+      const part = [i]
+      seen.add(i)
+      for (let k = 0; k < part.length; k++) for (const n of all[part[k] ?? 0]?.next ?? []) if (!seen.has(n)) {
+        seen.add(n)
+        part.push(n)
+      }
+      if (part.length > most.length) most = part
+    })
+    const now = new Map(most.map((old, i) => [old, i]))
+    for (const old of most) {
+      const c = all[old]
+      if (c) this.corners.push({ x: c.x, z: c.z, next: c.next.map((n) => now.get(n) ?? 0) })
+    }
+  }
+
+  /** Nothing in the way, apart from other people. */
+  clear(a: { x: number; z: number }, b: { x: number; z: number }): boolean {
+    for (let i = 0; i <= 8; i++) if (onRoad(a.x + ((b.x - a.x) * i) / 8, a.z + ((b.z - a.z) * i) / 8)) return false
+    const d = Math.hypot(b.x - a.x, b.z - a.z)
+    if (d < 0.01) return true
+    return this.physics.world.castShape({ x: a.x, y: WAIST, z: a.z }, DOWN, { x: (b.x - a.x) / d, y: 0, z: (b.z - a.z) / d }, this.ball, 0, d, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS) === null
+  }
+
+  corner(i: number): Corner {
+    const c = this.corners[i]
+    if (!c) throw new Error('No such corner')
+    return c
+  }
+  any(r: Rng): number {
+    return r.int(0, this.corners.length - 1)
+  }
+  /** Somewhere worth walking to from here, but not all day. */
+  near(r: Rng, from: number, far: number): number {
+    const a = this.corner(from)
+    let to = from
+    for (let i = 0; i < 12; i++) {
+      to = this.any(r)
+      const b = this.corner(to), d = Math.hypot(b.x - a.x, b.z - a.z)
+      if (d < far && d > 5) break
+    }
+    return to
+  }
+  nearest(x: number, z: number): number {
+    let best = 0, near = Infinity
+    this.corners.forEach((c, i) => {
+      const d = Math.hypot(c.x - x, c.z - z)
+      if (d < near) [best, near] = [i, d]
+    })
+    return best
+  }
+  /** Shortest way, in corners, cutting off as many of them as can be cut. */
+  route(from: number, to: number): number[] {
+    const back = new Map<number, number>([[from, -1]]), queue = [from]
+    for (let k = 0; k < queue.length && !back.has(to); k++) {
+      const at = queue[k] ?? 0
+      for (const n of this.corner(at).next) if (!back.has(n)) {
+        back.set(n, at)
+        queue.push(n)
+      }
+    }
+    if (!back.has(to)) return []
+    const way: number[] = []
+    for (let i = to; i !== from && i >= 0; i = back.get(i) ?? -1) way.unshift(i)
+    const out: number[] = []
+    let at = from
+    while (way.length) {
+      let k = Math.min(9, way.length - 1)
+      while (k > 0 && !this.clear(this.corner(at), this.corner(way[k] ?? to))) k--
+      at = way[k] ?? to
+      out.push(at)
+      way.splice(0, k + 1)
+    }
+    return out
+  }
+}

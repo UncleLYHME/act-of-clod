@@ -1,0 +1,231 @@
+// Plays a fling from the title screen with only a controller, and again with only fingers. node tools/devices.mjs [keys|pad|touch|upright]
+import { readFileSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+import { BASE } from './browser.mjs'
+
+const need = (ok, what) => { if (!ok) throw new Error(`expected ${what}`) }
+async function start(o) {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const context = await browser.newContext(o), page = await context.newPage(), errors = []
+  page.setDefaultTimeout(60000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.addInitScript(() => {
+    // plugged in as soon as somebody presses something, like a real one
+    window.pad = { connected: true, mapping: 'standard', id: 'Test pad', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
+    navigator.getGamepads = () => (window.padOn ? [window.pad] : [])
+    // and a browser extension that steps in whenever something is added to the page, and cannot take a string. There is one like this on a real phone
+    for (const [on, name] of [[Element.prototype, 'append'], [Element.prototype, 'prepend'], [Node.prototype, 'appendChild'], [Node.prototype, 'insertBefore']]) on[name] = new Proxy(on[name], { apply: (f, self, args) => { args[0].nodeName.toLowerCase(); return Reflect.apply(f, self, args) } })
+  })
+  await page.goto(`${BASE}/?manual&q=low`)
+  await page.waitForFunction('document.documentElement.dataset.ready')
+  await page.evaluate(readFileSync(new URL('./bot.js', import.meta.url), 'utf8'))
+  const step = (n = 2, draw = false) => page.evaluate(([n, draw]) => { clod.step(n, 1 / 60, false); if (draw) clod.step(1); return { kind: clod.game.state.kind, pull: clod.game.sling.pull, yaw: clod.game.sling.yaw, focus: document.activeElement?.textContent, title: document.querySelector('.sheet h2')?.textContent } }, [n, draw])
+  const shot = async (name) => { await step(1, true); await page.waitForTimeout(350); await page.screenshot({ path: `shots/${name}.png` }) }
+  return { browser, page, errors, step, shot, context }
+}
+
+const lit = (page) => page.evaluate("[...document.querySelectorAll('.part.lit')].map((e) => e.dataset.in).join()"), says = (page) => page.evaluate("document.querySelector('.says')?.textContent")
+const runs = {
+  async keys() {
+    const t = await start({ viewport: { width: 1280, height: 720 } }), { page, step, shot } = t
+    const hit = async (k) => { await page.keyboard.press(k); return step() }, view = () => page.evaluate('JSON.stringify([clod.camera.position.toArray(), clod.game.ragdoll.position(new clod.THREE.Vector3()).toArray()])')
+    await page.evaluate("bot.clean(); bot.fling({ yaw: 0.05, pitch: 0.45 }); clod.step(60, 1 / 60, false)")
+    const before = await view()
+    need((await hit('p')).title === 'On hold', 'P to pause')
+    await step(500)
+    const during = JSON.parse(await view()), was = JSON.parse(before)
+    need(String(during[1]) === String(was[1]), 'nobody to fall while on hold')
+    need(String(during[0]) !== String(was[0]), 'the camera to walk round')
+    need(await page.evaluate("document.querySelector('.lcd output').textContent === '00:08'"), 'the clock to run')
+    await shot('keys-hold')
+    need((await hit('3')).title === 'Controls', '3 for the controls')
+    for (const [key, id, does] of [['f', 'KeyF', 'tantrum'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['g', 'KeyG', 'G does nothing']]) {
+      await page.keyboard.down(key)
+      await step(30)
+      need(await lit(page) === id && (await says(page)).includes(does), `${key} to light up, got ${await lit(page)}: ${await says(page)}`)
+      await page.keyboard.up(key)
+      await step(30)
+      need(await lit(page) === '', `${key} to go out`)
+    }
+    // point at every line with a mouse that never quite keeps still: that line lights, and no other
+    for (const li of await page.locator('.uses li').all()) {
+      await li.scrollIntoViewIfNeeded()
+      const { x, y, width, height } = await li.boundingBox(), does = (await li.locator('span').innerText()), on = () => page.evaluate("[...document.querySelectorAll('.uses li.lit span')].map((e) => e.textContent).join()")
+      for (const [across, n] of [[0.2, 1], [0.5, 1], [0.8, 40]]) {
+        await page.mouse.move(x + width * across, y + height / 2)
+        await step(n)
+        need(await on() === does && await lit(page) !== '' && (await says(page)).includes(does.toLowerCase()), `only "${does}" to light up, got "${await on()}": ${await says(page)}`)
+      }
+    }
+    await page.locator('.part[data-in=Space]').hover()
+    await step(2)
+    need(await lit(page) === 'Space' && (await says(page)).includes('flop'), 'the space bar to say what it does when pointed at')
+    await page.mouse.move(2, 2)
+    // it counts as moving for a moment of real time
+    await page.waitForTimeout(200)
+    await step(30)
+    need(await lit(page) === '', 'the lights to go out when the mouse has gone')
+    need((await step()).title === 'Controls', 'trying the keys out not to leave the page')
+    need((await hit('Escape')).title === 'On hold', 'Esc to go back to the phone')
+    need((await hit('4')).title === 'Settings', '4 for the settings')
+    await hit('Escape')
+    await page.keyboard.press('1')
+    need(await view() === before, 'the camera to go back to where it was')
+    need((await step()).title === undefined, '1 to carry on')
+    await hit('p')
+    need((await hit('2')).kind === 'aim', '2 to start again')
+    need((await hit('p')).title === 'On hold', 'P to pause on the sling')
+    await step(200)
+    await shot('keys-hold-sling')
+    need((await hit('5')).kind === 'menu', '5 to quit')
+    return t
+  },
+  async pad() {
+    const t = await start({ viewport: { width: 1280, height: 720 } }), { page, step, shot } = t
+    const set = (i, on) => page.evaluate(([i, on]) => { window.padOn = true; Object.assign(window.pad.buttons[i], { pressed: on, value: on ? 1 : 0 }) }, [i, on])
+    const stick = (...axes) => page.evaluate((a) => { window.pad.axes = a }, axes)
+    const tap = async (i) => { await set(i, true); await step(); await set(i, false); return step() }
+    // title: down to Settings, change something, back out
+    await tap(13)
+    need((await tap(13)).focus === 'Settings', 'the d-pad to reach Settings')
+    need((await tap(0)).title === 'Settings', 'A to open Settings')
+    await tap(12)
+    need((await tap(1)).title === undefined, 'B to go back')
+    await tap(0)
+    need((await step()).title === 'Play', 'A to open Play')
+    await tap(12)
+    await tap(12)
+    await tap(15)
+    const time = await tap(15)
+    await tap(0)
+    need(await page.evaluate("clod.save.setup.time !== 'day' || clod.save.setup.weather !== 'clear'"), `the d-pad to reach the choices, got ${JSON.stringify(time)}`)
+    await shot('pad-setup')
+    // Start is the big red button, wherever the focus is. Held, so that it must not pull the sling by itself.
+    await set(9, true)
+    need((await step(4)).kind === 'aim', 'Start to start')
+    await set(9, false)
+    await stick(0, 0, 0.9, 0)
+    need(Math.abs((await step(20)).yaw) > 0.05, 'the right stick to aim')
+    await stick(0, 0, 0, 0)
+    await set(7, true)
+    need((await step(30)).pull > 0.3, 'RT to pull')
+    await shot('pad-aim')
+    await tap(1)
+    need((await step(30)).pull < 0.1, 'B to let the tape down while RT is still held')
+    await set(7, false)
+    await step()
+    await set(7, true)
+    await step(60)
+    await set(7, false)
+    need((await step(2)).kind === 'flight', 'letting go of RT to fling')
+    const nerve = await page.evaluate('clod.game.state.fling.nerve')
+    await tap(0)
+    need(await page.evaluate('clod.game.state.fling.nerve') < nerve, 'A to flop')
+    await stick(-1, 0, 0, 0)
+    await step(30)
+    await shot('pad-flight')
+    await stick(0, 0, 0, 0)
+    need((await tap(9)).title === 'On hold', 'Start to pause')
+    await tap(13)
+    await tap(15)
+    need((await tap(0)).title === 'Controls', 'the d-pad to reach the controls')
+    for (const i of [0, 2, 3, 5, 7, 9, 12]) {
+      await set(i, true)
+      await step()
+      need((await step()).title === 'Controls' && await lit(page) === `Pad${i}`, `button ${i} to light up and do nothing else, got ${await lit(page)}`)
+      await set(i, false)
+      await step(20)
+    }
+    await stick(0, 0, 0.8, 0)
+    need((await step()) && await lit(page) === 'StickR', 'the right stick to light up')
+    await stick(0, 0, 0, 0)
+    await shot('pad-controls')
+    need((await tap(1)).title === 'On hold', 'B to go back to the phone')
+    need((await tap(9)).title === undefined, 'Start to carry on')
+    await tap(2)
+    need((await step(2)).kind === 'claim', 'X to finish')
+    await tap(0)
+    need((await step(2)).kind === 'claim', 'a late flop not to sign the form')
+    await step(60)
+    await tap(0)
+    need((await step(2)).kind === 'aim', 'A to go again')
+    return t
+  },
+  touch: () => thumbs({ width: 844, height: 390 }, 'touch'),
+  upright: () => thumbs({ width: 390, height: 844 }, 'upright'),
+}
+async function thumbs(viewport, name) {
+  const t = await start({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), { page, step, shot } = t
+  const cdp = await t.context.newCDPSession(page), points = new Map()
+  const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...points].map(([id, [x, y]]) => ({ id, x, y })) })
+  const down = (id, x, y) => { points.set(id, [x, y]); return send('touchStart') }, move = (id, x, y) => { points.set(id, [x, y]); return send('touchMove') }, up = (id) => { points.delete(id); return send(points.size ? 'touchMove' : 'touchEnd') }
+  const middle = async (q) => { const b = await page.locator(q).first().boundingBox(); if (!b) throw new Error(`no ${q}`); return [b.x + b.width / 2, b.y + b.height / 2] }
+  const tap = async (q) => { await page.locator(q).first().scrollIntoViewIfNeeded(); await down(9, ...await middle(q)); await up(9); await page.waitForTimeout(60); return step() }
+  need(await page.evaluate("document.documentElement.dataset.device === 'touch'"), 'a phone to be taken for one')
+  await shot(`${name}-title`)
+  await tap('.doors .main')
+  await tap('[data-choice=night]')
+  need(await page.evaluate("clod.save.setup.time === 'night'"), 'a tap to pick the night')
+  await tap('[data-choice=day]')
+  await shot(`${name}-setup`)
+  const started = await tap('.setup-page .main')
+  if (viewport.width < viewport.height) {
+    need(started.kind === 'menu', 'to be asked to turn the phone first')
+    await shot(`${name}-turn`)
+    need((await tap('.turn .btn')).kind === 'aim', 'to be allowed to stay upright')
+  } else need(started.kind === 'aim', 'a tap on Start to start')
+  const [x, y] = await middle('.thumb.pull')
+  await shot(`${name}-aim`)
+  await down(1, x, y)
+  await step(20)
+  await move(1, x - 40, y - 10)
+  const s = await step(30)
+  need(s.pull > 0.4 && Math.abs(s.yaw) > 0.05, `one thumb to pull and aim, got ${JSON.stringify(s)}`)
+  await shot(`${name}-pull`)
+  await up(1)
+  need((await step(2)).kind === 'flight', 'letting go to fling')
+  await down(2, viewport.width * 0.2, viewport.height * 0.7)
+  await move(2, viewport.width * 0.2 + 60, viewport.height * 0.7)
+  await step(10)
+  need(await page.evaluate('clod.input.stick.x > 0.9'), 'the left thumb to steer')
+  const nerve = await page.evaluate('clod.game.state.fling.nerve')
+  // the other thumb at the same time
+  await down(3, ...await middle('.thumb.flop'))
+  await step(2)
+  need(await page.evaluate('clod.game.state.fling.nerve') < nerve, 'Flop to flop while steering')
+  await shot(`${name}-flight`)
+  await up(3)
+  await up(2)
+  await step(2)
+  need(await page.evaluate('clod.input.stick.x === 0'), 'the stick to spring back')
+  need((await tap('.thumb.stop')).title === 'On hold', 'II to pause')
+  await shot(`${name}-hold`)
+  need((await tap('[data-digit="3"]')).title === 'Controls', 'a tap for the controls')
+  await tap('[data-in=Rage]')
+  need((await says(page)).includes('tantrum'), 'a tap on the picture to explain it')
+  await tap('[data-back]')
+  await tap('.sheet .main')
+  await tap('.thumb.finish')
+  need((await step(2)).kind === 'claim', 'Finish to finish')
+  await page.waitForTimeout(800)
+  await shot(`${name}-claim`)
+  need((await tap('.form footer .main')).kind === 'aim', 'a tap to go again')
+  await page.evaluate('clod.game.toMenu(); clod.game.menus.shop(clod.save, "hat"); clod.step(60, 1 / 60, false)')
+  await shot(`${name}-store`)
+  return t
+}
+
+const want = process.argv.slice(2)
+await Promise.all(Object.entries(runs).filter(([n]) => !want.length || want.includes(n)).map(async ([name, run]) => {
+  let t
+  try {
+    t = await run()
+    need(t.errors.length === 0, `no errors, got ${t.errors.join(' | ')}`)
+    console.log('PASS', name)
+    await t.browser.close()
+  } catch (e) {
+    console.log('FAIL', name, e.message)
+    process.exitCode = 1
+  }
+}))
+process.exit()

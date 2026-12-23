@@ -1,0 +1,150 @@
+import * as THREE from 'three'
+import { TAU } from '../core/math.ts'
+import { build } from './tier.ts'
+import { LOOK, looks, surface, tints, type Look } from './surface.ts'
+
+export type Bit = 'star' | 'shard' | 'puff' | 'paper' | 'crumb' | 'cash' | 'cube'
+interface Kind {
+  mesh: THREE.InstancedMesh
+  next: number
+  items: Item[]
+}
+interface Item {
+  p: THREE.Vector3
+  v: THREE.Vector3
+  axis: THREE.Vector3
+  color: THREE.Color
+  angle: number
+  spin: number
+  size: number
+  life: number
+  max: number
+}
+export interface Burst {
+  n: number
+  speed: number
+  size: number
+  life: number
+  color: THREE.ColorRepresentation | readonly THREE.ColorRepresentation[]
+  /** Extra velocity shared by the whole burst. */
+  push?: { x: number; y: number; z: number }
+  spread?: number
+}
+
+const PHYS: Record<Bit, { gravity: number; drag: number; grow: number; look: Look }> = {
+  star: { gravity: 7, drag: 1.5, grow: 0, look: LOOK.glow },
+  shard: { gravity: 13, drag: 0.4, grow: 0, look: LOOK.gloss },
+  puff: { gravity: -0.6, drag: 3.2, grow: 1.6, look: LOOK.matte },
+  paper: { gravity: 1.6, drag: 1.9, grow: 0, look: LOOK.matte },
+  cash: { gravity: 2.2, drag: 1.5, grow: 0, look: LOOK.matte },
+  crumb: { gravity: 14, drag: 0.5, grow: 0, look: LOOK.matte },
+  cube: { gravity: 13, drag: 0.25, grow: 0, look: LOOK.gloss },
+}
+
+function shapes(): Record<Bit, THREE.BufferGeometry> {
+  const s = new THREE.Shape()
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.45 : 1, a = (i / 10) * TAU
+    if (i) s.lineTo(Math.sin(a) * r, Math.cos(a) * r)
+    else s.moveTo(0, 1)
+  }
+  return {
+    star: new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }),
+    shard: new THREE.TetrahedronGeometry(1).scale(1, 1, 0.12),
+    puff: new THREE.IcosahedronGeometry(1, build.coarse ? 1 : 2),
+    paper: new THREE.BoxGeometry(1.5, 0.02, 2.1),
+    cash: new THREE.BoxGeometry(2.3, 0.03, 1.1),
+    crumb: new THREE.DodecahedronGeometry(1),
+    cube: new THREE.BoxGeometry(1.7, 1.5, 1.6),
+  }
+}
+
+const POOL = 300
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), C = new THREE.Color()
+
+/** Fixed pools of little solid bits. Nothing here is transparent: things shrink instead of fading. */
+export class Particles {
+  private readonly kinds: Record<Bit, Kind>
+
+  constructor(scene: THREE.Scene) {
+    const geo = shapes()
+    const make = (bit: Bit): Kind => {
+      const g = geo[bit]
+      const n = g.getAttribute('position').count
+      g.setAttribute('color', tints(new Float32Array(n * 3).fill(1)))
+      const look = new Float32Array(n * 4)
+      for (let i = 0; i < n; i++) look.set(PHYS[bit].look, i * 4)
+      g.setAttribute('aLook', looks(look))
+      const mesh = new THREE.InstancedMesh(g, surface(), POOL)
+      mesh.frustumCulled = false
+      mesh.castShadow = bit !== 'puff' && !build.coarse
+      M.makeScale(0, 0, 0)
+      for (let i = 0; i < POOL; i++) {
+        mesh.setMatrixAt(i, M)
+        mesh.setColorAt(i, C.set(0xffffff))
+      }
+      mesh.count = 0
+      scene.add(mesh)
+      return {
+        mesh, next: 0,
+        items: Array.from({ length: POOL }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), axis: new THREE.Vector3(0, 1, 0), color: new THREE.Color(), angle: 0, spin: 0, size: 0, life: 0, max: 1 })),
+      }
+    }
+    this.kinds = { star: make('star'), shard: make('shard'), puff: make('puff'), paper: make('paper'), crumb: make('crumb'), cash: make('cash'), cube: make('cube') }
+  }
+
+  burst(bit: Bit, at: { x: number; y: number; z: number }, b: Burst): void {
+    const k = this.kinds[bit]
+    const colors = Array.isArray(b.color) ? b.color as readonly THREE.ColorRepresentation[] : [b.color as THREE.ColorRepresentation]
+    const spread = b.spread ?? 0.2
+    for (let i = 0; i < b.n; i++) {
+      const slot = k.next
+      const it = k.items[slot]
+      k.next = (k.next + 1) % POOL
+      if (!it) continue
+      it.p.set(at.x, at.y, at.z).add(S.randomDirection().multiplyScalar(spread * Math.random()))
+      it.v.randomDirection().multiplyScalar(b.speed * (0.35 + Math.random() * 0.8))
+      it.v.y += b.speed * 0.35
+      if (b.push) it.v.add(S.set(b.push.x, b.push.y, b.push.z))
+      it.axis.randomDirection()
+      it.spin = (Math.random() - 0.5) * 16
+      it.angle = Math.random() * TAU
+      it.size = b.size * (0.6 + Math.random() * 0.8)
+      it.life = it.max = b.life * (0.7 + Math.random() * 0.6)
+      it.color.set(colors[i % colors.length] ?? 0xffffff)
+    }
+  }
+
+  update(dt: number): void {
+    for (const bit of ['star', 'shard', 'puff', 'paper', 'crumb', 'cash', 'cube'] as const) {
+      const k = this.kinds[bit], ph = PHYS[bit]
+      // only the ones in the air go to the graphics card
+      let live = 0
+      for (const it of k.items) {
+        if (it.life <= 0) continue
+        it.life -= dt
+        it.v.y -= ph.gravity * dt
+        it.v.multiplyScalar(Math.exp(-ph.drag * dt))
+        it.p.addScaledVector(it.v, dt)
+        if (it.p.y < 0.05 && bit !== 'puff') {
+          it.p.y = 0.05
+          it.v.set(it.v.x * 0.5, Math.abs(it.v.y) * 0.3, it.v.z * 0.5)
+          it.spin *= 0.6
+        }
+        it.angle += it.spin * dt
+        const age = 1 - it.life / it.max
+        const size = it.life <= 0 ? 0 : it.size * (1 + ph.grow * age) * Math.min(1, (1 - age) * 3)
+        k.mesh.setColorAt(live, it.color)
+        k.mesh.setMatrixAt(live++, M.compose(it.p, Q.setFromAxisAngle(it.axis, it.angle), S.setScalar(size)))
+      }
+      k.mesh.count = live
+      k.mesh.visible = live > 0
+      if (!live) continue
+      for (const a of [k.mesh.instanceMatrix, k.mesh.instanceColor]) if (a) {
+        a.clearUpdateRanges()
+        a.addUpdateRange(0, live * a.itemSize)
+        a.needsUpdate = true
+      }
+    }
+  }
+}

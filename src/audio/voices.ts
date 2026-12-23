@@ -1,0 +1,39 @@
+import type { PersonId } from '../rules/people.ts'
+import { any, type Synth, type Vowel } from './synth.ts'
+
+type Sfx = (s: Synth, k: number, step: number) => void
+
+/** How each of them takes it. */
+interface Voice { hz: readonly [number, ...number[]]; say: readonly [Vowel, ...Vowel[]]; wobble: readonly [number, number]; wave?: OscillatorType; breath: number; grunt: number; plea: readonly [Vowel, ...Vowel[]] }
+const VOICES: Record<PersonId, Voice> = {
+  gary: { hz: [205, 400, 370, 330, 250], say: ['o', 'a', 'a', 'a', 'o'], wobble: [6.4, 17], breath: 0.22, grunt: 175, plea: ['m', 'e', 'm'] },
+  nana: { hz: [330, 610, 560, 640, 430], say: ['u', 'o', 'u', 'o', 'u'], wobble: [5.4, 34], breath: 0.3, grunt: 290, plea: ['u', 'o', 'u'] },
+  dusty: { hz: [240, 250, 470, 520, 610], say: ['i', 'i', 'a', 'a', 'a'], wobble: [7.5, 9], breath: 0.2, grunt: 150, plea: ['e', 'a'] },
+  unit: { hz: [262, 262, 262], say: ['e', 'a', 'e'], wobble: [27, 40], wave: 'square', breath: 0, grunt: 131, plea: ['i', 'u'] },
+}
+
+/** One long "waaaah". */
+export const scream = (s: Synth, who: PersonId, seconds: number): ReturnType<Synth['mouth']> => {
+  const v = VOICES[who], r = any(0.94, 1.07)
+  return s.mouth({ hz: v.hz.map((h) => h * r), say: v.say, wobble: v.wobble, wave: v.wave ?? 'sawtooth', breath: v.breath, dur: seconds, vol: 0.5, attack: 0.09, hold: 0.6 })
+}
+/** The end of one. */
+export const grunt = (s: Synth, who: PersonId): void => {
+  const v = VOICES[who], hz = v.grunt * any(0.9, 1.1)
+  s.mouth({ hz: [hz * 1.5, hz, hz * 0.7], say: ['a', 'u'], dur: 0.2, vol: 0.75, attack: 0.008, hold: 0.2, breath: 0.6, wave: v.wave ?? 'sawtooth' })
+}
+/** "Mm-mm. Mm-mm." The tape is as tight as it goes and they have noticed. */
+export const plea = (s: Synth, who: PersonId): void => {
+  const v = VOICES[who], hz = v.grunt * 1.7
+  for (const [at, k] of [[0, 1], [0.2, 1.18], [0.52, 1.1], [0.72, 1.32]] as const) s.mouth({ hz: [hz * k, hz * k * 1.12, hz * k * 0.94], say: v.plea, dur: 0.17, vol: 0.34, at, wobble: [13, 10], wave: v.wave ?? 'sawtooth', breath: 0.25 })
+}
+
+/** Bystanders, motorists and livestock. */
+export const CREATURES = {
+  yelp: (s) => { const p = any(330, 620); s.mouth({ hz: [p, p * 1.9, p * 0.9], say: ['a', 'a', 'o'], dur: 0.3, vol: 0.5, attack: 0.01, breath: 0.25 }) },
+  oi: (s) => { const p = any(135, 205); s.mouth({ hz: [p, p * 1.5, p * 0.95], say: ['o', 'o', 'i', 'i'], dur: 0.36, vol: 0.95, attack: 0.012, breath: 0.3 }) },
+  meow: (s) => { const p = any(480, 720); s.mouth({ hz: [p, p * 1.6, p * 1.45, p * 0.8], say: ['m', 'i', 'a', 'u'], dur: 0.55, vol: 0.5, wobble: [9, 14], breath: 0.1 }) },
+  moo: (s) => { const p = any(92, 125); s.mouth({ hz: [p, p * 1.3, p * 1.25, p * 0.82], say: ['m', 'u', 'o', 'u'], dur: 1.15, vol: 1.1, attack: 0.12, wobble: [5, 3] }) },
+  quack: (s) => { const p = any(240, 330); for (const at of [0, 0.15]) s.mouth({ hz: [p * 1.2, p, p * 0.75], say: ['e', 'a', 'e'], dur: 0.12, vol: 0.85, at, attack: 0.006, wobble: [70, 55], breath: 0.5 }) },
+  honk: (s) => { const p = any(250, 320); s.mouth({ hz: [p * 0.8, p * 1.25, p], say: ['o', 'a', 'e'], dur: 0.27, vol: 1, attack: 0.008, wobble: [52, 46], breath: 0.4 }) },
+} satisfies Record<string, Sfx>

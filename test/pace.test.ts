@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Beat, Pace } from '../src/core/pace.ts'
+
+/** A pretend machine: some work that is always there, and some for every pixel. */
+function machine(base: number, perPixel: number, cap = 60) {
+  let sharp = 1, simpler = 0, changes = 0
+  const pace = new Pace((k) => {
+    const next = Math.min(1, Math.max(0.5, sharp * k))
+    const by = next / sharp
+    if (by === 1) return 1
+    sharp = next
+    changes++
+    return by
+  }, () => { simpler++ })
+  return {
+    pace,
+    run(seconds: number) {
+      for (let t = 0; t < seconds;) {
+        // a screen only shows a picture on its own beat
+        const dt = Math.max(1 / cap, Math.ceil((base + perPixel * sharp * sharp) * cap - 1e-6) / cap)
+        pace.frame(dt)
+        t += dt
+      }
+    },
+    get now() { return { sharp, simpler, changes, rate: pace.rate } },
+  }
+}
+
+test('a fast machine is left alone', () => {
+  const m = machine(0.004, 0.006)
+  m.run(120)
+  assert.deepEqual({ ...m.now, rate: Math.round(m.now.rate) }, { sharp: 1, simpler: 0, changes: 0, rate: 60 })
+})
+
+test('a machine short of pixels gets to 60, and stays there without fidgeting', () => {
+  const m = machine(0.005, 0.02)
+  m.run(60)
+  assert.ok(m.now.sharp < 0.8 && m.now.sharp > 0.55, `ended at ${m.now.sharp}`)
+  assert.equal(Math.round(m.now.rate), 60)
+  const { changes } = m.now
+  m.run(300)
+  assert.ok(m.now.changes - changes <= 10, `${m.now.changes - changes} changes in five minutes`)
+  assert.equal(m.now.simpler, 0)
+})
+
+test('blurring the picture is not tried for long when it does not help', () => {
+  const m = machine(0.004, 0.006, 30)
+  m.run(120)
+  assert.ok(m.now.sharp > 0.99, `left at ${m.now.sharp}`)
+})
+
+test('a machine that crawls whatever happens gets a simpler town', () => {
+  const m = machine(0.045, 0.001)
+  m.run(30)
+  assert.ok(m.now.simpler >= 1)
+  assert.ok(m.now.sharp > 0.99, `left at ${m.now.sharp}`)
+})
+
+test('a fast screen is used, once it has shown that it is one', () => {
+  const m = machine(0.003, 0.0075, 120)
+  m.run(5)
+  assert.ok(m.now.sharp > 0.99, 'nobody knew yet')
+  // looking at the sky for a moment
+  for (let i = 0; i < 40; i++) m.pace.frame(1 / 120)
+  m.run(60)
+  assert.equal(Math.round(m.now.rate), 120)
+  assert.ok(m.now.sharp > 0.7)
+})
+
+test('frames that are nearly on the beat are on the beat', () => {
+  for (const [dt, beat] of [[0.0081, 1 / 120], [0.0171, 1 / 60], [0.0325, 1 / 30]] as const) assert.ok(Math.abs(new Beat().steady(dt) - beat) < 0.0002, `${dt}`)
+  for (const dt of [0.0125, 0.5]) assert.equal(new Beat().steady(dt), dt)
+})
+
+test('a second takes a second on every screen', () => {
+  for (const rate of [30, 48, 50, 59.94, 60, 72, 75, 90, 100, 120, 144, 165, 240]) {
+    const beat = new Beat()
+    let game = 0, last = 0
+    for (let i = 0; i < rate * 10; i++) game += last = beat.steady(1 / rate)
+    assert.ok(Math.abs(game - Math.round(rate * 10) / rate) < 0.05, `${rate} Hz: ${game.toFixed(2)} s in ten`)
+    assert.ok(Math.abs(last * rate - 1) < 0.01, `${rate} Hz settles`)
+  }
+})

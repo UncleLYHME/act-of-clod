@@ -1,0 +1,33 @@
+{
+  "name": "act-of-clod",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Get thrown at a town. Bill it.",
+  "license": "MIT",
+  "homepage": "https://clod.unclelyh.me",
+  "repository": "github:UncleLYHME/act-of-clod",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5260 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "serve": "vite preview --port 5261 --strictPort",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "shot": "node tools/shot.mjs",
+    "e2e": "node tools/e2e.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource/bowlby-one": "^5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

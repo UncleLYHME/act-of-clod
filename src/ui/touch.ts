@@ -1,0 +1,99 @@
+import type { Input } from '../core/input.ts'
+import { h, within } from './dom.ts'
+
+export type TouchMoment = 'aim' | 'pulling' | 'flight' | 'down' | null
+/** How far a thumb has to go for full steering, in pixels. */
+const THROW = 52
+/** A finger is not a mouse: this many times more turn per pixel. */
+const SWIPE = 1.9
+
+/** Everything a thumb needs: a stick wherever the left one lands, the view under the right one, and a few large buttons. */
+export class TouchPad {
+  readonly root = h('div', { class: 'touch', hidden: true })
+  private readonly input: Input
+  private readonly knob = h('i')
+  private readonly ring = h('div', { class: 'stick', hidden: true }, this.knob)
+  private readonly buttons: Record<'pull' | 'cancel' | 'flop' | 'grab' | 'pose' | 'rage' | 'done' | 'pause', HTMLButtonElement>
+  private pose = 0
+  private shown = ''
+
+  constructor(parent: HTMLElement, input: Input) {
+    this.input = input
+    const left = h('div', { class: 'zone left' }), right = h('div', { class: 'zone right' })
+    this.stick(left)
+    this.drag(right)
+    const make = (name: string, text: string, down: () => void, up: () => void = () => {}, look = false): HTMLButtonElement => {
+      const b = h('button', { type: 'button', class: `thumb ${name}`, tabindex: -1 }, text)
+      if (look) this.drag(b)
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); down() })
+      for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(kind, () => { b.classList.remove('on'); up() })
+      return b
+    }
+    const tap = (code: string) => (): void => { input.press(code); input.release(code) }, hold = (code: string): [() => void, () => void] => [() => input.press(code), () => input.release(code)]
+    this.buttons = {
+      // one thumb does it all: hold to pull, slide to aim, let go to fling
+      pull: make('pull', 'Pull', ...hold('Pull'), true), cancel: make('cancel', 'Think again', tap('KeyC')),
+      flop: make('flop', 'Flop', tap('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
+      pose: make('pose', 'Pose', () => { this.pose = (this.pose + 1) % 4; input.press(`Digit${this.pose + 1}`) }, () => input.release(`Digit${this.pose + 1}`)),
+    }
+    this.buttons.pause.setAttribute('aria-label', 'Pause')
+    this.root.append(left, right, this.ring, ...Object.values(this.buttons))
+    parent.append(this.root)
+  }
+
+  private stick(zone: HTMLElement): void {
+    let id = -1, x0 = 0, y0 = 0
+    const { stick } = this.input
+    zone.addEventListener('pointerdown', (e) => {
+      if (id !== -1) return
+      id = e.pointerId
+      zone.setPointerCapture(id)
+      x0 = e.clientX
+      y0 = e.clientY
+      this.ring.hidden = false
+      const at = within(this.root, x0, y0)
+      this.ring.style.translate = `${at.x}px ${at.y}px`
+      this.knob.style.translate = '0 0'
+    })
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return
+      const dx = e.clientX - x0, dy = e.clientY - y0, k = Math.min(1, THROW / Math.max(1, Math.hypot(dx, dy)))
+      stick.x = (dx * k) / THROW
+      stick.y = (-dy * k) / THROW
+      this.knob.style.translate = `${dx * k}px ${dy * k}px`
+    })
+    for (const kind of ['pointerup', 'pointercancel'] as const) zone.addEventListener(kind, (e) => {
+      if (e.pointerId !== id) return
+      id = -1
+      stick.x = stick.y = 0
+      this.ring.hidden = true
+    })
+  }
+  private drag(zone: HTMLElement): void {
+    const last = new Map<number, [number, number]>()
+    zone.addEventListener('pointerdown', (e) => { zone.setPointerCapture(e.pointerId); last.set(e.pointerId, [e.clientX, e.clientY]) })
+    zone.addEventListener('pointermove', (e) => {
+      const was = last.get(e.pointerId)
+      if (!was) return
+      this.input.look((e.clientX - was[0]) * SWIPE, (e.clientY - was[1]) * SWIPE)
+      last.set(e.pointerId, [e.clientX, e.clientY])
+    })
+    for (const kind of ['pointerup', 'pointercancel'] as const) zone.addEventListener(kind, (e) => last.delete(e.pointerId))
+  }
+
+  /** Only what can be used right now. */
+  show(moment: TouchMoment, tantrum: boolean): void {
+    const key = `${moment} ${tantrum}`
+    if (key === this.shown) return
+    this.shown = key
+    const b = this.buttons, aiming = moment === 'aim' || moment === 'pulling', flying = moment === 'flight' || moment === 'down'
+    this.root.hidden = moment === null
+    b.pull.hidden = !aiming
+    b.pull.textContent = moment === 'pulling' ? 'Let go' : 'Pull'
+    b.cancel.hidden = moment !== 'pulling'
+    b.flop.hidden = b.grab.hidden = b.pose.hidden = b.done.hidden = !flying
+    b.rage.hidden = !flying || !tantrum
+    b.done.classList.toggle('ready', moment === 'down')
+    if (moment === null) this.ring.hidden = true
+  }
+}

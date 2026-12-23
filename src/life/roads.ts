@@ -1,0 +1,75 @@
+import { clamp } from '../core/math.ts'
+
+export interface Pose { x: number; z: number; yaw: number }
+type P = readonly [number, number]
+
+/** A line down the middle of a lane, with the corners taken off. */
+export class Road {
+  readonly length: number
+  /** Where it first meets the crossing, if it means to turn there. */
+  readonly gives: number | null
+  private readonly pts: { x: number; z: number; s: number }[] = []
+
+  constructor(way: readonly P[], turn = 3) {
+    const out: P[] = [], first = way[0], last = way.at(-1)
+    if (!first || !last) throw new Error('A road to nowhere')
+    out.push(first)
+    for (let i = 1; i < way.length - 1; i++) {
+      const a = way[i - 1], b = way[i], c = way[i + 1]
+      if (!a || !b || !c) continue
+      const la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), r = Math.min(turn, la / 2, lc / 2)
+      const from: P = [b[0] + ((a[0] - b[0]) / la) * r, b[1] + ((a[1] - b[1]) / la) * r], to: P = [b[0] + ((c[0] - b[0]) / lc) * r, b[1] + ((c[1] - b[1]) / lc) * r]
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8, u = 1 - t
+        out.push([from[0] * u * u + b[0] * 2 * u * t + to[0] * t * t, from[1] * u * u + b[1] * 2 * u * t + to[1] * t * t])
+      }
+    }
+    out.push(last)
+    let s = 0
+    out.forEach(([x, z], i) => {
+      const p = out[i - 1]
+      const d = p ? Math.hypot(x - p[0], z - p[1]) : 0
+      if (i && d < 0.01) return
+      s += d
+      this.pts.push({ x, z, s })
+    })
+    this.length = s
+    this.gives = this.entry()
+  }
+  private entry(): number | null {
+    let first: number | null = null, yaw = 0, turns = false
+    for (let s = 0; s < this.length; s += 0.5) {
+      const p = this.at(s)
+      if (Math.abs(p.x) >= 6 || p.z <= -13 || p.z >= -3) continue
+      if (first === null) [first, yaw] = [s, p.yaw]
+      if (Math.abs(Math.sin(p.yaw - yaw)) > 0.4) turns = true
+    }
+    return turns ? first : null
+  }
+  at(s: number): Pose {
+    const { pts } = this, d = clamp(s, 0, this.length)
+    let lo = 0, hi = pts.length - 1
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1
+      if ((pts[mid]?.s ?? 0) <= d) lo = mid
+      else hi = mid
+    }
+    const a = pts[lo], b = pts[hi]
+    if (!a || !b) throw new Error('Off the road')
+    const k = (d - a.s) / Math.max(0.001, b.s - a.s)
+    return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(b.x - a.x, b.z - a.z) }
+  }
+}
+
+/** They drive on the left. Most of them. */
+const E = -10.7, W = -5.3, L = 1.7, END = 74, TOP = 42, NORTH = -36.5
+const down: readonly P[] = [[L, TOP], [-L, TOP]], up: readonly P[] = [[-L, NORTH], [L, NORTH]]
+export const ROADS = {
+  east: new Road([[-END, E], [END, E]]), west: new Road([[END, W], [-END, W]]),
+  avenueFromWest: new Road([[-END, E], [L, E], ...down, [-L, W], [-END, W]]),
+  avenueFromEast: new Road([[END, W], [L, W], ...down, [-L, E - 3], ...up, [L, E], [END, E]]),
+  northFromWest: new Road([[-END, E], [-L, E], ...up, [L, E], [END, E]]),
+  northFromEast: new Road([[END, W], [-L + 0.1, W], [-L, W - 3], ...up, [L, W], ...down, [-L, W], [-END, W]]),
+} as const satisfies Record<string, Road>
+export type RoadId = keyof typeof ROADS
+export const ROAD_IDS = Object.keys(ROADS) as [RoadId, ...RoadId[]]

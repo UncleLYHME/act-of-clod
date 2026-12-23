@@ -1,0 +1,87 @@
+// Every page on every size of screen: nothing cut off, on top of something else, too small to hit or too small to read.
+// node tools/sizes.mjs [part of a size or page name ...]   pictures go to shots/sizes
+import { mkdirSync, readFileSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+import { BASE } from './browser.mjs'
+
+/** [width, height, fingers, notch] */
+const SIZES = {
+  'tiny-upright': [320, 568, true], 'tiny-side': [568, 320, true], 'small-upright': [360, 640, true], 'small-side': [667, 375, true],
+  'phone-upright': [402, 874, true, true], 'phone-side': [874, 402, true, true], 'large-upright': [440, 956, true, true], 'large-side': [956, 440, true, true],
+  'fold-upright': [716, 1000, true], 'fold-side': [1000, 716, true], 'tablet-upright': [820, 1180, true], 'tablet-side': [1180, 820, true],
+  laptop: [1280, 720, false], desktop: [1920, 1080, false], big: [2560, 1440, false], ultrawide: [3440, 1440, false],
+}
+const FULL = `(() => { const { game } = clod, c = game.hud
+  for (const [text, amount, cover] of [['Crumbs, front wall', 1240, 'building'], ['Family hatchback, somewhat used', 12850, 'motor'], ['Grand piano from the fourth floor', 128500, 'contents'], ['Portable toilet', 1100, 'street'], ['Upstairs window', 190, 'building'], ['Bystander, with hot dog', 900, 'person']]) c.line({ kind: 'cover', text, amount, cover, linked: true, chain: 9 })
+  c.follow(0, () => null)
+  c.root.querySelector('.total').textContent = '$1,284,500'
+  c.dares([{ text: 'Stay in the air for 12 seconds in one go', have: 3, need: 12 }, { text: 'Introduce yourself to 4 strangers', have: 1, need: 4 }, { text: 'Disturb 1 thing that goes bang', have: 0, need: 1 }])
+  c.news('Local man seen again. Residents ask who keeps firing him.'); c.root.querySelector('.chain').classList.add('on'); c.root.querySelector('.chain b').textContent = '×3.75'; c.root.querySelector('.chain span').textContent = '28 linked events' })()`
+const fling = "clod.game.toMenu(); clod.save.settings; bot.fling({ yaw: 0.05, pitch: 0.4 }); clod.step(40, 1 / 60, false); clod.game.town.life.notices; "
+const PAGES = {
+  title: 'clod.game.toMenu()', play: "clod.game.toMenu(); document.querySelector('.doors .main').click()", goals: 'clod.game.toMenu(); clod.game.menus.goals(clod.save)', secrets: "clod.game.toMenu(); clod.game.menus.goals(clod.save, 'secrets')",
+  store: "clod.game.toMenu(); clod.game.menus.shop(clod.save, 'hat')", settings: 'clod.game.toMenu(); clod.game.menus.settings(clod.save, () => {})', aim: "clod.game.toMenu(); clod.game.play('annual'); clod.step(4, 1 / 60, false)",
+  flight: `${fling}${FULL}`, hold: `${fling}document.dispatchEvent(new Event('x')); clod.input.press('KeyP'); clod.step(2, 1 / 60, false); clod.input.release('KeyP')`, controls: "document.querySelector('[data-digit=\"3\"]').click()",
+  claim: "(() => { document.querySelector('[data-back]')?.click(); document.querySelector('[data-digit=\"1\"]')?.click(); if (clod.game.state.kind !== 'flight') { bot.fling({ yaw: 0.35, pitch: 0.1 }) } clod.step(420, 1 / 60, false); if (clod.game.state.kind === 'flight') { clod.input.press('Enter'); clod.step(2, 1 / 60, false); clod.input.release('Enter') } clod.step(70, 1 / 60, false) })()",
+}
+/** Runs in the page. Says what is wrong with it. */
+const AUDIT = (touch) => {
+  const bad = new Set(), W = innerWidth, H = innerHeight, name = (e) => (e.className?.baseVal ?? e.className ?? '').split(' ').filter(Boolean).slice(0, 2).join('.') || e.tagName.toLowerCase(), say = (e) => `${name(e)} "${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 22)}"`
+  const seen = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.width > 1 && r.height > 1 && s.pointerEvents !== undefined }
+  const scroller = (e) => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY + getComputedStyle(p).overflowX) && (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1)) return p }
+  const root = document.getElementById('ui')
+  for (const e of root.querySelectorAll('*')) {
+    if (!seen(e) || e.closest('svg') !== null && e.tagName !== 'svg') continue
+    const r = e.getBoundingClientRect(), own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()), control = e.matches('button, input, select')
+    if (e.matches('.pop, .bubble, .zone')) continue
+    if (own || control) {
+      if (r.left < -1 || r.right > W + 1) { if (!e.closest('.shop-page .shop-tabs')) bad.add(`off the side by ${Math.max(-r.left, r.right - W).toFixed(0)}: ${say(e)}`) }
+      if ((r.top < -1 || r.bottom > H + 1) && !scroller(e)) bad.add(`off the end: ${say(e)}`)
+      if (own && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow === 'hidden') bad.add(`cut short: ${say(e)}`)
+      if (own && parseFloat(getComputedStyle(e).fontSize) * (r.height && e.offsetHeight ? r.height / e.offsetHeight : 1) < (W > 1900 ? 13 : 11.5) && !e.closest('.part, svg')) bad.add(`tiny print ${parseFloat(getComputedStyle(e).fontSize).toFixed(1)}: ${say(e)}`)
+    }
+    if (touch && control && !e.closest('.part')) { const t = e.closest('label') ?? e, b = t.getBoundingClientRect(); if (Math.min(b.width, b.height) < 40) bad.add(`hard to hit ${b.width.toFixed(0)}x${b.height.toFixed(0)}: ${say(e)}`) }
+  }
+  const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .meters, .keys, .chain, .strip, .thumb, .fps')].filter(seen)
+  for (const [i, a] of hud.entries()) for (const b of hud.slice(i + 1)) { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); const round = (e) => e.matches('.thumb') && getComputedStyle(e).borderRadius === '50%', apart = Math.hypot((p.left + p.right - q.left - q.right) / 2, (p.top + p.bottom - q.top - q.bottom) / 2); if (w > 3 && h > 3 && !(round(a) && round(b) && apart > (p.width + q.width) / 2 - 2)) bad.add(`${name(a)} on top of ${name(b)}`) }
+  // what most people came for should not have to be looked for
+  for (const e of root.querySelectorAll('.menus .main:not(.ware *), .menus [data-back]')) { const r = e.getBoundingClientRect(); if (seen(e) && (r.bottom > H + 1 || r.top < -1)) bad.add(`has to be scrolled to: ${say(e)}`) }
+  for (const s of root.querySelectorAll('.sheet, .sheet *')) if (s.scrollWidth > s.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(s).overflowX) && !s.matches('.shop-page .shop-tabs')) bad.add(`scrolls sideways: ${name(s)}`)
+  return [...bad]
+}
+
+const want = process.argv.slice(2), sizeOf = Object.entries(SIZES).filter(([n]) => !want.some((w) => Object.keys(SIZES).some((k) => k.includes(w))) || want.some((w) => n.includes(w))), pages = Object.entries(PAGES).filter(([n]) => !want.some((w) => w in PAGES) || want.includes(n))
+mkdirSync('shots/sizes', { recursive: true })
+let wrong = 0
+const queue = [...sizeOf]
+await Promise.all(Array.from({ length: Math.min(Number(process.env.WORKERS ?? 5), queue.length) }, async () => {
+  for (let job = queue.shift(); job; job = queue.shift()) {
+    const [size, [width, height, touch, notch]] = job
+    const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 }), page = await context.newPage()
+    page.setDefaultTimeout(90000)
+    try {
+      if (notch) await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: width > height ? { left: 62, right: 62, bottom: 20, top: 0 } : { top: 62, bottom: 34, left: 0, right: 0 } })
+      await page.goto(`${BASE}/?manual&q=low`)
+      await page.waitForFunction('document.documentElement.dataset.ready')
+      await page.evaluate(readFileSync(new URL('./bot.js', import.meta.url), 'utf8') + ';bot.clean();clod.save.people.gary.cash=1284500;clod.save.lifetime=640000;localStorage.setItem("act-of-clod.upright", 1);0')
+      // the pages are what matters: a big picture takes a computer without a graphics card for ever
+      if (width > 1300) await page.evaluate(`clod.renderer.setPixelRatio(0.3); clod.post.plain.setSize(${Math.floor(width * 0.3)}, ${Math.floor(height * 0.3)}); clod.post.soft.size(${Math.floor(width * 0.3)}, ${Math.floor(height * 0.3)}, 0.3); 0`)
+      for (const [name, go] of pages) {
+        if (name === 'controls' && !pages.some(([n]) => n === 'hold')) await page.evaluate(PAGES.hold + ';0')
+        await page.evaluate(go + ';clod.step(2, 1 / 60, true);0')
+        await page.waitForTimeout(420)
+        const bad = await page.evaluate(`(${AUDIT})(${touch})`)
+        wrong += bad.length
+        if (bad.length) console.log(`${size} ${name}\n   ${bad.slice(0, 9).join('\n   ')}${bad.length > 9 ? `\n   and ${bad.length - 9} more` : ''}`)
+        await page.screenshot({ path: `shots/sizes/${name}-${size}.png` })
+      }
+    } catch (e) {
+      wrong++
+      console.log('FAIL', size, e.message.split('\n')[0])
+    }
+    await browser.close()
+  }
+}))
+console.log(wrong ? `${wrong} things wrong` : `PASS ${sizeOf.length} sizes, ${pages.length} pages`)
+process.exit(wrong ? 1 : 0)

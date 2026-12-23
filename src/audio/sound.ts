@@ -1,0 +1,121 @@
+import type { PersonId } from '../rules/people.ts'
+import { Air } from './air.ts'
+import { Desk, type Spot } from './desk.ts'
+import { EFFECTS, level, traits, type Effect } from './effects.ts'
+import { Band } from './music.ts'
+import { Tension } from './sling.ts'
+import { Synth } from './synth.ts'
+import { grunt, plea, scream } from './voices.ts'
+
+export type { Effect } from './effects.ts'
+/** How hard, from where, and how far up the scale. Leave out `at` for things on the paperwork rather than in the town. */
+export interface Cue { k?: number; at?: Spot; step?: number }
+
+/** More than this at once is only noise. */
+const CROWD = 26
+
+interface Studio { ctx: BaseAudioContext; desk: Desk; air: Air; tape: Tension; band: Band }
+
+/** Every sound is made on the spot; there are no audio files. */
+export class Sound {
+  /** Who does the screaming. */
+  who: PersonId = 'gary'
+  private studio: Studio | null = null
+  private live: AudioContext | null = null
+  private voice: { gain: GainNode; stop(at: number): void; until: number } | null = null
+  private volume = 0.8
+  private music = 0.35
+  private readonly last = new Map<Effect, number>()
+  private playing: number[] = []
+
+  /** Browsers only allow sound after a click or key press. */
+  wake(): void {
+    if (!this.live) {
+      this.live = new AudioContext({ latencyHint: 'interactive' })
+      this.open(this.live)
+    }
+    if (this.live.state === 'suspended') void this.live.resume()
+  }
+  /** Running, or about to be: the click that wakes it should be heard as well. */
+  private get awake(): boolean {
+    return !this.live || this.live.state === 'running' || this.live.currentTime === 0
+  }
+  /** Set up on any audio context, including one that only writes to memory. */
+  open(ctx: BaseAudioContext): void {
+    const desk = new Desk(ctx)
+    this.studio = { ctx, desk, air: new Air(desk), band: new Band(desk), tape: new Tension(desk, () => plea(new Synth(desk, desk.strip(undefined, 0.1)), this.who)) }
+    this.setVolume(this.volume, this.music)
+  }
+
+  setVolume(volume: number, music: number): void {
+    this.volume = volume
+    this.music = music
+    if (!this.studio) return
+    this.studio.desk.town.gain.value = volume
+    this.studio.desk.music.gain.value = music * 0.55
+  }
+
+  /** Once a frame: the air, the tape, the band, and where the camera is listening from. */
+  update(o: { speed: number; pull: number; slow: number; ear: ArrayLike<number>; rain?: number }): void {
+    if (!this.studio) return
+    const { desk, air, tape, band } = this.studio
+    desk.listen(o.ear)
+    desk.muffle(1 - o.slow)
+    air.update(o.speed, o.slow, o.rain ?? 0)
+    tape.update(o.pull)
+    if (this.music > 0) band.update()
+  }
+
+  /** On hold, or not. */
+  hold(on: boolean): void {
+    this.studio?.desk.hold(on)
+  }
+
+  play(e: Effect, cue: Cue = {}): void {
+    const s = this.studio
+    if (!s || !this.awake) return
+    const t = s.ctx.currentTime, { gap, room, duck } = traits(e)
+    if (t - (this.last.get(e) ?? -9) < gap) return
+    this.playing = this.playing.filter((until) => until > t)
+    if (this.playing.length >= CROWD && duck === 0) return
+    this.last.set(e, t)
+    if (duck) s.desk.hushBand(duck)
+    const strip = s.desk.strip(cue.at, room), synth = new Synth(s.desk, strip)
+    strip.gain.value = level(e)
+    EFFECTS[e](synth, cue.k ?? 1, cue.step ?? 0)
+    this.playing.push(synth.until)
+  }
+
+  /** The tape goes, and so does whoever was in it. */
+  launch(pull: number): void {
+    this.studio?.tape.release()
+    this.play('twang', { k: pull })
+    this.scream(1.6 + pull * 1.6)
+  }
+
+  scream(seconds: number): void {
+    const s = this.studio
+    if (!s || !this.awake) return
+    this.quiet()
+    const synth = new Synth(s.desk, s.desk.strip(undefined, 0.2)), v = scream(synth, this.who, seconds)
+    this.voice = { ...v, until: synth.until }
+  }
+  /** Cut the scream short with a grunt. */
+  hush(): void {
+    const s = this.studio
+    if (this.quiet() && s) grunt(new Synth(s.desk, s.desk.strip(undefined, 0.2)), this.who)
+  }
+  private quiet(): boolean {
+    const v = this.voice, t = this.studio?.ctx.currentTime ?? 0
+    this.voice = null
+    if (!v || v.until <= t) return false
+    v.gain.gain.cancelScheduledValues(t)
+    v.gain.gain.setTargetAtTime(0.0001, t, 0.02)
+    v.stop(t + 0.1)
+    return true
+  }
+
+  get screaming(): boolean {
+    return this.voice !== null && this.voice.until > (this.studio?.ctx.currentTime ?? 0)
+  }
+}

@@ -1,0 +1,293 @@
+// The town minding its own business: people in, people out, traffic, a fountain with a temper, and things nobody planned.
+const EVENTS = ['chase', 'robbery', 'robot', 'fire', 'quarrel', 'ducks', 'funrun', 'cheese', 'party', 'powercut']
+const SETUP = `const { game, step, THREE, camera } = clod, life = game.town.life, { director, traffic, streets, residents, lights } = life
+  const start = (id) => { const e = director.all.find((x) => x.id === id); for (let i = 0; i < 12; i++) if (director.start(e)) return e; throw new Error(id + ' would not start') }
+  const limb = game.ragdoll.limbs.head ?? Object.values(game.ragdoll.limbs)[0]
+  const hit = (thing, speed = 14) => { limb.before.set(0, 0, -speed); bot.last.hit({ kind: 'limb', limb }, { kind: 'thing', thing }, speed) }
+  const run = (seconds, each) => { for (let i = 0; i < seconds * 60; i++) { step(1, 1 / 60, false); if (i % 6 === 0) { life.draw(0.1, camera); each?.(i / 60) } } }
+  /** Keep a fling going for as long as the test needs one. */
+  const aloft = () => { bot.fling({ pull: 0.2, pitch: 0.5 }); bot.last.settled = 0 }
+  const tangled = () => { const t = traffic.fleet.tangles(); if (t.length) throw new Error('inside each other: ' + t.map((x) => x.join(' + ')).join(', ')) }`
+/** What the player gets for joining in, and how they do it. */
+const JOIN = {
+  chase: ["hit(e.van.thing)", 'arrest'], robbery: ['hit(e.thief.actor.thing)', 'arrest'], robot: ['hit(e.thing)', 'robot'], fire: ["bot.last.teleport(e.home.suite.at.clone(), new THREE.Vector3(0, 0, 0)); step(3, 1 / 60, false)", 'rescue'], cheese: ['hit(e.wheel)', 'cheese'],
+}
+
+export default [
+  {
+    name: 'life-rooms',
+    // nobody stands about, the lights are all different, and no two evenings are the same
+    js: `(() => {
+      ${SETUP}
+      life.wild = true
+      game.setting({ mode: 'single', time: 'night', weather: 'clear' })
+      const suites = director.stage.homes.map((h) => h.suite)
+      const look = () => residents.people.map((p) => p.actor.at.toArray().map((v) => v.toFixed(1)).join()).join(' ')
+      const evening = () => { life.reset(); director.on = false; const acts = residents.tally(), moods = {}; for (const s of suites) { const m = lights.mood(s); moods[m] = (moods[m] ?? 0) + 1 } return { acts, moods, first: look() } }
+      const a = evening()
+      for (const w of ['people', 'walking']) if (a.acts[w] < 60) throw new Error('only ' + a.acts[w] + ' ' + w)
+      if (Object.keys(a.acts.acts).length < 15) throw new Error('everybody is doing the same: ' + JSON.stringify(a.acts.acts))
+      if (Object.keys(a.moods).length < 6) throw new Error('all the lights are alike: ' + JSON.stringify(a.moods))
+      // stand where most of them can be seen
+      camera.position.set(0, 9, -10); camera.lookAt(0, 6, -60); camera.updateMatrixWorld()
+      const were = residents.people.map((p) => p.actor.at.clone())
+      for (let i = 0; i < 400; i++) life.draw(1 / 30, camera)
+      const moved = residents.people.filter((p, i) => were[i] && p.actor.at.distanceTo(were[i]) > 0.5).length
+      if (moved < 25) throw new Error('only ' + moved + ' of them went anywhere')
+      const b = evening()
+      if (a.first === b.first || JSON.stringify(a.moods) === JSON.stringify(b.moods)) throw new Error('same evening twice')
+      return { ...a.acts, acts: Object.keys(a.acts.acts).length, moods: a.moods, moved }
+    })()`,
+  },
+  {
+    name: 'life-streets',
+    // they get about, they get up again, and they do not hang around for a second helping
+    js: `(() => {
+      ${SETUP}
+      game.play('single')
+      const from = streets.people.map((c) => c.actor.at.clone())
+      run(12)
+      const moved = streets.people.filter((c, i) => c.actor.at.distanceTo(from[i]) > 2).length
+      if (moved < streets.people.length * 0.5) throw new Error('only ' + moved + ' of ' + streets.people.length + ' have moved')
+      if (new Set(streets.people.map((c) => JSON.stringify(c.actor.who))).size < streets.people.length) throw new Error('twins')
+      aloft()
+      const c = streets.people.find((q) => q.actor.up)
+      hit(c.actor.thing)
+      if (c.actor.up) throw new Error('did not notice being hit')
+      let up = 0
+      run(14, (t) => { if (!up && c.actor.up) up = t })
+      if (!up) throw new Error('never got up')
+      return { moved, up: +up.toFixed(1), tally: streets.tally() }
+    })()`,
+  },
+  {
+    name: 'life-traffic',
+    // cars get where they are going without ever being in the same place as another car
+    js: `(() => {
+      ${SETUP}
+      life.wild = true
+      let sum = 0, n = 0, worst = 0
+      for (let r = 0; r < 2; r++) {
+        life.reset(); director.on = false
+        game.play('single')
+        run(22, () => { tangled(); const on = traffic.drivers.filter((d) => d.car.driving); sum += on.reduce((a, d) => a + d.car.v, 0) / Math.max(1, on.length); n++; worst = Math.max(worst, ...on.map((d) => d.waited)) })
+        game.toMenu()
+      }
+      if (sum / n < 2.5) throw new Error('gridlock: ' + (sum / n).toFixed(1) + ' m/s')
+      return { speed: +(sum / n).toFixed(1), worst: +worst.toFixed(1) }
+    })()`,
+  },
+  {
+    name: 'life-fountain',
+    // wait for it
+    js: `(() => {
+      ${SETUP}
+      const { spout } = game.town
+      bot.fling({ pull: 0.2, pitch: 0.4 })
+      const r = game.ragdoll
+      for (let i = 0; i < 1200 && !spout.erupting; i++) { bot.last.settled = 0; step(1, 1 / 60, false) }
+      r.move(new THREE.Vector3(0, 1.6, -58.8)); r.launch(new THREE.Vector3(0, 0, 0))
+      let top = 0
+      for (let i = 0; i < 150; i++) { step(1, 1 / 60, false); top = Math.max(top, bot.pos()[1]) }
+      if (!bot.last.marks.has('geyser') || top < 7) throw new Error('damp at best: ' + top)
+      return { top }
+    })()`,
+  },
+  {
+    name: 'life-hours',
+    // who is up, who is out and who is driving depends on the clock and the weather
+    js: `(() => {
+      ${SETUP}
+      const suites = director.stage.homes.map((h) => h.suite)
+      const count = (time, weather) => {
+        game.setting({ mode: 'single', time, weather }); life.reset()
+        const acts = residents.tally().acts
+        return { out: streets.people.filter((c) => c.actor.shown).length, cars: traffic.most, asleep: acts.sleep ?? 0, dark: suites.filter((s) => lights.mood(s) === 'off').length, typing: acts.type ?? 0 }
+      }
+      const seen = { morning: count('morning', 'clear'), day: count('day', 'clear'), sunset: count('sunset', 'clear'), night: count('night', 'clear'), rain: count('day', 'rain'), storm: count('day', 'storm') }
+      const need = (ok, what) => { if (!ok) throw new Error(what + ': ' + JSON.stringify(seen)) }
+      need(seen.day.out > seen.sunset.out && seen.sunset.out > seen.night.out, 'the streets are as busy at night as by day')
+      need(seen.day.out > seen.rain.out && seen.rain.out > seen.storm.out && seen.storm.out >= 3, 'nobody minds the weather')
+      need(seen.night.cars < seen.day.cars && seen.storm.cars < seen.day.cars, 'everybody is driving')
+      need(seen.night.asleep > seen.day.asleep * 1.4 && seen.morning.asleep > seen.day.asleep * 1.4 && seen.night.dark > seen.day.dark * 1.4, 'nobody sleeps')
+      need(seen.day.typing > seen.night.typing, 'everybody works nights')
+      // and in the morning they get up
+      game.setting({ mode: 'single', time: 'morning', weather: 'clear' }); life.reset()
+      const abed = residents.tally().acts.sleep, dawn = residents.dawn.length, early = streets.people.filter((c) => c.actor.shown).length
+      camera.position.set(0, 9, 30)
+      for (let i = 0; i < 1200; i++) { life.draw(0.05, camera); streets.drift(0.05) }
+      const still = residents.tally().acts.sleep, later = streets.people.filter((c) => c.actor.shown).length
+      if (still > abed * 0.75 || later <= early) throw new Error('nobody got up: ' + [abed, still, early, later])
+      if (dawn - residents.dawn.length < 20) throw new Error('no lights came on: ' + dawn)
+      return { ...seen, gotUp: abed - still, litUp: dawn - residents.dawn.length, cameOut: later - early }
+    })()`,
+  },
+  {
+    name: 'life-hoist',
+    // it goes up, it comes down quicker, and there is always another one
+    js: `(() => {
+      ${SETUP}
+      const { hoist } = life, y = () => hoist.thing.body.translation().y
+      life.wild = true
+      aloft()
+      hoist.cast(true); hoist.thing.body.setTranslation({ ...hoist.thing.body.translation(), y: 4 }, true); hoist.job = { kind: 'up' }; hoist.luck = 1e9; hoist.slack = 10
+      run(2); const low = y(); run(6)
+      if (y() < low + 0.8) throw new Error('not going anywhere: ' + low + ' to ' + y())
+      if (hoist.crew.filter((p) => p.actor.act === 'haul').length < 2) throw new Error('hauling itself')
+      hoist.slack = 4; run(6)
+      hoist.snap()
+      let down = 0
+      run(5, (t) => { if (!down && hoist.thing.state === 'gone') down = t })
+      if (!down) throw new Error('did not break')
+      // the next one could go as well, so catch it when it arrives
+      for (let i = 0; i < 30 && hoist.thing.state === 'gone'; i++) run(1)
+      if (hoist.thing.state === 'gone') throw new Error('out of pianos')
+      hoist.luck = 1e9
+      hoist.slack = 6; run(4)
+      if (game.state.kind !== 'flight') { game.toMenu(); aloft() }
+      hit(hoist.thing)
+      if (!bot.last.marks.has('piano') || hoist.tied) throw new Error('nobody can knock it down')
+      return { low: +low.toFixed(1), down }
+    })()`,
+  },
+  {
+    name: 'life-glass',
+    // drivers do not see it until it is too late
+    js: `(() => {
+      ${SETUP}
+      const { glaziers: g } = life
+      game.play('single')
+      run(4)
+      const d = traffic.drivers.find((q) => q.car.driving && q.car.v > 5 && !q.hold && !/Learner/.test(q.car.thing.name) && (Math.abs(q.car.at.z) > 14 || Math.abs(q.car.at.x) > 24))
+      if (!d) throw new Error('no traffic')
+      const { at, spot } = d.car, x = at.x + Math.sin(spot.yaw) * 7, z = at.z + Math.cos(spot.yaw) * 7, cx = Math.cos(spot.yaw), cz = -Math.sin(spot.yaw)
+      g.trail = []; g.push(x - cx * 1.95, z - cz * 1.95); g.push(x + cx * 1.95, z + cz * 1.95); g.s = 3.75; g.plan = () => {}
+      g.pose(...g.ends(g.s), 0); g.sheet.appear(g.at)
+      let t = 0
+      for (; t < 240 && g.sheet.state === 'home'; t++) step(1, 1 / 60, false)
+      delete g.plan
+      if (g.sheet.state === 'home') throw new Error(d.car.thing.name + ' stopped for it')
+      if (g.crew.some((p) => !p.actor.up)) throw new Error('drove through the glaziers as well')
+      let again = 0
+      run(60, (s) => { if (!again && g.sheet.state === 'home') again = s })
+      if (!again) throw new Error('that really was the last one')
+      // they may well drop this one too, and then they stand about for a while
+      let went = 0, was = g.at.clone()
+      for (let i = 0; i < 6 && went < 5; i++) run(10, () => { if (g.job.kind === 'carry') went += g.at.distanceTo(was); was.copy(g.at) })
+      if (went < 5) throw new Error('not going anywhere: ' + went)
+      return { smashed: +(t / 60).toFixed(1), again }
+    })()`,
+  },
+  {
+    name: 'life-airship',
+    // it gets about, and never through anything
+    js: `(() => {
+      ${SETUP}
+      const { airship } = game.town.movers, seen = []
+      life.wild = true
+      for (let r = 0; r < 3; r++) {
+        airship.cast(true)
+        const box = new THREE.Box3()
+        for (let i = 0; i < 60 * 40; i++) { airship.step(1 / 60); if (i % 15 === 0) { box.expandByPoint(airship.at); if (airship.hits(airship.at, 0, 0)) throw new Error('inside something at ' + airship.at.toArray().map(Math.round)) } }
+        seen.push(Math.round(box.getSize(new THREE.Vector3()).length()))
+      }
+      if (Math.min(...seen) < 10) throw new Error('back and forth: ' + seen)
+      return { seen }
+    })()`,
+  },
+  {
+    name: 'life-trees',
+    // the weather gets to them, and it all grows back
+    js: `(() => {
+      ${SETUP}
+      const { trees } = life.site
+      life.wild = true
+      const under = (weather, secs) => {
+        game.setting({ mode: 'single', time: 'day', weather }); life.reset()
+        let lean = 0
+        const before = trees.tally().bare
+        for (let i = 0; i < secs * 20; i++) { life.draw(0.05, camera); lean = Math.max(lean, trees.tally().lean) }
+        return { before, bare: trees.tally().bare, lean }
+      }
+      const seen = { clear: under('clear', 8), storm: under('storm', 40), snow: under('snow', 4), after: under('clear', 1) }
+      const need = (ok, what) => { if (!ok) throw new Error(what + ': ' + JSON.stringify(seen)) }
+      need(seen.clear.bare === 0 && seen.after.bare === 0, 'lost its leaves on a nice day')
+      need(seen.storm.lean > seen.clear.lean * 3, 'does not mind a storm')
+      need(seen.storm.before === 0 && seen.storm.bare > 10, 'leaves are glued on')
+      need(seen.snow.before > 10 && seen.snow.before < trees.all.length, 'not winter')
+      return seen
+    })()`,
+  },
+  {
+    name: 'life-signs',
+    // signs keep up with the weather, the news and you, and go back to normal when asked
+    js: `(() => {
+      ${SETUP}
+      const { notices } = life, said = () => notices.tally().join()
+      life.wild = false
+      game.setting({ mode: 'single', time: 'day', weather: 'clear' }); life.reset()
+      const plain = said()
+      life.wild = true
+      const seen = new Set()
+      for (const weather of ['clear', 'rain', 'snow', 'fog', 'storm']) { game.setting({ mode: 'single', time: 'day', weather }); life.reset(); seen.add(said()) }
+      if (seen.size < 5) throw new Error('says the same whatever the weather')
+      const was = said()
+      for (let i = 0; i < 60 * 40; i++) notices.step(1 / 60, true)
+      if (said() === was) throw new Error('nobody updates them')
+      notices.news('Goose elected mayor')
+      for (let i = 0; i < 120; i++) notices.step(1 / 60, true)
+      if (!said().includes('GOOSE ELECTED MAYOR')) throw new Error('missed the news')
+      for (let i = 0; i < 60 * 25; i++) notices.step(1 / 60, true)
+      if (said().includes('GOOSE ELECTED MAYOR')) throw new Error('old news')
+      life.wild = false; life.reset()
+      if (said() !== plain) throw new Error('did not go back')
+      return { boards: life.site.boards.size }
+    })()`,
+  },
+  ...EVENTS.map((id) => ({
+    name: `life-event-${id}`,
+    // starts, ends, leaves nobody inside a car, pays whoever joins in, and is all gone after a reset
+    js: `(() => {
+      ${SETUP}
+      bot.fling({ pull: 0.2 }); game.retry()
+      const before = bot.census()
+      let secs = 0
+      let e = start('${id}')
+      // a chase behind a tram takes a while
+      for (let i = 0; i < 8 && !secs; i++) run(10, (t) => { tangled(); if (!secs && !director.now.length) secs = i * 10 + t })
+      if (!secs) throw new Error('still going after 80 seconds, ' + game.state.kind + ', ' + director.now.map((x) => x.id) + ', clock ' + life.site.time.toFixed(0))
+      ${JOIN[id] ? `
+      game.retry(); aloft(); e = start('${id}'); step(20, 1 / 60, false)
+      const money = bot.last.claim.total
+      ${JOIN[id][0]}
+      if (!bot.last.marks.has('${JOIN[id][1]}') || bot.last.claim.total <= money) throw new Error('nothing for joining in')` : 'game.retry(); aloft(); start(\'' + id + '\')'}
+      step(90, 1 / 60, false)
+      if (game.state.kind === 'claim') game.state.next(); else game.retry()
+      if (director.now.length) throw new Error('survived the reset')
+      const after = bot.census()
+      if (after !== before) throw new Error('reset: ' + before + ' became ' + after)
+      return { secs: +secs.toFixed(1) }
+    })()`,
+  })),
+  {
+    name: 'life-soak',
+    // a few flings in a town with a mind of its own: they all end, and the news is never the same
+    js: `(() => {
+      ${SETUP}
+      life.wild = true
+      const seen = [], begin = director.start.bind(director)
+      director.start = (e) => { const ok = begin(e); if (ok) seen.push(e.id); return ok }
+      const took = []
+      for (let i = 0; i < 4; i++) {
+        if (game.state.kind !== 'menu') game.toMenu()
+        bot.fling({ yaw: [-0.2, 0, 0.3, 0.1][i], pitch: 0.2, pull: 0.8 })
+        const r = bot.finish(2400)
+        if (r.state !== 'claim') throw new Error('fling ' + i + ' never ended')
+        took.push(r.seconds)
+      }
+      delete director.start
+      if (new Set(seen).size < 4) throw new Error('quiet night: ' + seen)
+      return { took, seen }
+    })()`,
+  },
+]

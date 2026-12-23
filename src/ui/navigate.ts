@@ -1,0 +1,124 @@
+import { PAD } from '../core/input.ts'
+
+type Way = 'up' | 'down' | 'left' | 'right'
+const FOCUS = 'button:not(:disabled), input, select'
+const ARROWS: Partial<Record<string, Way>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
+
+/** Menus without a mouse: arrow keys, or a stick and two buttons. */
+export class Navigator {
+  private readonly root: HTMLElement
+  private readonly back: () => void
+  private readonly held = new Set<number>()
+  private way: Way | null = null
+  private wait = 0
+  /** Somebody mashing the flop button should not sign the form by accident. */
+  private page: Element | null = null
+  private grace = 0
+
+  constructor(root: HTMLElement, back: () => void) {
+    this.root = root
+    this.back = back
+    addEventListener('keydown', (e) => {
+      const way = ARROWS[e.code]
+      if (!way || !this.open || e.target instanceof HTMLSelectElement) return
+      if (e.target instanceof HTMLInputElement && (way === 'left' || way === 'right')) return
+      e.preventDefault()
+      this.go(way)
+    })
+  }
+
+  private get open(): boolean {
+    return this.root.childElementCount > 0
+  }
+  private get focused(): HTMLElement | null {
+    const e = document.activeElement
+    return e instanceof HTMLElement && this.root.contains(e) ? e : null
+  }
+
+  /** Once a frame. Buttons that were already down when the menu opened do nothing until they are pressed again. */
+  update(dt: number, pad: Gamepad | null): void {
+    if (!pad) return
+    const taps: number[] = []
+    pad.buttons.forEach((b, i) => {
+      if (!b.pressed) this.held.delete(i)
+      else if (!this.held.has(i)) {
+        this.held.add(i)
+        taps.push(i)
+      }
+    })
+    const page = this.root.firstElementChild
+    if (page !== this.page) this.grace = page?.classList.contains('claim') ? 0.7 : 0
+    this.page = page
+    this.grace -= dt
+    if (!this.open || this.grace > 0) return
+    // trying the buttons out: only the way back does anything
+    if (this.root.querySelector('.controls')) {
+      if (taps.includes(PAD.b)) this.back()
+      return
+    }
+    const [x = 0, y = 0] = pad.axes, far = Math.max(Math.abs(x), Math.abs(y)) > 0.55, down = (i: number): boolean => pad.buttons[i]?.pressed ?? false
+    const way: Way | null = down(PAD.up) ? 'up' : down(PAD.down) ? 'down' : down(PAD.left) ? 'left' : down(PAD.right) ? 'right' : !far ? null : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up'
+    this.wait -= dt
+    if (way && (way !== this.way || this.wait <= 0)) {
+      this.wait = way === this.way ? 0.12 : 0.38
+      this.go(way)
+    }
+    this.way = way
+    this.root.querySelectorAll('.shop-list, .sheet').forEach((e) => { e.scrollTop += (Math.abs(pad.axes[3] ?? 0) > 0.2 ? (pad.axes[3] ?? 0) : 0) * 900 * dt })
+    for (const b of taps) {
+      if (b === PAD.a) this.press()
+      else if (b === PAD.b) this.back()
+      else if (b === PAD.start) this.root.querySelector<HTMLElement>('.btn.main:not(:disabled, .shop-page *)')?.click()
+      else if (b === PAD.lb || b === PAD.rb) this.tab(b === PAD.rb ? 1 : -1)
+      if (!this.open) return
+    }
+  }
+
+  private press(): void {
+    const e = this.focused ?? this.root.querySelector<HTMLElement>('[data-focus]')
+    e?.click()
+  }
+  /** Next or previous department. */
+  private tab(step: number): void {
+    const tabs = [...this.root.querySelectorAll<HTMLElement>('.shop-tabs button')], at = tabs.findIndex((t) => t.getAttribute('aria-pressed') === 'true')
+    tabs[(at + step + tabs.length) % tabs.length]?.click()
+  }
+
+  private go(way: Way): void {
+    const all = [...this.root.querySelectorAll<HTMLElement>(FOCUS)].filter((e) => e.offsetParent), from = this.focused
+    if (!from) {
+      (this.root.querySelector<HTMLElement>('[data-focus]') ?? all[0])?.focus()
+      return
+    }
+    if ((way === 'left' || way === 'right') && this.adjust(from, way === 'right' ? 1 : -1)) return
+    // nearest one that way, where being off to the side counts double
+    const a = from.getBoundingClientRect(), side = way === 'left' || way === 'right'
+    let best: HTMLElement | null = null, least = Infinity
+    for (const e of all) {
+      if (e === from) continue
+      const b = e.getBoundingClientRect(), gap = { up: a.top - b.bottom, down: b.top - a.bottom, left: a.left - b.right, right: b.left - a.right }[way]
+      if (gap < -6) continue
+      const off = side ? Math.max(0, b.top - a.bottom, a.top - b.bottom) + Math.abs(b.top + b.bottom - a.top - a.bottom) * 0.1 : Math.max(0, b.left - a.right, a.left - b.right) + Math.abs(b.left - a.left) * 0.1
+      const cost = Math.max(0, gap) + off * 2
+      if (cost < least) [best, least] = [e, cost]
+    }
+    if (!best) return
+    best.focus({ preventScroll: true })
+    best.scrollIntoView({ block: 'nearest' })
+  }
+  /** Sliders and lists change instead of losing the focus. */
+  private adjust(e: HTMLElement, step: number): boolean {
+    if (e instanceof HTMLInputElement && e.type === 'range') {
+      if (step > 0) e.stepUp(2)
+      else e.stepDown(2)
+      e.dispatchEvent(new Event('input'))
+      return true
+    }
+    if (e instanceof HTMLSelectElement) {
+      e.selectedIndex = Math.min(e.length - 1, Math.max(0, e.selectedIndex + step))
+      e.dispatchEvent(new Event('change'))
+      return true
+    }
+    return false
+  }
+}

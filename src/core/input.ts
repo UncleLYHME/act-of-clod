@@ -1,0 +1,214 @@
+import { clamp } from './math.ts'
+
+/** What somebody is holding. The hints and buttons on screen follow the last one that was touched. */
+export type Device = 'keys' | 'pad' | 'touch'
+
+export interface Controls {
+  device: Device
+  /** Steering, camera relative: x right, y forward. */
+  x: number
+  y: number
+  /** Look movement since the last frame, in radians. */
+  lookX: number
+  lookY: number
+  /** Pulling the sling back. Letting go is what counts. */
+  pull: boolean
+  /** Holding on to something. */
+  grab: boolean
+  /** Pressed this frame. */
+  flop: boolean
+  /** Once per fling: everything at once. */
+  tantrum: boolean
+  retry: boolean
+  file: boolean
+  cancel: boolean
+  pause: boolean
+  /** Index of the stunt pose being held, or -1. */
+  stunt: number
+}
+
+const dead = (v: number): number => (Math.abs(v) < 0.16 ? 0 : v)
+/** Slow near the middle of the stick, for people who are trying to aim. */
+const ease = (v: number): number => dead(v) * (0.35 + 0.65 * Math.abs(v))
+/** Standard gamepad layout. */
+export const PAD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, start: 9, up: 12, down: 13, left: 14, right: 15 } as const
+
+export const currentPad = (): Gamepad | null => navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard') ?? navigator.getGamepads?.().find((p) => p?.connected) ?? null
+export const isPlayStation = (): boolean => /054c|playstation|dualsense|dualshock/i.test(currentPad()?.id ?? '')
+
+/** Mouse, keyboard, controller and fingers folded into one packet per frame. */
+export class Input {
+  sensitivity = 1
+  invert = false
+  rumbles = true
+  device: Device = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'touch' : 'keys'
+  /** Pointer lock is only wanted while a fling is on. */
+  wantLock = false
+  /** Told whenever somebody picks up something else. */
+  onDevice: (d: Device) => void = () => {}
+  /** On-screen stick, -1 to 1. */
+  readonly stick = { x: 0, y: 0 }
+  private readonly keys = new Set<string>()
+  private readonly tapped = new Set<string>()
+  private readonly pads = new Set<number>()
+  /** Pad buttons that were down when a menu closed. They count again once they have been let go. */
+  private readonly stale = new Set<number>()
+  private button = false
+  /** Mouse buttons, wherever the pointer is, and when it last moved. */
+  private clicks = 0
+  private moved = 0
+  private dx = 0
+  private dy = 0
+  private readonly canvas: HTMLCanvasElement
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas
+    addEventListener('keydown', (e) => {
+      this.use('keys')
+      if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) if (this.wantLock) e.preventDefault()
+      if (e.repeat) return
+      this.press(e.code)
+    })
+    addEventListener('keyup', (e) => this.release(e.code))
+    addEventListener('blur', () => { this.keys.clear(); this.button = false })
+    addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.use('touch') }, true)
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || !this.wantLock) return
+      this.use('keys')
+      if (!this.locked) this.lock()
+      if (e.button === 0) this.button = true
+      if (e.button === 2) this.press('RightMouse')
+    })
+    // a second button going down while the first is held is not a new pointer
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.wantLock && this.device === 'keys') this.tapped.add('RightMouse') })
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.button = false })
+    for (const kind of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel'] as const) addEventListener(kind, (e) => {
+      if (e.pointerType === 'touch') return
+      this.clicks = e.buttons
+      if (kind === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) this.moved = performance.now()
+    }, true)
+    addEventListener('contextmenu', (e) => e.preventDefault())
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3) this.use('keys')
+      if (!this.wantLock || (!this.locked && e.buttons === 0)) return
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 500) return
+      this.look(e.movementX, e.movementY)
+    })
+  }
+
+  private use(d: Device): void {
+    if (this.device === d) return
+    this.device = d
+    this.onDevice(d)
+  }
+
+  /** A key goes down. The buttons on a touch screen press keys as well. */
+  press(code: string): void {
+    this.keys.add(code)
+    this.tapped.add(code)
+  }
+  release(code: string): void {
+    this.keys.delete(code)
+  }
+  look(dx: number, dy: number): void {
+    this.dx += dx
+    this.dy += dy
+  }
+
+  get locked(): boolean {
+    return document.pointerLockElement === this.canvas
+  }
+  /** Some browsers cannot. Dragging with the button held works without. */
+  get canLock(): boolean {
+    return 'requestPointerLock' in this.canvas
+  }
+  lock(): void {
+    // nobody needs a mouse for a thumb
+    if (this.device !== 'keys' || !this.canLock) return
+    // refused when the browser thinks it is too soon after Esc; the next click asks again
+    void Promise.resolve(this.canvas.requestPointerLock()).catch(() => undefined)
+  }
+  unlock(): void {
+    if (this.locked) document.exitPointerLock()
+  }
+
+  /** Everything being pressed right now, by name. For showing, not for playing. */
+  lit(): Set<string> {
+    if (this.device === 'pad') {
+      const { buttons = [], axes = [] } = currentPad() ?? {}, on = new Set(buttons.flatMap((b, i) => (b.pressed || b.value > 0.35 ? [`Pad${i}`] : [])))
+      for (const [id, i] of [['StickL', 0], ['StickR', 2]] as const) if (Math.hypot(axes[i] ?? 0, axes[i + 1] ?? 0) > 0.3) on.add(id)
+      return on
+    }
+    const on = new Set(this.keys)
+    if (this.clicks & 1) on.add('MouseLeft')
+    if (this.clicks & 2) on.add('MouseRight')
+    if (!on.size && performance.now() - this.moved < 120) on.add('MouseMove')
+    return on
+  }
+
+  /** Forget presses made in a menu. */
+  flush(): void {
+    this.keys.clear()
+    this.tapped.clear()
+    this.stick.x = this.stick.y = 0
+    this.button = false
+    this.dx = this.dy = 0
+    currentPad()?.buttons.forEach((b, i) => { if (b.pressed) this.stale.add(i) })
+  }
+
+  /** Something hit something. `k` from 0 to 1. */
+  rumble(k: number): void {
+    if (!this.rumbles) return
+    if (this.device === 'pad') void currentPad()?.vibrationActuator?.playEffect('dual-rumble', { duration: 90 + k * 260, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * 0.7) }).catch(() => undefined)
+    else if (this.device === 'touch' && k > 0.35) navigator.vibrate?.(Math.round(12 + k * 40))
+  }
+
+  read(dt: number): Controls {
+    const k = this.keys, hit = (...c: string[]): boolean => c.some((x) => this.tapped.has(x)), held = (...c: string[]): boolean => c.some((x) => k.has(x))
+    const turn = 0.0022 * this.sensitivity
+    const c: Controls = {
+      device: this.device,
+      x: clamp((held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0) + this.stick.x, -1, 1),
+      y: clamp((held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0) + this.stick.y, -1, 1),
+      lookX: this.dx * turn, lookY: this.dy * turn,
+      pull: this.button || held('Space', 'Pull'), grab: this.button || held('ShiftLeft', 'ShiftRight', 'Grab'),
+      flop: hit('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter', 'KeyE'), cancel: hit('RightMouse', 'KeyC'), pause: hit('Escape', 'KeyP'),
+      stunt: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex((d) => k.has(d)),
+    }
+    this.tapped.clear()
+    this.dx = this.dy = 0
+    this.gamepad(c, dt)
+    if (this.invert) c.lookY = -c.lookY
+    return c
+  }
+
+  private gamepad(c: Controls, dt: number): void {
+    const pad = currentPad()
+    if (!pad) return
+    pad.buttons.forEach((b, i) => { if (!b.pressed) this.stale.delete(i) })
+    const axis = (i: number): number => pad.axes[i] ?? 0, down = (i: number): boolean => !this.stale.has(i) && ((pad.buttons[i]?.pressed ?? false) || (pad.buttons[i]?.value ?? 0) > 0.35)
+    const tap = (i: number): boolean => {
+      const now = down(i), was = this.pads.has(i)
+      if (now) this.pads.add(i)
+      else this.pads.delete(i)
+      return now && !was
+    }
+    if (pad.buttons.some((b) => b.pressed) || pad.axes.slice(0, 4).some((v) => Math.abs(v) > 0.35)) this.use('pad')
+    if (this.device !== 'pad') return
+    c.device = 'pad'
+    c.x = clamp(c.x + dead(axis(0)), -1, 1)
+    c.y = clamp(c.y - dead(axis(1)), -1, 1)
+    c.lookX += ease(axis(2)) * 2.6 * this.sensitivity * dt
+    c.lookY += ease(axis(3)) * 2 * this.sensitivity * dt
+    c.pull ||= down(PAD.rt) || down(PAD.a)
+    c.grab ||= down(PAD.rt) || down(PAD.lt)
+    c.flop = tap(PAD.a) || c.flop
+    c.tantrum = tap(PAD.rb) || tap(PAD.lb) || c.tantrum
+    c.cancel = tap(PAD.b) || c.cancel
+    c.retry = tap(PAD.y) || c.retry
+    c.file = tap(PAD.x) || c.file
+    c.pause = tap(PAD.start) || c.pause
+    for (const [i, b] of [PAD.up, PAD.right, PAD.down, PAD.left].entries()) if (down(b)) c.stunt = i
+  }
+}

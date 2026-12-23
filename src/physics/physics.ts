@@ -1,0 +1,192 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import type { Collider, EventQueue, RigidBody, World } from '@dimforge/rapier3d-compat'
+import * as THREE from 'three'
+import type { Part } from '../rules/claim.ts'
+import type { Thing } from './thing.ts'
+
+export { RAPIER }
+
+export interface Limb {
+  part: Part
+  body: RigidBody
+  mass: number
+  /** Velocity just before the current step: what the crash felt like. */
+  before: THREE.Vector3
+}
+export interface Zone {
+  name: string
+  onEnter: () => void
+}
+export type Owner = { kind: 'limb'; limb: Limb } | { kind: 'thing'; thing: Thing } | { kind: 'zone'; zone: Zone }
+
+/** Two owned objects met. `speed` is how fast they closed along the contact normal, in m/s. */
+export type HitHandler = (a: Owner, b: Owner, speed: number) => void
+
+export const GRAVITY = 14
+export const STEP = 1 / 120
+/** People sit on furniture, which physics would call an overlap. Both still meet everything else. */
+export const CONTENTS = (0x0009 << 16) | 0xffff, RESIDENTS = (0x0005 << 16) | 0xfff6
+/** Bits of building go through each other: a pile that has to be worked out brick by brick never lies still. The rooms on their way down push everything but the bits. */
+export const BITS = (0x0001 << 16) | 0xfffe, MASONRY = (0x0001 << 16) | 0xffff
+
+const N = new THREE.Vector3(), R = new THREE.Vector3()
+
+export class Physics {
+  readonly world: World
+  readonly things: Thing[] = []
+  readonly limbs: Limb[] = []
+  private readonly queue: EventQueue
+  private readonly owners = new Map<number, Owner>()
+  private readonly byBody = new Map<number, Thing>()
+  /** Things that follow a script; everything else is only looked at while it is awake. */
+  private readonly scripted = new Set<Thing>()
+  private live = new Set<Thing>()
+  private slept = new Set<Thing>()
+  private carry = 0
+  /** Things that have stopped moving are put to sleep at once, instead of when everything that touches them has stopped as well. */
+  private tidy = false
+
+  constructor() {
+    this.world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 })
+    this.world.numSolverIterations = 6
+    // Rapier looks up all twenty thousand of our bodies and shapes after every step, in case a soft one tore. We have none.
+    this.world.mapNewSoftBodies = () => undefined
+    this.queue = new RAPIER.EventQueue(true)
+  }
+
+  own(c: Collider, o: Owner): void {
+    this.owners.set(c.handle, o)
+  }
+  ownerOf(c: Collider): Owner | undefined {
+    return this.owners.get(c.handle)
+  }
+
+  add(t: Thing): void {
+    this.things.push(t)
+    this.byBody.set(t.body.handle, t)
+    if (t.spec.nature === 'moved') this.scripted.add(t)
+  }
+  /** Take a thing out of the world for good. Only for rubble; everything else is put back by `reset`. */
+  drop(t: Thing): void {
+    const i = this.things.indexOf(t)
+    if (i >= 0) this.things.splice(i, 1)
+    this.byBody.delete(t.body.handle)
+    this.scripted.delete(t)
+    this.live.delete(t)
+    this.slept.delete(t)
+    for (const c of t.colliders) this.owners.delete(c.handle)
+    this.world.removeRigidBody(t.body)
+  }
+
+  /** Furniture is put down a little above the floor. Let it land once, and call that its place, or a thousand sofas drop every time the town is put back. */
+  async settle(told: (done: number) => Promise<void> = async () => {}): Promise<void> {
+    for (let i = 0; i < 40; i++) {
+      await told(i / 40)
+      this.world.step()
+    }
+    for (const t of this.things) if (t.spec.nature === 'loose' && t.state === 'home') t.land()
+  }
+
+  /** Whatever was just put back wakes at the next step. Take that step now, and send it all to sleep before it costs half a second of everybody's time. */
+  hush(): void {
+    this.world.timestep = STEP
+    // twice, because the first lot wakes whatever leans on it
+    for (let i = 0; i < 2; i++) {
+      this.world.step()
+      const up: Thing[] = []
+      this.world.forEachActiveRigidBody((b) => {
+        const t = this.byBody.get(b.handle)
+        if (t?.spec.nature === 'loose' && t.state === 'home') up.push(t)
+      })
+      for (const t of up) {
+        t.rest()
+        // so that `reset` checks it has not crept
+        t.stirred = true
+      }
+    }
+  }
+
+  /** The town holds thousands of things and nearly all of them are asleep. */
+  private wakeful(): void {
+    const was = this.live
+    this.live = this.slept
+    this.live.clear()
+    this.world.forEachActiveRigidBody((b) => {
+      const t = this.byBody.get(b.handle)
+      if (!t || !b.isDynamic()) return
+      t.stirred = true
+      this.live.add(t)
+    })
+    for (const t of was) if (!this.live.has(t)) {
+      t.before.set(0, 0, 0)
+      t.sync()
+    }
+    this.slept = was
+    for (const t of this.live) {
+      t.before.copy(t.body.linvel() as THREE.Vector3)
+      t.calm = this.tidy && t.before.lengthSq() < 0.25 ? t.calm + this.world.timestep : 0
+      if (t.calm < 0.4) continue
+      t.calm = 0
+      t.rest()
+    }
+  }
+
+  addZone(zone: Zone, at: readonly [number, number, number], half: readonly [number, number, number]): void {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(...at))
+    const c = this.world.createCollider(RAPIER.ColliderDesc.cuboid(...half).setSensor(true).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), body)
+    this.own(c, { kind: 'zone', zone })
+  }
+
+  /**
+   * Advance by `dt` seconds of game time. In slow motion the step shrinks instead of the step count,
+   * so motion stays smooth without interpolating poses.
+   * `steps` is the share of them to take: fewer, larger ones cover the same time. `tidy` lets the clock fall behind a slow machine rather than
+   * have it do more work for being slow, and puts to sleep whatever has all but stopped.
+   */
+  step(dt: number, slow: number, { steps, tidy }: { steps: number; tidy: boolean }, before: (h: number) => void, hit: HitHandler): void {
+    this.carry += dt
+    let n = Math.floor(this.carry / STEP + 0.001)
+    if (n < 1) return
+    this.carry -= n * STEP
+    n = Math.min(n, tidy ? 4 : 7)
+    const whole = n
+    this.tidy = tidy
+    n = Math.ceil(n * steps)
+    const h = (STEP * slow * whole) / n
+    this.world.timestep = h
+    for (let i = 0; i < n; i++) {
+      before(h)
+      for (const l of this.limbs) l.before.copy(l.body.linvel() as THREE.Vector3)
+      this.wakeful()
+      this.world.step(this.queue)
+      this.queue.drainCollisionEvents((h1, h2, started) => {
+        if (!started) return
+        const a = this.owners.get(h1), b = this.owners.get(h2)
+        if (a && b) hit(a, b, this.closing(h1, h2, a, b))
+      })
+    }
+  }
+
+  private closing(h1: number, h2: number, a: Owner, b: Owner): number {
+    const vel = (o: Owner): THREE.Vector3 | null => (o.kind === 'limb' ? o.limb.before : o.kind === 'thing' ? o.thing.before : null)
+    R.set(0, 0, 0)
+    const va = vel(a), vb = vel(b)
+    if (va) R.add(va)
+    if (vb) R.sub(vb)
+    const all = R.length()
+    let along = -1
+    const c1 = this.world.getCollider(h1), c2 = this.world.getCollider(h2)
+    if (c1 && c2 && !c1.isSensor() && !c2.isSensor()) {
+      this.world.contactPair(c1, c2, (m) => {
+        const n = m.normal()
+        along = Math.max(along, Math.abs(R.dot(N.set(n.x, n.y, n.z))))
+      })
+    }
+    return along < 0 ? all * 0.6 : along
+  }
+
+  sync(): void {
+    for (const t of this.live) if (t.state !== 'gone') t.sync()
+    for (const t of this.scripted) if (t.state !== 'gone' && !this.live.has(t)) t.sync()
+  }
+}

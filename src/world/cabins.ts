@@ -1,0 +1,246 @@
+import * as THREE from 'three'
+import { glass, pane } from '../gfx/surface.ts'
+import { perform, type Act } from '../life/acts.ts'
+import type { Figure } from '../life/crowd.ts'
+import { somebody, type Character, type Order } from '../life/looks.ts'
+import type { Strike, Thing } from '../physics/thing.ts'
+import type { Site } from './context.ts'
+
+type Spot = readonly [number, number, number]
+/** `ry` is the way it faces and `lean` how far it leans back. A windscreen is two sheets with glue between them: it cracks, and stays. Everything else is toughened, and goes everywhere. */
+export interface Pane { at: Spot; w: number; h: number; ry: number; lean?: number; screen?: boolean }
+export interface Seat { at: Spot; drives?: boolean }
+/** Who is likely to be in, seat by seat, and what they have on. */
+export interface Crew { odds: readonly number[]; order: Order }
+export interface Cabin { panes: readonly Pane[]; seats: readonly Seat[]; /** People, as a share of life size. */ size: number; crew?: Crew }
+
+interface Window { id: number; pane: Pane; slot: number; local: THREE.Matrix4; back: THREE.Matrix4; /** 0 is whole, up to 1 is cracked, and 1 is gone. */ broken: number }
+interface Rider { seat: Seat; fig: Figure; who: Character | null; act: Act; t: number; /** Seconds until they come out from under their arms. */ fright: number; turn: number }
+interface Rig { thing: Thing; cabin: Cabin; windows: Window[]; riders: Rider[]; p: THREE.Vector3; q: THREE.Quaternion; stale: boolean; shown: boolean }
+
+const MOST = 260
+/** Metres from which nobody can see who is in, and from which the windows might as well not be there. */
+const FACES = 62, GLASS = 150
+/** Driving, and parked: driver, passenger, then the back seat. */
+const DRIVING = [1, 0.55, 0.35, 0.3] as const, PARKED = [0.8, 0.45, 0.25, 0.2] as const
+const WAITING = ['text', 'sit', 'drink', 'call', 'read'] as const satisfies readonly Act[], RIDING = ['sit', 'text', 'chat', 'drink', 'sit'] as const satisfies readonly Act[]
+const CUBES = [0xdff5ee, 0xb9e4da, 0xeafaf6, 0x9fd6cb] as const
+const M = new THREE.Matrix4(), W = new THREE.Matrix4(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1)
+
+/** Spokes and rings around wherever it was hit, further out the harder it was. */
+const WEB = /* glsl */ `
+if (vHit.z > 0.) {
+  vec2 d = vPane - vHit.xy; float r = length(d), a = atan(d.y, d.x) / 6.28318 * 15., s = floor(a), h = fract(sin(s * 12.99 + vHit.w * 7.) * 4375.5), far = vHit.z * 1.5 * (.55 + h * .7);
+  float spoke = smoothstep(.007, .002, abs(fract(a) - .25 - h * .5) * r * .42) * step(r, far);
+  float n = r * 13. + h * .55, k = fract(sin(floor(n) * 7.1 + s * 3.3) * 917.3);
+  float ring = smoothstep(.0065, .002, abs(fract(n) - .5) / 13.) * step(.3, k) * step(r, far * .8);
+  float web = max(max(spoke, ring), smoothstep(.11, .02, r) * .85);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, .96), max(web, vHit.z * .16)); diffuseColor.a = max(diffuseColor.a, web * .92);
+}
+`
+
+/** The windows of everything with wheels, and whoever is sitting behind them. */
+export class Cabins {
+  private readonly site: Site
+  private readonly rigs = new Map<Thing, Rig>()
+  private readonly mesh: THREE.InstancedMesh
+  private readonly hits: THREE.InstancedBufferAttribute
+  private used = 0
+  private frame = 0
+
+  constructor(site: Site) {
+    this.site = site
+    const g = pane(new THREE.PlaneGeometry(1, 1))
+    this.hits = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage)
+    g.setAttribute('aHit', this.hits)
+    const m = glass(0.3), usual = m.onBeforeCompile
+    m.side = THREE.DoubleSide
+    m.onBeforeCompile = (s, r) => {
+      usual.call(m, s, r)
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aHit; varying vec4 vHit; varying vec2 vPane;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit = aHit; vPane = position.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vHit; varying vec2 vPane;').replace('#include <alphatest_fragment>', `${WEB}#include <alphatest_fragment>`)
+    }
+    m.customProgramCacheKey = () => 'clod-cabin'
+    this.mesh = new THREE.InstancedMesh(g, m, MOST)
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    this.mesh.frustumCulled = false
+    this.mesh.count = 0
+    site.scene.add(this.mesh)
+  }
+
+  join(thing: Thing, cabin: Cabin): void {
+    const windows = cabin.panes.map((pane): Window => {
+      const slot = this.used++
+      if (slot >= MOST) throw new Error('Too many car windows: raise MOST')
+      const local = new THREE.Matrix4().compose(V.set(...pane.at), Q.setFromEuler(E.set(-(pane.lean ?? 0), pane.ry, 0)), ONE)
+      this.mesh.setMatrixAt(slot, HIDE)
+      this.mesh.setColorAt(slot, new THREE.Color(0x2f4a63))
+      return { id: -30000 - slot, pane, slot, local, back: local.clone().invert(), broken: 0 }
+    })
+    this.mesh.count = this.used
+    const riders = cabin.seats.map((seat): Rider => ({ seat, fig: this.site.crowd.add(somebody(this.site.rng).look), who: null, act: 'sit', t: 0, fright: 0, turn: 0 }))
+    this.rigs.set(thing, { thing, cabin, windows, riders, p: new THREE.Vector3(), q: new THREE.Quaternion(), stale: true, shown: false })
+  }
+
+  /** New windows, and somebody new behind the wheel. */
+  board(thing: Thing, driving = true): void {
+    const rig = this.rigs.get(thing), { rng } = this.site
+    if (!rig) return
+    const { size, crew } = rig.cabin, odds = crew?.odds ?? (driving ? DRIVING : PARKED)
+    rig.stale = true
+    for (const w of rig.windows) {
+      w.broken = 0
+      this.hits.setXYZW(w.slot, 0, 0, 0, 0)
+    }
+    this.hits.needsUpdate = true
+    rig.riders.forEach((r, i) => {
+      r.fright = r.turn = 0
+      r.t = rng.range(0, 9)
+      r.who = rng.chance(odds[i] ?? odds.at(-1) ?? 0) ? somebody(rng, { hat: rng.pick(['none', 'none', 'none', 'glasses', 'headphones', 'cap'] as const), prop: 'none', ...crew?.order }) : null
+      r.act = r.seat.drives ? (driving ? 'drive' : rng.pick(WAITING)) : rng.pick(driving ? RIDING : WAITING)
+      if (!r.who) return
+      const { look } = r.who, k = size * rng.range(0.95, 1.02)
+      // nothing that would go through the roof
+      r.fig.look = { ...look, tall: k, wide: size * Math.min(1.12, look.wide), cut: look.cut === 'afro' || look.cut === 'bun' || look.cut === 'quiff' ? 'short' : look.cut, garment: look.garment === 'rucksack' ? 'none' : look.garment }
+      r.fig.prop = r.act === 'text' || r.act === 'call' ? 'phone' : r.act === 'drink' ? 'mug' : 'none'
+      r.fig.shade = 0.92
+    })
+  }
+  /** Everything that is parked. Whatever drives is filled when it turns up. */
+  cast(): void {
+    for (const { thing } of this.rigs.values()) if (!thing.spec.offstage) this.board(thing, thing.spec.nature === 'moved')
+  }
+
+  /** The driver gets out, unless they are still going somewhere. */
+  out(thing: Thing): Character | null {
+    const r = this.rigs.get(thing)?.riders.find((x) => x.seat.drives && x.who), moving = thing.state === 'home' && thing.spec.nature === 'moved'
+    if (!r || moving) return null
+    const { who } = r
+    r.who = null
+    return who
+  }
+  /** Everybody out. */
+  empty(thing: Thing): void {
+    for (const r of this.rigs.get(thing)?.riders ?? []) r.who = null
+  }
+  /** It has gone off. Nobody is hurt, everybody is the same colour. */
+  wreck(thing: Thing): void {
+    const rig = this.rigs.get(thing)
+    if (!rig) return
+    for (const w of rig.windows) if (w.broken < 1) this.smash(rig, w, N.set(0, 6, 0))
+    for (const r of rig.riders) {
+      r.fig.shade = 0.22
+      r.fright = 5
+    }
+  }
+
+  /** Something met the car. Whatever glass was near enough goes. */
+  strike(thing: Thing, s: Strike): void {
+    const rig = this.rigs.get(thing)
+    if (!rig || s.speed < 3.5) return
+    const reach = 0.3 + s.speed * 0.042 + (s.by?.spec.nature === 'fixed' ? 0.4 : 0)
+    M.compose(V.copy(thing.body.translation() as THREE.Vector3), Q.copy(thing.body.rotation() as THREE.Quaternion), ONE).invert()
+    const at = V.copy(s.at).applyMatrix4(M).clone()
+    let broke = false
+    for (const w of rig.windows) if (w.broken < 1) {
+      const { pane } = w, p = N.copy(at).applyMatrix4(w.back), x = Math.max(-pane.w / 2, Math.min(pane.w / 2, p.x)), y = Math.max(-pane.h / 2, Math.min(pane.h / 2, p.y))
+      if (Math.hypot(p.x - x, p.y - y, p.z) > reach) continue
+      broke = true
+      if (!pane.screen) {
+        this.smash(rig, w, s.v)
+        continue
+      }
+      const was = w.broken
+      w.broken = Math.min(1, w.broken + 0.22 + s.speed / 26)
+      if (w.broken >= 1) this.smash(rig, w, s.v)
+      else {
+        if (was === 0) this.hits.setXYZW(w.slot, x * 0.8, y * 0.8, w.broken, this.site.rng())
+        else this.hits.setZ(w.slot, w.broken)
+        this.hits.needsUpdate = true
+        this.site.sound.play('crack', { k: 0.6 + w.broken * 0.4, at: s.at })
+        if (was === 0) this.site.events.smashed({ id: w.id, name: 'Windscreen, cracked', cover: 'glass', value: 140 }, s.at)
+      }
+    }
+    if (!broke) return
+    const { rng, sound } = this.site
+    for (const r of rig.riders) if (r.who) {
+      if (r.fright <= 0 && rng.chance(0.5)) sound.play('yelp', { at: s.at })
+      r.fright = rng.range(2.2, 4)
+    }
+  }
+
+  private smash(rig: Rig, w: Window, v: { x: number; y: number; z: number }): void {
+    const { site } = this, { pane } = w, { particles, sound, rng } = site
+    w.broken = 1
+    rig.stale = true
+    W.compose(V.copy(rig.thing.body.translation() as THREE.Vector3), Q.copy(rig.thing.body.rotation() as THREE.Quaternion), ONE).multiply(w.local)
+    const at = new THREE.Vector3().setFromMatrixPosition(W), out = N.setFromMatrixColumn(W, 2), push = { x: out.x * 1.6 + v.x * 0.22, y: 1.2 + Math.max(0, v.y * 0.15), z: out.z * 1.6 + v.z * 0.22 }, big = pane.w * pane.h, spread = Math.min(pane.w, pane.h) * 0.62
+    if (pane.screen) {
+      // comes out in one sheet, more or less
+      particles.burst('shard', at, { n: Math.round(10 + big * 12), speed: 2.6, size: 0.15, life: 4, color: [0xe6f4f2, 0xcfe6e6, 0xffffff], spread, push })
+      particles.burst('cube', at, { n: Math.round(16 * site.mess), speed: 3, size: 0.03, life: 5, color: CUBES, spread, push })
+      sound.play('glass', { at })
+    } else {
+      particles.burst('cube', at, { n: Math.round((36 + big * 60) * (0.4 + site.mess * 0.6)), speed: 4.2, size: 0.033, life: rng.range(5, 7.5), color: CUBES, spread, push })
+      sound.play('cubes', { at })
+    }
+    site.events.smashed({ id: pane.screen ? w.id - 5000 : w.id, name: pane.screen ? 'Windscreen, all of it' : Math.abs(pane.lean ?? 0) > 0 ? 'Back window, toughened' : 'Side window, toughened', cover: 'glass', value: pane.screen ? 260 : 170 }, at)
+  }
+
+  /** Once a frame, before the crowd is drawn. */
+  draw(dt: number, eye: THREE.Vector3): void {
+    const you = this.site.events.claimant(), frame = this.frame++
+    let moved = false, k = 0
+    for (const rig of this.rigs.values()) {
+      const { thing } = rig, o = thing.spec.object, far = o ? o.position.distanceToSquared(eye) : Infinity, on = !!o && thing.state !== 'gone' && far < GLASS ** 2
+      k++
+      if (!o || !on) {
+        if (!rig.shown) continue
+        rig.shown = false
+        moved = true
+        for (const w of rig.windows) this.mesh.setMatrixAt(w.slot, HIDE)
+        for (const r of rig.riders) r.fig.shown = false
+        continue
+      }
+      const still = rig.shown && !rig.stale && rig.p.equals(o.position) && rig.q.equals(o.quaternion)
+      rig.shown = true
+      if (!still) {
+        rig.stale = false
+        rig.p.copy(o.position)
+        rig.q.copy(o.quaternion)
+        W.compose(rig.p, rig.q, ONE)
+        for (const w of rig.windows) this.mesh.setMatrixAt(w.slot, w.broken >= 1 ? HIDE : M.multiplyMatrices(W, w.local).scale(S.set(w.pane.w, w.pane.h, 1)))
+        moved = true
+      }
+      const near = far < FACES ** 2, often = far < 26 ** 2 || (frame + k) % 3 === 0
+      for (const r of rig.riders) {
+        const { fig, seat, who } = r
+        fig.shown = near && who !== null
+        if (!fig.shown || !who) continue
+        fig.q.copy(rig.q)
+        fig.p.set(seat.at[0], seat.at[1] + 0.85 * (1 - fig.look.tall), seat.at[2]).applyQuaternion(rig.q).add(rig.p)
+        r.t += dt
+        r.fright -= dt
+        if (!often) continue
+        // anybody flying past gets a look
+        let turn = 0
+        if (you && V.copy(you).sub(fig.p).lengthSq() < 15 ** 2) {
+          V.applyQuaternion(Q.copy(rig.q).invert())
+          turn = Math.max(-1.3, Math.min(1.3, Math.atan2(V.x, V.z)))
+        }
+        r.turn += (turn - r.turn) * Math.min(1, dt * 8)
+        perform(fig.limbs, r.fright > 0 ? 'duck' : r.act, r.t, who.gait, 'none', 11, dt, { turn: r.turn, nod: 0 })
+        // the car hides whatever is below the windows
+        fig.limbs.up = 0
+      }
+    }
+    if (moved) this.mesh.instanceMatrix.needsUpdate = true
+  }
+
+  /** For the tests. */
+  tally(): { rigs: number; windows: number; whole: number; cracked: number; gone: number; people: number } {
+    const all = [...this.rigs.values()].filter((r) => r.thing.state !== 'gone'), w = all.flatMap((r) => r.windows)
+    return { rigs: all.length, windows: w.length, whole: w.filter((x) => x.broken === 0).length, cracked: w.filter((x) => x.broken > 0 && x.broken < 1).length, gone: w.filter((x) => x.broken >= 1).length, people: all.reduce((n, r) => n + r.riders.filter((x) => x.who).length, 0) }
+  }
+}

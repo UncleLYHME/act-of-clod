@@ -1,0 +1,145 @@
+import * as THREE from 'three'
+import type { TimeId, WeatherId } from '../rules/conditions.ts'
+import { surfaceUniforms } from './surface.ts'
+
+/** Which way the studio lamp is. It moves with the time of day, so ask every time. */
+export const SUN = new THREE.Vector3(-0.52, 0.56, 0.5).normalize()
+const TOP = surfaceUniforms.uTop.value, MID = surfaceUniforms.uMid.value, HORIZON = surfaceUniforms.uHorizon.value, WARM = new THREE.Color()
+
+/** Paint and lamps for one time of day. `beam` is the lamp, `above` and `below` the light that comes from everywhere, `lit` how much the windows glow. */
+interface Hour { top: number; mid: number; horizon: number; warm: number; haze: number; sun: readonly [number, number, number]; beam: number; power: number; above: number; below: number; fill: number; lit: number; dim: number }
+const HOURS: Record<TimeId, Hour> = {
+  morning: { top: 0x5a9fdc, mid: 0xa9d6ea, horizon: 0xffe9cf, warm: 0xfff0c4, haze: 0xf3e2d4, sun: [0.76, 0.42, 0.26], beam: 0xfff0d2, power: 3.3, above: 0xdce8f6, below: 0xc9ab94, fill: 1.05, lit: 1, dim: 1 },
+  day: { top: 0x2f86c4, mid: 0x86c5d8, horizon: 0xffd3a1, warm: 0xffdfae, haze: 0xf3cfae, sun: [-0.52, 0.56, 0.5], beam: 0xffe2b4, power: 3.5, above: 0xd6d4de, below: 0xd09a74, fill: 1.05, lit: 1, dim: 1 },
+  sunset: { top: 0x3f4f9a, mid: 0xd97f86, horizon: 0xffa857, warm: 0xff9c4a, haze: 0xec9c80, sun: [-0.5, 0.3, -0.72], beam: 0xff9d57, power: 3.6, above: 0xc6a4c8, below: 0xb87860, fill: 1.15, lit: 1.5, dim: 0.75 },
+  night: { top: 0x0b1236, mid: 0x1d2d66, horizon: 0x4c4384, warm: 0xc2d2ff, haze: 0x34346a, sun: [0.44, 0.6, -0.56], beam: 0xa9bdff, power: 1.15, above: 0x6474b8, below: 0x413a66, fill: 1, lit: 2.5, dim: 0.13 },
+}
+/** `wash` is what the paint is mixed with and `much` how thoroughly. */
+interface Air { wash: number; much: number; beam: number; fill: number; near: number; far: number; wet: number; snow: number }
+const AIR: Record<WeatherId, Air> = {
+  clear: { wash: 0, much: 0, beam: 1, fill: 1, near: 95, far: 520, wet: 0, snow: 0 },
+  rain: { wash: 0x8c9bab, much: 0.8, beam: 0.22, fill: 0.95, near: 45, far: 280, wet: 1, snow: 0 },
+  snow: { wash: 0xd9e2ec, much: 0.7, beam: 0.5, fill: 1.2, near: 30, far: 210, wet: 0, snow: 1 },
+  fog: { wash: 0xcfd5d6, much: 0.95, beam: 0.25, fill: 1.35, near: 5, far: 64, wet: 0.4, snow: 0 },
+  storm: { wash: 0x47526a, much: 0.86, beam: 0.2, fill: 0.95, near: 40, far: 240, wet: 1, snow: 0 },
+}
+
+const DOME = /* glsl */ `
+uniform vec3 top, mid, horizon, warm, sun; varying vec3 dir;
+vec3 sky(vec3 d) {
+  float h = max(d.y, 0.); vec3 c = mix(horizon, mid, smoothstep(0., .26, h)); c = mix(c, top, smoothstep(.16, .8, h));
+  float s = max(dot(d, sun), 0.); return c + warm * (pow(s, 6.) * .16 + pow(s, 60.) * .3);
+}`
+
+/** Sky colours by direction from `centre`: the paint is on the wall, so it stays where it is when you get close. */
+const paint = (extra: string, centre = new THREE.Vector3()): THREE.ShaderMaterial => new THREE.ShaderMaterial({
+  side: THREE.DoubleSide, fog: false, uniforms: { top: { value: TOP }, mid: { value: MID }, horizon: { value: HORIZON }, warm: { value: WARM }, sun: { value: SUN }, centre: { value: centre } },
+  vertexShader: 'uniform vec3 centre; varying vec3 dir; void main(){ dir = position - centre; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `${DOME} uniform vec3 centre; void main(){ vec3 d = normalize(dir); vec3 c = sky(d); ${extra} gl_FragColor = vec4(c, 1.); }`,
+})
+
+/** Painted plaster, with seams and brush strokes if you look closely. */
+export function skyDome(geometry: THREE.BufferGeometry, centre: THREE.Vector3): THREE.Mesh {
+  const m = new THREE.Mesh(geometry, paint(`
+    c += warm * smoothstep(.994, .996, dot(d, sun)) * 3.;
+    float a = atan(d.x, d.z) * 9., near = 1. - smoothstep(18., 46., length(dir - (cameraPosition - centre)));
+    vec2 seam = vec2(abs(fract(a) - .5), abs(fract(dir.y / 7.) - .5)); c *= 1. - .16 * near * max(smoothstep(.012, .004, seam.x), smoothstep(.02, .008, seam.y));
+    c *= 1. + .05 * near * sin(dir.y * 9. + sin(a * 20.) * 2.);`, centre))
+  m.frustumCulled = false
+  return m
+}
+
+/** Sun and ambient light, all from the same few colours. */
+export class Sky {
+  readonly sun = new THREE.DirectionalLight()
+  private readonly fill = new THREE.HemisphereLight()
+  private readonly fog = new THREE.Fog(0)
+  private readonly scene: THREE.Scene
+  private readonly pmrem: THREE.PMREMGenerator
+  private readonly studio = new THREE.Scene()
+  private reflections: THREE.WebGLRenderTarget | null = null
+  /** Lamps at full strength, before anybody flicks the switch. */
+  private power = 0
+  private glow = 0
+  private last = ''
+  /** What the lamps have to make up for when nothing reflects anything. */
+  private extra = 1
+
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+    this.scene = scene
+    this.pmrem = new THREE.PMREMGenerator(renderer)
+    this.studio.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), paint('c = mix(horizon * vec3(.46, .44, .5), c, smoothstep(-.12, .02, d.y));')))
+    scene.environmentIntensity = 0.45
+    scene.fog = this.fog
+    const { sun } = this
+    sun.castShadow = true
+    sun.shadow.mapSize.set(4096, 4096)
+    const cam = sun.shadow.camera
+    cam.left = cam.bottom = -58
+    cam.right = cam.top = 58
+    cam.near = 1
+    cam.far = 260
+    sun.shadow.bias = -0.0004
+    sun.shadow.radius = 3
+    scene.add(this.fill, sun, sun.target)
+    this.set('day', 'clear')
+  }
+
+  /** Repaint the ceiling and move the lamps. */
+  set(time: TimeId, weather: WeatherId): void {
+    if (this.last === `${time} ${weather}`) return
+    this.last = `${time} ${weather}`
+    const h = HOURS[time], a = AIR[weather], wash = new THREE.Color(a.wash).multiplyScalar(h.dim)
+    for (const [c, from] of [[TOP, h.top], [MID, h.mid], [HORIZON, h.horizon], [this.fog.color, h.haze]] as const) c.set(from).lerp(wash, a.much)
+    WARM.set(h.warm).multiplyScalar(1 - a.much * 0.85)
+    SUN.set(...h.sun).normalize()
+    this.fog.near = a.near
+    this.fog.far = a.far
+    this.sun.color.set(h.beam)
+    this.fill.color.set(h.above)
+    this.fill.groundColor.set(h.below)
+    this.power = h.power * a.beam
+    this.glow = h.fill * a.fill
+    this.dim(1)
+    const u = surfaceUniforms
+    // a dark afternoon is reason enough to put the lights on
+    u.uLit.value = Math.max(h.lit, 1 + a.much * (a.wet ? 0.5 : 0.2))
+    u.uWet.value = a.wet
+    u.uSnow.value = a.snow
+    this.reflections?.dispose()
+    this.reflections = this.pmrem.fromScene(this.studio, 0.02)
+    this.scene.environment = this.shiny ? this.reflections.texture : null
+  }
+  private shiny = true
+  /** Reflections are a third of the work, and mostly look like more light. */
+  shine(on: boolean): void {
+    this.shiny = on
+    this.extra = on ? 1 : 1.65
+    this.scene.environment = on ? this.reflections?.texture ?? null : null
+    this.dim(1)
+  }
+  /** All the lamps at once: 0 is a power cut, 1 is normal, more is lightning. */
+  dim(k: number): void {
+    this.sun.intensity = this.power * k
+    this.fill.intensity = this.glow * this.extra * k
+  }
+
+  /** Shadow map size in pixels. */
+  setShadows(size: number): void {
+    // bigger squares have to stand further off, or walls get stripes
+    this.sun.shadow.normalBias = 0.06 * Math.max(1, 4096 / size)
+    const s = this.sun.shadow
+    if (s.mapSize.x === size) return
+    s.mapSize.set(size, size)
+    s.map?.dispose()
+    s.map = null
+  }
+
+  /** Keep the shadow map centred on the action, snapped so edges do not crawl. */
+  update(focus: THREE.Vector3): void {
+    const snap = 2
+    const x = Math.round(focus.x / snap) * snap, z = Math.round(focus.z / snap) * snap
+    this.sun.target.position.set(x, 0, z)
+    this.sun.position.set(x, 0, z).addScaledVector(SUN, 130)
+  }
+}

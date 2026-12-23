@@ -1,0 +1,249 @@
+import * as THREE from 'three'
+import type { Rng } from '../core/math.ts'
+import type { Thing } from '../physics/thing.ts'
+import { combustible } from '../world/bangs.ts'
+import type { Site } from '../world/context.ts'
+import { CAR_COLORS, carSpec, vanSpec } from '../world/vehicles.ts'
+import { Car } from './car.ts'
+import { Fleet } from './fleet.ts'
+import { ROAD_IDS, ROADS, type Road } from './roads.ts'
+
+/** One trip over the crossing: where along the road it starts and stops, and where it goes in between. */
+interface Visit { from: number; to: number; path: { x: number; z: number }[] }
+interface Driver {
+  car: Car
+  /** Metres a second they think is reasonable. */
+  pace: number
+  /** Seconds of waiting before they lean on the horn, and then before they stop caring. */
+  patience: number
+  waited: number
+  /** Seconds before they turn up. */
+  due: number
+  /** Seconds of backing up left. */
+  back: number
+  /** Seconds spent at the stop line. */
+  hold: number
+  /** Could go, if it were their turn. */
+  ready: Visit | null
+}
+const NAMES = ['Family hatchback', 'Company car', 'Getaway car, retired', 'Learner driver', 'Hire car, no excess', 'Second car', 'Somebody\'s pride and joy'] as const
+const HORN = ['Move!', 'Some of us have jobs!', 'It is a ROAD!', 'Beep, he said.'] as const
+/** Most people are only passing through. */
+const ROUTES = [...ROAD_IDS, 'east', 'west', 'east', 'west'] as const
+const AT = new THREE.Vector3()
+
+/** Cars that go somewhere, stop for things, and get cross about it. */
+export class Traffic {
+  readonly drivers: Driver[] = []
+  readonly fleet = new Fleet()
+  /** Whoever has the crossing. */
+  private readonly on = new Map<Driver, Visit>()
+  private readonly site: Site
+  private readonly tram: Thing
+  private rng: Rng
+
+  constructor(site: Site, tram: Thing, upset: (t: Thing) => void) {
+    this.site = site
+    this.tram = tram
+    this.fleet.join({ thing: tram, wide: 1.2, long: 5.4 })
+    this.rng = site.rng
+    const specs = [
+      ...CAR_COLORS.map((c) => carSpec([0, 0, 0], 0, c)), carSpec([0, 0, 0], 0, 0xe8b23c, true), carSpec([0, 0, 0], 0, 0xe8b23c, true), carSpec([0, 0, 0], 0, 0xf0ead8),
+      vanSpec([0, 0, 0], 0, { name: 'Bakery van', color: 0xf0d9b5, band: 0xb8713a, value: 1600 }), vanSpec([0, 0, 0], 0, { name: 'Ice cream van', color: 0xf7e3ea, band: 0x5fc0d0, value: 1900 }), vanSpec([0, 0, 0], 0, { name: 'Removals, careful', color: 0x5f7f3f, band: 0xf0e2c0, value: 1700 }),
+    ]
+    for (const spec of specs) {
+      const thing = site.add(combustible(site, { ...spec, nature: 'moved', offstage: true, at: [0, spec.at[1], -30], onKnock: (t) => site.sound.play('horn', { at: t.body.translation() }) }, upset))
+      if (thing.name === 'Family hatchback') thing.name = NAMES[this.drivers.length % NAMES.length] ?? NAMES[0]
+      this.drivers.push({ car: new Car(site, this.fleet, thing, (spec.mass ?? 0) > 400), pace: 8, patience: 5, waited: 0, due: 0, back: 0, hold: 0, ready: null })
+    }
+  }
+
+  /** `share` of the drivers in town have somewhere to be. */
+  cast(r: Rng, share: number, wet: boolean): void {
+    this.rng = r
+    this.most = Math.max(2, Math.round(this.drivers.length * share))
+    this.on.clear()
+    for (const d of this.drivers) d.car.leave()
+    this.guests.length = 0
+    for (const d of this.drivers) {
+      Object.assign(d, { pace: r.range(6.5, 11.5) * (wet ? 0.8 : 1), patience: r.range(3, 8), waited: 0, back: 0, hold: 0, ready: null, due: r.range(1, 14) } satisfies Partial<Driver>)
+      if (this.driving >= this.most || r.chance(0.35)) continue
+      const road = r.pick(ROUTES), s = r.range(8, ROADS[road].length - 12), at = ROADS[road].at(s)
+      // nobody starts the day on top of somebody else, or on the crossing
+      if (!d.car.fits(ROADS[road], s, 2) || this.inside(at)) continue
+      d.car.enter(ROADS[road], s, d.pace * 0.7)
+      d.due = 0
+    }
+  }
+
+  /** Get out of the way of somebody with a siren. */
+  private pulled = 0
+  clear(seconds: number): void {
+    this.pulled = seconds
+  }
+
+  /** Cars with nowhere left to be, seen off the premises. */
+  private readonly guests: Car[] = []
+  adopt(c: Car): void {
+    if (c.driving) this.guests.push(c)
+  }
+  /** Whether it would be a bad idea to step out here. */
+  coming(x: number, z: number): boolean {
+    const t = this.tram.body.translation(), way = this.tram.before.x
+    if (this.tram.state === 'home' && Math.abs(way) > 1 && Math.abs(z + 8) < 3 && (x - t.x) * way > 0 && Math.abs(x - t.x) < 18) return true
+    return [...this.drivers.map((d) => d.car), ...this.guests].some((c) => {
+      if (!c.driving || c.v < 1.2) return false
+      const { at } = c, b = c.thing.before, dx = x - at.x, dz = z - at.z
+      return Math.hypot(dx, dz) < 5 + c.v * 1.1 && dx * b.x + dz * b.z > 0
+    })
+  }
+
+  step(h: number): void {
+    this.pulled -= h
+    for (let i = this.guests.length - 1; i >= 0; i--) {
+      const c = this.guests[i]
+      if (!c) continue
+      if (c.driving) c.drive(9, h)
+      if (c.over) c.leave()
+      if (!c.driving) this.guests.splice(i, 1)
+    }
+    for (const d of this.on.keys()) if (!d.car.driving) this.on.delete(d)
+    for (const d of this.drivers) {
+      const { car } = d
+      if (!car.driving) {
+        if (car.thing.state === 'gone' && (d.due -= h) < 0) this.arrive(d)
+        continue
+      }
+      if (car.over) {
+        car.leave()
+        d.due = this.rng.range(0.5, 9)
+        continue
+      }
+      let want = this.pulled > 0 ? 2.5 : d.pace
+      if (this.held(d, h)) want = 0
+      const side = this.pulled > 0 ? (Math.abs(car.at.x) < 5 ? 0.28 : 0.6) : 0
+      car.swerve += (side - car.swerve) * (1 - Math.exp(-3 * h * Math.min(1, car.v / 2)))
+      if ((d.back -= h) > 0) {
+        car.reverse(h)
+        continue
+      }
+      // pushing past only works on things that can be pushed
+      const cross = d.waited > d.patience && (car.ahead === null || car.ahead.body.isDynamic())
+      if (d.waited > d.patience + 5 && car.ahead?.cover === 'motor') {
+        d.back = this.rng.range(0.8, 1.8)
+        d.waited = this.rng.range(-3, 0)
+        continue
+      }
+      car.drive(cross ? 2.4 : want, h, !cross)
+      if (cross) {
+        d.waited += h
+        if (d.waited > d.patience + 2.5) d.waited = 0
+      } else if (car.v < 0.5 && want > 0) {
+        const was = d.waited
+        d.waited += h
+        if (was < 1.2 && d.waited >= 1.2 && this.rng.chance(0.75)) this.honk(d)
+        if (was < d.patience && d.waited >= d.patience) this.honk(d)
+      } else if (car.v > 2) d.waited = 0
+    }
+  }
+  private honk({ car }: Driver): void {
+    AT.set(car.at.x, 1, car.at.z)
+    this.site.sound.play('horn', { at: AT })
+    if (this.rng.chance(0.3)) this.site.events.shout(this.rng.pick(HORN), AT.clone().setY(2.3))
+  }
+
+  /** For the tram, which would rather not stop. `way` is 1 going east. */
+  inTheWay(x: number, way: number): boolean {
+    const me = { thing: this.tram, wide: 1.2, long: 5.4 }
+    return [0.2, 1, 3, 5].some((d) => this.fleet.clashes(me, x + way * d, -8, Math.PI / 2))
+  }
+
+  /** Zebras included: stopping on one of those is how you get talked about. */
+  private inside({ x, z }: { x: number; z: number }): boolean {
+    return Math.abs(x) < 10.4 && z > -16.4 && z < 1.2
+  }
+  /** Waits its turn at the crossing. Anybody whose way does not meet anybody else's can go at the same time. */
+  private held(d: Driver, h: number): boolean {
+    const { car } = d, { road } = car
+    if (!road) return false
+    if (this.inside(car.spot)) {
+      const here = this.visits(road).find((v) => v.to > car.s - 0.3)
+      if (here) this.on.set(d, here)
+      d.hold = 0
+      d.ready = null
+      return false
+    }
+    this.on.delete(d)
+    const next = this.visits(road).find((v) => v.from > car.s - 0.3)
+    if (!next || next.from - car.s > (car.v * car.v) / 22 + 0.6) {
+      d.hold = 0
+      d.ready = null
+      return false
+    }
+    d.hold += h
+    const turns = road.gives !== null, p = road.at(next.to + 1.5)
+    // no use to anybody else while there is a tram in the way, or no room on the far side
+    const tram = turns && this.tram.state === 'home' && Math.abs(this.tram.body.translation().x) < 16
+    d.ready = tram || this.fleet.clash(car, p.x, p.z, p.yaw, 0.3) ? null : next
+    if (!d.ready) return true
+    if ([...this.on.values()].some((v) => this.meet(v, next))) return true
+    // whoever has waited longest
+    if (this.drivers.some((o) => o !== d && o.car.driving && o.ready && o.hold > d.hold && this.meet(o.ready, next))) return true
+    this.on.set(d, next)
+    return false
+  }
+  private readonly met = new Map<Visit, Map<Visit, boolean>>()
+  /** Whether two ways over the crossing get in each other's way. Following somebody in does not count. */
+  private meet(a: Visit, b: Visit): boolean {
+    const had = this.met.get(a)?.get(b)
+    if (had !== undefined) return had
+    const p = a.path[0], q = b.path[0]
+    const yes = a !== b && !!p && !!q && Math.hypot(p.x - q.x, p.z - q.z) > 1.5 && a.path.some((u) => b.path.some((v) => Math.hypot(u.x - v.x, u.z - v.z) < 2.7))
+    for (const [x, y] of [[a, b], [b, a]] as const) this.met.set(x, (this.met.get(x) ?? new Map<Visit, boolean>()).set(y, yes))
+    return yes
+  }
+  private readonly known = new Map<Road, Visit[]>()
+  /** A long road can meet the crossing more than once. */
+  private visits(road: Road): Visit[] {
+    const had = this.known.get(road)
+    if (had) return had
+    const out: Visit[] = []
+    let path: Visit['path'] = [], from: number | null = null
+    for (let s = 0; s < road.length; s += 0.3) {
+      const at = road.at(s), now = this.inside(at)
+      if (now && from === null) [from, path] = [s - 0.4, []]
+      if (now) path.push(at)
+      if (!now && from !== null) {
+        out.push({ from, to: s, path })
+        from = null
+      }
+    }
+    this.known.set(road, out)
+    return out
+  }
+
+  /** How many may be out at once. */
+  private most = 99
+  private get driving(): number {
+    return this.drivers.filter((d) => d.car.driving).length
+  }
+  private arrive(d: Driver): void {
+    if (this.driving >= this.most) {
+      d.due = this.rng.range(3, 9)
+      return
+    }
+    const id = this.rng.pick(ROUTES), road = ROADS[id]
+    if (!d.car.fits(road, 0, 4)) {
+      d.due = 1.5
+      return
+    }
+    d.waited = d.hold = 0
+    d.pace = this.rng.range(6.5, 11.5)
+    d.car.enter(road, 0, d.pace)
+  }
+
+  tally(): { moving: number; waiting: number; off: number; wrecked: number } {
+    const on = this.drivers.filter((d) => d.car.driving)
+    return { moving: on.filter((d) => d.car.v > 0.5).length, waiting: on.filter((d) => d.car.v <= 0.5).length, off: this.drivers.filter((d) => d.car.thing.state === 'gone').length, wrecked: this.drivers.filter((d) => d.car.thing.state === 'loose').length }
+  }
+}

@@ -1,0 +1,50 @@
+// Plays one fling with real mouse and keyboard events against the running loop. node tools/real.mjs
+import { open } from './browser.mjs'
+
+const { browser, page, errors } = await open('?q=low', { width: 320, height: 180 })
+const state = () => page.evaluate('({ kind: clod.game.state.kind, pull: clod.game.sling.pull, yaw: clod.game.sling.yaw, locked: clod.input.locked, nerve: clod.game.state.fling?.nerve })')
+const until = (js, timeout = 40000) => page.waitForFunction(js, null, { timeout })
+const need = (ok, what) => { if (!ok) throw new Error(`expected ${what}`) }
+
+// this is about hands, not eyes: without a graphics card the buildings take a second a frame
+const buildings = (on) => page.evaluate(`clod.game.scene.traverse((o) => { if (o.isBatchedMesh) o.visible = ${on} })`)
+
+try {
+  await buildings(false)
+  await page.getByRole('button', { name: 'Play' }).dispatchEvent('click')
+  await page.getByRole('button', { name: 'Night' }).dispatchEvent('click')
+  await page.getByRole('button', { name: 'Start' }).dispatchEvent('click')
+  await until('clod.game.state.kind === "aim" && clod.input.locked')
+  await page.mouse.move(160, 90)
+  await page.mouse.move(200, 84, { steps: 4 })
+  await page.mouse.down()
+  await until('clod.game.sling.pull > 0.6')
+  need(Math.abs((await state()).yaw) > 0.01, 'the mouse to turn the sling')
+  await page.mouse.up()
+  await until('clod.game.state.kind === "flight"')
+  await page.keyboard.press('Space')
+  await until('clod.game.state.fling.nerve < 100')
+  await page.keyboard.press('KeyP')
+  await page.getByRole('button', { name: 'Carry on' }).dispatchEvent('click')
+  await until('clod.input.wantLock')
+  await until('clod.game.state.fling.claim.lines.length > 0')
+  await page.keyboard.press('Enter')
+  await until('clod.game.state.kind === "claim"')
+  await page.waitForSelector('.form output')
+  await until('!clod.input.locked')
+  await page.keyboard.press('KeyR')
+  await until('clod.game.state.kind === "aim"')
+  await buildings(true)
+  const frame = await page.evaluate(() => new Promise((done) => {
+    let n = 0
+    const t0 = performance.now()
+    const tick = () => (++n === 12 ? done((performance.now() - t0) / 12) : requestAnimationFrame(tick))
+    requestAnimationFrame(tick)
+  }))
+  need(errors.length === 0, `no errors, got ${errors.join(' | ')}`)
+  console.log('PASS real input', { msPerFrameSoftwareGl: Math.round(frame) })
+} catch (e) {
+  console.log('FAIL', e.message, await state(), errors)
+  process.exitCode = 1
+}
+await browser.close()

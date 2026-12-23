@@ -1,0 +1,272 @@
+import * as THREE from 'three'
+import type { Report } from '../core/report.ts'
+import type { Thing, ThingSpec } from '../physics/thing.ts'
+import { cracks, LOOK } from '../gfx/surface.ts'
+import type { Tier } from '../gfx/tier.ts'
+import { Blinds } from './blinds.ts'
+import { Building } from './building.ts'
+import type { Site } from './context.ts'
+import { PLANS } from './plans.ts'
+import { deal } from './rooms/deal.ts'
+import { Spout } from './spout.ts'
+import { barrel, combustible, crate, Fuses, gasMain } from './bangs.ts'
+import { Grudges } from './grudges.ts'
+import { gnomes, loo, phones } from './hidden.ts'
+import { board } from './signage.ts'
+import { backdrop, flies, studio, tunnels } from './edge.ts'
+import { ground, KERB } from './ground.ts'
+import { outskirts } from './outskirts.ts'
+import { clockTower } from './tower.ts'
+import { banner, bouncyCastle, CASTLE, condemned, crane, doughnutShop, fountain, office } from './landmarks.ts'
+import { Life } from '../life/life.ts'
+import { Movers } from './movers.ts'
+import { picket } from './people.ts'
+import { bench, bin, cafeSet, cone, fruitStall, hotdogs, lamp, melon, postbox, sodaMachine, tree } from './props.ts'
+import { CAR_COLORS, carSpec, fireworksVan, vanSpec } from './vehicles.ts'
+
+const E = Math.PI / 2, W = -Math.PI / 2
+
+/** Lower Premium: one avenue, one crossing, one plaza, no end of paperwork. */
+export class Town {
+  readonly fuses: Fuses
+  readonly grudges: Grudges
+  readonly buildings: Building[] = []
+  /** Traffic. There is none until the roads are in. */
+  movers!: Movers
+  spout!: Spout
+  /** Everybody who lives here. */
+  life!: Life
+  private blinds!: Blinds
+  skittles: readonly Thing[] = []
+  private readonly site: Site
+  private sky: () => void = () => {}
+
+  constructor(s: Site) {
+    this.site = s
+    this.grudges = new Grudges(s)
+    this.fuses = new Fuses(s)
+  }
+
+  /** Put the town up, one job at a time, saying what is being done before doing it. The shares are how long it takes on a phone. */
+  async build(report: Report): Promise<void> {
+    const s = this.site, rooms = deal(PLANS)
+    await report(0, 'Laying the pavement you will land on')
+    ground(s)
+    for (const [i, plan] of PLANS.entries()) {
+      await report(0.01 + (i / PLANS.length) * 0.53, `Putting up ${plan.name}`)
+      this.buildings.push(new Building(s, plan, rooms[i] ?? []))
+    }
+    await report(0.54, 'Balancing the condemned ones')
+    condemned(s)
+    office(s)
+    doughnutShop(s)
+    clockTower(s)
+    fountain(s)
+    this.spout = new Spout(s)
+    banner(s)
+    await report(0.545, 'Hanging a piano over the pavement')
+    crane(s)
+    await report(0.55, 'Parking the cars badly')
+    this.street()
+    this.skittles = this.plaza()
+    this.movers = new Movers(s)
+    await report(0.565, 'Storing the gas next to the fireworks')
+    this.explosives()
+    outskirts(s)
+    await report(0.57, 'Painting the sky')
+    this.sky = studio(s)
+    backdrop(s, (x, z, pad) => this.buildings.some((b) => b.near(x, z, pad)))
+    tunnels(s)
+    flies(s)
+    await report(0.84, 'Gluing it all together')
+    s.scene.add(s.scenery.mesh(true, true))
+    await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
+    await s.goods.finish(s.scene)
+    await report(0.95, 'Hiding the gnomes')
+    gnomes(s)
+    // so that everybody can see where the walls are
+    s.physics.world.step()
+    await report(0.968, 'Moving everybody in')
+    this.blinds = new Blinds(s.goods, this.buildings.flatMap((b) => [...b.shell.rooms.values()]))
+    this.life = new Life(s, this.buildings, this.movers.tram, (t) => this.upset(t))
+    this.movers.ahead = (x, way) => this.life.traffic.inTheWay(x, way)
+    await report(0.976, 'Winding everybody up')
+    this.reset()
+    await s.physics.settle((done) => report(0.985 + done * 0.015, 'Putting the furniture down'))
+  }
+
+  private street(): void {
+    const s = this.site
+    for (const z of [43, 32.5, 15, 0]) lamp(s, [-5.6, z])
+    for (const z of [40, 27.5, 9.5, 0]) lamp(s, [5.6, z])
+    for (const [x, z] of [[-5.9, 37], [-5.8, 10], [5.9, 35], [5.8, 4]] as const) bin(s, [x, z])
+    postbox(s, [5.8, 14, W])
+    postbox(s, [-5.8, 26, E])
+    bench(s, [-6, 21, E])
+    bench(s, [6, 18, W])
+    sodaMachine(s, [-8.2, 13.9, E])
+    sodaMachine(s, [8.2, 30.6, W])
+    hotdogs(s, [7, 11, W])
+    // parked cars, more or less inside the lines
+    const parked: readonly (readonly [number, number, number, number, boolean?])[] = [[-4, 36, 0, 1], [-4, 29.6, 0.05, 3], [-4, 14.5, -0.04, 2], [-3.9, 8, 0, 0, true], [4, 38, Math.PI, 4], [4, 15.8, Math.PI + 0.06, 0], [4, 9, Math.PI, 2]]
+    for (const [x, z, ry, c, taxi] of parked) this.park(carSpec([x, 0, z], ry, taxi ? 0xe8b23c : (CAR_COLORS[c] ?? CAR_COLORS[0]), taxi))
+    this.park(vanSpec([4.05, 0, 31.4], Math.PI, { name: 'Plumber\'s van', color: 0x4f8f9f, band: 0xf0e2c0, value: 1500 }))
+    for (const [x, z] of [[4.6, 23.6], [4.6, 21.9], [3.3, 23.4], [3.4, 21.7], [-4.5, 3.6], [-3.4, 3.9], [-4.4, 1.9]] as const) cone(s, [x, z])
+    for (const [x, z] of [[-12, -13.1], [-20, -13.1], [13, -13.1], [22, -13.1], [-30, -13.4], [31, -13.4]] as const) lamp(s, [x, z])
+    for (const [x, z] of [[-28, -18], [28, -18], [-28, 0], [28, 0]] as const) tree(s, [x, z], 1.1)
+    // between the office and the doughnuts
+    for (const [x, z] of [[-6.4, -20], [6.4, -20], [-6.4, -33], [6.4, -33]] as const) tree(s, [x, z], 0.85)
+    for (const z of [-17, -26.5, -36]) lamp(s, [-5.6, z])
+    bench(s, [-7.4, -26.4, E])
+    this.park(carSpec([-3.8, 0, -20], 0, CAR_COLORS[3]))
+    this.park(carSpec([-3.8, 0, -27], 0.03, CAR_COLORS[1]))
+    this.park(carSpec([3.8, 0, -24], Math.PI, CAR_COLORS[4]))
+    s.scenery.box(10.4, 0.1, 29, 0, -0.028, -26, 0x8a8086, LOOK.asphalt, 0)
+    sodaMachine(s, [8.3, -37, W])
+  }
+
+  private park(spec: ThingSpec): void {
+    this.site.add(combustible(this.site, spec, (t) => this.upset(t)))
+  }
+
+  private plaza(): Thing[] {
+    const s = this.site
+    fireworksVan(s, [11.5, KERB, -48.5], -0.7)
+    for (const [x, z, c] of [[-29, -46, 0], [-29.5, -51, 1], [-25.6, -48.4, 0], [-29, -56.5, 1]] as const) cafeSet(s, [x, z, x * 0.7 + z], c ? [0xd9583f, 0xf5ead2] : [0x3f8f8a, 0xf5ead2])
+    for (const [x, z] of [[28.5, -47], [27.8, -52.5]] as const) cafeSet(s, [x, z, z], [0xe8b23c, 0xf5ead2])
+    fruitStall(s, [19, -60, W], 0xcf3a2f, 'Apple a Day')
+    fruitStall(s, [19, -65, W], 0xe0a03c, 'Low-Hanging Fruit')
+    fruitStall(s, [19, -70, W], 0x8f5fa5, 'Sour Grapes')
+    for (let i = 0; i < 9; i++) melon(s, [15.4 + (i % 3) * 0.52, -73.2 + Math.floor(i / 3) * 0.52], KERB + 0.26)
+    for (let i = 0; i < 4; i++) melon(s, [15.66 + (i % 2) * 0.52, -72.94 + Math.floor(i / 2) * 0.52], KERB + 0.64)
+    hotdogs(s, [-12, -46, 0.4])
+    bouncyCastle(s, CASTLE.x, CASTLE.z, CASTLE.ry)
+    for (const [x, z] of [[-15, -71], [10, -74], [-13, -88], [12, -89], [-32, -64.5], [32, -65], [-26, -92], [32, -92]] as const) tree(s, [x, z], 1.15)
+    for (const [x, z] of [[-8, -50], [8, -53], [-13.4, -77], [8.5, -78], [-22, -80], [27, -74]] as const) lamp(s, [x, z])
+    for (const [x, z, ry] of [[-7.6, -58, E], [7.6, -58, W], [7.6, -66, W], [0, -70.5, Math.PI]] as const) bench(s, [x, z, ry])
+    for (const [x, z] of [[-9, -54], [9.4, -69], [-24, -61], [24, -57]] as const) bin(s, [x, z])
+    sodaMachine(s, [-33.6, -64, E])
+    sodaMachine(s, [33.6, -65, W])
+    postbox(s, [-6, -43])
+    this.park(vanSpec([-14, KERB, -80], 1.1, { name: 'Outside broadcast van', color: 0xe8e0d0, band: 0xcf3a2f, value: 1900 }))
+    this.park(carSpec([7, KERB, -85], 2, 0xe8b23c, true))
+    const skittles = picket(s, -8, -75)
+    board(s, { name: 'Strike notice', lines: ['ON STRIKE', 'WE WANT BETTER ODDS'], w: 4.4, h: 1.2, bg: '#f2c23a', ink: '#24345c', at: [-8, 2.1, -81.4], legs: 1.2 })
+    return skittles
+  }
+
+  /** Whoever was in the car would like a word. */
+  private upset(t: Thing): void {
+    const p = new THREE.Vector3().copy(t.body.translation() as THREE.Vector3), side = p.x > 0 ? 2.7 : -2.7
+    this.site.later(1.1, () => this.grudges.provoke(p.setX(p.x + side), 'motorist', this.site.cabins.out(t)))
+  }
+
+  /** Everything here is within reach of something else that explodes. That is the idea. */
+  private explosives(): void {
+    const s = this.site, { fuses } = this
+    const found = (light: () => void, at: readonly [number, number]) => () => {
+      light()
+      s.events.secret('fuse', new THREE.Vector3(at[0], 1, at[1]), new THREE.Vector3())
+    }
+    const north: readonly [number, number] = [-31.5, -12.7], east: readonly [number, number] = [31.5, -12.7], hall: readonly [number, number] = [-4.6, -92.6]
+    const flats = crate(s, [north[0], KERB + 0.45, north[1]], 1), hotel = crate(s, [east[0], KERB + 0.45, east[1]], 1), tower = crate(s, [hall[0], KERB + 0.45, hall[1]], 0.9)
+    const set = (t: Thing) => () => { if (t.state !== 'gone') t.spec.onKnock?.(t, 9) }
+    crate(s, [-7.6, KERB + 0.45, 12.2], 0.6, found(fuses.lay([[-7.2, 11.6], [-7.6, 2], [-8.4, -3], [-11, -12.8], [-24, -12.6], north], 'Flatpack Court', set(flats)), [-7.6, 12.2]))
+    crate(s, [7.4, KERB + 0.45, 7.6], 0.6, found(fuses.lay([[7.2, 7], [7.6, 0], [8.6, -3], [11, -12.8], [22, -12.6], east], 'the hotel', set(hotel)), [7.4, 7.6]))
+    crate(s, [6.4, KERB + 0.45, -50.4], 0.6, found(fuses.lay([[6, -51], [12.6, -62], [6, -74.5], [-2.4, -83], hall], 'the clock tower', set(tower)), [6.4, -50.4]))
+    // the doughnut shop keeps its oil outside, next to the taxis
+    for (const [x, z] of [[8.2, -40.9], [8.9, -41.5], [-9.4, -40.6], [-20, -44.5], [-19.2, -44.1], [17, -57], [-31.8, -69.5], [31.4, -70.5], [23.6, -92.4], [29.5, -12.9], [-29.4, -13.1], [5.9, 27.6], [-6.1, 30.4]] as const) barrel(s, [x, z])
+    gasMain(s, [-6.7, 33.4], [[0.6, 36], [-1.6, 28], [1, 17], [-1.4, 11], [0.4, 2.6], [0, -15.4], [0, -30]])
+    phones(s, [[7.5, 29.4, W], [-20.4, -65, E], [28.6, -84, W], [-28, -37.5, E]])
+    loo(s, 18.6, -53.6)
+  }
+
+  step(h: number): void {
+    this.movers.step(h)
+    this.site.tick(h)
+    this.site.rubble.step(h)
+    this.fuses.step(h)
+    this.grudges.step(h)
+    for (const b of this.buildings) b.step(h)
+    this.life.step(h)
+    this.spout.step(h)
+  }
+  /** A building that is making up its mind, or coming down. */
+  get falling(): Building | undefined {
+    return this.buildings.find((b) => b.busy)
+  }
+  /** Worth waiting for, even if the player has stopped moving. */
+  get busy(): boolean {
+    return this.site.pending || this.fuses.burning || this.grudges.coming || this.falling !== undefined
+  }
+  /** How hard the walls are for whoever is about to arrive. */
+  brace(breach: number): void {
+    this.site.breach = breach
+  }
+  later(seconds: number, act: () => void): void {
+    this.site.later(seconds, act)
+  }
+  outlook(p: THREE.Vector3): ReturnType<Building['outlook']> {
+    for (const b of this.buildings) {
+      const view = b.outlook(p)
+      if (view) return view
+    }
+    return null
+  }
+  /** Whose room is this? Only answers the first time. */
+  visit(at: THREE.Vector3): ReturnType<Building['visit']> {
+    for (const b of this.buildings) {
+      const room = b.visit(at)
+      if (room) return room
+    }
+    return null
+  }
+  blast(at: THREE.Vector3, radius: number, power: number): void {
+    for (const b of this.buildings) b.blast(at, radius, power)
+    this.life.scare(at, radius * 1.7)
+  }
+  /** Once a frame. `dt` is game time. */
+  draw(dt: number, camera: THREE.PerspectiveCamera): void {
+    this.site.eye.copy(camera.position)
+    this.site.cabins.draw(dt, camera.position)
+    this.life.draw(dt, camera)
+    this.blinds.update(camera.position)
+    this.site.masonry.view(camera.position)
+    this.site.distance.update(camera.position)
+  }
+  /** How closely to look at everything. */
+  see(t: Tier): void {
+    this.blinds.nosy = t.nosy
+    this.site.distance.sharp = t.sharp
+    this.site.goods.shadows = this.site.crowd.fussy = t.fussy
+    this.site.masonry.care = { sharp: t.nosy, fussy: t.fussy }
+    this.life.see(t.nosy)
+    this.site.mess = t.mess
+    this.life.fine = this.site.crowd.fine = t.fine * 0.65
+  }
+
+  /** Put every bin, bus and bystander back. */
+  reset(): void {
+    this.site.forget()
+    this.fuses.reset()
+    this.grudges.reset()
+    for (const t of this.site.physics.things) t.reset()
+    // after the walls, so that pieces which fell go home as well
+    for (const b of this.buildings) b.reset()
+    this.sky()
+    this.movers.cast(this.life.wild)
+    this.site.physics.hush()
+    this.life.reset()
+    this.site.cabins.cast()
+    cracks.clear()
+  }
+
+  /** A skittle is down once its head is no longer above its feet. */
+  skittlesDown(): number {
+    return this.skittles.filter((t) => {
+      if (t.state === 'gone') return true
+      const q = t.body.rotation(), p = t.body.translation()
+      return 1 - 2 * (q.x * q.x + q.z * q.z) < 0.7 || Math.hypot(p.x - t.home.p.x, p.z - t.home.p.z) > 1
+    }).length
+  }
+}

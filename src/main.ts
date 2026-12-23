@@ -1,0 +1,260 @@
+import '@fontsource/bowlby-one'
+import '@fontsource/courier-prime/400.css'
+import '@fontsource/courier-prime/700.css'
+import '@fontsource-variable/nunito'
+import './ui/style.css'
+import './ui/hold.css'
+import './ui/shop.css'
+import './ui/settings.css'
+import './ui/fit.css'
+import * as THREE from 'three'
+import { Sound } from './audio/sound.ts'
+import { outfitOf } from './actor/outfits.ts'
+import { currentPad, Input, type Device } from './core/input.ts'
+import { Beat, Pace } from './core/pace.ts'
+import { loadSave, refreshSave, storeSave, type Settings } from './core/save.ts'
+import { Game } from './game/game.ts'
+import { Hold } from './game/hold.ts'
+import { Photos } from './game/photos.ts'
+import { Post } from './gfx/post.ts'
+import { build, TIERS, type Quality } from './gfx/tier.ts'
+import { cracks, surfaceUniforms } from './gfx/surface.ts'
+import { RAPIER } from './physics/physics.ts'
+import { Hud } from './ui/hud.ts'
+import { Loading } from './ui/loading.ts'
+import { Menus } from './ui/menus.ts'
+import { Navigator } from './ui/navigate.ts'
+import { TouchPad } from './ui/touch.ts'
+import { layDown, turnFirst } from './ui/turn.ts'
+
+const need = <T extends Element>(id: string, type: new () => T): T => {
+  const e = document.getElementById(id)
+  if (!(e instanceof type)) throw new Error(`Missing #${id}`)
+  return e
+}
+
+const loading = new Loading()
+
+async function boot(): Promise<void> {
+  const params = new URLSearchParams(location.search), save = loadSave()
+  loading.dress(outfitOf(save.outfit))
+  await loading.report(0.03, 'Switching the gravity on')
+  await Promise.all([RAPIER.init(), document.fonts.load('40px "Bowlby One"', 'AB'), document.fonts.load('700 20px "Courier Prime"', 'AB'), document.fonts.load('700 16px "Nunito Variable"', 'AB')])
+  const canvas = need('stage', HTMLCanvasElement), ui = need('ui', HTMLDivElement)
+  const forced = params.get('q'), manual = params.has('manual')
+  // nothing with a battery wants to start on High
+  if (!save.flings && matchMedia('(pointer: coarse)').matches) save.settings.quality = 'low'
+  let asked = save.settings.quality
+  const quality: Quality = forced === 'low' || forced === 'mid' || forced === 'high' ? forced : save.settings.quality
+
+  // phones never get the fine edges: nobody could see them, and they are three quarters of the work
+  build.coarse = quality === 'low' || matchMedia('(pointer: coarse)').matches
+
+  await loading.report(0.04, 'Sharpening two enormous pencils')
+  const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false })
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.02
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.15, 1400)
+
+  const photos = new Photos(renderer), sound = new Sound(), input = new Input(canvas), hud = new Hud(ui), touch = new TouchPad(ui, input)
+  let paused = false
+  const menus = new Menus(ui, {
+    play: (m) => {
+      sound.wake()
+      sound.play('pick')
+      // a phone has little enough screen without the address bar
+      if (input.device === 'touch' && !document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(layDown, () => undefined)
+      if (input.device === 'touch') turnFirst(ui, () => game.play(m))
+      else game.play(m)
+    },
+    setting: (s) => game.setting(s),
+    seat: (id) => game.sit(id),
+    hire: (id) => game.hire(id),
+    discharge: () => game.discharge(),
+    redeal: () => game.redeal(),
+    aside: (on) => game.rig.aside(on ? -0.17 : 0),
+    browse: (department) => game.browse(department),
+    tryOn: (w) => game.tryOn(w),
+    settings: (s) => {
+      sound.setVolume(s.volume, s.music)
+      tune(s)
+      // whatever else is changed, `?q` stays as it was asked for
+      if (s.quality !== asked) setQuality(asked = s.quality)
+      storeSave(save)
+    },
+    sound: (k, step) => sound.play(k, { step }),
+    device: () => input.device,
+    photos: () => photos,
+    buzz: () => input.rumble(0.9),
+  })
+  const nav = new Navigator(menus.root, () => menus.goBack())
+  const tune = (s: Settings): void => {
+    input.sensitivity = s.sensitivity
+    input.invert = s.invert
+    input.rumbles = s.rumble
+  }
+  const show = (d: Device): void => { document.documentElement.dataset.device = d }
+  input.onDevice = show
+  show(input.device)
+  const game = new Game({ renderer, camera, hud, menus, sound, save })
+  await game.build(loading.part(0.06, 0.95))
+  const post = new Post(renderer, game.scene, camera, quality)
+  const setQuality = (q: Quality): void => {
+    post.setQuality(q)
+    game.sky.setShadows(TIERS[q].shadow.size)
+    game.sky.shine(TIERS[q].shiny)
+    game.town.see(TIERS[q])
+    if (game.pool) game.pool.fine = TIERS[q].fine
+  }
+  setQuality(quality)
+  sound.setVolume(save.settings.volume, save.settings.music)
+  tune(save.settings)
+
+  const hold = new Hold(game, { camera, hud, sound })
+  const resume = (): void => {
+    paused = false
+    hold.stop()
+    menus.close()
+    input.flush()
+    input.wantLock = true
+    input.lock()
+  }
+  const pause = (): void => {
+    if (paused || !game.wantsMouse) return
+    paused = true
+    game.letGo()
+    input.wantLock = false
+    input.unlock()
+    menus.pause(save, hold.start(), { resume, restart: () => { resume(); game.retry() }, menu: () => { paused = false; hold.stop(); game.toMenu() } })
+  }
+  // tests go from the menu to a fling faster than the browser lets go of the mouse
+  document.addEventListener('pointerlockchange', () => { if (!manual && !input.locked && game.wantsMouse && input.wantLock && input.device === 'keys') pause() })
+  addEventListener('gamepaddisconnected', () => { if (input.device === 'pad') pause() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
+  addEventListener('resize', () => {
+    post.resize()
+    game.rig.reframe()
+  })
+  // the same game in another tab
+  addEventListener('storage', () => refreshSave(save))
+  addEventListener('pointerdown', () => sound.wake())
+  addEventListener('keydown', (e) => {
+    sound.wake()
+    if (e.code === 'Escape' && !e.repeat && !input.wantLock) {
+      menus.goBack()
+      input.flush()
+    }
+  })
+
+  const sim = (dt: number): void => {
+    // Start on a page further in only goes back to the phone
+    const { holding } = menus
+    nav.update(dt, currentPad())
+    menus.tick(dt, input)
+    if (game.wantsMouse !== input.wantLock && !paused) {
+      input.wantLock = game.wantsMouse
+      input.flush()
+      if (game.wantsMouse) input.lock()
+      else input.unlock()
+    }
+    const c = input.read(dt)
+    if (c.pause) {
+      if (!paused) pause()
+      else if (holding) resume()
+    }
+    const moment = paused || input.device !== 'touch' ? null : game.moment
+    touch.show(moment?.kind ?? null, moment !== null && 'tantrum' in moment && moment.tantrum)
+    if (paused) {
+      hold.update(dt)
+      return
+    }
+    hud.needsClick(input.wantLock && input.canLock && !input.locked && !manual && input.device === 'keys')
+    game.update(dt, c)
+    if (game.rig.thump > 0.15) input.rumble(Math.min(1, game.rig.thump))
+    game.rig.thump = 0
+    surfaceUniforms.uTime.value += dt
+    cracks.grow(dt)
+    const speed = game.state.kind === 'flight' ? game.ragdoll.velocity(new THREE.Vector3()).length() : 0
+    const u = post.uniforms
+    u.rush.value += (Math.min(1, Math.max(0, (speed - 20) / 26)) - u.rush.value) * Math.min(1, dt * 6)
+  }
+
+  const pace = new Pace((k) => post.sharpen(k), () => {
+    if (post.quality === 'low') return void post.strip()
+    asked = save.settings.quality = post.quality === 'high' ? 'mid' : 'low'
+    setQuality(save.settings.quality)
+    storeSave(save)
+  })
+  const meter = params.has('fps') ? ui.appendChild(Object.assign(document.createElement('output'), { className: 'fps' })) : null
+  /** `dt` is how long the last frame really took. */
+  const watch = (dt: number): void => {
+    // half a second is somebody switching tabs, not a slow machine
+    if (forced || !game.wantsMouse || document.hidden || dt > 0.5) pace.skip()
+    else pace.frame(dt)
+    if (meter && dt) {
+      smooth += (dt - smooth) * 0.05
+      meter.textContent = `${Math.round(1 / smooth)} fps · ${post.quality} · ${post.pixels.toFixed(2)}x`
+    }
+  }
+  let smooth = 1 / 60
+
+  /** Whether it is worth starting again: not twice in a minute, and not if there is nowhere to write down that it happened. */
+  const fresh = (): boolean => {
+    try {
+      const before = Number(sessionStorage.getItem('lost') ?? 0)
+      sessionStorage.setItem('lost', String(Date.now()))
+      return Date.now() - before > 60000
+    } catch {
+      return false
+    }
+  }
+  // a phone that runs short of memory takes the picture away; everything that matters is already saved
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault()
+    storeSave(save)
+    if (fresh()) location.reload()
+    else {
+      renderer.setAnimationLoop(null)
+      ui.replaceChildren(Object.assign(document.createElement('p'), { className: 'lost', role: 'alert', textContent: 'This device ran out of room for the town. Close some other apps or tabs, then reload.' }))
+    }
+  })
+
+  /** Drive the game by hand: used by the screenshot and test tools with ?manual. */
+  const step = (n = 1, dt = 1 / 60, draw = true): void => {
+    for (let i = 0; i < n; i++) sim(dt)
+    if (draw) post.render(dt)
+  }
+  Object.assign(window, { clod: { game, post, input, camera, renderer, save, step, THREE } })
+  if (manual) {
+    Object.assign(window, { audition: await import('./audio/audition.ts') })
+    step(2)
+  }
+  else {
+    await loading.report(0.95, 'Lighting it from its best side')
+    await post.warm()
+    await loading.report(0.965, 'Telling your next of kin')
+    post.render(0)
+    await loading.report(1, 'Letting go')
+    const beat = new Beat()
+    let last = performance.now()
+    renderer.setAnimationLoop((now) => {
+      const real = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, beat.steady(real))
+      last = now
+      // before drawing: a canvas that changes size goes blank
+      watch(real)
+      sim(dt)
+      post.render(dt)
+    })
+  }
+  document.documentElement.dataset.ready = 'true'
+  if (manual) loading.remove()
+  else loading.launch()
+}
+
+boot().catch((e: unknown) => {
+  const able = typeof WebAssembly === 'object' && document.createElement('canvas').getContext('webgl2') !== null
+  loading.fail(able ? 'Act of Clod could not start. A browser extension may be in the way: turn them off for this page and reload.' : 'Act of Clod could not start. It needs a browser with WebGL 2 and WebAssembly.')
+  throw e
+})

@@ -1,0 +1,169 @@
+import { money } from '../core/math.ts'
+import { sitter, type Save, type Settings, type Setup } from '../core/save.ts'
+import type { ModeId } from '../game/modes.ts'
+import type { Photos } from '../game/photos.ts'
+import { needed, rankName, rankOf, UNLOCKS } from '../rules/career.ts'
+import { CLAUSES } from '../rules/clauses.ts'
+import { darePay, dareText } from '../rules/dares.ts'
+import { GNOMES, gnomesFound, SECRETS } from '../rules/secrets.ts'
+import type { PersonId } from '../rules/people.ts'
+import { REDEAL, type Worn } from '../rules/shop.ts'
+import { bar, claimForm, type FormData } from './claim-form.ts'
+import type { Device, Input } from '../core/input.ts'
+import { controlsPage } from './controls.ts'
+import { h } from './dom.ts'
+import { holdPage, type Limbo, type LivePage } from './hold.ts'
+import { settingsPage } from './settings.ts'
+import { setupPage } from './setup.ts'
+import { shopPage, type Tab } from './shop.ts'
+
+export interface MenuActions {
+  play(mode: ModeId): void
+  setting(s: Setup): void
+  seat(id: PersonId): void
+  /** False when they cost more than there is. */
+  hire(id: PersonId): boolean
+  settings(s: Settings): void
+  discharge(): void
+  redeal(): void
+  /** Into the shop, or out of it. */
+  browse(department: Tab | null): void
+  /** Move the picture over, so the page does not cover the claimant. */
+  aside(on: boolean): void
+  tryOn(worn: Worn): void
+  sound(kind: 'pick' | 'stamp' | 'denied' | 'dial' | 'adviser' | 'cash' | 'boing', step?: number): void
+  /** What they are playing with. */
+  device(): Device
+  photos(): Photos
+  /** Shake whatever is being held, if it can. */
+  buzz(): void
+}
+
+const button = (text: string, act: () => void, o: { class?: string; key?: string; note?: string } = {}): HTMLButtonElement => {
+  const b = h('button', { class: `btn ${o.class ?? ''}`, type: 'button' }, text, o.key ? h('kbd', {}, o.key) : null, o.note ? h('em', {}, o.note) : null)
+  b.addEventListener('click', act)
+  return b
+}
+
+/** All the paperwork that stops the game: title, Play, store, claim form, pause. */
+export class Menus {
+  readonly root = h('div', { class: 'menus' })
+  private readonly act: MenuActions
+  /** The page that is open, if it does anything by itself. */
+  private live: LivePage | null = null
+
+  constructor(parent: HTMLElement, act: MenuActions) {
+    this.act = act
+    parent.append(this.root)
+    addEventListener('keydown', (e) => { if (!e.repeat && /^\d$/.test(e.key)) this.root.querySelector<HTMLElement>(`[data-digit='${e.key}']`)?.click() })
+  }
+
+  /** Once a frame, running or not. */
+  tick(dt: number, input: Input): void {
+    this.live?.tick(dt, input)
+  }
+  /** On the line to the insurers, rather than reading something. */
+  get holding(): boolean {
+    return this.root.querySelector('.phone') !== null
+  }
+
+  close(): void {
+    this.live = null
+    this.root.replaceChildren()
+  }
+  /** Whatever the way out of this page is. */
+  goBack(): void {
+    this.root.querySelector<HTMLElement>('[data-back]')?.click()
+  }
+  private open(kind: string, ...nodes: (Node | false)[]): void {
+    this.live = null
+    const box = h('div', { class: `sheet ${kind}` })
+    for (const n of nodes) if (n) box.append(n)
+    this.root.replaceChildren(box)
+    box.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true })
+  }
+
+  main(save: Save): void {
+    // on a tall screen the name of the game would be in front of whoever is in the chair
+    this.act.aside(innerHeight > innerWidth)
+    this.open('title',
+      h('h1', { class: 'logo', 'aria-label': 'Act of Clod' }, h('span', {}, 'Act of'), h('b', {}, 'Clod')),
+      h('p', { class: 'tagline' }, 'Get thrown at a town. Bill it.'),
+      h('nav', { class: 'doors', 'aria-label': 'Main menu' },
+        this.focused(button('Play', () => { this.act.sound('pick'); this.setup(save) }, { class: 'main' })),
+        button('Store', () => this.shop(save), { note: money(sitter(save).cash) }),
+        button('Settings', () => this.settings(save, () => this.main(save)))))
+  }
+
+  /** What, who, when and in what weather. */
+  setup(save: Save): void {
+    this.act.aside(true)
+    this.open('setup', setupPage(save, {
+      start: () => this.act.play(save.setup.mode), back: () => this.main(save), goals: () => this.goals(save), seat: (id) => { this.act.sound('stamp'); this.act.seat(id) }, change: (s) => { this.act.sound('pick'); this.act.setting(s) },
+    }, this.focused(button('Start', () => this.act.play(save.setup.mode), { class: 'main' }))))
+  }
+
+  shop(save: Save, tab?: Tab, hired = false): void {
+    if (!tab) this.act.sound('pick')
+    const page = shopPage(save, {
+      open: (tab) => this.act.browse(tab), tryOn: (w) => this.act.tryOn(w), sound: (k) => this.act.sound(k), changed: () => this.act.settings(save.settings), hire: (id) => this.act.hire(id), seat: (id) => { this.act.seat(id); this.shop(save, 'people', true) }, discharge: () => this.act.discharge(), photos: () => this.act.photos(),
+      leave: () => { this.act.browse(null); this.main(save) },
+    }, tab, hired)
+    this.open('shop', page.node)
+    this.live = page
+  }
+
+  /** Everything there is to aim for, on three pages. */
+  goals(save: Save, page: 'dares' | 'secrets' | 'firsts' = 'dares'): void {
+    const found = SECRETS.filter((s) => save.secrets.includes(s.id)).length, done = new Set(save.clauses), rank = rankOf(save.lifetime), next = UNLOCKS.find((u) => u.rank > rank)
+    const tabs = ([['dares', 'Dares'], ['secrets', `Secrets ${found}/${SECRETS.length}`], ['firsts', `Firsts ${save.clauses.length}/${CLAUSES.length}`]] as const).map(([id, name]) => {
+      const b = h('button', { type: 'button', 'aria-pressed': String(id === page), 'data-focus': id === page }, name)
+      b.addEventListener('click', () => { this.act.sound('pick'); this.goals(save, id) })
+      return b
+    })
+    const row = (name: string, text: string, met = false): HTMLElement => h('li', { class: met ? 'done' : '' }, h('strong', {}, name), h('span', {}, text))
+    const others = button(`Three others, ${money(REDEAL)}`, () => { this.act.redeal(); this.goals(save) }, { class: 'quiet' })
+    others.disabled = sitter(save).cash < REDEAL
+    const note = { dares: `Do one in a single fling and it pays, then a new one turns up. Done so far: ${save.daresDone}.`, secrets: `Hidden in the town. Gnomes: ${gnomesFound(save.secrets)} of ${GNOMES}.`, firsts: 'Each one pays a bonus, once.' }[page]
+    const list = page === 'dares' ? save.dares.map((d) => row(dareText(d), `Pays ${money(darePay(d))}`)) : page === 'secrets' ? SECRETS.map((s) => save.secrets.includes(s.id) ? row(s.title, s.note, true) : row('???', s.hint)) : CLAUSES.map((c) => row(c.title, c.hint, done.has(c.id)))
+    this.open('panel', h('h2', {}, 'Goals'),
+      h('div', { class: 'rank' }, h('span', {}, `Rank ${rank}, ${rankName(rank)}`), bar((save.lifetime - needed(rank)) / (needed(rank + 1) - needed(rank))), h('span', {}, next ? `Rank ${next.rank}: ${next.name}` : '')),
+      h('div', { class: 'shop-tabs', role: 'group', 'aria-label': 'Goals' }, ...tabs), h('p', {}, note), h('ul', { class: 'clause-list' }, ...list),
+      h('div', { class: 'row' }, this.back(button('Back', () => this.setup(save))), page === 'dares' && others))
+  }
+
+  form(d: FormData, o: { next: string; onNext: () => void; onSetup: (() => void) | null; onMenu: () => void }): void {
+    this.open('claim', claimForm(d, [this.focused(button(o.next, o.onNext, { class: 'main', key: 'R' })), ...(o.onSetup ? [button('Change game', o.onSetup)] : []), button('Menu', o.onMenu, { class: 'quiet' })]))
+  }
+
+  pause(save: Save, limbo: Limbo, o: { resume: () => void; restart: () => void; menu: () => void }): void {
+    const again = (): void => this.pause(save, limbo, o)
+    const page = holdPage(limbo, { ...o, controls: () => this.controls(again), settings: () => this.settings(save, again), dial: (n) => this.act.sound('dial', n - 1), talk: () => this.act.sound('adviser') }, (b) => this.back(this.focused(b)))
+    this.open('hold', page.node)
+    this.live = page
+  }
+
+  private controls(back: () => void): void {
+    const page = controlsPage(this.act.device(), this.back(button('Back', back)), () => this.act.sound('pick'))
+    this.open('manual', page.node)
+    this.live = page
+  }
+
+  private settings(save: Save, back: () => void): void {
+    this.act.aside(true)
+    const page = settingsPage(save.settings, { change: () => this.act.settings(save.settings), try: (what) => this.act.sound(what === 'loud' ? 'boing' : 'pick'), buzz: () => this.act.buzz() },
+      this.back(this.focused(button('Done', back, { class: 'main' }))), button('Controls', () => this.controls(() => this.settings(save, back))))
+    this.open('tuning', page.node)
+    this.live = page
+  }
+
+  /** What Escape, or B on a controller, does here. */
+  private back(b: HTMLButtonElement): HTMLButtonElement {
+    b.setAttribute('data-back', '')
+    return b
+  }
+  private focused(b: HTMLButtonElement): HTMLButtonElement {
+    b.setAttribute('data-focus', '')
+    return b
+  }
+}

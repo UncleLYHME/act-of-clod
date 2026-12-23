@@ -1,0 +1,55 @@
+import { clamp } from '../core/math.ts'
+import type { Desk } from './desk.ts'
+
+interface Draught { level: GainNode; filter: BiquadFilterNode }
+
+/** What it sounds like to be moving much too fast in office clothes. */
+export class Air {
+  private readonly desk: Desk
+  private readonly rush: Draught
+  private readonly whistle: Draught
+  private readonly rain: Draught
+  private readonly flap: Draught & { rate: OscillatorNode }
+
+  constructor(desk: Desk) {
+    this.desk = desk
+    const { ctx } = desk, src = ctx.createBufferSource(), cloth = ctx.createGain(), rate = ctx.createOscillator(), depth = ctx.createGain()
+    src.buffer = desk.hiss
+    src.loop = true
+    const draught = (q: number, into: AudioNode): Draught => {
+      const filter = ctx.createBiquadFilter(), level = ctx.createGain()
+      filter.type = 'bandpass'
+      filter.Q.value = q
+      level.gain.value = 0
+      src.connect(filter).connect(level).connect(into)
+      return { level, filter }
+    }
+    this.rush = draught(0.6, desk.town)
+    this.whistle = draught(24, desk.town)
+    this.rain = draught(0.35, desk.town)
+    this.rain.filter.frequency.value = 2600
+    // shirt tails
+    cloth.gain.value = 0.35
+    rate.type = 'triangle'
+    depth.gain.value = 0.65
+    rate.connect(depth).connect(cloth.gain)
+    cloth.connect(desk.town)
+    this.flap = { ...draught(0.9, cloth), rate }
+    src.start()
+    rate.start()
+  }
+
+  /** `rain` from 0 to 1, as heard from where you are. */
+  update(speed: number, slow: number, rain: number): void {
+    const t = this.desk.ctx.currentTime, thick = 0.4 + slow * 0.6
+    const set = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, t, 0.08) }
+    set(this.rush.level.gain, clamp((speed - 6) / 40) * 0.5)
+    set(this.rush.filter.frequency, (260 + speed * 26) * thick)
+    set(this.rain.level.gain, rain * 0.16)
+    set(this.whistle.level.gain, clamp((speed - 22) / 30) * 0.7)
+    set(this.whistle.filter.frequency, (700 + speed * 34 + Math.sin(t * 3.1) * 90) * thick)
+    set(this.flap.level.gain, clamp((speed - 9) / 30) * 0.42)
+    set(this.flap.filter.frequency, (520 + speed * 9) * thick)
+    set(this.flap.rate.frequency, (9 + speed * 0.42) * thick)
+  }
+}

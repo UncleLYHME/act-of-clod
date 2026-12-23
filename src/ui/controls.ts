@@ -1,0 +1,150 @@
+import { currentPad, isPlayStation, type Device } from '../core/input.ts'
+import { drawKeyboard, drawPad, drawPhones, type Tone } from './devices.ts'
+import { h } from './dom.ts'
+import type { LivePage } from './hold.ts'
+
+/** What it does, what to press for it, and which parts of the drawing that is. */
+type Row = readonly [does: string, press: string, ids: readonly string[], tone: Tone]
+interface Sheet { sling: readonly Row[]; air: readonly Row[]; always: readonly Row[] }
+
+const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], WASD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', ...ARROWS], CROSS = ['Pad12', 'Pad13', 'Pad14', 'Pad15']
+const KEYS: Sheet = {
+  sling: [['Aim', 'Mouse or W A S D', ['MouseMove', ...WASD], 'move'], ['Pull back, let go to fling', 'Hold left mouse or Space', ['MouseLeft', 'Space'], 'act'], ['Think again', 'Right mouse or C', ['MouseRight', 'KeyC'], 'menu']],
+  air: [['Steer', 'W A S D', WASD, 'move'], ['Look round', 'Mouse', ['MouseMove'], 'move'], ['Flop', 'Space', ['Space'], 'act'], ['Grab and hang on', 'Hold Shift or left mouse', ['ShiftLeft', 'ShiftRight', 'MouseLeft'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Tantrum', 'F', ['KeyF'], 'bang'], ['Finish now', 'Enter or E', ['Enter', 'KeyE'], 'menu']],
+  always: [['Start again, or end the fling', 'R', ['KeyR'], 'menu'], ['Pause', 'Esc or P', ['Escape', 'KeyP'], 'menu']],
+}
+const padSheet = (ps: boolean): Sheet => {
+  const n = (xbox: string, sony: string): string => (ps ? sony : xbox)
+  return {
+    sling: [['Aim', 'Either stick', ['StickL', 'StickR'], 'move'], ['Pull back, let go to fling', `Hold ${n('RT or A', 'R2 or ✕')}`, ['Pad7', 'Pad0'], 'act'], ['Think again', n('B', '○'), ['Pad1'], 'menu']],
+    air: [['Steer', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Flop', n('A', '✕'), ['Pad0'], 'act'], ['Grab and hang on', `Hold ${n('RT or LT', 'R2 or L2')}`, ['Pad7', 'Pad6'], 'act'], ['Strike a pose', 'D-pad', CROSS, 'act'], ['Tantrum', n('RB or LB', 'R1 or L1'), ['Pad5', 'Pad4'], 'bang'], ['Finish now', n('X', '□'), ['Pad2'], 'menu']],
+    always: [['Start again, or end the fling', n('Y', '△'), ['Pad3'], 'menu'], ['Pause', n('Menu', 'Options'), ['Pad9'], 'menu']],
+  }
+}
+const TOUCH: Sheet = {
+  sling: [['Aim', 'Drag anywhere', ['Drag'], 'move'], ['Pull back, let go to fling', 'Hold Pull', ['Pull'], 'act'], ['Change your mind', 'Think again', ['Cancel'], 'menu']],
+  air: [['Steer', 'Left thumb, anywhere', ['Stick'], 'move'], ['Look round', 'Right thumb, anywhere', ['Look'], 'move'], ['Flop', 'Flop', ['Flop'], 'act'], ['Grab and hang on', 'Hold Grab', ['Grab'], 'act'], ['Strike a pose', 'Hold Pose', ['Pose'], 'act'], ['Tantrum', 'Tantrum', ['Rage'], 'bang'], ['Finish now', 'Finish', ['Finish'], 'menu']],
+  always: [['Pause, or start again', 'II', ['Pause'], 'menu']],
+}
+const DEVICES: readonly (readonly [Device, string])[] = [['keys', 'Keyboard and mouse'], ['pad', 'Controller'], ['touch', 'Touch']]
+const WHEN = { sling: 'On the sling', air: 'In the air', always: 'Any time' } as const
+type When = keyof typeof WHEN
+interface Use { row: Row; when: When; li: HTMLElement }
+const TRY: Record<Device, string> = { keys: 'Press any key. It lights up and says what it does.', pad: 'Press anything on your controller. It lights up and says what it does. B goes back.', touch: 'Tap a button in the picture to see what it does.' }
+
+/** Whatever is in your hands, drawn, with the buttons that matter in colour. They light up when pressed. */
+export function controlsPage(device: Device, back: HTMLButtonElement, pick: () => void): LivePage {
+  let shown = device, holding = device, sony = isPlayStation(), quiet = 0, was = '', picture: Element | null = null, rows: Use[] = []
+  /** What the mouse is resting on: a line of the list, or a button in the picture. */
+  let over: { ids: ReadonlySet<string>; use: Use | null } | null = null
+  const says = h('p', { class: 'says', 'aria-live': 'polite' }), stage = h('div', { class: 'stage' }), lists = h('div', { class: 'uses' })
+  const tabs = DEVICES.map(([id, name]) => {
+    const b = h('button', { type: 'button' }, name)
+    b.addEventListener('click', () => { if (id !== shown) { pick(); show(id) } })
+    return b
+  })
+  /** Light these in the picture, and every line that uses them, or only the one. */
+  const light = (ids: ReadonlySet<string>, only: Use | null = null): void => {
+    for (const p of picture?.querySelectorAll('[data-in]') ?? []) p.classList.toggle('lit', ids.has(p.getAttribute('data-in') ?? ''))
+    for (const r of rows) r.li.classList.toggle('lit', only ? r === only : r.row[2].some((id) => id !== 'MouseMove' && ids.has(id)))
+  }
+  /** What these do, in words. */
+  const explain = (ids: ReadonlySet<string>): string => {
+    const found = rows.filter((r) => r.row[2].some((id) => ids.has(id)))
+    if (found.length) return (['sling', 'air', 'always'] as const).map((w) => [w, found.filter((r) => r.when === w).map((r) => r.row[0].toLowerCase()).join(' and ')] as const).filter(([, does]) => does).map(([w, does]) => `${WHEN[w]}: ${does}.`).join(' ')
+    const name = [...ids][0]?.replace(/^(Key|Digit|Pad)/, '') ?? ''
+    return shown === 'keys' && name ? `${name} does nothing. It never has.` : 'That one does nothing. It never has.'
+  }
+  /** Nothing pressed: back to whatever is being pointed at. */
+  const rest = (): void => {
+    light(over?.ids ?? new Set(), over?.use)
+    if (over) says.textContent = over.use ? `${WHEN[over.use.when]}: ${over.use.row[0].toLowerCase()}.` : explain(over.ids)
+  }
+  const point = (at: typeof over): void => {
+    over = at
+    rest()
+    if (!at) says.textContent = hint()
+  }
+  const hint = (): string => (shown === 'pad' && sony ? TRY.pad.replace('B goes', '○ goes') : TRY[shown])
+  const show = (d: Device): void => {
+    shown = d
+    over = null
+    const sheet = d === 'keys' ? KEYS : d === 'pad' ? padSheet(sony) : TOUCH
+    // the first use of a button decides its colour
+    const tones = new Map<string, Tone>()
+    for (const [, , ids, tone] of [...sheet.sling, ...sheet.air, ...sheet.always]) for (const id of ids) if (!tones.has(id)) tones.set(id, tone)
+    picture = d === 'keys' ? drawKeyboard(tones) : d === 'pad' ? drawPad(tones, sony) : drawPhones(tones)
+    stage.replaceChildren(picture)
+    rows = []
+    lists.replaceChildren(...(['sling', 'air', 'always'] as const).map((when) => h('section', {}, h('h3', {}, WHEN[when]), h('ul', {}, ...sheet[when].map((row) => {
+      const li = h('li', { class: row[3] }, h('span', {}, row[0]), h('b', {}, row[1]))
+      const use: Use = { row, when, li }
+      rows.push(use)
+      li.addEventListener('pointerenter', () => point({ ids: new Set(row[2]), use }))
+      li.addEventListener('pointerleave', (e) => {
+        if (e.pointerType !== 'touch') return point(null)
+        // a finger has gone as soon as it has tapped; leave time to look
+        over = null
+        quiet = 1.2
+      })
+      return li
+    })))))
+    tabs.forEach((t, i) => t.setAttribute('aria-pressed', String(DEVICES[i]?.[0] === d)))
+    says.textContent = hint()
+    was = ''
+    const tab = tabs[DEVICES.findIndex(([id]) => id === d)]
+    tab?.setAttribute('data-focus', '')
+    tab?.focus({ preventScroll: true })
+  }
+  stage.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return
+    const id = e.target instanceof Element ? e.target.closest('[data-in]')?.getAttribute('data-in') : null
+    if (id && rows.some((r) => r.row[2].includes(id))) point({ ids: new Set([id]), use: null })
+    else if (over) point(null)
+  })
+  stage.addEventListener('pointerleave', () => { if (over) point(null) })
+  // a finger, or a mouse, on the picture itself
+  stage.addEventListener('pointerdown', (e) => {
+    const id = e.target instanceof Element ? e.target.closest('[data-in]')?.getAttribute('data-in') : null
+    if (!id) return
+    light(new Set([id]))
+    says.textContent = explain(new Set([id]))
+    quiet = 1.2
+  })
+  show(device)
+  return {
+    node: h('div', { class: 'controls' }, h('header', {}, back, h('h2', {}, 'Controls'), h('div', { class: 'device-tabs', role: 'group', 'aria-label': 'Show the controls for' }, ...tabs)), stage, says, lists),
+    tick(dt, input) {
+      // picked up something else: show that instead
+      const ps = isPlayStation()
+      if (input.device !== holding || (ps !== sony && shown === 'pad')) {
+        holding = input.device
+        sony = ps
+        show(holding)
+      }
+      const ids = input.lit()
+      // a mouse that is pointing at something here is not being tried out
+      if (over) for (const id of ['MouseMove', 'MouseLeft', 'MouseRight']) ids.delete(id)
+      const key = [...ids].join(' ')
+      if (shown === 'pad') {
+        const { axes = [] } = currentPad() ?? {}
+        for (const [id, i] of [['StickL', 0], ['StickR', 2]] as const) picture?.querySelector(`[data-in=${id}]`)?.setAttribute('transform', `translate(${((axes[i] ?? 0) * 12).toFixed(1)} ${((axes[i + 1] ?? 0) * 12).toFixed(1)})`)
+      }
+      if (shown !== holding || shown === 'touch') {
+        if (quiet > 0 && (quiet -= dt) <= 0) rest()
+        return
+      }
+      if (key !== was && (key || quiet <= 0)) {
+        if (key) light(ids)
+        else rest()
+        // moving the mouse to read the page is not a question
+        if (ids.size && key !== 'MouseMove') {
+          says.textContent = explain(ids)
+          quiet = 0.25
+        }
+        was = key
+      }
+      quiet = Math.max(0, quiet - dt)
+    },
+  }
+}
