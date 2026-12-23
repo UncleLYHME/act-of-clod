@@ -37,7 +37,7 @@ export const CHAIN_WINDOW = 2.6
 const MIN_IMPACT = 2.5
 const NEWS = 24
 /** Everybody is covered for everything, and generously. */
-const COVERED = 1.3
+const COVERED = 1.6
 /** The third claim for the same bin is fraud. */
 const REPEAT = [1, 0.4, 0.15] as const
 

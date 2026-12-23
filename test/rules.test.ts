@@ -9,13 +9,13 @@ const thing = (id: number, cover: Cover, value = 1000): Insured => ({ id, name: 
 test('everything in town is worth something, and more in a chain', () => {
   const c = new Claim(), covers: Cover[] = ['motor', 'glass', 'food', 'people', 'street', 'building', 'contents', 'hazard']
   const paid = covers.map((k, i) => c.impact('head', thing(i, k), 12)?.amount ?? 0)
-  assert.deepEqual(paid.map((p) => p / 1300), [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75])
+  assert.deepEqual(paid.map((p) => p / 1600), [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75])
 })
 
 test('hitting the same thing again pays less and then nothing', () => {
   const c = new Claim()
   const paid = [1, 2, 3, 4].map(() => c.impact('head', thing(1, 'street'), 12)?.amount ?? null)
-  assert.deepEqual(paid, [1300, 520, 195, null])
+  assert.deepEqual(paid, [1600, 640, 240, null])
   assert.equal(c.chain, 1, 'repeats do not grow the chain')
 })
 
