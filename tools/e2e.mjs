@@ -3,6 +3,7 @@
 import { open } from './browser.mjs'
 import cars from './cases/cars.mjs'
 import fair from './cases/fair.mjs'
+import foot from './cases/foot.mjs'
 import landmarks from './cases/landmarks.mjs'
 import life from './cases/life.mjs'
 import people from './cases/people.mjs'
@@ -14,7 +15,7 @@ import town from './cases/town.mjs'
 import weather from './cases/weather.mjs'
 
 const only = process.argv.slice(2)
-const queue = [...solid, ...fair, ...people, ...cars, ...life, ...shop, ...town, ...weather, ...landmarks, ...secrets, ...speed].filter((c) => !only.length || only.some((o) => c.name.startsWith(o)))
+const queue = [...solid, ...fair, ...foot, ...people, ...cars, ...life, ...shop, ...town, ...weather, ...landmarks, ...secrets, ...speed].filter((c) => !only.length || only.some((o) => c.name.startsWith(o)))
 let failed = 0
 
 const WORKERS = Number(process.env.WORKERS ?? 7)

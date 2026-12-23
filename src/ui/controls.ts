@@ -5,30 +5,34 @@ import type { LivePage } from './hold.ts'
 
 /** What it does, what to press for it, and which parts of the drawing that is. */
 type Row = readonly [does: string, press: string, ids: readonly string[], tone: Tone]
-interface Sheet { sling: readonly Row[]; air: readonly Row[]; always: readonly Row[] }
+interface Sheet { sling: readonly Row[]; air: readonly Row[]; foot: readonly Row[]; always: readonly Row[] }
 
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], WASD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', ...ARROWS], CROSS = ['Pad12', 'Pad13', 'Pad14', 'Pad15']
 const KEYS: Sheet = {
-  sling: [['Aim', 'Mouse or W A S D', ['MouseMove', ...WASD], 'move'], ['Pull back, let go to fling', 'Hold left mouse or Space', ['MouseLeft', 'Space'], 'act'], ['Think again', 'Right mouse or C', ['MouseRight', 'KeyC'], 'menu']],
+  sling: [['Aim', 'Mouse or W A S D', ['MouseMove', ...WASD], 'move'], ['Pull back, let go to fling', 'Hold left mouse or Space', ['MouseLeft', 'Space'], 'act'], ['Think again', 'Right mouse or C', ['MouseRight', 'KeyC'], 'menu'], ['Get off and walk', 'E', ['KeyE'], 'menu']],
   air: [['Steer', 'W A S D', WASD, 'move'], ['Look round', 'Mouse', ['MouseMove'], 'move'], ['Flop', 'Space', ['Space'], 'act'], ['Grab and hang on', 'Hold Shift or left mouse', ['ShiftLeft', 'ShiftRight', 'MouseLeft'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Tantrum', 'F', ['KeyF'], 'bang'], ['Finish now', 'Enter or E', ['Enter', 'KeyE'], 'menu']],
+  foot: [['Walk', 'W A S D', WASD, 'move'], ['Run', 'Hold Shift', ['ShiftLeft', 'ShiftRight'], 'act'], ['Jump', 'Space', ['Space'], 'act'], ['Throw yourself', 'F', ['KeyF'], 'bang'], ['Back to the sling', 'E', ['KeyE'], 'menu']],
   always: [['Start again, or end the fling', 'R', ['KeyR'], 'menu'], ['Pause', 'Esc or P', ['Escape', 'KeyP'], 'menu']],
 }
 const padSheet = (ps: boolean): Sheet => {
   const n = (xbox: string, sony: string): string => (ps ? sony : xbox)
   return {
-    sling: [['Aim', 'Either stick', ['StickL', 'StickR'], 'move'], ['Pull back, let go to fling', `Hold ${n('RT or A', 'R2 or ✕')}`, ['Pad7', 'Pad0'], 'act'], ['Think again', n('B', '○'), ['Pad1'], 'menu']],
+    sling: [['Aim', 'Either stick', ['StickL', 'StickR'], 'move'], ['Pull back, let go to fling', `Hold ${n('RT or A', 'R2 or ✕')}`, ['Pad7', 'Pad0'], 'act'], ['Think again', n('B', '○'), ['Pad1'], 'menu'], ['Get off and walk', n('X', '□'), ['Pad2'], 'menu']],
     air: [['Steer', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Flop', n('A', '✕'), ['Pad0'], 'act'], ['Grab and hang on', `Hold ${n('RT or LT', 'R2 or L2')}`, ['Pad7', 'Pad6'], 'act'], ['Strike a pose', 'D-pad', CROSS, 'act'], ['Tantrum', n('RB or LB', 'R1 or L1'), ['Pad5', 'Pad4'], 'bang'], ['Finish now', n('X', '□'), ['Pad2'], 'menu']],
+    foot: [['Walk', 'Left stick', ['StickL'], 'move'], ['Run', `Hold ${n('RT or LT', 'R2 or L2')}`, ['Pad7', 'Pad6'], 'act'], ['Jump', n('A', '✕'), ['Pad0'], 'act'], ['Throw yourself', n('RB or LB', 'R1 or L1'), ['Pad5', 'Pad4'], 'bang'], ['Back to the sling', n('X', '□'), ['Pad2'], 'menu']],
     always: [['Start again, or end the fling', n('Y', '△'), ['Pad3'], 'menu'], ['Pause', n('Menu', 'Options'), ['Pad9'], 'menu']],
   }
 }
 const TOUCH: Sheet = {
-  sling: [['Aim', 'Drag anywhere', ['Drag'], 'move'], ['Pull back, let go to fling', 'Hold Pull', ['Pull'], 'act'], ['Change your mind', 'Think again', ['Cancel'], 'menu']],
+  sling: [['Aim', 'Drag anywhere', ['Drag'], 'move'], ['Pull back, let go to fling', 'Hold Pull', ['Pull'], 'act'], ['Change your mind', 'Think again', ['Cancel'], 'menu'], ['Get off and walk', 'Get off', ['Finish'], 'menu']],
   air: [['Steer', 'Left thumb, anywhere', ['Stick'], 'move'], ['Look round', 'Right thumb, anywhere', ['Look'], 'move'], ['Flop', 'Flop', ['Flop'], 'act'], ['Grab and hang on', 'Hold Grab', ['Grab'], 'act'], ['Strike a pose', 'Hold Pose', ['Pose'], 'act'], ['Tantrum', 'Tantrum', ['Rage'], 'bang'], ['Finish now', 'Finish', ['Finish'], 'menu']],
+  foot: [['Walk. Push further to run', 'Left thumb', ['Stick'], 'move'], ['Jump', 'Jump', ['Flop'], 'act'], ['Throw yourself', 'Dive', ['Rage'], 'bang'], ['Back to the sling', 'Sling', ['Finish'], 'menu']],
   always: [['Pause, or start again', 'II', ['Pause'], 'menu']],
 }
 const DEVICES: readonly (readonly [Device, string])[] = [['keys', 'Keyboard and mouse'], ['pad', 'Controller'], ['touch', 'Touch']]
-const WHEN = { sling: 'On the sling', air: 'In the air', always: 'Any time' } as const
+const WHEN = { sling: 'On the sling', air: 'In the air', foot: 'On foot', always: 'Any time' } as const
 type When = keyof typeof WHEN
+const ORDER = ['sling', 'air', 'foot', 'always'] as const satisfies readonly When[]
 interface Use { row: Row; when: When; li: HTMLElement }
 const TRY: Record<Device, string> = { keys: 'Press any key. It lights up and says what it does.', pad: 'Press anything on your controller. It lights up and says what it does. B goes back.', touch: 'Tap a button in the picture to see what it does.' }
 
@@ -51,7 +55,7 @@ export function controlsPage(device: Device, back: HTMLButtonElement, pick: () =
   /** What these do, in words. */
   const explain = (ids: ReadonlySet<string>): string => {
     const found = rows.filter((r) => r.row[2].some((id) => ids.has(id)))
-    if (found.length) return (['sling', 'air', 'always'] as const).map((w) => [w, found.filter((r) => r.when === w).map((r) => r.row[0].toLowerCase()).join(' and ')] as const).filter(([, does]) => does).map(([w, does]) => `${WHEN[w]}: ${does}.`).join(' ')
+    if (found.length) return ORDER.map((w) => [w, found.filter((r) => r.when === w).map((r) => r.row[0].toLowerCase()).join(' and ')] as const).filter(([, does]) => does).map(([w, does]) => `${WHEN[w]}: ${does}.`).join(' ')
     const name = [...ids][0]?.replace(/^(Key|Digit|Pad)/, '') ?? ''
     return shown === 'keys' && name ? `${name} does nothing. It never has.` : 'That one does nothing. It never has.'
   }
@@ -72,11 +76,11 @@ export function controlsPage(device: Device, back: HTMLButtonElement, pick: () =
     const sheet = d === 'keys' ? KEYS : d === 'pad' ? padSheet(sony) : TOUCH
     // the first use of a button decides its colour
     const tones = new Map<string, Tone>()
-    for (const [, , ids, tone] of [...sheet.sling, ...sheet.air, ...sheet.always]) for (const id of ids) if (!tones.has(id)) tones.set(id, tone)
+    for (const [, , ids, tone] of ORDER.flatMap((w) => sheet[w])) for (const id of ids) if (!tones.has(id)) tones.set(id, tone)
     picture = d === 'keys' ? drawKeyboard(tones) : d === 'pad' ? drawPad(tones, sony) : drawPhones(tones)
     stage.replaceChildren(picture)
     rows = []
-    lists.replaceChildren(...(['sling', 'air', 'always'] as const).map((when) => h('section', {}, h('h3', {}, WHEN[when]), h('ul', {}, ...sheet[when].map((row) => {
+    lists.replaceChildren(...ORDER.map((when) => h('section', { class: when }, h('h3', {}, WHEN[when]), h('ul', {}, ...sheet[when].map((row) => {
       const li = h('li', { class: row[3] }, h('span', {}, row[0]), h('b', {}, row[1]))
       const use: Use = { row, when, li }
       rows.push(use)

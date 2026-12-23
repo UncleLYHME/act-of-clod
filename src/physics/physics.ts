@@ -26,6 +26,8 @@ export const GRAVITY = 14
 export const STEP = 1 / 120
 /** People sit on furniture, which physics would call an overlap. Both still meet everything else. */
 export const CONTENTS = (0x0009 << 16) | 0xffff, RESIDENTS = (0x0005 << 16) | 0xfff6
+/** Somebody on foot, and what is only in the way of people on foot: the pencils would stop whoever is being thrown between them. */
+export const FEET = (0x0022 << 16) | 0x0011, UNDERFOOT = (0x0010 << 16) | 0x0020
 /** Bits of building go through each other: a pile that has to be worked out brick by brick never lies still. The rooms on their way down push everything but the bits. */
 export const BITS = (0x0001 << 16) | 0xfffe, MASONRY = (0x0001 << 16) | 0xffff
 

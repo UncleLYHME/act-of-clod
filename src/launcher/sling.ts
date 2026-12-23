@@ -5,6 +5,8 @@ import { LOOK } from '../gfx/surface.ts'
 
 export const ROOF = 15
 const FORK_X = 1.55, FORK_Z = 50, TOP = ROOF + 3.55
+/** Where the pencils stand while it points at the town. */
+export const FORK = { x: FORK_X, z: FORK_Z } as const
 /** Where the pouch hangs when nobody is pulling. */
 export const REST = new THREE.Vector3(0, ROOF + 2.75, FORK_Z + 0.3)
 export const PITCH = [-0.42, 0.86] as const

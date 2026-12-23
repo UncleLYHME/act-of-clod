@@ -164,8 +164,7 @@ async function boot(): Promise<void> {
       if (!paused) pause()
       else if (holding) resume()
     }
-    const moment = paused || input.device !== 'touch' ? null : game.moment
-    touch.show(moment?.kind ?? null, moment !== null && 'tantrum' in moment && moment.tantrum)
+    touch.show(paused || input.device !== 'touch' ? null : game.moment)
     if (paused) {
       hold.update(dt)
       return

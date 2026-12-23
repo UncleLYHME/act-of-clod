@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { RAPIER, type Limb, type Physics } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Part } from '../rules/claim.ts'
-import { BONES, JOINTS, POSES, target, type PoseName } from './pose.ts'
+import { BONES, JOINTS, POSES, target, type Pose, type PoseName } from './pose.ts'
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Euler()
 const QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QT = new THREE.Quaternion(), QE = new THREE.Quaternion()
@@ -13,6 +13,9 @@ const quat = (q: { x: number; y: number; z: number; w: number }, out: THREE.Quat
 /** Limbs only touch the world, never each other. */
 const GROUPS = (0x0002 << 16) | 0x0001
 export const HAND_DROP = 0.17
+
+/** Where every part is. */
+type Stance = Map<Part, { p: THREE.Vector3; q: THREE.Quaternion }>
 
 interface Muscle {
   parent: Limb
@@ -30,6 +33,8 @@ export class Ragdoll {
   tone = 1
   pose: PoseName = 'sit'
   held = true
+  /** Share of the usual friction. */
+  grip = 1
   readonly mass: number
   private readonly physics: Physics
   private readonly muscles: Muscle[] = []
@@ -77,24 +82,37 @@ export class Ragdoll {
     return this.physics.limbs
   }
 
-  /** Put the doll somewhere in an exact pose and hold it there. Used while it sits in the sling. */
-  place(origin: THREE.Vector3, facing: THREE.Quaternion, pose: PoseName): void {
+  /** Off while somebody is walking: then a capsule does the bumping into things. */
+  set solid(on: boolean) {
+    for (const l of this.all) for (let i = 0; i < l.body.numColliders(); i++) l.body.collider(i).setCollisionGroups(on ? GROUPS : 0)
+  }
+  stance(): Stance {
+    return new Map(this.all.map((l) => [l.part, { p: vec(l.body.translation(), new THREE.Vector3()), q: quat(l.body.rotation(), new THREE.Quaternion()) }]))
+  }
+
+  /** Put the doll somewhere in an exact pose and hold it there. Used in the sling and on foot. `rise.k` of the way there from some other stance. */
+  place(origin: THREE.Vector3, facing: THREE.Quaternion, pose: PoseName | Pose, rise?: { from: Stance; k: number }): void {
+    const shape = typeof pose === 'string' ? POSES[pose] : pose
     if (!this.held) for (const l of this.all) l.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true)
     this.held = true
-    this.pose = pose
-    const at = new Map<Part, { p: THREE.Vector3; q: THREE.Quaternion }>()
+    if (typeof pose === 'string') this.pose = pose
+    const at: Stance = new Map()
     at.set('pelvis', { p: origin.clone(), q: facing.clone() })
     const rest = (p: Part): THREE.Vector3 => new THREE.Vector3(...(BONES.find((b) => b.part === p)?.at ?? [0, 0, 0]))
     for (const j of JOINTS) {
       const from = at.get(j.parent)
       if (!from) continue
-      const q = from.q.clone().multiply(QT.setFromEuler(E.set(...target(POSES[pose], j.child))))
+      const q = from.q.clone().multiply(QT.setFromEuler(E.set(...target(shape, j.child))))
       const pivot = new THREE.Vector3(...j.at)
       const p = pivot.clone().sub(rest(j.parent)).applyQuaternion(from.q).add(from.p).add(rest(j.child).sub(pivot).applyQuaternion(q))
       at.set(j.child, { p, q })
     }
     for (const [part, t] of at) {
-      const b = this.limbs[part].body
+      const b = this.limbs[part].body, was = rise?.from.get(part)
+      if (rise && was) {
+        t.p.lerpVectors(was.p, t.p, rise.k)
+        t.q.slerpQuaternions(was.q, t.q, rise.k)
+      }
       b.setTranslation(t.p, true)
       b.setRotation(t.q, true)
     }
@@ -119,6 +137,7 @@ export class Ragdoll {
   /** Change everyone's velocity at once, with a little chaos so no two flops look alike. */
   /** Share of the usual friction. The slippery side wins, whatever the other side is made of. */
   slick(grip: number): void {
+    this.grip = grip
     for (const l of Object.values(this.limbs)) for (let i = 0; i < l.body.numColliders(); i++) {
       const c = l.body.collider(i)
       c.setFriction(FRICTION * grip)

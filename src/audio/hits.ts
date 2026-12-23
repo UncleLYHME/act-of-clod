@@ -71,6 +71,14 @@ export const HITS = {
     s.tone({ hz: [240, 60], dur: 0.2, vol: 0.7 }).noise({ hz: [500, 1500, 700], q: 0.5, dur: 0.7, vol: 1.1 }).noise({ hz: [3600, 2000], q: 0.6, dur: 0.6, vol: 0.4, at: 0.05 })
     scatter(9, 0.18, 0.95, (at) => { const hz = any(420, 1100); s.tone({ hz: [hz, hz * 1.9], dur: 0.055, vol: 0.15, at }) })
   },
+  // a cheap shoe on an expensive pavement
+  step: (s, k) => {
+    const r = any(0.85, 1.2)
+    s.noise({ hz: [620 * r, 210], q: 0.9, dur: 0.06, vol: 1.1 * k }).tone({ hz: [150 * r, 70], dur: 0.05, vol: 0.55 * k }).noise({ hz: 2700 * r, q: 2, dur: 0.012, vol: 0.4 * k })
+  },
+  hop: (s) => {
+    s.tone({ hz: [210, 430], dur: 0.12, vol: 0.3, wave: 'triangle' }).noise({ hz: [500, 1300], q: 0.8, dur: 0.09, vol: 0.4 })
+  },
   flop: (s) => {
     s.noise({ hz: [950 * any(0.9, 1.1), 320], q: 0.7, dur: 0.15, vol: 0.9 }).tone({ hz: [190, 90], dur: 0.12, vol: 0.4 }).tone({ hz: [240, 390], dur: 0.09, vol: 0.13, wave: 'triangle', at: 0.05 })
   },

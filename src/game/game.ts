@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Doll } from '../actor/doll.ts'
-import { OUTFITS, outfitOf } from '../actor/outfits.ts'
+import { outfitOf } from '../actor/outfits.ts'
 import { Ragdoll } from '../actor/ragdoll.ts'
 import type { Sound } from '../audio/sound.ts'
 import type { Controls, Device } from '../core/input.ts'
@@ -10,19 +10,20 @@ import { sitter, refreshSave, storeSave, type Person, type Save, type Setup } fr
 import { fine } from '../gfx/batch.ts'
 import { Particles } from '../gfx/particles.ts'
 import { Sky } from '../gfx/sky.ts'
-import { ROOF, Sling } from '../launcher/sling.ts'
+import { Deck } from '../launcher/deck.ts'
+import { dots, drawDots } from '../launcher/dots.ts'
+import { REST, ROOF, Sling } from '../launcher/sling.ts'
 import { Pool } from '../gfx/pool.ts'
-import { GRAVITY, Physics } from '../physics/physics.ts'
+import { Physics } from '../physics/physics.ts'
 import type { Line } from '../rules/claim.ts'
-import { needed, perksAt, rankName, rankOf, UNLOCKS, type Perks } from '../rules/career.ts'
-import { darePay, dareText, progress, topUp } from '../rules/dares.ts'
+import { needed, perksAt, rankName, rankOf, type Perks } from '../rules/career.ts'
+import { dareText, progress, topUp } from '../rules/dares.ts'
 import { discover, GNOMES, gnomesFound, SECRET_BONUS, SECRETS } from '../rules/secrets.ts'
 import { condition, weather, hospitalBill } from '../rules/wear.ts'
 import type { Gear } from '../rules/gear.ts'
 import { PEOPLE, type PersonId } from '../rules/people.ts'
-import { gearOf, REDEAL, useExtras, type Worn } from '../rules/shop.ts'
+import { gearOf, REDEAL, useExtras, type Extra, type Worn } from '../rules/shop.ts'
 import { surprise } from './surprises.ts'
-import { CLAUSE_BONUS, newlyMet } from '../rules/clauses.ts'
 import { WEATHER } from '../rules/conditions.ts'
 import { hints, type Moment } from '../ui/hints.ts'
 import type { Hud } from '../ui/hud.ts'
@@ -32,8 +33,10 @@ import { Site } from '../world/context.ts'
 import { Climate } from '../world/climate.ts'
 import { Town } from '../world/town.ts'
 import { Rig } from './camera.ts'
-import { Fling } from './fling.ts'
-import { MODES, SKITTLE_BONUS, type Mode, type ModeId } from './modes.ts'
+import { goodNews, settleFling, settleWalk, type Extras } from './books.ts'
+import { Fling, type Start } from './fling.ts'
+import { MODES, type Mode, type ModeId } from './modes.ts'
+import { Walker } from './walker.ts'
 
 type State = { kind: 'menu' } | { kind: 'aim' } | { kind: 'flight'; fling: Fling } | { kind: 'claim'; next: () => void }
 
@@ -42,7 +45,6 @@ const V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion
 const ROUGH = 14
 /** Seconds a frame may take before physics has to make do with fewer steps. */
 const LATE = 1 / 45
-const DOTS = 26
 const MENU_LOOK = new THREE.Vector3(0.4, ROOF + 2.3, 50.6)
 /** How to look at the doll for each department: height above the roof, distance, and which side. */
 const CLOSE = { y: 3.25, far: 1.9, turn: 0 }, WHOLE = { y: 2.8, far: 3.3, turn: 0 }
@@ -57,6 +59,7 @@ export class Game {
   readonly climate: Climate
   readonly sling: Sling
   readonly ragdoll: Ragdoll
+  readonly walker: Walker
   readonly rig: Rig
   doll: Doll
   state: State = { kind: 'menu' }
@@ -74,10 +77,15 @@ export class Game {
   private charging = false
   /** Thought better of it, and has yet to let go of the button. */
   private refused = false
+  /** The button for it was down, last time anybody looked. */
+  private pulling = false
   private t = 0
   private bellTold = false
   private browsing: Tab | null = null
   private loaded: ReadonlySet<string> = new Set()
+  private readonly deck: Deck
+  /** What happens when they have finished walking about. */
+  private after: () => void = () => {}
 
   constructor(o: { renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera; hud: Hud; menus: Menus; sound: Sound; save: Save }) {
     this.camera = o.camera
@@ -124,12 +132,12 @@ export class Game {
     this.climate = new Climate(site, this.sky)
     this.sling = fine(() => new Sling(this.scene))
     this.ragdoll = new Ragdoll(this.physics)
+    this.walker = new Walker(this.physics, this.ragdoll, () => this.save.outfit)
+    this.deck = new Deck(this.physics)
     this.doll = fine(() => new Doll(outfitOf(o.save.outfit), sitter(o.save).worn))
     this.scene.add(this.doll.root)
     this.rig = new Rig(o.camera, this.physics)
-    this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd447, fog: false }), DOTS)
-    this.dots.frustumCulled = false
-    this.dots.visible = false
+    this.dots = dots()
     this.scene.add(this.dots)
   }
 
@@ -249,6 +257,8 @@ export class Game {
     this.reload()
     this.state = { kind: 'aim' }
     this.charging = false
+    // run and pull are the same button: one that is still down belongs to whatever came before
+    this.refused = this.pulling
     this.hud.begin(this.tally())
     this.hud.show(true)
     this.bellTold = false
@@ -262,6 +272,10 @@ export class Game {
     }
     if (this.state.kind !== 'aim' && this.state.kind !== 'flight') return
     if (this.mode.keepsDamage && this.state.kind === 'flight') {
+      this.state.fling.finish()
+      return
+    }
+    if (this.state.kind === 'flight' && this.state.fling.strolling) {
       this.state.fling.finish()
       return
     }
@@ -288,6 +302,9 @@ export class Game {
     this.sound.who = this.save.outfit
     this.sling.boost = this.perks.tape * this.gear.boost
     this.ragdoll.release()
+    this.walker.stop()
+    this.rig.walking = false
+    this.deck.lay(null)
     this.sling.pull = 0
     this.doll.carrying = true
     this.doll.head.mood = 'calm'
@@ -298,16 +315,57 @@ export class Game {
     this.ragdoll.place(this.sling.seatPose(Q), Q, 'sit')
   }
 
-  private launch(): void {
-    refreshSave(this.save)
-    const gear = this.gear, extras = useExtras(this.me)
-    this.loaded = extras
-    const dir = this.sling.direction(new THREE.Vector3()), speed = this.sling.launchSpeed, pull = this.sling.pull
+  private fly(start: Start, extras: ReadonlySet<Extra['id']>): void {
     this.state = { kind: 'flight', fling: new Fling({
-      physics: this.physics, doll: this.doll, ragdoll: this.ragdoll, particles: this.particles, sound: this.sound, rig: this.rig, town: this.town,
+      physics: this.physics, doll: this.doll, ragdoll: this.ragdoll, walker: this.walker, particles: this.particles, sound: this.sound, rig: this.rig, town: this.town,
       announce: (line, at) => this.announce(line, at),
       spectacle: (at, size, seconds) => this.rig.glance(() => at, seconds, null, size),
-    }, { dir, speed, perks: this.perks, wear: this.me.wear, gear, extras }) }
+    }, { start, perks: this.perks, wear: this.me.wear, gear: this.gear, extras }) }
+  }
+
+  /** Bowling and the five flings are scored, and nobody is to settle those by hand. */
+  private get mayLeave(): boolean {
+    return this.state.kind === 'aim' && this.mode.flings === 1 && !this.charging
+  }
+  /** Off the sling and away. They come out on the side with the view. */
+  private hopOff(): void {
+    const s = this.sling, side = V.set(2.7, 0, -0.3).applyAxisAngle(W.set(0, 1, 0), -s.yaw)
+    this.deck.lay(s.yaw)
+    this.stroll(new THREE.Vector3(REST.x + side.x, ROOF + 0.35, REST.z + side.z), s.yaw, false, () => { this.town.reset(); this.aim() })
+    this.sound.play('hop')
+  }
+  /** Carry on from wherever the last one ended, once it has been paid for. */
+  private walkOff(next: () => void): void {
+    this.menus.close()
+    this.rig.aside(0)
+    this.deck.lay(this.sling.yaw)
+    this.stroll(this.ragdoll.position(new THREE.Vector3()), this.rig.yaw, true, next)
+  }
+  private stroll(near: THREE.Vector3, yaw: number, lying: boolean, after: () => void): void {
+    // nowhere to stand is rare; there is always the roof
+    const here = this.walker.find(near), at = here ?? new THREE.Vector3(REST.x + 2.7, ROOF + 0.2, REST.z)
+    this.after = after
+    this.charging = false
+    this.dots.visible = false
+    this.sling.pull = 0
+    this.loaded = new Set()
+    this.rig.forget()
+    this.rig.yaw = yaw
+    this.rig.pitch = -0.2
+    this.rig.walking = true
+    this.fly({ by: 'foot', at, yaw: Math.PI - yaw, lying: lying && here !== null }, new Set())
+    this.hud.begin('On foot. The insurers pay a quarter.')
+    this.hud.dares([])
+    this.hud.show(true)
+    this.bellTold = false
+  }
+
+  private launch(): void {
+    refreshSave(this.save)
+    const extras = useExtras(this.me)
+    this.loaded = extras
+    const dir = this.sling.direction(new THREE.Vector3()), speed = this.sling.launchSpeed, pull = this.sling.pull
+    this.fly({ by: 'sling', dir, speed }, extras)
     this.sling.release()
     this.rig.yaw = this.sling.yaw
     this.rig.pitch = -0.16
@@ -367,43 +425,20 @@ export class Game {
     this.sound.play('coin', { step: Math.max(0, line.chain - 1) })
   }
 
+  /** Back from a walk. Dares and firsts are for people who are thrown, and it is nobody's best fling. */
+  private comeBack(fling: Fling): void {
+    this.rig.walking = false
+    this.deck.lay(null)
+    const paid = settleWalk(this.save, fling, this.gear)
+    // nothing broken, nothing to sign
+    if (!paid) return this.after()
+    this.file(fling, { ...paid, best: null, record: false, round: 'On foot, at a quarter', next: 'Back to the sling', again: this.after, over: true, walk: false })
+  }
+
   private settle(fling: Fling): void {
-    const facts = fling.facts(), done = new Set(this.save.clauses), clauses = newlyMet(facts, done)
-    const extras: [string, number][] = clauses.map((c) => [`Clause: ${c.title}`, CLAUSE_BONUS])
-    const won = this.save.dares.filter((d) => progress(d, facts) >= d.n)
-    for (const d of won) extras.push([`Dare: ${dareText(d)}`, darePay(d)])
-    const last = this.round + 1 >= this.mode.flings
-    let over = last
-    if (this.mode.id === 'strike') {
-      const down = this.town.skittlesDown()
-      over ||= down === 10
-      if (over) {
-        extras.push([`Skittles dispersed, ${down} of 10`, down * SKITTLE_BONUS])
-        if (down === 10) extras.push([`Settled in ${this.round + 1}`, (this.mode.flings - this.round) * 5000])
-      }
-    }
-    const { tip } = this.gear
-    if (this.loaded.has('bribe')) extras.push(['Biscuits, accepted', Math.round((fling.claim.total * 0.25) / 5) * 5])
-    if (Math.round(tip * 100)) extras.push([`${tip > 0 ? 'Bonus' : 'Uninsured'}, ${Math.round(tip * 100)}%`, Math.round((fling.claim.total * tip) / 5) * 5])
-    const payout = fling.claim.total + extras.reduce((a, [, n]) => a + n, 0)
-    // secrets have been paid for already
-    const before = this.save.lifetime - fling.advance
+    if (fling.strolling) return this.comeBack(fling)
+    const { extras, payout, was, over, best, record } = settleFling({ save: this.save, fling, town: this.town, mode: this.mode, round: this.round, banked: this.banked, gear: this.gear, bribed: this.loaded.has('bribe'), rng: this.rng })
     this.banked += payout
-    this.save.lifetime = before + payout
-    this.me.cash += payout - fling.advance
-    this.save.clauses.push(...clauses.map((c) => c.id))
-    this.me.wear = weather(this.me.wear, fling.claim.hurt, this.gear.soft)
-    const was = rankOf(before), rank = rankOf(this.save.lifetime)
-    this.perks = perksAt(rank)
-    this.save.daresDone += won.length
-    this.save.dares = topUp(this.rng, this.save.dares.filter((d) => !won.includes(d)), rank, won.map((d) => d.what))
-    const best = this.save.best[this.mode.id] ?? 0, record = over && this.banked > best
-    if (record) this.save.best[this.mode.id] = this.banked
-    storeSave(this.save)
-    const news = OUTFITS.filter((o) => !this.save.hired.includes(o.id) && this.me.cash >= PEOPLE[o.id].fee && this.me.cash - payout < PEOPLE[o.id].fee).map((o) => `You can now afford to hire ${o.name}. See the store.`)
-    if (rank > was) news.unshift(`Promoted to rank ${rank}: ${rankName(rank)}.`, ...UNLOCKS.filter((u) => u.rank > was && u.rank <= rank).map((u) => `${u.name}. ${u.what}.`))
-    const verdict = fling.claim.verdict()
-    const single = this.mode.flings === 1
     const again = (): void => {
       if (over) {
         this.round = 0
@@ -412,14 +447,23 @@ export class Game {
       } else this.round++
       this.aim()
     }
+    const text = this.mode.flings === 1 ? '' : over ? `Final total $${Math.round(this.banked).toLocaleString('en-US')}` : this.roundText()
+    this.file(fling, { extras, payout, was, best, record, round: text, next: over ? 'Go again' : 'Next fling', again, over, walk: over })
+  }
+
+  /** The paperwork, once the money has been moved. */
+  private file(fling: Fling, o: { extras: Extras; payout: number; was: number; best: number | null; record: boolean; round: string; next: string; again: () => void; over: boolean; walk: boolean }): void {
+    const { payout, was, again } = o, rank = rankOf(this.save.lifetime), verdict = fling.claim.verdict()
+    this.perks = perksAt(rank)
+    const news = goodNews(this.save, payout, was)
     this.state = { kind: 'claim', next: again }
     this.rig.aside(0.21)
     this.hud.show(false)
     this.menus.form({
-      claimant: this.doll.outfit.name, claim: fling.claim, verdict, extras, payout, best: Math.max(best, record ? this.banked : 0), record,
-      round: single ? '' : over ? `Final total $${Math.round(this.banked).toLocaleString('en-US')}` : this.roundText(), news, rank: `Rank ${rank}, ${rankName(rank)}`, toNext: (this.save.lifetime - needed(rank)) / (needed(rank + 1) - needed(rank)), condition: condition(this.me.wear), cash: this.me.cash,
+      claimant: this.doll.outfit.name, claim: fling.claim, verdict, extras: o.extras, payout, best: o.best, record: o.record,
+      round: o.round, news, rank: `Rank ${rank}, ${rankName(rank)}`, toNext: (this.save.lifetime - needed(rank)) / (needed(rank + 1) - needed(rank)), condition: condition(this.me.wear), cash: this.me.cash,
     }, {
-      next: over ? 'Go again' : 'Next fling', onNext: again, onMenu: () => this.toMenu(), onSetup: over ? () => this.toMenu('setup') : null,
+      next: o.next, onNext: again, onMenu: () => this.toMenu(), onSetup: o.over ? () => this.toMenu('setup') : null, onWalk: o.walk ? () => this.walkOff(again) : null,
     })
     this.sound.play('paper')
     setTimeout(() => this.sound.play('stamp'), 650)
@@ -428,6 +472,7 @@ export class Game {
 
   update(dt: number, c: Controls): void {
     this.t += dt
+    this.pulling = c.pull
     const s = this.state
     let slow = 1
     if (s.kind === 'aim') this.updateAim(dt, c)
@@ -455,11 +500,14 @@ export class Game {
       else if (this.state.kind === 'claim') this.ragdoll.flex(h)
     }, (a, b, speed) => fling?.hit(a, b, speed))
     this.physics.sync()
+    // before the camera looks for them
+    if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot)
     this.town.draw(dt * slow, this.camera)
     this.particles.update(dt * slow)
 
     this.ragdoll.position(V)
-    this.ragdoll.velocity(W)
+    if (fling?.foot) W.copy(this.walker.vel)
+    else this.ragdoll.velocity(W)
     const speed = this.ragdoll.held ? 0 : W.length()
     this.moveCamera(dt, c, V.clone(), W.clone())
     this.sky.update(V)
@@ -481,6 +529,7 @@ export class Game {
   }
   private updateAim(dt: number, c: Controls): void {
     const s = this.sling
+    if (c.file && this.mayLeave) return this.hopOff()
     s.turn(c.lookX * 0.55 + c.x * dt * 0.7, c.lookY * 0.55 - c.y * dt * 0.6)
     if (!c.pull) this.refused = false
     if (c.cancel && this.charging) {
@@ -499,23 +548,7 @@ export class Game {
     } else s.pull = damp(s.pull, 0, 9, dt)
     this.doll.head.mood = s.pull > 0.55 ? 'scream' : 'calm'
     this.seat(dt)
-    this.drawDots()
-  }
-
-  /** Where this is probably going. Only the first part; the rest is the claimant's problem. */
-  private drawDots(): void {
-    const s = this.sling, dir = s.direction(V), show = s.pull > 0.04
-    this.dots.visible = show
-    if (!show) return
-    const v = s.launchSpeed, m = new THREE.Matrix4(), wave = (this.t * 1.6) % 1
-    for (let i = 0; i < DOTS; i++) {
-      const t = ((i + wave) / DOTS) * 1.75
-      // grow with distance so the line stays readable, fade out before it gives the answer away
-      const k = (1 - t / 1.75) * Math.min(1, t * 5) * (0.7 + t * 2.6)
-      m.makeScale(k, k, k).setPosition(s.pouch.x + dir.x * v * t, s.pouch.y + 0.35 + dir.y * v * t - 0.5 * GRAVITY * t * t, s.pouch.z + dir.z * v * t)
-      this.dots.setMatrixAt(i, m)
-    }
-    this.dots.instanceMatrix.needsUpdate = true
+    drawDots(this.dots, s, this.t)
   }
 
   private moveCamera(dt: number, c: Controls, at: THREE.Vector3, vel: THREE.Vector3): void {
@@ -530,7 +563,7 @@ export class Game {
       case 'aim': this.rig.aim(this.sling.pouch, this.sling.direction(W), this.sling.pull, dt); break
       case 'flight':
         if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && this.state.fling.time < 1.4) this.particles.burst('puff', V.copy(at).setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
-        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY }, dt, this.town.outlook(at)); break
+        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY }, dt, this.state.fling.foot ? null : this.town.outlook(at)); break
       case 'claim':
         if (this.town.outlook(at)) this.rig.follow(at, W.set(0, 0, 0), { x: 0, y: 0 }, dt, this.town.outlook(at))
         else this.rig.orbit(at, 5.4, 2.4, this.t * 0.16, dt, 2, 46)
@@ -541,9 +574,11 @@ export class Game {
 
   /** For the hints and buttons on screen. Null while there is paperwork. */
   get moment(): Moment | null {
-    if (this.state.kind === 'aim') return { kind: this.charging ? 'pulling' : 'aim' }
+    if (this.state.kind === 'aim') return this.charging ? { kind: 'pulling' } : { kind: 'aim', off: this.mayLeave }
     if (this.state.kind !== 'flight') return null
     const f = this.state.fling
+    if (f.foot) return { kind: 'foot' }
+    if (f.strolling) return { kind: f.settled > 0.2 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: 'Back to the sling' }
     return { kind: f.settled > 0.5 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.keepsDamage ? 'End fling' : 'Retry' }
   }
 
@@ -555,6 +590,7 @@ export class Game {
       this.hud.dares(this.save.dares.map((d) => ({ text: dareText(d), have: 0, need: d.n })))
     } else if (fling) {
       this.hud.update(dt, fling.claim, fling.nerve, null)
+      if (fling.strolling) return
       const facts = fling.facts()
       this.hud.dares(this.save.dares.map((d) => ({ text: dareText(d), have: progress(d, facts), need: d.n })), () => this.sound.play('found'))
       if (this.mode.id === 'strike') this.hud.setTally(this.tally())

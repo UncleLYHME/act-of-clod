@@ -9,7 +9,8 @@ export interface FormData {
   /** Paid on top of the claim: clauses, skittles. */
   extras: readonly (readonly [string, number])[]
   payout: number
-  best: number
+  /** Null when there is no such thing as a best one. */
+  best: number | null
   record: boolean
   round: string
   news: readonly string[]
@@ -64,7 +65,7 @@ export function claimForm(d: FormData, buttons: readonly HTMLElement[]): HTMLEle
       ),
       h('aside', {}, diagram(claim.hurt), h('span', {}, `${claim.hurt.size} of 11 parts`), h('span', {}, d.condition), h('span', { class: 'cash' }, 'Wallet ', h('b', {}, money(d.cash)))),
     ),
-    h('div', { class: 'sum' }, h('div', {}, h('small', {}, 'Total payout'), h('output', {}, money(d.payout))), h('div', { class: 'best' }, d.record ? 'New personal worst' : `Best so far ${money(d.best)}`)),
+    h('div', { class: 'sum' }, h('div', {}, h('small', {}, 'Total payout'), h('output', {}, money(d.payout))), d.best === null ? '' : h('div', { class: 'best' }, d.record ? 'New personal worst' : `Best so far ${money(d.best)}`)),
     h('div', { class: `stamp tier-${d.verdict.tier}` }, d.verdict.stamp),
     h('p', { class: 'verdict' }, d.verdict.note),
     h('div', { class: 'rank' }, h('span', {}, d.rank), bar(d.toNext)),

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Blame, Loft } from './blame.ts'
+import { blast, type Shaken } from './blast.ts'
 import type { Doll } from '../actor/doll.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
@@ -9,6 +10,9 @@ import { clamp } from '../core/math.ts'
 import type { Particles } from '../gfx/particles.ts'
 import { GRAVITY, type Limb, type Owner, type Physics } from '../physics/physics.ts'
 import { Lit } from './lit.ts'
+import { OnFoot } from './onfoot.ts'
+import { clear } from './overlook.ts'
+import type { Walker } from './walker.ts'
 import type { Thing } from '../physics/thing.ts'
 import { Claim, type Insured, type Line } from '../rules/claim.ts'
 import type { FlingFacts } from '../rules/clauses.ts'
@@ -25,13 +29,14 @@ const FLOP_COST = 22, TIME_LIMIT = 80
 const BACKING = 5
 /** Seconds without a single new line on the claim before somebody calls it. */
 const PATIENCE = 9
-/** Share of a blast's reach within which it sets other things off. */
-const SPARK = 0.72
+/** On foot: nerve that comes back every second, seconds of lying there before getting up, seconds of hanging off something before wriggling, and the share the insurers pay. */
+const REST = 9, DOWN = 0.75, HUNG = 3, ON_FOOT = 0.25
 
 export interface FlingWorld {
   physics: Physics
   doll: Doll
   ragdoll: Ragdoll
+  walker: Walker
   particles: Particles
   sound: Sound
   rig: Rig
@@ -42,8 +47,11 @@ export interface FlingWorld {
   spectacle: (at: THREE.Vector3, size: number, seconds: number) => void
 }
 
+/** Let go of the tape, or got off it. `lying` if they were on the floor already. */
+export type Start = { by: 'sling'; dir: THREE.Vector3; speed: number } | { by: 'foot'; at: THREE.Vector3; yaw: number; lying: boolean }
+
 /** From letting go of the tape to lying still. Turns physical contact into paperwork. */
-export class Fling {
+export class Fling implements Shaken {
   readonly claim: Claim
   readonly marks = new Set<string>()
   nerve = 100
@@ -56,8 +64,8 @@ export class Fling {
   tantrums: number
   private rooms = 0
   private felled = 0
-  private blasted = 0
-  private readonly lit: Lit
+  blasted = 0
+  readonly lit: Lit
   private slaps = 0
   private readonly counted = { doors: new Set<number>(), signs: new Set<number>() }
   private readonly perks: Perks
@@ -66,7 +74,7 @@ export class Fling {
   private readonly extras: ReadonlySet<Extra['id']>
   private quiet = 0
   private lines = 0
-  private boom = { heat: 0, at: new THREE.Vector3() }
+  readonly boom = { heat: 0 }
   private stop = 0
   private air = 0
   private readonly loft = new Loft()
@@ -76,8 +84,12 @@ export class Fling {
   /** Paid out before the claim form: secrets. */
   advance = 0
   readonly blame = new Blame()
+  /** Went for a walk instead: gets up again after every accident, until somebody has had enough. */
+  readonly strolling: boolean
+  /** On their feet right now. */
+  foot: OnFoot | null = null
   private readonly start = new THREE.Vector3()
-  private readonly w: FlingWorld
+  readonly w: FlingWorld
   private bruised = false
   private slowLeft = 0
   private slowRest = 0
@@ -87,11 +99,13 @@ export class Fling {
   private stuntTime = 0
   private stuntPay = 0
   private gripTime = 0
+  /** Knocked over at a run, and still holding the same button: nobody means to grab the pavement. */
+  private running = false
   private readonly blasts: { at: THREE.Vector3; power: number; mine: boolean }[] = []
   /** Seconds before the next bang may go. */
   private hush = 0
 
-  constructor(w: FlingWorld, o: { dir: THREE.Vector3; speed: number; perks: Perks; wear: Wear; gear: Gear; extras: ReadonlySet<Extra['id']> }) {
+  constructor(w: FlingWorld, o: { start: Start; perks: Perks; wear: Wear; gear: Gear; extras: ReadonlySet<Extra['id']> }) {
     this.w = w
     this.claim = new Claim(o.wear)
     this.perks = o.perks
@@ -102,8 +116,14 @@ export class Fling {
     w.town.brace(o.gear.breach)
     this.tantrums = o.perks.tantrums + o.gear.tantrums + (o.extras.has('rage') ? 1 : 0)
     w.ragdoll.position(this.start)
+    this.strolling = o.start.by === 'foot'
+    if (o.start.by === 'foot') {
+      this.claim.rate = ON_FOOT
+      this.up(o.start.at, o.start.yaw, o.start.lying)
+      return
+    }
     w.ragdoll.pose = 'fly'
-    w.ragdoll.launch(V.copy(o.dir).multiplyScalar(o.speed))
+    w.ragdoll.launch(V.copy(o.start.dir).multiplyScalar(o.start.speed))
     w.doll.head.mood = 'scream'
   }
 
@@ -146,13 +166,24 @@ export class Fling {
     this.topHeight = Math.max(this.topHeight, V.y)
     this.air += game
     this.visit(V)
+    if (this.foot) {
+      this.nerve = Math.min(100, this.nerve + game * REST)
+      this.settled = 0
+      this.lines = this.claim.lines.length
+      this.boom.heat = Math.max(0, this.boom.heat - game * 0.5)
+      if (c.file) this.finish()
+      else this.foot.control(c, rig.heading, game)
+      return
+    }
     const speed = r.velocity(W).length()
     this.falling = -W.y
     this.loft.step(W.y, game)
     this.springRest -= game
 
     // steering in the air: enough to pick a window, not enough to be a bird
-    if (c.x || c.y) {
+    const keen = c.x !== 0 || c.y !== 0, still = !this.strolling ? 0.9 : keen ? 3.2 : 1.4
+    // sliding along the street and wanting to go somewhere is wanting to get up
+    if (keen && !(this.strolling && this.bruised && speed < 4)) {
       const k = (this.bruised ? 3.5 : 7) * this.gear.steer * game, s = Math.sin(rig.yaw), q = Math.cos(rig.yaw)
       r.shove(V.set((c.x * q + c.y * s) * k, 0, (c.x * s - c.y * q) * k))
     }
@@ -166,7 +197,8 @@ export class Fling {
       this.settled = 0
     }
     if (c.tantrum && this.tantrums > 0 && this.bruised) this.explodeSelf(c)
-    this.grip(c.grab, game)
+    this.running &&= c.grab
+    this.grip(c.grab && !this.running, game)
     this.strike(c.stunt, speed, game)
 
     r.tone = r.gripping ? 0.35 : this.hurtLeft > 0 ? 0.02 : this.stunt >= 0 ? 0.9 : this.bruised ? 0.1 : 0.7
@@ -175,12 +207,66 @@ export class Fling {
     head.mood = this.hurtLeft > 0 ? 'hurt' : this.stunt >= 0 ? 'smug' : speed > 9 ? 'scream' : this.settled > 0.4 ? 'out' : 'calm'
     if (speed > 15 && !sound.screaming && this.hurtLeft <= 0 && Math.random() < dt * 1.6) sound.scream(1.6 + Math.random())
 
-    this.settled = speed < 0.9 && !r.gripping && !this.waiting ? this.settled + game : 0
+    this.settled = speed < still && !r.gripping && (this.strolling || !this.waiting) ? this.settled + game : 0
     // riding round on the airship is not a claim
     this.quiet = this.claim.lines.length !== this.lines || r.gripping || this.waiting ? 0 : this.quiet + game
     this.lines = this.claim.lines.length
     this.boom.heat = Math.max(0, this.boom.heat - game * 0.5)
+    if (this.strolling) {
+      if (c.file) this.finish()
+      else if ((this.settled > (keen ? 0.2 : DOWN) || (this.quiet > 5 && !r.gripping)) && (this.settled > HUNG || this.lying())) this.getUp()
+      return
+    }
     if (this.settled > 1.7 || (this.quiet > PATIENCE && this.air < 6) || this.quiet > PATIENCE * 2 || this.time > TIME_LIMIT || c.file) this.finish()
+  }
+
+  /** What they will look like when this has been settled. Nothing heals on a walk. */
+  private get worn(): Wear {
+    return weather(this.wear, this.claim.hurt, this.gear.soft, this.strolling ? 0 : undefined)
+  }
+  private up(at: THREE.Vector3, yaw: number, lying: boolean): void {
+    const { walker, sound } = this.w
+    walker.start(at, yaw, lying)
+    this.foot = new OnFoot(this.w, this.gear, this.worn, { crash: (part, t, speed, v) => this.barge(part, t, speed, v), topple: (v, bruised) => this.topple(v, bruised) })
+    this.stunt = -1
+    this.air = this.quiet = this.settled = 0
+    this.loft.land()
+    if (lying) sound.play('flop')
+  }
+  /** Something is holding them up. At the top of a throw they are just as slow, with nothing under them. */
+  private lying(): boolean {
+    const { physics, ragdoll } = this.w
+    return Object.values(ragdoll.limbs).some(({ body }) => {
+      const p = body.translation()
+      return clear(physics, V.set(p.x, p.y, p.z), W.set(p.x, p.y - 0.6, p.z)) < 1
+    })
+  }
+  /** If there is room to stand. If not, they stay where they are and it is tried again. */
+  private getUp(): void {
+    const { ragdoll: r, walker, rig } = this.w, at = walker.find(r.position(new THREE.Vector3()))
+    this.quiet = 0
+    if (at) this.up(at, Math.PI - rig.yaw, true)
+    else r.shove(V.set((Math.random() - 0.5) * 4, 6, (Math.random() - 0.5) * 4), 1)
+  }
+  private topple(v: THREE.Vector3, bruised = true): void {
+    if (!this.foot) return
+    const { walker, ragdoll: r } = this.w
+    this.foot = null
+    walker.stop()
+    r.pose = bruised ? 'limp' : 'fly'
+    r.launch(v)
+    this.bruised = bruised
+    this.running = true
+    this.settled = this.quiet = this.air = 0
+  }
+  /** Whatever comes next happens to a body, not to somebody standing there. */
+  flatten(): void {
+    this.topple(this.w.walker.vel.clone())
+  }
+  private barge(part: Limb['part'], t: Thing, speed: number, v: THREE.Vector3): number {
+    const limb = this.w.ragdoll.limbs[part]
+    limb.before.copy(v)
+    return this.crash(limb, t, speed)
   }
 
   /** Once per fling: Gary takes it personally. */
@@ -189,7 +275,7 @@ export class Fling {
     this.tantrums--
     this.nerve = 100
     r.release()
-    this.blast(at.clone().setY(at.y - 0.8), 0.45, 0.95)
+    blast(this, at.clone().setY(at.y - 0.8), 0.45, 0.95)
     r.shove(V.set((c.x * q + y * s) * 9, 10, (c.x * s - y * q) * 9), 2)
     this.settled = 0
     this.stop = 0.09
@@ -200,6 +286,7 @@ export class Fling {
   /** Somebody would like a word, and it is a short word. */
   slap(how: string, dir: THREE.Vector3, hard: boolean): void {
     if (this.done) return
+    this.flatten()
     const { ragdoll: r, particles, rig, doll } = this.w, at = r.position(new THREE.Vector3())
     r.release()
     r.shove(V.set(dir.x * 7, hard ? 9 : 6.5, dir.z * 7), 2.5)
@@ -216,6 +303,7 @@ export class Fling {
   }
   throwOut(v: THREE.Vector3, text: string, amount: number): void {
     if (this.done) return
+    this.flatten()
     this.w.ragdoll.release()
     this.w.ragdoll.launch(v)
     this.w.rig.yaw = Math.atan2(v.x, -v.z)
@@ -225,6 +313,7 @@ export class Fling {
   }
   teleport(to: THREE.Vector3, v: THREE.Vector3): void {
     if (this.done) return
+    this.flatten()
     const { ragdoll: r, rig } = this.w
     r.release()
     r.move(to)
@@ -235,12 +324,13 @@ export class Fling {
   }
   updraught(at: THREE.Vector3, radius: number, speed: number): void {
     if (this.done || this.w.ragdoll.position(V).distanceTo(at) > radius) return
+    this.flatten()
     this.w.ragdoll.shove(W.set(0, speed, 0), 2)
     this.settled = 0
   }
   /** Only while nothing else has hold of you. */
   blow(dv: THREE.Vector3): void {
-    if (!this.done && this.air > 0.15 && !this.w.ragdoll.gripping) this.w.ragdoll.shove(dv)
+    if (!this.done && !this.foot && this.air > 0.15 && !this.w.ragdoll.gripping) this.w.ragdoll.shove(dv)
   }
   bonus(text: string, amount: number): void {
     if (!this.done && !this.blame.aside) this.pay(text, amount)
@@ -287,6 +377,10 @@ export class Fling {
   /** Before each physics step. */
   step(h: number): void {
     const r = this.w.ragdoll
+    if (this.foot) {
+      this.w.walker.step(h, this.foot)
+      return
+    }
     r.flex(h)
     if (!this.bruised && this.stunt < 0) {
       r.velocity(UP)
@@ -347,11 +441,12 @@ export class Fling {
     if (this.done) return
     if (this.stunt >= 0) this.cashStunt()
     this.w.ragdoll.release()
+    this.w.walker.stop()
     const d = this.distance()
-    if (d > 20) this.claim.feat(`Unplanned travel, ${Math.round(d)} m`, Math.round(d) * 8)
+    if (d > 20 && !this.strolling) this.claim.feat(`Unplanned travel, ${Math.round(d)} m`, Math.round(d) * 8)
     this.done = true
     this.slow = 1
-    this.w.doll.head.mood = 'out'
+    this.w.doll.head.mood = this.foot ? 'smug' : 'out'
   }
 
   /** Every contact the physics engine reports ends up here. */
@@ -374,16 +469,17 @@ export class Fling {
     }
   }
 
-  private crash(limb: Limb, t: Thing, speed: number): void {
-    if (t.state === 'gone') return
+  /** Returns the share of its speed the body keeps. */
+  private crash(limb: Limb, t: Thing, speed: number): number {
+    if (t.state === 'gone') return 1
     this.blame.on(t, true)
     const at = V.copy(limb.body.translation() as THREE.Vector3).clone(), { sound, particles, rig, ragdoll } = this.w
     if (t.brittle) {
-      if (speed < 2) return
+      if (speed < 2) return 1
       this.shatter(t, limb.before)
       ragdoll.scale(0.94)
       this.write(this.claim.impact(limb.part, t, Math.max(speed, 9)), at, speed)
-      return
+      return 0.94
     }
     const keep = t.spec.onStrike?.(t, { at, v: limb.before.clone(), speed, by: null }) ?? 0
     if (keep > 0) ragdoll.carryOn(keep)
@@ -441,11 +537,12 @@ export class Fling {
     }
     this.write(this.claim.impact(limb.part, t, speed), at, speed)
     this.aid(limb, at)
+    return keep
   }
 
   /** First aid arrives at once. It has to: there is another wall coming. */
   private aid(limb: Limb, at: THREE.Vector3): void {
-    const stage = stageOf(weather(this.wear, this.claim.hurt, this.gear.soft)[limb.part])
+    const stage = stageOf(this.worn[limb.part])
     if (!this.w.doll.patch(limb.part, stage)) return
     this.w.sound.play('paper')
     this.w.particles.burst('puff', at, { n: 5, speed: 2.4, size: 0.2, life: 0.6, color: 0xf4ecdc })
@@ -481,7 +578,7 @@ export class Fling {
     return this.w.town.busy || this.lit.burning
   }
 
-  private first(t: Thing, speed: number): void {
+  first(t: Thing, speed: number): void {
     // brushing past it is not enough, and does not use it up either
     if (t.knocked || speed < (t.spec.touchy ?? 0)) return
     t.knocked = true
@@ -490,7 +587,7 @@ export class Fling {
     t.spec.onKnock?.(t, speed)
   }
 
-  private shatter(t: Thing, v: THREE.Vector3): void {
+  shatter(t: Thing, v: THREE.Vector3): void {
     if (t.state === 'gone') return
     this.first(t, 10)
     const at = new THREE.Vector3().copy(t.body.translation() as THREE.Vector3)
@@ -506,12 +603,15 @@ export class Fling {
     if (d) this.w.particles.burst(d.bit, at, { n: Math.round((d.n ?? 10) * k), speed: 5, size: d.bit === 'puff' ? 0.3 : 0.1, life: d.bit === 'paper' ? 3 : 1.2, color: d.color, spread: 0.4 })
   }
 
-  private linger(seconds: number): void {
+  bruise(): void {
+    this.bruised = true
+  }
+  linger(seconds: number): void {
     this.slowLeft = seconds
     this.slowRest = 3.2
   }
 
-  private write(line: Line | null, at: THREE.Vector3, speed: number): void {
+  write(line: Line | null, at: THREE.Vector3, speed: number): void {
     if (line && line.amount >= 40 && speed > 1) this.w.announce(line, at)
   }
 
@@ -522,49 +622,6 @@ export class Fling {
     const b = this.hush > 0 ? undefined : this.blasts.shift()
     if (!b) return
     this.hush = 0.22
-    this.blame.during(b.mine, () => this.blast(b.at, b.power))
-  }
-
-  /** `wreck` is what it does to buildings, which can take more or less than people can. */
-  private blast(at: THREE.Vector3, power: number, wreck = power): void {
-    const { particles: p, sound, rig, ragdoll: r, physics } = this.w, radius = 5 + 11 * power
-    if (!this.blame.aside) this.blasted++
-    sound.play('boom', { k: 0.65 + power * 0.35, at })
-    rig.kick(power * clamp(1.5 - r.position(V).distanceTo(at) / 50, 0.2, 1))
-    this.w.town.blast(at, Math.max(radius, 9), wreck)
-    // one bang is a bang; two is an occasion
-    this.boom.heat += power
-    if (this.boom.heat > 1) this.w.spectacle(at.clone(), 8 + 10 * power, 2.6)
-    p.burst('puff', at, { n: Math.round(34 * power + 8), speed: 9 * power + 3, size: 0.8 * power + 0.25, life: 1.3, color: power > 0.8 ? [0xf2a03a, 0x6a5a70, 0xe8602a, 0x8a7a88] : [0xe8792a, 0xfbe9cf, 0xf5c08a] })
-    p.burst('star', at, { n: Math.round(70 * power), speed: 17 * power + 4, size: 0.2, life: 1.7, color: [0xf2c23a, 0xe8505f, 0x5fc0d0, 0xf5efe0, 0x9f6fd0] })
-    r.position(V)
-    const reach = 1 - V.distanceTo(at) / radius
-    if (reach > 0) {
-      r.release()
-      const dir = V.sub(at).normalize()
-      r.shove(new THREE.Vector3(dir.x * 15, 13 + 7 * reach, dir.z * 15).multiplyScalar(power * (0.6 + reach * 0.5)), 3)
-      this.bruised = true
-      if (power > 0.8) this.linger(0.7)
-    }
-    for (const t of physics.things) {
-      if (t.state === 'gone' || t.spec.nature === 'fixed') continue
-      const pos = W.copy(t.body.translation() as THREE.Vector3), d = pos.distanceTo(at)
-      // what is indoors is mostly behind a wall
-      if (d > (t.cover === 'contents' || t.spec.indoors ? radius * 0.4 : radius) || d < 0.01) continue
-      this.blame.on(t, !this.blame.aside)
-      const k = (1 - d / radius) * power, out = pos.clone().sub(at).normalize()
-      if (t.brittle) this.shatter(t, out.multiplyScalar(12))
-      else {
-        t.spec.onStrike?.(t, { at: pos.clone(), v: out.clone().multiplyScalar(12), speed: (1 - d / radius) * 38, by: null })
-        t.loosen()
-        const lift = clamp(90 / t.mass, 0.12, 1.4)
-        t.body.setLinvel({ x: out.x * 16 * k * lift, y: (4 + 13 * k) * lift, z: out.z * 16 * k * lift }, true)
-        t.body.setAngvel({ x: (Math.random() - 0.5) * 9 * lift, y: (Math.random() - 0.5) * 9 * lift, z: (Math.random() - 0.5) * 9 * lift }, true)
-        if (t.spec.touchy === undefined) this.first(t, 6)
-        else if (!t.knocked && d < radius * SPARK) this.lit.add(t, d)
-      }
-      // a blast touches everything at once, so each item is worth the minimum
-      if (!this.blame.aside) this.write(this.claim.knockOn(t, 3), pos.clone(), 6)
-    }
+    this.blame.during(b.mine, () => blast(this, b.at, b.power))
   }
 }

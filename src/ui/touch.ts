@@ -1,7 +1,7 @@
 import type { Input } from '../core/input.ts'
 import { h, within } from './dom.ts'
+import type { Moment } from './hints.ts'
 
-export type TouchMoment = 'aim' | 'pulling' | 'flight' | 'down' | null
 /** How far a thumb has to go for full steering, in pixels. */
 const THROW = 52
 /** A finger is not a mouse: this many times more turn per pixel. */
@@ -82,17 +82,23 @@ export class TouchPad {
   }
 
   /** Only what can be used right now. */
-  show(moment: TouchMoment, tantrum: boolean): void {
-    const key = `${moment} ${tantrum}`
+  show(m: Moment | null): void {
+    const moment = m?.kind ?? null, tantrum = m !== null && 'tantrum' in m && m.tantrum, off = m?.kind === 'aim' && m.off, walking = moment === 'foot', key = `${moment} ${tantrum} ${off}`
     if (key === this.shown) return
     this.shown = key
-    const b = this.buttons, aiming = moment === 'aim' || moment === 'pulling', flying = moment === 'flight' || moment === 'down'
+    const b = this.buttons, aiming = moment === 'aim' || moment === 'pulling', flying = moment === 'flight' || moment === 'down' || walking
     this.root.hidden = moment === null
     b.pull.hidden = !aiming
     b.pull.textContent = moment === 'pulling' ? 'Let go' : 'Pull'
     b.cancel.hidden = moment !== 'pulling'
-    b.flop.hidden = b.grab.hidden = b.pose.hidden = b.done.hidden = !flying
-    b.rage.hidden = !flying || !tantrum
+    b.flop.hidden = b.pose.hidden = !flying
+    // pushing the stick all the way is running
+    b.grab.hidden = !flying || walking
+    b.done.hidden = !flying && !off
+    b.rage.hidden = !flying || !(tantrum || walking)
+    b.flop.textContent = walking ? 'Jump' : 'Flop'
+    b.rage.textContent = walking ? 'Dive' : 'Tantrum'
+    b.done.textContent = off ? 'Get off' : walking ? 'Sling' : 'Finish'
     b.done.classList.toggle('ready', moment === 'down')
     if (moment === null) this.ring.hidden = true
   }

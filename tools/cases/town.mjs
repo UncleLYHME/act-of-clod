@@ -76,13 +76,15 @@ export default [
       const at = (t, speed) => {
         if (game.state.kind !== 'menu') game.toMenu()
         bot.fling({ yaw: 0, pitch: 0.3 })
-        const f = bot.last, r = game.ragdoll, p = t.home.p, bangs = [], blast = f.blast
-        let n = 0
-        f.blast = function (...a) { bangs.push(n / 60); return blast.apply(this, a) }
+        const f = bot.last, r = game.ragdoll, p = t.home.p, bangs = []
+        let n = 0, before = 0
         r.release()
         r.move(new THREE.Vector3(p.x, 1.1, p.z - 2))
         r.launch(new THREE.Vector3(0, 0.6, speed))
-        for (; n < 1500 && game.state.kind === 'flight'; n++) step(1, 1 / 60, false)
+        for (; n < 1500 && game.state.kind === 'flight'; n++) {
+          step(1, 1 / 60, false)
+          for (; before < f.blasted; before++) bangs.push(n / 60)
+        }
         return bangs
       }
       const crate = find('Crate', 6.4, -50.4), drum = find('Oil drum', 17, -57), van = find('Fireworks van', 12, -48)

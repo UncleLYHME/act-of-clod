@@ -147,8 +147,8 @@ export class Menus {
       h('div', { class: 'row' }, this.back(button('Back', () => this.setup(save))), page === 'dares' && others))
   }
 
-  form(d: FormData, o: { next: string; onNext: () => void; onSetup: (() => void) | null; onMenu: () => void }): void {
-    this.open('claim', claimForm(d, [this.focused(button(o.next, o.onNext, { class: 'main', key: 'R' })), ...(o.onSetup ? [button('Change game', o.onSetup)] : []), button('Menu', o.onMenu, { class: 'quiet' })]))
+  form(d: FormData, o: { next: string; onNext: () => void; onSetup: (() => void) | null; onWalk: (() => void) | null; onMenu: () => void }): void {
+    this.open('claim', claimForm(d, [this.focused(button(o.next, o.onNext, { class: 'main', key: 'R' })), ...(o.onWalk ? [button('Walk it off', o.onWalk)] : []), ...(o.onSetup ? [button('Change game', o.onSetup)] : []), button('Menu', o.onMenu, { class: 'quiet' })]))
   }
 
   pause(save: Save, limbo: Limbo, o: { resume: () => void; restart: () => void; menu: () => void }): void {

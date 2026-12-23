@@ -66,6 +66,9 @@ export class Claim {
     this.wear = wear
   }
 
+  /** Share of the damage that is paid for. Flings are paid in full. */
+  rate = 1
+
   tick(dt: number): void {
     if (this.chainLeft <= 0) return
     this.chainLeft -= dt
@@ -112,7 +115,7 @@ export class Claim {
 
   private write(kind: LineKind, text: string, worth: number, cover: Cover | null, linked: boolean): Line {
     const chained = kind === 'feat' ? 1 : chainMultiplier(this.chain)
-    const amount = Math.round((worth * chained) / 5) * 5
+    const amount = Math.round((worth * chained * (kind === 'feat' ? 1 : this.rate)) / 5) * 5
     const line: Line = { kind, text, amount, chain: this.chain, cover, linked }
     this.lines.push(line)
     this.total += amount

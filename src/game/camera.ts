@@ -39,6 +39,8 @@ export class Rig {
 
   /** Something bigger than the player is happening: cut to a crane shot with both of them in it. `size` is roughly how big, in metres. */
   glance(at: () => THREE.Vector3, seconds: number, out: THREE.Vector3 | null = null, size = 8): void {
+    // somebody is steering by this picture: only a whole building is worth taking it away from them
+    if (this.walking && size < 20) return
     const v = this.view
     // more of the same is still the same shot
     if (v?.spot && v.at().distanceTo(at()) < 26 && v.size >= size * 0.7) {
@@ -47,6 +49,14 @@ export class Rig {
       return
     }
     this.view = { at, left: seconds, out, size, spot: null, age: 0 }
+  }
+  /** Following somebody on foot. */
+  walking = false
+  /** Which way is forwards in the picture, whoever is filming. */
+  get heading(): number {
+    if (!this.view) return this.yaw
+    D.copy(this.focus).sub(this.cam.position)
+    return Math.atan2(D.x, -D.z)
   }
   get filming(): boolean {
     return this.view !== null
@@ -143,8 +153,9 @@ export class Rig {
       const want = Math.atan2(vel.x, -vel.z)
       let turn = want - this.yaw
       turn = Math.atan2(Math.sin(turn), Math.cos(turn))
-      this.yaw += turn * (1 - Math.exp(-2.4 * dt))
-      this.pitch = damp(this.pitch, clamp(-0.22 + (vel.y / Math.max(speed, 1)) * 0.22, -0.7, 0.1), 1.8, dt)
+      // on foot, coming back towards the camera is a way of looking at them, not a request to turn round
+      this.yaw += this.walking ? Math.sin(turn) * Math.max(0, 0.45 + Math.cos(turn)) * (1 - Math.exp(-1.5 * dt)) : turn * (1 - Math.exp(-2.4 * dt))
+      if (!this.walking) this.pitch = damp(this.pitch, clamp(-0.22 + (vel.y / Math.max(speed, 1)) * 0.22, -0.7, 0.1), 1.8, dt)
     }
     if (this.crane(target, dt)) return
     T.copy(target).addScaledVector(vel, 0.05)
@@ -158,7 +169,7 @@ export class Rig {
     }
     this.focus.lerp(T, 1 - Math.exp(-16 * dt))
     D.set(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch))
-    if (!inside && this.idle > 0.4) this.sidestep(dt)
+    if (!inside && !this.walking && this.idle > 0.4) this.sidestep(dt)
     D.set(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch))
     const want = 4.6 + clamp(speed / 40) * 2.6
     const peek = inside && D.dot(inside.out) > 0.8

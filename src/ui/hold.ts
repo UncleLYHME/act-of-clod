@@ -3,7 +3,7 @@ import { money } from '../core/math.ts'
 import { h, svg } from './dom.ts'
 
 /** What the game is being held in the middle of. */
-export interface Limbo { flying: boolean; height: number; total: number; again: string }
+export interface Limbo { doing: 'sitting' | 'flying' | 'walking'; height: number; total: number; again: string }
 export interface HoldActions { resume(): void; restart(): void; controls(): void; settings(): void; menu(): void; dial(digit: number): void; talk(): void }
 /** A page that moves while everything else does not. */
 export interface LivePage { node: HTMLElement; tick(dt: number, input: Input): void }
@@ -14,7 +14,8 @@ const LINES = [
   'For quality purposes, we have none.', 'You may notice a drop in service. Then a drop.', 'Have you tried landing and getting up again?', 'Your call has been moved to the back.',
 ]
 const FLYING = ['If you are in the air, please stay in the air.', 'If you are upside down, press 1 with your nose.', 'Gravity will resume when you do.', 'Do not hang up. You are not holding on to anything.']
-const SEATED = ['You have not even left yet.', 'It is not too late to walk down the stairs.', 'The pencils cannot hold this forever.']
+const SEATED = ['You have not even left yet.', 'It is not too late to get off and walk.', 'The pencils cannot hold this forever.']
+const WALKING = ['Please stay on the line, and on the pavement.', 'Our records say you should be in the air.', 'Walking is not covered. Being hit while walking is, by a quarter.', 'Look both ways. It will not help, but look.']
 const PATIENCE = 6.5
 
 /** The cord between the two, in loops. */
@@ -40,7 +41,7 @@ function handset(): SVGElement {
 
 /** Pausing puts you through to the insurers. The options are on the keypad. */
 export function holdPage(limbo: Limbo, act: HoldActions, first: (b: HTMLButtonElement) => void): LivePage {
-  const lines = [...(limbo.flying ? FLYING : SEATED), ...LINES].map((text) => ({ text, k: Math.random() })).sort((a, b) => a.k - b.k).map((l) => l.text)
+  const lines = [...{ sitting: SEATED, flying: FLYING, walking: WALKING }[limbo.doing], ...LINES].map((text) => ({ text, k: Math.random() })).sort((a, b) => a.k - b.k).map((l) => l.text)
   const said = h('p', { class: 'said' }, 'Your fall is important to us.'), clock = h('output', { 'aria-label': 'Time on hold' }, '00:00'), queue = h('span')
   const key = (digit: number, text: string, go: () => void, kind = ''): HTMLButtonElement => {
     const b = h('button', { type: 'button', class: `btn key ${kind}`, 'data-digit': digit }, h('i', {}, String(digit)), text)
@@ -50,7 +51,7 @@ export function holdPage(limbo: Limbo, act: HoldActions, first: (b: HTMLButtonEl
   const on = key(1, 'Carry on', act.resume, 'main'), phone = h('section', { class: 'phone', 'aria-label': 'On hold' },
     h('div', { class: 'line' }, said, handset()),
     h('div', { class: 'base' },
-      h('div', { class: 'lcd' }, h('h2', {}, 'On hold'), clock, h('span', {}, limbo.flying ? `Held at ${limbo.height.toFixed(0)} m, owed ${money(limbo.total)}` : 'Held in the sling, owed nothing'), queue),
+      h('div', { class: 'lcd' }, h('h2', {}, 'On hold'), clock, h('span', {}, { sitting: 'Held in the sling, owed nothing', flying: `Held at ${limbo.height.toFixed(0)} m, owed ${money(limbo.total)}`, walking: `Held on foot, owed ${money(limbo.total)}` }[limbo.doing]), queue),
       h('div', { class: 'keypad' }, on, key(2, limbo.again, act.restart), key(3, 'Controls', act.controls), key(4, 'Settings', act.settings), key(5, 'Quit to menu', act.menu))))
   first(on)
   let time = 0, next = PATIENCE, place = 4000 + Math.floor(Math.random() * 900), move = 2, n = 0

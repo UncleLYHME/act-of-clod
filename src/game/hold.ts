@@ -35,7 +35,7 @@ export class Hold {
       this.angle = Math.atan2(dir.x, dir.z) + 0.35
       rig.cut(new THREE.Vector3(at.x + Math.sin(this.angle) * 4.6, at.y + 0.6, at.z + Math.cos(this.angle) * 4.6), at)
     }
-    return { flying: fling !== null, height: Math.max(0, at.y), total: fling?.claim.total ?? 0, again: fling && game.mode.keepsDamage ? 'End this fling' : 'Start again' }
+    return { doing: fling?.foot ? 'walking' : fling ? 'flying' : 'sitting', height: Math.max(0, at.y), total: fling?.claim.total ?? 0, again: fling?.strolling ? 'Back to the sling' : fling && game.mode.keepsDamage ? 'End this fling' : 'Start again' }
   }
 
   update(dt: number): void {
