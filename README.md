@@ -23,6 +23,7 @@ You work for an insurance company with one business model. Two giant pencils and
 - **One fling**: get thrown once, retry as often as you like.
 - **Five flings**: five goes at the same town. Nothing gets mended in between.
 - **Bowling**: ten protesters stand in the plaza. Three flings to knock them over.
+- **On foot**: in One fling, get off the sling and walk. Or walk it off after landing. Run, jump, barge through doors, throw yourself at things. The insurers pay a quarter.
 
 Pick a time of day and the weather first. Rain and snow are slippery, fog hides the town, and a storm blows you about and strikes things with lightning. Both also decide who is out on the street.
 
@@ -45,6 +46,11 @@ Pick up whatever you like. The hints on screen change to match, and menus work w
 | Strike a pose for style money | 1 2 3 4 | D-pad | **Pose** |
 | Finish now | Enter | X / Square | **Finish** |
 | Start again (Five flings and Bowling: end this fling) | R | Y / Triangle | From pause |
+| Get off the sling, or back on | E | X / Square | **Get off**, **Sling** |
+| On foot: walk | WASD | Left stick | Left thumb |
+| On foot: run | Hold Shift | Hold RT / R2 | Push further |
+| On foot: jump | Space | A / Cross | **Jump** |
+| On foot: throw yourself | F | RB / R1 | **Dive** |
 | Pause | Esc | Start / Options | Pause button |
 
 Pause and pick Controls to see your keyboard, controller or phone drawn out; press a button and it lights up and says what it does. While paused, 1 to 5 dial the options.

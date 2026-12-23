@@ -14,6 +14,11 @@
 - Trampolines, the duck, the bouncy castle and clouds throw you up properly every time.
 - Start on a controller no longer buys the first thing in the store.
 - The game runs at the right speed on 144 Hz screens.
+- Get off the sling and walk: run, jump, barge through doors and windows, throw yourself at things, and ride on the tram. Everybody has their own way of walking. Fall off something, or get run over, and you get up again. It pays a quarter of what a fling does.
+- "Walk it off" on the claim form carries on from where you landed, in the town as you left it.
+- Damage pays about a quarter more, to make up for the accidents that no longer count.
+- The version number is in the bottom right of the loading screen, the menu and the pause screen. This is 0.1. On the menu it opens the release notes, and says so while there are some you have not read.
+- "Settings" and "Controls" fit on their keys on the smallest phones.
 
 ## 2026-12-22
 

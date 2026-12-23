@@ -33,7 +33,9 @@ read_when:
 - `src/ui/`: HUD, paperwork, the Play page (`setup.ts`), the store (`shop.ts`) and settings (`settings.ts`). A page that moves by itself is a `LivePage`; `Menus.tick` runs it. `src/game/photos.ts` takes the pictures in the store from the real models, the first time each is needed. Trying things on goes through `Game.tryOn`.
 - `src/audio/`: all sound, made with Web Audio. `sound.ts` is the only part the game talks to. `desk.ts` mixes (distance, echo, ducking), `synth.ts` has the instruments, `hits.ts`, `voices.ts` and `jingles.ts` are the effects, `sling.ts` and `air.ts` follow the pull and the speed every frame.
 - `index.html` holds the loading screen's markup and styles, so it shows before the bundle arrives; `src/ui/loading.ts` drives it. `Town.build` and `boot()` report each job before doing it.
-- `src/game/`: `game.ts` is the state machine (menu, aim, flight, claim), `fling.ts` turns contacts into claim lines.
+- `src/game/`: `game.ts` is the state machine (menu, aim, flight, claim), `fling.ts` turns contacts into claim lines, `blast.ts` is explosions, `books.ts` moves the money once a fling or a walk is over.
+- On foot: a walk is a `Fling` that starts `by: 'foot'` (`strolling`). `fling.foot` is set while they are upright; `topple` hands the body to the ragdoll, `getUp` takes it back. `walker.ts` is the capsule and Rapier's character controller, `onfoot.ts` decides what bumping into things does, `src/actor/gait.ts` poses the body, `src/launcher/deck.ts` makes the sling solid for feet only. While somebody walks the ragdoll is posed and touches nothing. Walks skip dares, firsts and best scores, and pay `ON_FOOT` of the damage. Anything that throws the player about has to go through `flatten` first.
+- The version on screen is the one in `package.json`, without a trailing `.0`. `vite.config.ts` puts it in the bundle and in `index.html`. For a new version: raise it there and add an entry at the top of `src/rules/releases.ts`, in words for players. `test/releases.test.ts` fails if either is forgotten.
 - `src/gfx/`: one shared surface material (`surface.ts`); colour, finish and pattern live in the vertices, so scenery merges into one mesh.
 
 Rules worth keeping:
@@ -101,11 +103,12 @@ Phones are the target: `src/gfx/tier.ts` holds everything Fast, Medium and Best 
 
 All need `pnpm dev`. `?manual` stops the loop, then `clod.step(n)` advances it. `?q=low|mid|high` fixes quality.
 
-- `pnpm e2e [name ...]` (`fair-*` for money, retries and blame): reaches every landmark and secret, plays every mode, checks the weather, shops, checks reset, leaks, ghosts and the camera. Names filter by prefix. `WORKERS=n` sets how many browsers. While editing, run it on a build: `pnpm build && pnpm serve`, then `BASE=http://localhost:5261`.
+- `pnpm e2e [name ...]` (`fair-*` for money, retries and blame, `foot-*` for walking): reaches every landmark and secret, plays every mode, checks the weather, shops, checks reset, leaks, ghosts and the camera. Names filter by prefix. `WORKERS=n` sets how many browsers. While editing, run it on a build: `pnpm build && pnpm serve`, then `BASE=http://localhost:5261`.
 - `node tools/devices.mjs [keys|pad|touch|upright]`: from the title to a claim form with only a controller, or only fingers, plus the pause and controls pages on each, holding the phone either way up. Screenshots go to `shots/`.
 - `node tools/rooms.mjs [building]`: contact sheets of every room.
 - `node tools/real.mjs`: one fling with real mouse and keyboard events.
 - `node tools/sounds.mjs [name ...]`: records every sound through the real mixer, fails on silence, clipping or bad samples, and writes a `.wav` of each to `shots/sounds/`. `fling-<person>` is a whole fling.
+- `node tools/wander.mjs [seconds]`: twelve people let loose on foot. Finds holes in the floor, places to get stuck, and what walking earns: it should stay below what flinging does.
 - `node tools/sweep.mjs [--all]`: 45 flings (90 with `--all`) for balance and simulation cost. Rerun after changing values or layout.
 - `node tools/wardrobe.mjs [person ...]`: contact sheets of every item with every stage of bandage.
 - `pnpm shot <name> <js>`: screenshot into `shots/`.
