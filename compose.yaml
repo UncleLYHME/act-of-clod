@@ -1,0 +1,13 @@
+# What Coolify runs: one container of static files. No database, no secrets.
+# On your own machine: docker build -t act-of-clod . && docker run --rm -p 8080:80 act-of-clod
+services:
+  web:
+    build:
+      context: .
+      target: web
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "80"
