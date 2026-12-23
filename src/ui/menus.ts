@@ -13,6 +13,9 @@ import type { Device, Input } from '../core/input.ts'
 import { controlsPage } from './controls.ts'
 import { h } from './dom.ts'
 import { holdPage, type Limbo, type LivePage } from './hold.ts'
+import { newsPage } from './news.ts'
+import { version, versionButton } from './version.ts'
+import { RELEASES, unread } from '../rules/releases.ts'
 import { settingsPage } from './settings.ts'
 import { setupPage } from './setup.ts'
 import { shopPage, type Tab } from './shop.ts'
@@ -92,7 +95,19 @@ export class Menus {
       h('nav', { class: 'doors', 'aria-label': 'Main menu' },
         this.focused(button('Play', () => { this.act.sound('pick'); this.setup(save) }, { class: 'main' })),
         button('Store', () => this.shop(save), { note: money(sitter(save).cash) }),
-        button('Settings', () => this.settings(save, () => this.main(save)))))
+        button('Settings', () => this.settings(save, () => this.main(save)))),
+      versionButton(unread(save.read, save.flings), () => this.news(save)))
+  }
+
+  /** The release notes. Opening them is reading them. */
+  private news(save: Save): void {
+    this.act.sound('pick')
+    this.act.aside(true)
+    if (save.read !== RELEASES[0].version) {
+      save.read = RELEASES[0].version
+      this.act.settings(save.settings)
+    }
+    this.open('panel', h('h2', {}, 'What\'s new'), newsPage(), h('div', { class: 'row' }, this.back(this.focused(button('Done', () => this.main(save), { class: 'main' })))))
   }
 
   /** What, who, when and in what weather. */
@@ -139,7 +154,7 @@ export class Menus {
   pause(save: Save, limbo: Limbo, o: { resume: () => void; restart: () => void; menu: () => void }): void {
     const again = (): void => this.pause(save, limbo, o)
     const page = holdPage(limbo, { ...o, controls: () => this.controls(again), settings: () => this.settings(save, again), dial: (n) => this.act.sound('dial', n - 1), talk: () => this.act.sound('adviser') }, (b) => this.back(this.focused(b)))
-    this.open('hold', page.node)
+    this.open('hold', page.node, version())
     this.live = page
   }
 

@@ -20,6 +20,7 @@ const FULL = `(() => { const { game } = clod, c = game.hud
 const fling = "clod.game.toMenu(); clod.save.settings; bot.fling({ yaw: 0.05, pitch: 0.4 }); clod.step(40, 1 / 60, false); clod.game.town.life.notices; "
 const PAGES = {
   title: 'clod.game.toMenu()', play: "clod.game.toMenu(); document.querySelector('.doors .main').click()", goals: 'clod.game.toMenu(); clod.game.menus.goals(clod.save)', secrets: "clod.game.toMenu(); clod.game.menus.goals(clod.save, 'secrets')",
+  news: "clod.game.toMenu(); document.querySelector('button.version').click()",
   store: "clod.game.toMenu(); clod.game.menus.shop(clod.save, 'hat')", settings: 'clod.game.toMenu(); clod.game.menus.settings(clod.save, () => {})', aim: "clod.game.toMenu(); clod.game.play('annual'); clod.step(4, 1 / 60, false)",
   flight: `${fling}${FULL}`, hold: `${fling}document.dispatchEvent(new Event('x')); clod.input.press('KeyP'); clod.step(2, 1 / 60, false); clod.input.release('KeyP')`, controls: "document.querySelector('[data-digit=\"3\"]').click()",
   claim: "(() => { document.querySelector('[data-back]')?.click(); document.querySelector('[data-digit=\"1\"]')?.click(); if (clod.game.state.kind !== 'flight') { bot.fling({ yaw: 0.35, pitch: 0.1 }) } clod.step(420, 1 / 60, false); if (clod.game.state.kind === 'flight') { clod.input.press('Enter'); clod.step(2, 1 / 60, false); clod.input.release('Enter') } clod.step(70, 1 / 60, false) })()",
@@ -45,6 +46,21 @@ const AUDIT = (touch) => {
   const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .meters, .keys, .chain, .strip, .thumb, .fps')].filter(seen)
   for (const [i, a] of hud.entries()) for (const b of hud.slice(i + 1)) { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); const round = (e) => e.matches('.thumb') && getComputedStyle(e).borderRadius === '50%', apart = Math.hypot((p.left + p.right - q.left - q.right) / 2, (p.top + p.bottom - q.top - q.bottom) / 2); if (w > 3 && h > 3 && !(round(a) && round(b) && apart > (p.width + q.width) / 2 - 2)) bad.add(`${name(a)} on top of ${name(b)}`) }
   // what most people came for should not have to be looked for
+  const controls = [...root.querySelectorAll('.menus button')].filter(seen), corner = controls.find((e) => e.matches('.version'))
+  if (corner) {
+    const p = corner.getBoundingClientRect()
+    for (const e of controls) { const q = e.getBoundingClientRect(); if (e !== corner && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) bad.add(`under the version: ${say(e)}`) }
+    // and there has to be a way there without a mouse
+    const go = (key) => { for (const kind of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(kind, { code: key, bubbles: true })) }
+    for (let i = 0; i < 5; i++) go('ArrowDown')
+    if (document.activeElement !== corner) go('ArrowRight')
+    if (document.activeElement !== corner) bad.add(`the arrows stop at ${say(document.activeElement)}`)
+    go('ArrowUp')
+    if (document.activeElement === corner) go('ArrowLeft')
+    if (document.activeElement === corner) bad.add('no way back from the version')
+    // those were keys, and the game has put its keyboard hints up for them
+    if (touch) dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }))
+  }
   for (const e of root.querySelectorAll('.menus .main:not(.ware *), .menus [data-back]')) { const r = e.getBoundingClientRect(); if (seen(e) && (r.bottom > H + 1 || r.top < -1)) bad.add(`has to be scrolled to: ${say(e)}`) }
   for (const s of root.querySelectorAll('.sheet, .sheet *')) if (s.scrollWidth > s.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(s).overflowX) && !s.matches('.shop-page .shop-tabs')) bad.add(`scrolls sideways: ${name(s)}`)
   return [...bad]

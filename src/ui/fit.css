@@ -38,6 +38,8 @@
 
 /* a phone held upright */
 @media (max-width: 599px) and (orientation: portrait) {
+  /* the corner is for the version */
+  .title { padding-bottom: 52px; }
   #ui { --slip: 44cqw; }
   .total { font-size: min(25px, 6.6cqw); }
   [data-device='touch'] .dares { width: 44cqw; padding: 6px 9px; font-size: 12.5px; }

@@ -1,6 +1,23 @@
 // Money in, clothes on, and the clothes have to matter.
 export default [
   {
+    name: 'news',
+    // the version in the corner opens the release notes, and says so until they have been read
+    js: `(() => {
+      const { game, save, step } = clod, need = (ok, what) => { if (!ok) throw new Error(what) }, tag = () => document.querySelector('button.version')
+      Object.assign(save, { flings: 0, read: '' }); game.toMenu()
+      need(/^v\\d/.test(tag().textContent) && !tag().querySelector('i'), 'news on the first day: ' + tag().textContent)
+      save.flings = 3; game.toMenu()
+      need(tag().querySelector('i') && tag().textContent.startsWith('What'), 'does not say there is news')
+      tag().click(); step(1, 1 / 60, false)
+      const notes = document.querySelectorAll('.news li').length, top = document.querySelector('.news header b').textContent
+      need(notes > 0 && JSON.parse(localStorage.getItem('act-of-clod.v1')).read === save.read && 'v' + save.read === top, 'not read, or not remembered')
+      document.querySelector('[data-back]').click()
+      need(tag().textContent === top && !tag().querySelector('i'), 'still says there is news')
+      return { top, notes }
+    })()`,
+  },
+  {
     name: 'shop-spree',
     // by hand, through the page: earn it, buy it, wear it, find it again after a reload
     js: `(() => {

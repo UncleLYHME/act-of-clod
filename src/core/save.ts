@@ -40,13 +40,15 @@ export interface Save {
   secrets: string[]
   dares: Dare[]
   daresDone: number
+  /** The last version whose release notes were opened. */
+  read: string
   setup: Setup
   settings: Settings
 }
 
 const KEY = 'act-of-clod.v1'
 const newcomer = (): Person => ({ ...emptyWallet(), wear: {} })
-const fresh = (): Save => ({ lifetime: 0, flings: 0, best: {}, clauses: [], outfit: 'gary', hired: ['gary'], people: { gary: newcomer(), nana: newcomer(), dusty: newcomer(), unit: newcomer() }, secrets: [], dares: [], daresDone: 0, setup: { mode: 'single', time: 'day', weather: 'clear' }, settings: { volume: 0.8, music: 0.35, sensitivity: 1, invert: false, rumble: true, quality: 'high' } })
+const fresh = (): Save => ({ lifetime: 0, flings: 0, best: {}, clauses: [], outfit: 'gary', hired: ['gary'], people: { gary: newcomer(), nana: newcomer(), dusty: newcomer(), unit: newcomer() }, secrets: [], dares: [], daresDone: 0, read: '', setup: { mode: 'single', time: 'day', weather: 'clear' }, settings: { volume: 0.8, music: 0.35, sensitivity: 1, invert: false, rumble: true, quality: 'high' } })
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const num = (v: unknown, or: number, lo = 0, hi = Number.MAX_SAFE_INTEGER): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or)
@@ -91,6 +93,7 @@ export function parseSave(raw: string | null): Save {
   if (Array.isArray(v.secrets)) s.secrets = [...new Set(v.secrets.filter((c): c is string => typeof c === 'string'))]
   if (Array.isArray(v.dares)) s.dares = v.dares.filter(isDare).slice(0, 3)
   s.daresDone = num(v.daresDone, 0)
+  if (typeof v.read === 'string') s.read = v.read
   if (isRecord(v.people)) {
     if (Array.isArray(v.hired)) s.hired = PERSON_IDS.filter((id) => id === 'gary' || (Array.isArray(v.hired) && v.hired.includes(id)))
     if (isPerson(v.outfit) && s.hired.includes(v.outfit)) s.outfit = v.outfit
@@ -135,6 +138,7 @@ export function mergeSave(s: Save, was: Save, theirs: Save): void {
   s.secrets = both(theirs.secrets, s.secrets)
   s.hired = PERSON_IDS.filter((id) => s.hired.includes(id) || theirs.hired.includes(id))
   if (same(s.dares, was.dares)) s.dares = theirs.dares
+  if (s.read === was.read) s.read = theirs.read
   if (same(s.setup, was.setup)) s.setup = theirs.setup
   if (same(s.settings, was.settings)) Object.assign(s.settings, theirs.settings)
   for (const id of PERSON_IDS) {
