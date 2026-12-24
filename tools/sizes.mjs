@@ -70,35 +70,84 @@ const AUDIT = (touch) => {
 const want = process.argv.slice(2), sizeOf = Object.entries(SIZES).filter(([n]) => !want.some((w) => Object.keys(SIZES).some((k) => k.includes(w))) || want.some((w) => n.includes(w))), pages = Object.entries(PAGES).filter(([n]) => !want.some((w) => w in PAGES) || want.includes(n))
 mkdirSync('shots/sizes', { recursive: true })
 let wrong = 0
+/** How to tell that a page is really there: an audit of nothing finds nothing wrong. */
+const THERE = {
+  title: '.menus .logo', play: '.setup-page', goals: '.clause-list', secrets: '.clause-list', news: '.sheet.panel', store: '.shop-page', settings: '.radio', hold: '.phone', controls: '.uses', claim: '.form',
+  aim: () => clod.game.state.kind === 'aim', walk: () => clod.game.state.kind === 'flight' && !!clod.game.state.fling.foot, flight: () => clod.game.state.kind === 'flight' && !document.querySelector('.menus .sheet'),
+}
+const there = (name) => (typeof THERE[name] === 'string' ? `!!document.querySelector('${THERE[name]}')?.checkVisibility()` : `(${THERE[name]})()`)
+/** What the page looks like once everything has arrived, without waiting for it. What takes longer than a second is a notice or never ends: that is stopped 420 ms further on, while a notice is still up, and goes on from there once the picture is taken. */
+const SETTLE = `(async () => {
+  const frame = () => new Promise((done) => requestAnimationFrame(done)), been = window.been ??= new WeakMap()
+  await frame()
+  await frame()
+  window.held = []
+  for (const a of document.getAnimations()) {
+    const at = (been.get(a) ?? 0) + 420
+    been.set(a, at)
+    const { endTime } = a.effect.getComputedTiming()
+    if (at >= endTime || endTime <= 1000) a.finish()
+    else { a.pause(); a.currentTime = at; held.push(a) }
+  }
+  await Promise.race([Promise.all([...document.images].map((i) => i.decode().catch(() => 0))), new Promise((done) => setTimeout(done, 420))])
+  await frame()
+})()`
+/** One town for every size with the same kind of hands. It is the building that takes the time. */
+async function open(touch) {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  try {
+    const context = await browser.newContext({ viewport: { width: 640, height: 360 }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 }), page = await context.newPage()
+    page.setDefaultTimeout(90000)
+    const phone = await context.newCDPSession(page)
+    await page.goto(`${BASE}/?manual&q=low&blank`)
+    await page.waitForFunction('document.documentElement.dataset.ready')
+    await page.evaluate(readFileSync(new URL('./bot.js', import.meta.url), 'utf8') + ';window.asNew = JSON.stringify(clod.save);0')
+    return { browser, page, phone, touch }
+  } catch (e) {
+    await browser.close()
+    throw e
+  }
+}
 const queue = [...sizeOf]
 await Promise.all(Array.from({ length: Math.min(Number(process.env.WORKERS ?? 5), queue.length) }, async () => {
-  for (let job = queue.shift(); job; job = queue.shift()) {
+  let town = null
+  for (;;) {
+    // the same hands again if there are any left, or it means another town
+    const next = Math.max(0, queue.findIndex(([, o]) => o[2] === town?.touch)), [job] = queue.splice(next, 1)
+    if (!job) break
     const [size, [width, height, touch, notch]] = job
-    const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-    const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 }), page = await context.newPage()
-    page.setDefaultTimeout(90000)
     try {
-      if (notch) await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: width > height ? { left: 62, right: 62, bottom: 20, top: 0 } : { top: 62, bottom: 34, left: 0, right: 0 } })
-      await page.goto(`${BASE}/?manual&q=low`)
-      await page.waitForFunction('document.documentElement.dataset.ready')
-      await page.evaluate(readFileSync(new URL('./bot.js', import.meta.url), 'utf8') + ';bot.clean();clod.save.people.gary.cash=1284500;clod.save.lifetime=640000;localStorage.setItem("act-of-clod.upright", 1);0')
+      if (town?.touch !== touch) { await town?.browser.close(); town = null; town = await open(touch) }
+      const { page, phone } = town
+      await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: !notch ? { top: 0, bottom: 0, left: 0, right: 0 } : width > height ? { left: 62, right: 62, bottom: 20, top: 0 } : { top: 62, bottom: 34, left: 0, right: 0 } })
+      await page.setViewportSize({ width, height })
+      await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
+      // off the phone first, or the town stays on hold
+      await page.evaluate(`document.querySelector('.menus [data-back]')?.click(); document.querySelector('[data-digit="5"]')?.click(); clod.step(2, 1 / 60, false); 0`)
+      // nobody has been here before, on any size
+      await page.evaluate('localStorage.clear();clod.game.toMenu();Object.assign(clod.save, JSON.parse(asNew));bot.clean();clod.save.people.gary.cash=1284500;clod.save.lifetime=640000;localStorage.setItem("act-of-clod.upright", 1);0')
       // the pages are what matters: a big picture takes a computer without a graphics card for ever
       if (width > 1300) await page.evaluate(`clod.renderer.setPixelRatio(0.3); clod.post.plain.setSize(${Math.floor(width * 0.3)}, ${Math.floor(height * 0.3)}); clod.post.soft.size(${Math.floor(width * 0.3)}, ${Math.floor(height * 0.3)}, 0.3); 0`)
       for (const [name, go] of pages) {
         if (name === 'controls' && !pages.some(([n]) => n === 'hold')) await page.evaluate(PAGES.hold + ';0')
         await page.evaluate(go + ';clod.step(2, 1 / 60, true);0')
-        await page.waitForTimeout(420)
+        if (!await page.evaluate(there(name))) throw new Error(`${name} did not open`)
+        await page.evaluate(SETTLE)
         const bad = await page.evaluate(`(${AUDIT})(${touch})`)
         wrong += bad.length
         if (bad.length) console.log(`${size} ${name}\n   ${bad.slice(0, 9).join('\n   ')}${bad.length > 9 ? `\n   and ${bad.length - 9} more` : ''}`)
         await page.screenshot({ path: `shots/sizes/${name}-${size}.png` })
+        await page.evaluate('for (const a of held) a.play()')
       }
     } catch (e) {
       wrong++
       console.log('FAIL', size, e.message.split('\n')[0])
+      // whatever broke it should not break the next one as well
+      await town?.browser.close()
+      town = null
     }
-    await browser.close()
   }
+  await town?.browser.close()
 }))
 console.log(wrong ? `${wrong} things wrong` : `PASS ${sizeOf.length} sizes, ${pages.length} pages`)
 process.exit(wrong ? 1 : 0)
