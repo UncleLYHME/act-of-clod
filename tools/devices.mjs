@@ -16,7 +16,7 @@ async function start(o) {
     // and a browser extension that steps in whenever something is added to the page, and cannot take a string. There is one like this on a real phone
     for (const [on, name] of [[Element.prototype, 'append'], [Element.prototype, 'prepend'], [Node.prototype, 'appendChild'], [Node.prototype, 'insertBefore']]) on[name] = new Proxy(on[name], { apply: (f, self, args) => { args[0].nodeName.toLowerCase(); return Reflect.apply(f, self, args) } })
   })
-  await page.goto(`${BASE}/?manual&q=low`)
+  await page.goto(`${BASE}/?manual&q=low&blank`)
   await page.waitForFunction('document.documentElement.dataset.ready')
   await page.evaluate(readFileSync(new URL('./bot.js', import.meta.url), 'utf8'))
   const step = (n = 2, draw = false) => page.evaluate(([n, draw]) => { clod.step(n, 1 / 60, false); if (draw) clod.step(1); return { kind: clod.game.state.kind, pull: clod.game.sling.pull, yaw: clod.game.sling.yaw, focus: document.activeElement?.textContent, title: document.querySelector('.sheet h2')?.textContent } }, [n, draw])

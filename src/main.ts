@@ -37,6 +37,9 @@ const loading = new Loading()
 
 async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search), save = loadSave()
+  // for tests that ask questions and never look: no loading screen and no first picture, which are most of the work without a graphics card
+  const blank = params.has('blank')
+  if (blank) loading.remove()
   loading.dress(outfitOf(save.outfit))
   await loading.report(0.03, 'Switching the gravity on')
   await Promise.all([RAPIER.init(), document.fonts.load('40px "Bowlby One"', 'AB'), document.fonts.load('700 20px "Courier Prime"', 'AB'), document.fonts.load('700 16px "Nunito Variable"', 'AB')])
@@ -228,7 +231,7 @@ async function boot(): Promise<void> {
   Object.assign(window, { clod: { game, post, input, camera, renderer, save, step, THREE } })
   if (manual) {
     Object.assign(window, { audition: await import('./audio/audition.ts') })
-    step(2)
+    step(2, 1 / 60, !blank)
   }
   else {
     await loading.report(0.95, 'Lighting it from its best side')

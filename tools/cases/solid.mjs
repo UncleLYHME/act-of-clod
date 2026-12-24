@@ -3,8 +3,8 @@ const ghosts = (k) => ({
   name: `solid-${k}`,
   // compares the picture with the physics along rays fired from all over town
   js: `(() => {
-    // things that have just been put somewhere are only there after a step
-    clod.step(3, 1 / 60, false)
+    // things that have just been put somewhere are only there after a step, and what the pool draws only after a picture
+    clod.step(3, 1 / 60, true)
     const { game, THREE } = clod, { world } = game.physics, ray = new THREE.Raycaster(), meshes = [], bad = {}
     game.scene.updateMatrixWorld(true)
     // confetti, the sling and the player are not part of the town

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { open } from './browser.mjs'
 
-const { browser, page, errors } = await open('?manual&q=low', { width: 160, height: 90 })
+const { browser, page, errors } = await open('?manual&q=low&blank', { width: 160, height: 90 })
 try {
   const results = await page.evaluate(async () => {
     const { Sound } = await import('/src/audio/sound.ts')

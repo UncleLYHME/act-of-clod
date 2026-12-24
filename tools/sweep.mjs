@@ -12,7 +12,7 @@ const results = []
 const errors = []
 
 async function worker(index) {
-  const session = await open('?manual&q=low', { width: 320, height: 180 })
+  const session = await open('?manual&q=low&blank', { width: 320, height: 180 })
   for (const shot of shots.filter((_, i) => i % WORKERS === index)) {
     const result = await session.page.evaluate((o) => {
       if (clod.game.state.kind === 'claim') clod.game.toMenu()

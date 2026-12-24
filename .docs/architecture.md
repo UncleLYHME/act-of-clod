@@ -101,7 +101,7 @@ Phones are the target: `src/gfx/tier.ts` holds everything Fast, Medium and Best 
 
 # Tools
 
-All need `pnpm dev`. `?manual` stops the loop, then `clod.step(n)` advances it. `?q=low|mid|high` fixes quality.
+All need `pnpm dev`. `?manual` stops the loop, then `clod.step(n)` advances it. `?q=low|mid|high` fixes quality. `&blank` leaves out the loading screen and the first picture, which are half the cost of starting without a graphics card: use it unless something looks at the page before the first `clod.step` that draws.
 
 - `pnpm e2e [name ...]` (`fair-*` for money, retries and blame, `foot-*` for walking): reaches every landmark and secret, plays every mode, checks the weather, shops, checks reset, leaks, ghosts and the camera. Names filter by prefix. `WORKERS=n` sets how many browsers. While editing, run it on a build: `pnpm build && pnpm serve`, then `BASE=http://localhost:5261`.
 - `node tools/devices.mjs [keys|pad|touch|upright]`: from the title to a claim form with only a controller, or only fingers, plus the pause and controls pages on each, holding the phone either way up. Screenshots go to `shots/`.

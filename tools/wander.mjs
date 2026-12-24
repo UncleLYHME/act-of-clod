@@ -6,7 +6,7 @@ const SECONDS = Number(process.argv[2] ?? 40), WORKERS = 6
 const starts = [[2.7, 15.5, 50], [0, 1, 30], [0, 1, 8], [-20, 1, 6], [22, 1, 6], [0, 1, -30], [25, 1, -50], [-25, 1, -50], [0, 1, -70], [-7, 1, -75], [34, 1, 20], [-34, 1, 20]]
 const results = [], errors = []
 async function worker(index) {
-  const session = await open('?manual&q=low', { width: 320, height: 180 })
+  const session = await open('?manual&q=low&blank', { width: 320, height: 180 })
   for (const [i, from] of starts.entries()) {
     if (i % WORKERS !== index) continue
     results.push(await session.page.evaluate(([from, seconds, seed]) => {

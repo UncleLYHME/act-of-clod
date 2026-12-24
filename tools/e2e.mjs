@@ -27,7 +27,7 @@ if (!queue.length || !Number.isInteger(WORKERS) || WORKERS < 1) {
 async function worker() {
   let session = null, last = 'nothing'
   for (let c = queue.shift(); c; c = queue.shift()) {
-    session ??= await open(`?manual&q=low${process.env.ARGS ?? ''}`, { width: 320, height: 180 })
+    session ??= await open(`?manual&q=low&blank${process.env.ARGS ?? ''}`, { width: 320, height: 180 })
     const { page, errors } = session, t0 = Date.now(), took = () => `${((Date.now() - t0) / 1000).toFixed(0)}s`
     try {
       await page.evaluate('bot.clean()')

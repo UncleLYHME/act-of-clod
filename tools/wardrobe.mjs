@@ -9,7 +9,7 @@ const who = process.argv.slice(2), COLS = 7
 await Promise.all(PERSON_IDS.filter((p) => !who.length || who.includes(p)).map(async (id) => {
   const mine = ITEMS.filter((i) => i.who === id), last = (slot) => mine.findLast((i) => i.slot === slot).id
   const looks = [{}, ...mine.map((i) => ({ [i.slot]: i.id })), Object.fromEntries(['hair', 'eyes', 'body', 'feet', 'back'].map((s) => [s, last(s)])), Object.fromEntries(['eyes', 'hat', 'body', 'back'].map((s) => [s, last(s)]))]
-  const { browser, page, errors } = await open('?manual&q=low', { width: 640, height: 720 })
+  const { browser, page, errors } = await open('?manual&q=low&blank', { width: 640, height: 720 })
   for (let n = 0; n * COLS < looks.length; n++) {
     const url = await page.evaluate(({ id, looks }) => {
       const { game, camera, step, renderer, THREE } = clod, W = 230, H = 300

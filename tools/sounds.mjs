@@ -30,7 +30,7 @@ const measure = (l, r) => {
   return { peak: +peak.toFixed(2), loud: +(20 * Math.log10(loud + 1e-9)).toFixed(1), seconds: +(end / RATE).toFixed(2), bad }
 }
 
-const { browser, page, errors } = await open('?manual&q=low', { width: 160, height: 90 })
+const { browser, page, errors } = await open('?manual&q=low&blank', { width: 160, height: 90 })
 const names = await page.evaluate('audition.effects')
 const jobs = [...names.map((n) => [n, `audition.effect('${n}')`]), ['boom-far', "audition.effect('boom', 4.5, { at: { x: 80, y: 0, z: -40 } })"], ...['gary', 'nana', 'dusty', 'unit'].map((w) => [`fling-${w}`, `audition.fling('${w}')`]), ['fling-feeble', "audition.fling('gary', 0.15)"], ['fling-music', "audition.fling('gary', 1, 0.35)"]]
   .filter(([n]) => !only.length || only.includes(n))
