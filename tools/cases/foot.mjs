@@ -172,7 +172,9 @@ export default [
     // the real thing, at the real speed, from wherever it happens to touch them first: nobody is swept along standing up
     js: `(() => { ${NEED}
       const t = game.physics.things.find((x) => x.name === 'The number 9 tram'), movers = game.town.movers ?? Object.values(game.town).find((x) => x?.tram === t), out = []
-      movers.ahead = () => false
+      // it does not stop for them, but it has to stop for everybody else again afterwards
+      const stops = movers.ahead; movers.ahead = () => false
+      try {
       for (let i = 0; i < 12; i++) {
         put(0, 1, 20); const f = game.state.fling, way = Math.sign(t.before.x) || 1, p = t.body.translation(), x = p.x + way * (7 + i * 0.0137)
         w.start(new THREE.Vector3(x, 0.2, -8), 0, false)
@@ -194,6 +196,7 @@ export default [
       need(f.worn.shinL > 0.4, 'healed on the way: ' + f.worn.shinL)
       return out
     })()`,
+      } finally { movers.ahead = stops }
   },
   {
     name: 'foot-air',
