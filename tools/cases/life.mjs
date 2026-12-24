@@ -281,7 +281,7 @@ export default [
       for (let i = 0; i < 4; i++) {
         if (game.state.kind !== 'menu') game.toMenu()
         bot.fling({ yaw: [-0.2, 0, 0.3, 0.1][i], pitch: 0.2, pull: 0.8 })
-        const r = bot.finish(2400)
+        const r = bot.finish()
         if (r.state !== 'claim') throw new Error('fling ' + i + ' never ended')
         took.push(r.seconds)
       }

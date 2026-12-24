@@ -15,12 +15,12 @@ window.bot = {
     return game.state.kind
   },
   pos: () => clod.game.ragdoll.position(new clod.THREE.Vector3()).toArray().map((v) => +v.toFixed(1)),
-  /** Step until the claim form is up. Returns what happened. */
-  finish(limit = 3600) {
+  /** Step until the claim form is up. Returns what happened. The game calls a fling off after 80 of its own seconds, which take longer in slow motion, so nobody gives up before that. */
+  finish() {
     const { game, step } = clod
     const f = bot.last
     let n = 0
-    while (game.state.kind === 'flight' && n++ < limit) step(1, 1 / 60, false)
+    while (game.state.kind === 'flight' && f.time < 82 && n++ < 15000) step(1, 1 / 60, false)
     return { state: game.state.kind, seconds: +(n / 60).toFixed(1), total: f.claim.total, lines: f.claim.lines.length, chain: f.claim.bestChain, hurt: f.claim.hurt.size, marks: [...f.marks], at: bot.pos() }
   },
 }
