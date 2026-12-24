@@ -5,6 +5,12 @@ const LATE = 0.9, CRAWL = 1 / 33
 /** Long enough that a wrong guess is not noticed twice. */
 const SULK = 24
 
+/**
+ * Milliseconds to leave between one picture and the next. Menus and a stopped town look the same at 60 as at 120, and
+ * nobody looks closely at a window they are not working in. A fling is never held back.
+ */
+export const breather = (playing: boolean, focused: boolean): number => (playing ? 0 : focused ? 12.5 : 45)
+
 const BEATS = [1 / 120, 1 / 60, 1 / 30] as const
 /**
  * A frame a hair early or late still belongs on the beat. Counting the hairs would make everything judder, so they are

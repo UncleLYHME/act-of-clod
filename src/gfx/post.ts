@@ -133,6 +133,7 @@ export class Post {
     this.uniforms.stride.value.set(1 / across, 1 / down)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
+    this.blank = true
   }
 
   /** Dots for every dot of the page, at best and at worst. A page can be wider than the screen it is on, and then most of them would be thrown away again. */
@@ -153,7 +154,11 @@ export class Post {
     return this.renderer.getPixelRatio()
   }
 
+  /** A canvas that changes size goes blank, and has to be drawn again at once. */
+  blank = true
+
   render(_dt: number): void {
+    this.blank = false
     const { renderer, camera, scene } = this
     // the sun is in no hurry
     if (this.frame++ % TIERS[this.quality].shadow.every === 0) renderer.shadowMap.needsUpdate = true

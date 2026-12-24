@@ -11,7 +11,7 @@ import * as THREE from 'three'
 import { Sound } from './audio/sound.ts'
 import { outfitOf } from './actor/outfits.ts'
 import { currentPad, Input, type Device } from './core/input.ts'
-import { Beat, Pace } from './core/pace.ts'
+import { Beat, breather, Pace } from './core/pace.ts'
 import { loadSave, refreshSave, storeSave, type Settings } from './core/save.ts'
 import { Game } from './game/game.ts'
 import { Hold } from './game/hold.ts'
@@ -193,14 +193,16 @@ async function boot(): Promise<void> {
   /** `dt` is how long the last frame really took. */
   const watch = (dt: number): void => {
     // half a second is somebody switching tabs, not a slow machine
-    if (forced || !game.wantsMouse || document.hidden || dt > 0.5) pace.skip()
+    if (forced || paused || !game.wantsMouse || document.hidden || dt > 0.5) pace.skip()
     else pace.frame(dt)
-    if (meter && dt) {
-      smooth += (dt - smooth) * 0.05
-      meter.textContent = `${Math.round(1 / smooth)} fps · ${post.quality} · ${post.pixels.toFixed(2)}x`
-    }
   }
   let smooth = 1 / 60
+  /** `dt` is how long it has been since the last picture, which is not always the last frame. */
+  const count = (dt: number): void => {
+    if (!meter || !dt) return
+    smooth += (dt - smooth) * 0.05
+    meter.textContent = `${Math.round(1 / smooth)} fps · ${post.quality} · ${post.pixels.toFixed(2)}x`
+  }
 
   /** Whether it is worth starting again: not twice in a minute, and not if there is nowhere to write down that it happened. */
   const fresh = (): boolean => {
@@ -240,13 +242,17 @@ async function boot(): Promise<void> {
     post.render(0)
     await loading.report(1, 'Letting go')
     const beat = new Beat()
-    let last = performance.now()
+    let last = performance.now(), drawn = last
     renderer.setAnimationLoop((now) => {
       const real = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, beat.steady(real))
       last = now
       // before drawing: a canvas that changes size goes blank
       watch(real)
       sim(dt)
+      // only the picture waits: clocks, buttons and sticks go on as usual
+      if (!post.blank && now - drawn < breather(game.wantsMouse && !paused, document.hasFocus())) return
+      count(Math.max(0, (now - drawn) / 1000))
+      drawn = now
       post.render(dt)
     })
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Beat, Pace } from '../src/core/pace.ts'
+import { breather, Beat, Pace } from '../src/core/pace.ts'
 
 /** A pretend machine: some work that is always there, and some for every pixel. */
 function machine(base: number, perPixel: number, cap = 60) {
@@ -81,4 +81,20 @@ test('a second takes a second on every screen', () => {
     assert.ok(Math.abs(game - Math.round(rate * 10) / rate) < 0.05, `${rate} Hz: ${game.toFixed(2)} s in ten`)
     assert.ok(Math.abs(last * rate - 1) < 0.01, `${rate} Hz settles`)
   }
+})
+
+test('menus rest between pictures, and a fling never does', () => {
+  /** Pictures in one second on a screen with this many beats. */
+  const drawn = (hz: number, playing: boolean, focused: boolean): number => {
+    let last = 0, n = 0
+    for (let i = 1; i <= hz; i++) if ((i * 1000) / hz - last >= breather(playing, focused)) { last = (i * 1000) / hz; n++ }
+    return n
+  }
+  for (const hz of [30, 60, 75, 120, 144]) assert.equal(drawn(hz, true, false), hz)
+  assert.equal(drawn(60, false, true), 60)
+  assert.equal(drawn(75, false, true), 75)
+  assert.equal(drawn(120, false, true), 60)
+  assert.equal(drawn(144, false, true), 72)
+  assert.equal(drawn(60, false, false), 20)
+  assert.equal(drawn(120, false, false), 20)
 })
