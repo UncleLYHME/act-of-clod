@@ -1,13 +1,16 @@
 // What a frame is allowed to cost on Low, which is what phones play on. Counts, not times: no test machine is a phone.
 const COUNT = `
   const r = clod.renderer, gl = r.getContext(), undo = [], C = { draws: 0, pieces: 0, corners: 0 }
-  const spy = (o, k, f) => { const old = o[k]; o[k] = function (...a) { f(...a); return old.apply(o, a) }; undo.push(() => { o[k] = old }) }
-  spy(gl, 'drawElements', (m, n) => { C.draws++; C.corners += n })
-  spy(gl, 'drawArrays', (m, s, n) => { C.draws++; C.corners += n })
-  spy(gl, 'drawElementsInstanced', (m, n, t, o, i) => { C.draws++; C.corners += n * i })
-  spy(gl, 'drawArraysInstanced', (m, s, n, i) => { C.draws++; C.corners += n * i })
-  const md = r.extensions.get('WEBGL_multi_draw')
-  spy(md, 'multiDrawElementsWEBGL', (m, c, o, t, s, p, n) => { C.draws++; C.pieces += n; for (let i = 0; i < n; i++) C.corners += c[o + i] })
+  // counted, not drawn: nobody looks at these pictures, and without a graphics card they are most of the work
+  const spy = (o, k, f) => { const own = Object.hasOwn(o, k), old = o[k]; o[k] = f; undo.push(() => { if (own) o[k] = old; else delete o[k] }) }
+  const count = () => {
+    spy(gl, 'drawElements', (m, n) => { C.draws++; C.corners += n })
+    spy(gl, 'drawArrays', (m, s, n) => { C.draws++; C.corners += n })
+    spy(gl, 'drawElementsInstanced', (m, n, t, o, i) => { C.draws++; C.corners += n * i })
+    spy(gl, 'drawArraysInstanced', (m, s, n, i) => { C.draws++; C.corners += n * i })
+    const md = r.extensions.get('WEBGL_multi_draw')
+    if (md) spy(md, 'multiDrawElementsWEBGL', (m, c, o, t, s, p, n) => { C.draws++; C.pieces += n; for (let i = 0; i < n; i++) C.corners += c[o + i] })
+  }
   // shadows are not drawn every time
   const frames = (n) => { C.draws = C.pieces = C.corners = 0; for (let i = 0; i < n; i++) clod.step(1, 1 / 60, true); return { draws: Math.round(C.draws / n), pieces: Math.round(C.pieces / n), triangles: Math.round(C.corners / 3 / n) } }
 `
@@ -18,6 +21,7 @@ export default [
       const { game } = clod, out = {}
       ${COUNT}
       try {
+        count()
         game.play('single')
         clod.step(20, 1 / 60, false)
         out.aim = frames(6)
@@ -85,7 +89,8 @@ export default [
       game.play('single')
       bot.fling({ yaw: 0.02, pitch: 0.05 })
       let checked = 0
-      for (let n = 0; n < 6; n++) {
+      ${COUNT}
+      try { count(); for (let n = 0; n < 6; n++) {
         clod.step(30, 1 / 60, false)
         clod.step(1, 1 / 60, true)
         for (const { all, members } of pool.tubs) for (const m of members) {
@@ -97,7 +102,8 @@ export default [
           if (M.elements.some((e, i) => Math.abs(e - m.mesh.matrixWorld.elements[i]) > 1e-3)) throw new Error('left behind')
           checked++
         }
-      }
+      } } finally { for (const u of undo) u() }
+      if (!C.draws) throw new Error('nothing was drawn')
       if (pool.size < 500 || checked < 500) throw new Error('nobody in the pool: ' + [pool.size, checked])
       return { size: pool.size, checked }
     })()`,
@@ -128,7 +134,8 @@ export default [
       if (rolls.length < 3 || resting.length < 300) throw new Error('not in use: ' + [rolls.length, resting.length])
       bot.fling({ yaw: 0.4778, pitch: 0.17 })
       let same = 0, edge = 0
-      for (let n = 0; n < 40; n++) {
+      ${COUNT}
+      try { count(); for (let n = 0; n < 40; n++) {
         clod.step(6, 1 / 60, true)
         F.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
         for (const m of rolls) {
@@ -146,7 +153,8 @@ export default [
           usual.call(o, true)
           for (const [x, was] of were) if (x.matrixWorld.elements.some((e, i) => Math.abs(e - was.elements[i]) > 1e-3)) throw new Error('moved without saying so: ' + game.physics.things.find((t) => t.spec.object === o)?.name)
         }
-      }
+      } } finally { for (const u of undo) u() }
+      if (!C.draws) throw new Error('nothing was drawn')
       if (edge > same * 1e-4) throw new Error('wrong about ' + edge + ' of ' + same)
       return { same, edge, resting: resting.length }
     })()`,
