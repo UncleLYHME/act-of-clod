@@ -12,6 +12,14 @@ const ghosts = (k) => ({
     game.doll.root.traverse((o) => skip.add(o))
     for (const kind of Object.values(game.particles.kinds)) skip.add(kind.mesh)
     game.scene.traverseVisible((o) => { if (o.isMesh && !skip.has(o)) meshes.push(o) })
+    // a cloud is fluffier than what can be hit of it, and nobody can hit the strings
+    const sky = game.physics.things.filter((t) => t.name === 'Cloud, on a string'), clouds = sky.map((t) => t.body.translation()), fluff = (p) => clouds.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < 6 && p.y > c.y - 3)
+    if (!clouds.length) throw new Error('no clouds')
+    // but the middle of every one of them is there
+    for (const [i, c] of clouds.entries()) {
+      const from = { x: c.x, y: c.y - 5, z: c.z }, hit = world.castRay({ origin: from, dir: { x: 0, y: 1, z: 0 }, pointAt: () => from }, 5, true)
+      if (hit?.collider.parent()?.handle !== sky[i].body.handle) throw new Error('nothing holds up the cloud at ' + [c.x, c.y, c.z].map(Math.round))
+    }
     let n = 0, wrong = 0, i = ${k} * 1000
     const R = (a) => { const s = Math.sin((i += 1) * 12.9898) * 43758.5453; return (s - Math.floor(s)) * a }
     const end = performance.now() + 14000
@@ -23,7 +31,7 @@ const ghosts = (k) => ({
       const seen = ray.intersectObjects(meshes, false)[0], felt = world.castRay({ origin: o, dir: d, pointAt: () => o }, 300, true)
       n++
       if (!felt) { bad['a way out'] = [o, d].flatMap((v) => v.toArray().map((x) => +x.toFixed(1))); wrong++; continue }
-      if (!seen || felt.timeOfImpact - seen.distance < 0.75) continue
+      if (!seen || felt.timeOfImpact - seen.distance < 0.75 || fluff(seen.point)) continue
       // skimming past the edge of an awning is not going through it: nobody is as thin as a ray
       const side = new THREE.Vector3(d.z, 0, -d.x).normalize(), up = new THREE.Vector3().crossVectors(d, side)
       if ([[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].some(([a, b]) => {
