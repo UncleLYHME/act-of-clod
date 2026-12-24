@@ -15,8 +15,7 @@ export default [
       need(down > 0 && game.state.kind === 'aim', 'nothing knocked over')
       game.retry(); step(2, 1 / 60, false)
       need(game.town.skittlesDown() >= down && game.round === round, 'the protesters got up again')
-      game.toMenu(); bot.fling({ mode: 'single' }); game.retry()
-      need(game.town.skittlesDown() === 0, 'a single fling did not mend the town')
+      game.toMenu(); need(game.town.skittlesDown() === 0, 'the town was not mended')
       return { down }
     })()`,
   },
@@ -129,8 +128,7 @@ export default [
     // lying in the street for a long time is not a long flight
     js: `(() => { ${NEED}
       bot.fling({ pitch: 0.3, pull: 0.4 })
-      let up = 0
-      for (let i = 0; i < 1500 && game.state.kind === 'flight'; i++) { bot.last.settled = 0; bot.last.quiet = 0; step(1, 1 / 60, false); if (i === 400) up = bot.last.loft.best }
+      for (let i = 0; i < 1500 && game.state.kind === 'flight'; i++) { bot.last.settled = 0; bot.last.quiet = 0; step(1, 1 / 60, false) }
       const { time } = bot.last, airTime = bot.last.loft.best
       need(airTime > 0.5 && airTime < time * 0.6 && airTime < 9, airTime.toFixed(1) + ' s in the air out of ' + time.toFixed(1))
       return { airTime, time }

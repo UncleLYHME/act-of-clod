@@ -66,15 +66,15 @@ export default [
     js: `(() => {
       ${SETUP}
       life.wild = true
-      let sum = 0, n = 0, worst = 0
+      let sum = 0, n = 0
       for (let r = 0; r < 2; r++) {
         life.reset(); director.on = false
         game.play('single')
-        run(22, () => { tangled(); const on = traffic.drivers.filter((d) => d.car.driving); sum += on.reduce((a, d) => a + d.car.v, 0) / Math.max(1, on.length); n++; worst = Math.max(worst, ...on.map((d) => d.waited)) })
+        run(22, () => { tangled(); const on = traffic.drivers.filter((d) => d.car.driving); sum += on.reduce((a, d) => a + d.car.v, 0) / Math.max(1, on.length); n++ })
         game.toMenu()
       }
       if (sum / n < 2.5) throw new Error('gridlock: ' + (sum / n).toFixed(1) + ' m/s')
-      return { speed: +(sum / n).toFixed(1), worst: +worst.toFixed(1) }
+      return { speed: +(sum / n).toFixed(1) }
     })()`,
   },
   {

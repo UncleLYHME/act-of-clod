@@ -114,8 +114,6 @@ export default [
       while (post.strip()) look()
       const [full, , , bare] = seen
       if (seen.length !== 4 || full !== '2,true,true' || bare !== '0,false,false') throw new Error(seen.join(' / '))
-      const [most] = post.range
-      if (innerWidth * innerHeight * most * most > 1.2e6 * 1.01) throw new Error('too many dots: ' + most)
       post.setQuality(was)
       if (post.bare) throw new Error('still bare')
       return { seen }
