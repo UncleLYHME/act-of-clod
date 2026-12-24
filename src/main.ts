@@ -35,6 +35,15 @@ const need = <T extends Element>(id: string, type: new () => T): T => {
 
 const loading = new Loading()
 
+/** Signs are painted once, so their font is worth a short wait, but never the game. The page swaps its own in whenever they arrive. */
+const fonts = (): Promise<unknown> => {
+  const load = (font: string): Promise<unknown> => document.fonts.load(font, 'AB').catch(() => undefined)
+  const signs = load('40px "Bowlby One"')
+  void load('700 20px "Courier Prime"')
+  void load('700 16px "Nunito Variable"')
+  return Promise.race([signs, new Promise((late) => setTimeout(late, 4000))])
+}
+
 async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search), save = loadSave()
   // for tests that ask questions and never look: no loading screen and no first picture, which are most of the work without a graphics card
@@ -42,7 +51,7 @@ async function boot(): Promise<void> {
   if (blank) loading.remove()
   loading.dress(outfitOf(save.outfit))
   await loading.report(0.03, 'Switching the gravity on')
-  await Promise.all([RAPIER.init(), document.fonts.load('40px "Bowlby One"', 'AB'), document.fonts.load('700 20px "Courier Prime"', 'AB'), document.fonts.load('700 16px "Nunito Variable"', 'AB')])
+  await Promise.all([RAPIER.init(), fonts()])
   const canvas = need('stage', HTMLCanvasElement), ui = need('ui', HTMLDivElement)
   const forced = params.get('q'), manual = params.has('manual')
   // nothing with a battery wants to start on High

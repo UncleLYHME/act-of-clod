@@ -86,7 +86,8 @@ function paint(g: CanvasRenderingContext2D, wide: number, high: number, lines: r
   g.fillStyle = style.ink
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  const family = style.font === 'form' ? '"Courier Prime"' : '"Bowlby One"'
+  // the same as in style.css, for when the font never came
+  const family = style.font === 'form' ? '"Courier Prime", "Courier New", monospace' : '"Bowlby One", "Arial Black", sans-serif'
   const row = (high * 0.78) / lines.length
   lines.forEach((line, i) => {
     let size = row * 0.82

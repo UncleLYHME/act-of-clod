@@ -135,4 +135,35 @@ export default [
       return { looks, dares: save.daresDone, lifetime: save.lifetime }
     })()`,
   },
+  {
+    name: 'boot-fonts',
+    // a second game in a frame, without its fonts: first they all fail, then the one for the signs hangs and only fails later. It has to start, and not mind
+    js: `(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), page = await (await fetch('?manual&q=low&blank')).text()
+      const start = async (hangs) => {
+        const frame = document.body.appendChild(document.createElement('iframe')), w = frame.contentWindow, asked = []
+        let fail, broke
+        try {
+          // written by hand, so that the fonts are gone before the game asks for them
+          w.document.open()
+          w.history.replaceState(null, '', '?manual&q=low&blank')
+          w.addEventListener('unhandledrejection', (e) => { broke = e.reason })
+          w.FontFaceSet.prototype.load = (font) => { asked.push(font); return new w.Promise((_, no) => { if (hangs && font.includes('Bowlby')) fail = no; else no(new Error('no font')) }) }
+          w.document.write(page)
+          w.document.close()
+          const ready = () => w.document.documentElement?.dataset.ready
+          for (let i = 0; !ready() && !broke && i < 1200; i++) await wait(100)
+          if (!ready()) throw new Error('did not start: ' + (broke ?? 'still waiting for a font'))
+          if (asked.length !== 3 || hangs && !fail) throw new Error('asked for other fonts: ' + asked)
+          fail?.(new Error('no font for the signs'))
+          await wait(200)
+          if (broke) throw new Error('nobody caught it: ' + broke)
+        } finally {
+          frame.remove()
+        }
+      }
+      await start(false)
+      await start(true)
+    })()`,
+  },
 ]
