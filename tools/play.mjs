@@ -6,7 +6,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 
 const root = resolve(process.argv[2] ?? 'dist'), port = +(process.argv[3] ?? 5260)
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json', '.bin': 'application/wasm' }
 /** Tells this server what goes wrong on a phone, where nobody can open the console. Goes nowhere else. */
 const REPORTER = `<script>(() => {
   const t0 = performance.now(), id = Math.random().toString(36).slice(2, 6), say = (kind, what) => { try { navigator.sendBeacon('/report', JSON.stringify({ id, s: +((performance.now() - t0) / 1000).toFixed(1), kind, what: String(what).slice(0, 900) })) } catch {} }
@@ -56,7 +56,7 @@ const answer = (req, res) => {
   const file = normalize(join(root, path === '/' ? 'index.html' : path))
   console.log(new Date().toLocaleTimeString('en-US'), req.socket.remoteAddress, req.method, req.url, req.headers['user-agent']?.slice(0, 60))
   if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) return void res.writeHead(404).end('Not here.')
-  const kind = extname(file), type = TYPES[kind] ?? 'application/octet-stream', asks = req.headers['accept-encoding'] ?? '', how = ['.js', '.css', '.html'].includes(kind) ? (/\bbr\b/.test(asks) ? 'br' : /\bgzip\b/.test(asks) ? 'gzip' : null) : null
+  const kind = extname(file), type = TYPES[kind] ?? 'application/octet-stream', asks = req.headers['accept-encoding'] ?? '', how = ['.js', '.css', '.html', '.bin'].includes(kind) ? (/\bbr\b/.test(asks) ? 'br' : /\bgzip\b/.test(asks) ? 'gzip' : null) : null
   // names in assets change whenever what is in them does
   const head = { 'content-type': type, 'cache-control': path.startsWith('/assets/') ? 'max-age=31536000, immutable' : 'no-cache', vary: 'accept-encoding' }
   if (how) {

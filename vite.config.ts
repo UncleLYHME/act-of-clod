@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import { wasmFile } from './vite.wasm.ts'
 
 const { version }: { version: string } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 /** What players see: 0.1.0 is 0.1, 0.1.1 stays as it is. */
@@ -12,5 +13,5 @@ export default defineConfig({
   build: { target: 'es2023', chunkSizeWarningLimit: 4000 },
   define: { __VERSION__: JSON.stringify(shown) },
   // the loading screen is up before the bundle is, so it has to be in the page itself
-  plugins: [{ name: 'version', transformIndexHtml: (html) => html.replace('%VERSION%', shown) }],
+  plugins: [{ name: 'version', transformIndexHtml: (html) => html.replace('%VERSION%', shown) }, wasmFile()],
 })
