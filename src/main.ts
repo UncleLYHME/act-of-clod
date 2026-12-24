@@ -135,7 +135,12 @@ async function boot(): Promise<void> {
   // tests go from the menu to a fling faster than the browser lets go of the mouse
   document.addEventListener('pointerlockchange', () => { if (!manual && !input.locked && game.wantsMouse && input.wantLock && input.device === 'keys') pause() })
   addEventListener('gamepaddisconnected', () => { if (input.device === 'pad') pause() })
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return
+    pause()
+    // no more frames until somebody comes back, so the wind and the rain have to stop here
+    sound.update({ speed: 0, pull: 0, slow: 1, ear: camera.matrixWorld.elements })
+  })
   addEventListener('resize', () => {
     post.resize()
     game.rig.reframe()

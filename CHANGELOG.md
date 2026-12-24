@@ -4,6 +4,7 @@
 
 - Version 0.2 remixes all 51 sound effects, the sling, the weather and the four voices. Quieter wind and less echo make it easier to hear each hit and the money coming in.
 - The game is about two fifths smaller to download, and the physics is not downloaded again when a new version comes out.
+- The wind and the rain stop when you switch to another tab.
 
 ## 2026-12-23
 

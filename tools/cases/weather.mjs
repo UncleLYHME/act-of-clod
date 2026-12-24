@@ -46,4 +46,60 @@ export default [
       return { strikes, longest }
     })()`,
   },
+  {
+    name: 'weather-hidden',
+    js: `(async () => {
+      // a hidden tab gets no frames, so nothing may be left sounding, and it has to come back
+      const { game, step } = clod, { sound } = game, out = {}
+      let hidden = false
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+      const turn = (away) => { hidden = away; document.dispatchEvent(new Event('visibilitychange')) }
+      const level = (d) => +d.level.gain.value.toFixed(4)
+      const loud = () => { const { air, tape } = sound.studio; return Math.max(...[air.rush, air.whistle, air.flap, air.rain, tape.rub, tape.hum].map(level)) }
+      // by the clock of the sound, which is late on a busy machine
+      const wait = async (frames) => {
+        let n = 0
+        for (const until = sound.live.currentTime + 1; sound.live.currentTime < until;) {
+          if (++n > 1000) throw new Error('the sound never started: ' + sound.live.state)
+          if (frames) step(1, 1 / 60, false)
+          await new Promise((r) => setTimeout(r, 30))
+        }
+      }
+      // what: the one that has to be heard again. The rain would cover for a wind that never came back
+      const leave = async (name, what) => {
+        const heard = () => level(sound.studio.air[what])
+        await wait(true)
+        const before = heard()
+        turn(true)
+        await wait(false)
+        const away = loud()
+        turn(false)
+        document.querySelector('[data-digit="1"]')?.click()
+        await wait(true)
+        const back = heard()
+        out[name] = { before, away, back }
+        if (before < 0.03 || away > 0.001 || back < 0.03) throw new Error(name + ' ' + JSON.stringify(out[name]))
+      }
+      try {
+        // before the first click there is nothing to turn down, and no reason to start
+        const had = sound.live
+        turn(true)
+        turn(false)
+        if (sound.live !== had) throw new Error('started by itself')
+        sound.wake()
+        game.setting({ mode: 'single', time: 'day', weather: 'storm' })
+        await leave('menu', 'rain')
+        bot.fling({ yaw: 0, pitch: 0.7 })
+        await leave('flight', 'rush')
+      } finally {
+        delete document.hidden
+        await sound.live?.close()
+        sound.live = sound.studio = sound.voice = null
+        // times by a clock that is gone
+        sound.last.clear()
+        sound.playing = []
+      }
+      return out
+    })()`,
+  },
 ]
