@@ -107,15 +107,20 @@ export class Sky {
     u.uWet.value = a.wet
     u.uSnow.value = a.snow
     this.reflections?.dispose()
-    this.reflections = this.pmrem.fromScene(this.studio, 0.02)
-    this.scene.environment = this.shiny ? this.reflections.texture : null
+    this.reflections = null
+    this.reflect()
   }
-  private shiny = true
+  /** Off until `shine` says otherwise: only Best has any, and working them out is a third of getting the town on the screen. */
+  private shiny = false
+  private reflect(): void {
+    if (this.shiny) this.reflections ??= this.pmrem.fromScene(this.studio, 0.02)
+    this.scene.environment = this.shiny && this.reflections ? this.reflections.texture : null
+  }
   /** Reflections are a third of the work, and mostly look like more light. */
   shine(on: boolean): void {
     this.shiny = on
     this.extra = on ? 1 : 1.65
-    this.scene.environment = on ? this.reflections?.texture ?? null : null
+    this.reflect()
     this.dim(1)
   }
   /** All the lamps at once: 0 is a power cut, 1 is normal, more is lightning. */
