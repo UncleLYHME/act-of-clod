@@ -85,7 +85,8 @@ export default [
       const { spout } = game.town
       bot.fling({ pull: 0.2, pitch: 0.4 })
       const r = game.ragdoll
-      for (let i = 0; i < 1200 && !spout.erupting; i++) { bot.last.settled = 0; step(1, 1 / 60, false) }
+      // a new one: the end of the last one is no use to anybody
+      for (const going of [true, false]) for (let i = 0; i < 1200 && spout.erupting === going; i++) { bot.last.settled = bot.last.quiet = 0; step(1, 1 / 60, false) }
       r.move(new THREE.Vector3(0, 1.6, -58.8)); r.launch(new THREE.Vector3(0, 0, 0))
       let top = 0
       for (let i = 0; i < 150; i++) { step(1, 1 / 60, false); top = Math.max(top, bot.pos()[1]) }
@@ -156,17 +157,32 @@ export default [
     js: `(() => {
       ${SETUP}
       const { glaziers: g } = life
-      game.play('single')
-      run(4)
-      const d = traffic.drivers.find((q) => q.car.driving && q.car.v > 5 && !q.hold && !/Learner/.test(q.car.thing.name) && (Math.abs(q.car.at.z) > 14 || Math.abs(q.car.at.x) > 24))
-      if (!d) throw new Error('no traffic')
-      const { at, spot } = d.car, x = at.x + Math.sin(spot.yaw) * 7, z = at.z + Math.cos(spot.yaw) * 7, cx = Math.cos(spot.yaw), cz = -Math.sin(spot.yaw)
-      g.trail = []; g.push(x - cx * 1.95, z - cz * 1.95); g.push(x + cx * 1.95, z + cz * 1.95); g.s = 3.75; g.plan = () => {}
-      g.pose(...g.ends(g.s), 0); g.sheet.appear(g.at)
       let t = 0
-      for (; t < 240 && g.sheet.state === 'home'; t++) step(1, 1 / 60, false)
-      delete g.plan
-      if (g.sheet.state === 'home') throw new Error(d.car.thing.name + ' stopped for it')
+      const stopped = []
+      // one of them may have to stop for something else, but not one after the other
+      for (let k = 0; k < 4 && !t; k++) {
+        if (k) game.toMenu()
+        game.play('single')
+        run(4)
+        const find = () => traffic.drivers.find((q) => q.car.driving && q.car.v > 5 && !q.hold && !/Learner/.test(q.car.thing.name) && !stopped.includes(q.car.thing.name) && (Math.abs(q.car.at.z) > 14 || Math.abs(q.car.at.x) > 24))
+        let d = find()
+        for (let i = 0; i < 60 && !d; i++) { run(0.5); d = find() }
+        if (!d) throw new Error('no traffic')
+        const { at, spot } = d.car, x = at.x + Math.sin(spot.yaw) * 7, z = at.z + Math.cos(spot.yaw) * 7, cx = Math.cos(spot.yaw), cz = -Math.sin(spot.yaw)
+        // they may have dropped it while we waited
+        g.cast(life.site.rng, false)
+        const smash = g.smash
+        let by = false
+        // dropping it by themselves does not count
+        g.smash = (v, car) => { by = !!car; smash.call(g, v, car) }
+        g.trail = []; g.push(x - cx * 1.95, z - cz * 1.95); g.push(x + cx * 1.95, z + cz * 1.95); g.s = 3.75; g.plan = () => {}
+        try {
+          g.pose(...g.ends(g.s), 0); g.sheet.appear(g.at)
+          for (let i = 1; i <= 240 && g.sheet.state === 'home'; i++) { step(1, 1 / 60, false); if (by && g.sheet.state !== 'home') t = i }
+        } finally { delete g.plan; delete g.smash }
+        if (!t) stopped.push(d.car.thing.name)
+      }
+      if (!t) throw new Error('nobody drove into it: ' + stopped.join(', '))
       if (g.crew.some((p) => !p.actor.up)) throw new Error('drove through the glaziers as well')
       let again = 0
       run(60, (s) => { if (!again && g.sheet.state === 'home') again = s })
