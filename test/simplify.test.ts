@@ -33,7 +33,7 @@ test('what is smaller than a pixel goes altogether', () => {
 })
 
 test('parts that move separately are not sewn together', () => {
-  const [a, b] = [0, 1].map((bone) => new THREE.BoxGeometry(0.4, 0.4, 0.4).translate(bone * 0.41, 0, 0).setAttribute('bone', new THREE.BufferAttribute(new Float32Array(24).fill(bone), 1)))
+  const [a, b] = [0, 1].map((bone) => new THREE.BoxGeometry(0.4, 0.4, 0.4).translate(bone * 0.01, 0, 0).setAttribute('bone', new THREE.BufferAttribute(new Float32Array(24).fill(bone), 1)))
   const both = mergeGeometries([a, b] as THREE.BufferGeometry[])
   assert.equal(tris(simplify(both, 0.15, 'bone')), 24)
 })

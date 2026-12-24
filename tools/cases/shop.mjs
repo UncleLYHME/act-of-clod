@@ -40,10 +40,11 @@ export default [
       if (dressed === plain) throw new Error('nothing to see')
       const left = bot.me().cash
       click('[data-tab=hat]')
-      click('[data-id=crown] button')
-      if (bot.me().cash !== left || bot.me().owned.includes('crown')) throw new Error('crown on credit')
+      // by looking at it, before anybody clicks
       document.querySelector('[data-id=crown]').dispatchEvent(new PointerEvent('pointerenter'))
       if (meshes() <= dressed) throw new Error('cannot try the crown on')
+      click('[data-id=crown] button')
+      if (bot.me().cash !== left || bot.me().owned.includes('crown')) throw new Error('crown on credit')
       click('.shop-page footer button')
       if (meshes() !== dressed) throw new Error('left wearing the crown')
       const stored = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.includes('clod'))))
@@ -60,7 +61,8 @@ export default [
         if (game.state.kind !== 'menu') game.toMenu()
         bot.seat(who, worn, { stock })
         bot.fling({ yaw: 0.02, pitch: 0.3 })
-        const v = game.ragdoll.velocity(new clod.THREE.Vector3()).length()
+        // whoever has flung before has a better sling, and that is not the gear
+        const v = game.ragdoll.velocity(new clod.THREE.Vector3()).length() / game.perks.tape
         // before anything on the way hands out more
         const { tantrums } = game.state.fling
         clod.step(70, 1 / 60, false)

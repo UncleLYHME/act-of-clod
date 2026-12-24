@@ -141,7 +141,8 @@ export default [
     name: 'foot-after',
     // straight from the claim form, from wherever they ended up, in the town as they left it
     js: `(() => { ${NEED}
-      bot.fling({ yaw: 0.05, pitch: 0.1 }); bot.finish(); run(2)
+      bot.fling({ yaw: 0.1, pitch: 0.05 }); bot.finish(); run(2)
+      need(bot.away() > 3, 'nothing to mend')
       const at = bot.pos(), away = bot.away(), cash = bot.me().cash, b = [...document.querySelectorAll('.form button')].find((x) => x.textContent === 'Walk it off')
       need(b, 'no such button'); b.click(); run(40)
       const f = game.state.fling; need(f?.foot && w.on, 'not on foot')
@@ -195,8 +196,8 @@ export default [
       bot.me().wear = { shinL: 0.3 }; put(0, 1, 20); f = game.state.fling; f.claim.hurt.set('shinL', 6)
       need(f.worn.shinL > 0.4, 'healed on the way: ' + f.worn.shinL)
       return out
-    })()`,
       } finally { movers.ahead = stops }
+    })()`,
   },
   {
     name: 'foot-air',
