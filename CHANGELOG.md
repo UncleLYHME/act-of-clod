@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-24
+
+- Version 0.2 remixes all 51 sound effects, the sling, the weather and the four voices. Quieter wind and less echo make it easier to hear each hit and the money coming in.
+
 ## 2026-12-23
 
 - Open source under the MIT License, with a new README and pictures.

@@ -1,7 +1,8 @@
 import type { PersonId } from '../rules/people.ts'
 import { Air } from './air.ts'
 import { Desk, type Spot } from './desk.ts'
-import { EFFECTS, level, traits, type Effect } from './effects.ts'
+import { EFFECTS, traits, type Effect } from './effects.ts'
+import { MIX, PLAYER } from './mix.ts'
 import { Band } from './music.ts'
 import { Tension } from './sling.ts'
 import { Synth } from './synth.ts'
@@ -13,6 +14,8 @@ export interface Cue { k?: number; at?: Spot; step?: number }
 
 /** More than this at once is only noise. */
 const CROWD = 26
+// Reserve four slots for feedback even when a whole street comes down.
+const FOREGROUND = new Set<Effect>(['coin', 'card', 'pick', 'stamp', 'typewriter', 'paper', 'dial', 'twang'])
 
 interface Studio { ctx: BaseAudioContext; desk: Desk; air: Air; tape: Tension; band: Band }
 
@@ -43,7 +46,7 @@ export class Sound {
   /** Set up on any audio context, including one that only writes to memory. */
   open(ctx: BaseAudioContext): void {
     const desk = new Desk(ctx)
-    this.studio = { ctx, desk, air: new Air(desk), band: new Band(desk), tape: new Tension(desk, () => plea(new Synth(desk, desk.strip(undefined, 0.1)), this.who)) }
+    this.studio = { ctx, desk, air: new Air(desk), band: new Band(desk), tape: new Tension(desk, () => plea(new Synth(desk, desk.strip(undefined, PLAYER.plea)), this.who)) }
     this.setVolume(this.volume, this.music)
   }
 
@@ -74,14 +77,14 @@ export class Sound {
   play(e: Effect, cue: Cue = {}): void {
     const s = this.studio
     if (!s || !this.awake) return
-    const t = s.ctx.currentTime, { gap, room, duck } = traits(e)
+    const t = s.ctx.currentTime, { gap, duck } = traits(e)
     if (t - (this.last.get(e) ?? -9) < gap) return
     this.playing = this.playing.filter((until) => until > t)
-    if (this.playing.length >= CROWD && duck === 0) return
+    const limit = FOREGROUND.has(e) ? CROWD : CROWD - 4
+    if (this.playing.length >= limit && !duck) return
     this.last.set(e, t)
     if (duck) s.desk.hushBand(duck)
-    const strip = s.desk.strip(cue.at, room), synth = new Synth(s.desk, strip)
-    strip.gain.value = level(e)
+    const strip = s.desk.strip(cue.at, MIX[e]), synth = new Synth(s.desk, strip)
     EFFECTS[e](synth, cue.k ?? 1, cue.step ?? 0)
     this.playing.push(synth.until)
   }
@@ -97,13 +100,13 @@ export class Sound {
     const s = this.studio
     if (!s || !this.awake) return
     this.quiet()
-    const synth = new Synth(s.desk, s.desk.strip(undefined, 0.2)), v = scream(synth, this.who, seconds)
+    const synth = new Synth(s.desk, s.desk.strip(undefined, PLAYER.scream)), v = scream(synth, this.who, seconds)
     this.voice = { ...v, until: synth.until }
   }
   /** Cut the scream short with a grunt. */
   hush(): void {
     const s = this.studio
-    if (this.quiet() && s) grunt(new Synth(s.desk, s.desk.strip(undefined, 0.2)), this.who)
+    if (this.quiet() && s) grunt(new Synth(s.desk, s.desk.strip(undefined, PLAYER.grunt)), this.who)
   }
   private quiet(): boolean {
     const v = this.voice, t = this.studio?.ctx.currentTime ?? 0

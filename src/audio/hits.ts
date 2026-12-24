@@ -6,18 +6,21 @@ type Sfx = (s: Synth, k: number, step: number) => void
 export const HITS = {
   // a sack of laundry with somebody in it
   thud: (s, k) => {
+    s.noise({ hz: [460, 180], dur: 0.15, vol: 0.42 * k, at: 0.045, hold: 0.12 })
     const r = any(0.88, 1.12)
     s.tone({ hz: [165 * r, 62, 40], dur: 0.24, vol: 0.95 * k }).noise({ hz: [900 * r, 240], q: 0.6, dur: 0.11, vol: 0.8 * k }).noise({ hz: 2100 * r, q: 0.8, dur: 0.03, vol: 0.35 * k })
     s.tone({ hz: [240 * r, 330 * r, 210], dur: 0.09, vol: 0.12 * k, wave: 'triangle', at: 0.05 })
   },
   // celery, mostly
   crunch: (s, k) => {
+    s.tone({ hz: [210, 84, 52], dur: 0.19, vol: 0.36 * k, at: 0.065, wave: 'triangle' })
     const r = any(0.9, 1.1)
     s.tone({ hz: [130 * r, 48, 32], dur: 0.38, vol: 1.1 * k }).noise({ hz: [1300, 380], q: 0.5, dur: 0.24, vol: 1 * k })
     scatter(6, 0, 0.13, (at) => s.noise({ hz: any(1400, 3600), q: 5, dur: 0.022, vol: 1.3 * k, at }))
     scatter(7, 0.12, 0.6, (at) => s.noise({ hz: any(700, 2600), q: 3, dur: 0.05, vol: 0.34 * k * (1 - at), at }))
   },
   glass: (s, k) => {
+    s.chime({ hz: any(840, 1120), partials: [1, 2.32, 3.8], dur: 0.27, vol: 0.13 * k })
     s.noise({ hz: 6200, q: 0.8, dur: 0.16, vol: 1 * k }).noise({ hz: 3100, q: 2, dur: 0.05, vol: 0.8 * k }).tone({ hz: [310, 120], dur: 0.07, vol: 0.3 * k })
     scatter(9, 0.02, 0.3, (at) => s.chime({ hz: any(2100, 5200), partials: [1, 1.52, 2.31], dur: any(0.08, 0.26), vol: 0.085 * k, at }))
     // the bits that take a moment to land
@@ -25,22 +28,26 @@ export const HITS = {
   },
   // toughened: one pop, and then a bucket of gravel somebody has polished
   cubes: (s, k) => {
+    s.noise({ hz: [1850, 680], dur: 0.32, vol: 0.35 * k, at: 0.055, hold: 0.21 })
     s.noise({ hz: 4200, q: 0.7, dur: 0.05, vol: 1.5 * k }).tone({ hz: [420, 150], dur: 0.05, vol: 0.4 * k }).noise({ hz: [7600, 5200], q: 0.9, dur: 0.34, vol: 0.55 * k, at: 0.01 })
     scatter(16, 0.03, 0.7, (at) => s.chime({ hz: any(3600, 7400), partials: [1, 1.83], dur: any(0.03, 0.07), vol: 0.06 * k * (1 - at), at }))
     scatter(8, 0.1, 0.6, (at) => s.noise({ hz: any(5200, 8200), q: 6, dur: 0.012, vol: 0.5 * k * (1 - at), at }))
   },
   boom: (s, k) => {
+    s.noise({ hz: [380, 125], type: 'lowpass', dur: 0.94, vol: 1.1 * k, attack: 0.08, hold: 0.16, at: 0.11 })
     s.noise({ hz: 3200, q: 0.4, dur: 0.05, vol: 1.6 * k }).tone({ hz: [150, 46, 24], dur: 1.25, vol: 1.7 * k }).tone({ hz: [82, 30], dur: 0.5, vol: 0.7 * k, wave: 'triangle' })
     s.noise({ hz: [2600, 420, 110], q: 0.4, dur: 1.5, vol: 1.9 * k, type: 'lowpass' }).noise({ hz: [700, 180], q: 0.6, dur: 0.7, vol: 0.9 * k, at: 0.06 })
     scatter(12, 0.3, 1.7, (at) => s.noise({ hz: any(900, 3800), q: 3, dur: 0.07, vol: 0.4 * k * (1.9 - at) * 0.6, at }))
   },
   crack: (s, k) => {
+    s.noise({ hz: [1250, 490], q: 3, dur: 0.11, vol: 0.72 * k, at: any(0.022, 0.046) })
     const r = any(0.85, 1.15)
     s.noise({ hz: 2300 * r, q: 1, dur: 0.035, vol: 1.3 * k }).noise({ hz: [900 * r, 300], q: 0.9, dur: 0.2, vol: 0.7 * k, at: 0.012 }).tone({ hz: [190 * r, 70], dur: 0.1, vol: 0.4 * k })
     scatter(6, 0.04, 0.4, (at) => s.noise({ hz: any(1800, 4200), q: 5, dur: 0.018, vol: 0.7 * k * (1 - at * 1.6), at }))
   },
   // a building having second thoughts: lots of little slips that speed up
   creak: (s) => {
+    s.tone({ hz: [120, 146, 128, 210], wave: 'triangle', dur: 1.4, vol: 0.11, attack: 0.22, hold: 0.66 })
     let at = 0
     for (let i = 0; at < 1.5; i++) {
       s.pluck({ hz: 58 + i * 2.2 + any(0, 9), dur: 0.12, vol: 0.55, at }).noise({ hz: 420 + i * 26, q: 7, dur: 0.05, vol: 0.7, at })
@@ -49,73 +56,84 @@ export const HITS = {
     s.noise({ hz: [110, 240], q: 1.2, dur: 1.8, vol: 0.9, type: 'lowpass', attack: 0.5 })
   },
   rumble: (s) => {
+    s.noise({ hz: [740, 240], dur: 1.6, vol: 0.65, attack: 0.14, hold: 0.18, at: 0.65 })
     s.noise({ hz: [90, 260, 120], q: 0.5, dur: 4, vol: 2.4, type: 'lowpass', attack: 0.35, hold: 0.35 }).tone({ hz: [58, 27], dur: 3.4, vol: 1, attack: 0.2 })
     scatter(26, 0.2, 3.2, (at) => s.tone({ hz: [any(80, 170), 40], dur: 0.16, vol: 0.5, at }).noise({ hz: any(300, 1700), q: 0.8, dur: any(0.08, 0.25), vol: 0.6, at }))
     s.noise({ hz: [3000, 1200], q: 0.4, dur: 2.6, vol: 0.22, at: 1.6, attack: 0.8 })
   },
   door: (s, k) => {
+    s.tone({ hz: [148, 73], dur: 0.17, vol: 0.32 * k, at: 0.29 }).noise({ hz: 680, dur: 0.09, vol: 0.5 * k, at: 0.29 })
     s.tone({ hz: [210, 74], dur: 0.17, vol: 0.9 * k }).noise({ hz: 1300, q: 0.8, dur: 0.1, vol: 0.9 * k }).pluck({ hz: 150, dur: 0.12, vol: 0.6 * k })
     // hinges
     s.tone({ hz: [620, 900, 520], dur: 0.17, vol: 0.09, wave: 'sawtooth', cut: 2400, at: 0.07 }).noise({ hz: 2600, q: 4, dur: 0.03, vol: 0.5 * k, at: 0.3 })
   },
   snap: (s) => {
+    s.noise({ hz: [1800, 3300], q: 2, dur: 0.08, vol: 0.55, hold: 0.16, at: 0.016 })
     const r = any(0.9, 1.1)
     s.noise({ hz: 3000 * r, q: 0.8, dur: 0.025, vol: 1.4 }).pluck({ hz: 210 * r, dur: 0.14, vol: 0.8 }).tone({ hz: [420 * r, 120], dur: 0.07, vol: 0.4, wave: 'triangle' })
     scatter(3, 0.05, 0.22, (at) => s.noise({ hz: any(1500, 3000), q: 5, dur: 0.02, vol: 0.4, at }))
   },
   slap: (s) => {
+    s.noise({ hz: [3200, 880], q: 1.7, dur: 0.055, vol: 0.56, at: 0.013 })
     const r = any(0.9, 1.1)
     s.noise({ hz: 1700 * r, q: 0.5, dur: 0.045, vol: 1.7 }).noise({ hz: 700, q: 1, dur: 0.09, vol: 0.7, at: 0.004 }).tone({ hz: [320 * r, 110], dur: 0.08, vol: 0.55 })
   },
   splash: (s) => {
+    s.noise({ hz: [720, 2900, 850], dur: 0.46, vol: 0.42, attack: 0.055, hold: 0.25, at: 0.03 })
     s.tone({ hz: [240, 60], dur: 0.2, vol: 0.7 }).noise({ hz: [500, 1500, 700], q: 0.5, dur: 0.7, vol: 1.1 }).noise({ hz: [3600, 2000], q: 0.6, dur: 0.6, vol: 0.4, at: 0.05 })
-    scatter(9, 0.18, 0.95, (at) => { const hz = any(420, 1100); s.tone({ hz: [hz, hz * 1.9], dur: 0.055, vol: 0.15, at }) })
+    scatter(9, 0.18, 0.95, (at) => { const hz = any(420, 1100); s.tone({ hz: [hz, hz * 1.9], dur: 0.055, hold: 0.29, vol: 0.11, at }) })
   },
   // a cheap shoe on an expensive pavement
   step: (s, k) => {
+    // Heel first. The toe lands sooner under a hard landing.
+    s.noise({ hz: [1450, 510], q: 1.4, dur: 0.075, vol: 0.65 * k, at: 0.07 - 0.036 * k, hold: 0.12 })
     const r = any(0.85, 1.2)
     s.noise({ hz: [620 * r, 210], q: 0.9, dur: 0.06, vol: 1.1 * k }).tone({ hz: [150 * r, 70], dur: 0.05, vol: 0.55 * k }).noise({ hz: 2700 * r, q: 2, dur: 0.012, vol: 0.4 * k })
   },
   hop: (s) => {
-    s.tone({ hz: [210, 430], dur: 0.12, vol: 0.3, wave: 'triangle' }).noise({ hz: [500, 1300], q: 0.8, dur: 0.09, vol: 0.4 })
+    s.noise({ hz: [1600, 650], dur: 0.11, vol: 0.36, hold: 0.15, at: 0.012 })
+    s.tone({ hz: [185, 420, 480], dur: 0.14, hold: 0.42, vol: 0.23, wave: 'triangle' }).noise({ hz: [500, 1300], q: 0.8, dur: 0.09, vol: 0.4 })
   },
   flop: (s) => {
+    s.noise({ hz: [1150, 470], dur: 0.18, vol: 0.46, at: 0.095 }).tone({ hz: [125, 65], dur: 0.14, vol: 0.27, at: 0.095 })
     s.noise({ hz: [950 * any(0.9, 1.1), 320], q: 0.7, dur: 0.15, vol: 0.9 }).tone({ hz: [190, 90], dur: 0.12, vol: 0.4 }).tone({ hz: [240, 390], dur: 0.09, vol: 0.13, wave: 'triangle', at: 0.05 })
   },
-  grab: (s) => { s.noise({ hz: [700, 2200], q: 1.2, dur: 0.06, vol: 0.9 }).noise({ hz: 500, q: 1, dur: 0.05, vol: 0.8, at: 0.05 }).pluck({ hz: 180, dur: 0.12, vol: 0.4, at: 0.05 }) },
+  grab: (s) => { s.noise({ hz: [700, 2200], q: 1.2, dur: 0.06, vol: 0.9 }).noise({ hz: 500, q: 1, dur: 0.05, vol: 0.8, at: 0.05 }).pluck({ hz: [210, 145], hold: 0.11, dur: 0.12, vol: 0.4, at: 0.05 }) },
   paper: (s) => {
+    s.noise({ hz: [1350, 3800, 1100], dur: 0.17, vol: 0.31, attack: 0.03, hold: 0.2, at: 0.052 })
     s.noise({ hz: [2400, 4200, 1700], q: 0.6, dur: 0.24, vol: 0.55 })
     scatter(7, 0, 0.26, (at) => s.noise({ hz: any(2500, 6000), q: 2.5, dur: 0.02, vol: 0.55, at }))
   },
   fizz: (s) => {
-    s.noise({ hz: [2400, 6200], q: 0.6, dur: 1.1, vol: 0.5, attack: 0.05, hold: 0.3 }).tone({ hz: [420, 1700], dur: 0.3, vol: 0.12 })
+    s.noise({ hz: [2400, 6200], q: 0.6, dur: 1.1, vol: 0.5, attack: 0.05, hold: 0.3 }).tone({ hz: [420, 980, 1700], dur: 0.35, hold: 0.54, vol: 0.085 })
     scatter(12, 0, 1, (at) => s.noise({ hz: any(3500, 8000), q: 4, dur: 0.018, vol: 0.6, at }))
   },
   boing: (s) => {
+    s.noise({ hz: [840, 210], dur: 0.11, vol: 0.53 })
     const r = any(0.92, 1.08)
-    s.tone({ hz: [120 * r, 430 * r, 190 * r, 360 * r, 220 * r, 290 * r, 240 * r], dur: 0.62, vol: 0.55, wave: 'triangle' }).tone({ hz: [240 * r, 870 * r, 380 * r, 720 * r, 440 * r], dur: 0.36, vol: 0.14, wave: 'sawtooth', cut: 1600 })
+    s.tone({ hz: [120 * r, 430 * r, 190 * r, 360 * r, 220 * r, 290 * r, 240 * r], dur: 0.62, hold: 0.48, vol: 0.42, wave: 'triangle' }).tone({ hz: [240 * r, 870 * r, 380 * r, 720 * r, 440 * r], dur: 0.36, vol: 0.14, wave: 'sawtooth', cut: 1600 })
     s.tone({ hz: [150, 60], dur: 0.09, vol: 0.6 })
   },
-  trickle: (s, k) => { scatter(5, 0, 0.42, (at) => { const hz = any(500, 1300); s.tone({ hz: [hz, hz * 1.7], dur: 0.05, vol: 0.05 * k, at }) }); s.noise({ hz: [2600, 3200, 2400], q: 0.5, dur: 0.6, vol: 0.13 * k, attack: 0.15, hold: 0.4 }) },
-  geyser: (s) => { s.noise({ hz: [380, 1700, 1100, 600], q: 0.5, dur: 3.2, vol: 1.1, attack: 0.18, hold: 0.55 }).tone({ hz: [70, 130, 60], dur: 0.9, vol: 0.6 }) },
+  trickle: (s, k) => { scatter(5, 0, 0.42, (at) => { const hz = any(500, 1300); s.tone({ hz: [hz, hz * 1.7], dur: 0.065, hold: 0.35, vol: 0.045 * k, at }) }); s.noise({ hz: [2600, 3200, 2400], q: 0.5, dur: 0.6, vol: 0.13 * k, attack: 0.15, hold: 0.4 }) },
+  geyser: (s) => { s.noise({ hz: [380, 1700, 1100, 600], q: 0.5, dur: 3.2, vol: 1.1, attack: 0.18, hold: 0.55 }).tone({ hz: [70, 130, 60], dur: 0.9, hold: 0.27, vol: 0.39 }) },
   // rubber, asked to do too much
-  skid: (s) => { s.noise({ hz: [1500, 2100, 1300], q: 9, dur: 0.75, vol: 1.1, attack: 0.03, hold: 0.5 }).tone({ hz: [980, 1180, 760], dur: 0.7, vol: 0.12, wave: 'sawtooth', cut: 2600, attack: 0.04 }) },
-  siren: (s) => { s.tone({ hz: [620, 940, 620], dur: 0.98, vol: 0.34, wave: 'triangle', attack: 0.04, hold: 0.7 }).tone({ hz: [310, 470, 310], dur: 0.98, vol: 0.14, wave: 'square', cut: 1500, attack: 0.04, hold: 0.7 }) },
-  alarm: (s) => { for (let i = 0; i < 7; i++) s.chime({ hz: 1480, partials: [1, 2.76, 5.4], dur: 0.12, vol: 0.13, at: i * 0.085 }) },
-  whistle: (s) => { for (const [at, dur] of [[0, 0.14], [0.2, 0.5]] as const) s.tone({ hz: [2350, 2500, 2380], dur, vol: 0.24, wave: 'triangle', at, attack: 0.01, hold: 0.7 }).noise({ hz: 2450, q: 12, dur, vol: 0.5, at, attack: 0.01, hold: 0.7 }) },
+  skid: (s) => { s.noise({ hz: [1150, 2050, 1740, 2130, 1300], q: 9, dur: 0.75, vol: 1.1, attack: 0.03, hold: 0.5 }).tone({ hz: [980, 1180, 760], dur: 0.7, vol: 0.12, wave: 'sawtooth', cut: 2600, attack: 0.04 }) },
+  siren: (s) => { s.tone({ hz: [580, 850, 950, 810, 580], dur: 0.98, vol: 0.34, wave: 'triangle', attack: 0.04, hold: 0.7 }).tone({ hz: [290, 425, 475, 405, 290], dur: 0.98, vol: 0.14, wave: 'square', cut: 1500, attack: 0.04, hold: 0.7 }) },
+  alarm: (s) => { for (let i = 0; i < 7; i++) s.chime({ hz: i % 2 ? 1455 : 1505, partials: [1, 2.76, 5.4], dur: 0.12, vol: 0.13, at: i * 0.085 }) },
+  whistle: (s) => { for (const [at, dur] of [[0, 0.14], [0.2, 0.5]] as const) s.tone({ hz: [2100, 2490, 2410, 2460, 2240], dur, vol: 0.24, wave: 'triangle', at, attack: 0.01, hold: 0.7 }).noise({ hz: 2450, q: 12, dur, vol: 0.5, at, attack: 0.01, hold: 0.7 }) },
   // a very polite threat
-  beep: (s) => { let at = 0; for (let i = 0; i < 6; i++) { const hz = any(300, 1300); s.tone({ hz: [hz, hz * any(0.7, 1.5)], dur: 0.08, vol: 0.22, wave: 'square', cut: 2400, at }); at += any(0.07, 0.13) } },
+  beep: (s) => { let at = 0; for (let i = 0; i < 6; i++) { const hz = any(300, 1300); s.tone({ hz: [hz, hz * any(0.7, 1.5)], dur: 0.08, hold: 0.24, vol: 0.16, wave: 'square', cut: 2400, at }); at += any(0.07, 0.13) } },
   /** The sling letting go, `k` being how far it was pulled. */
   twang: (s, k) => {
     const hard = 0.35 + k * 0.65
     // tape cracking past his ears
     s.noise({ hz: 4200, q: 0.5, dur: 0.02 + k * 0.02, vol: 1.7 * hard }).noise({ hz: [1800, 500], q: 0.8, dur: 0.1, vol: 0.9 * hard })
-    s.tone({ hz: [210, 70, 38], dur: 0.3, vol: 1.2 * hard }).pluck({ hz: [70 + k * 60, 52], dur: 0.6, vol: 1.1 * hard }).pluck({ hz: [143 + k * 118, 104], dur: 0.45, vol: 0.6 * hard, at: 0.012 })
+    s.tone({ hz: [210, 70, 38], dur: 0.3, vol: 1.2 * hard }).pluck({ hz: [70 + k * 60, 52], dur: 0.6, hold: 0.16, vol: 0.86 * hard }).pluck({ hz: [143 + k * 118, 104], dur: 0.45, vol: 0.6 * hard, at: 0.012 })
     // him, leaving
     s.noise({ hz: [350, 900 + k * 2300, 260], q: 1.1, dur: 0.35 + k * 0.5, vol: 1.1 * hard, attack: 0.07 })
     // two very large pencils, like a ruler off the edge of a desk
     let at = 0.1
-    const taps = Math.round(8 + k * 20)
+    const taps = Math.round(6 + k * 14)
     for (let i = 0; i < taps; i++) {
       const left = 1 - i / taps
       s.pluck({ hz: 74 + (1 - left) * 88, dur: 0.09, vol: 0.85 * hard * left, at }).tone({ hz: 148 + (1 - left) * 176, dur: 0.05, vol: 0.26 * hard * left, wave: 'triangle', at })

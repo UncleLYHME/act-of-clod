@@ -29,9 +29,9 @@ export class Air {
     this.rain = draught(0.35, desk.town)
     this.rain.filter.frequency.value = 2600
     // shirt tails
-    cloth.gain.value = 0.35
+    cloth.gain.value = 0.55
     rate.type = 'triangle'
-    depth.gain.value = 0.65
+    depth.gain.value = 0.45
     rate.connect(depth).connect(cloth.gain)
     cloth.connect(desk.town)
     this.flap = { ...draught(0.9, cloth), rate }
@@ -43,13 +43,14 @@ export class Air {
   update(speed: number, slow: number, rain: number): void {
     const t = this.desk.ctx.currentTime, thick = 0.4 + slow * 0.6
     const set = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, t, 0.08) }
-    set(this.rush.level.gain, clamp((speed - 6) / 40) * 0.5)
+    set(this.rush.level.gain, clamp((speed - 6) / 40) * 0.36)
     set(this.rush.filter.frequency, (260 + speed * 26) * thick)
-    set(this.rain.level.gain, rain * 0.16)
-    set(this.whistle.level.gain, clamp((speed - 22) / 30) * 0.7)
+    set(this.rain.level.gain, rain * 0.12)
+    set(this.rain.filter.frequency, (1950 + rain * 1050) * thick)
+    set(this.whistle.level.gain, clamp((speed - 22) / 30) * 0.48)
     set(this.whistle.filter.frequency, (700 + speed * 34 + Math.sin(t * 3.1) * 90) * thick)
-    set(this.flap.level.gain, clamp((speed - 9) / 30) * 0.42)
+    set(this.flap.level.gain, clamp((speed - 9) / 30) * 0.34)
     set(this.flap.filter.frequency, (520 + speed * 9) * thick)
-    set(this.flap.rate.frequency, (9 + speed * 0.42) * thick)
+    set(this.flap.rate.frequency, (9 + speed * 0.42 + Math.sin(t * 7) * 1.8) * thick)
   }
 }

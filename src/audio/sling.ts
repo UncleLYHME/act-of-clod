@@ -1,3 +1,4 @@
+import { PLAYER } from './mix.ts'
 import { clamp } from '../core/math.ts'
 import type { Desk } from './desk.ts'
 import { any, Synth, up } from './synth.ts'
@@ -21,7 +22,7 @@ export class Tension {
     this.desk = desk
     this.onTight = onTight
     const { ctx } = desk
-    this.out = desk.strip(undefined, 0.08)
+    this.out = desk.strip(undefined, PLAYER.tape)
 
     // stick, slip, stick, slip
     const src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), high = ctx.createBiquadFilter(), chop = ctx.createGain(), judder = ctx.createOscillator(), depth = ctx.createGain(), level = ctx.createGain()
@@ -58,7 +59,7 @@ export class Tension {
     rub.level.gain.setTargetAtTime(moving * (1.6 + pull * 2.6), t, 0.035)
     rub.low.frequency.setTargetAtTime(330 + pull * 720 + any(-30, 30), t, 0.03)
     rub.high.frequency.setTargetAtTime(840 + pull * 1900 + any(-90, 90), t, 0.03)
-    rub.judder.frequency.setTargetAtTime(15 + pull * 30, t, 0.05)
+    rub.judder.frequency.setTargetAtTime(12 + pull * pull * 37, t, 0.05)
     const shiver = this.tight > 0 ? 1 + Math.sin(t * 58) * 0.35 : 1
     hum.level.gain.setTargetAtTime(pull > 0.02 ? (0.05 + pull * 0.13) * shiver : 0, t, 0.03)
     hum.osc.frequency.setTargetAtTime(44 + pull * 88 + (this.tight > 0 ? Math.sin(t * 47) * 5 : 0), t, 0.03)
@@ -92,9 +93,9 @@ export class Tension {
   /** Each notch is a little higher than the last, so you can hear how much trouble he is in. */
   private click(n: number): void {
     const hz = up(150, n * 1.1)
-    this.play().noise({ hz: 2300 + n * 90, q: 2.5, dur: 0.016, vol: 0.75 }).pluck({ hz, dur: 0.11, vol: 0.5 }).pluck({ hz: hz * 0.5, dur: 0.14, vol: 0.35, at: 0.008 })
+    this.play().noise({ hz: 2300 + n * 90, q: 2.5, dur: 0.016, vol: 0.75 }).pluck({ hz, dur: 0.11, vol: 0.5 }).pluck({ hz: hz * 0.5, dur: 0.14, vol: 0.35, at: 0.017 })
   }
   private slacken(from: number): void {
-    this.play().tone({ hz: [260 + from * 320, 130], dur: 0.3, vol: 0.16, wave: 'sawtooth', cut: 1300 }).noise({ hz: [900, 300], q: 1, dur: 0.16, vol: 0.5, at: 0.2 }).pluck({ hz: 70, dur: 0.3, vol: 0.5, at: 0.22 })
+    this.play().tone({ hz: [260 + from * 320, 130], dur: 0.3, hold: 0.45, vol: 0.12, wave: 'sawtooth', cut: 1300 }).noise({ hz: [900, 300], q: 1, dur: 0.16, vol: 0.5, at: 0.2 }).pluck({ hz: 70, dur: 0.3, vol: 0.5, at: 0.22 })
   }
 }

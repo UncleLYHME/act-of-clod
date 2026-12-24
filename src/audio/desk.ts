@@ -1,3 +1,4 @@
+import type { Mix } from './mix.ts'
 import { clamp } from '../core/math.ts'
 
 /** Anywhere a sound can come from. */
@@ -60,13 +61,20 @@ export class Desk {
   }
 
   /** A strip for one sound. Things far away are quieter, duller, off to one side and mostly echo. */
-  strip(at: Spot | undefined, room: number): GainNode {
+  strip(at: Spot | undefined, [gain, room, hz, db]: Mix): GainNode {
     const { ctx, ear } = this, strip = ctx.createGain(), send = ctx.createGain()
+    const eq = ctx.createBiquadFilter()
+    eq.type = 'peaking'
+    eq.frequency.value = hz
+    eq.Q.value = 0.8
+    eq.gain.value = db
+    strip.gain.value = gain
+    strip.connect(eq)
     send.gain.value = room
     send.connect(this.echo)
     if (!at || !ear) {
-      strip.connect(this.town)
-      strip.connect(send)
+      eq.connect(this.town)
+      eq.connect(send)
       return strip
     }
     const e = (i: number): number => ear[i] ?? 0
@@ -77,8 +85,8 @@ export class Desk {
     level.gain.value = 1 / (1 + away / 26)
     side.pan.value = clamp((x * e(0) + y * e(1) + z * e(2)) / Math.max(far, 5), -1, 1) * 0.75
     send.gain.value = room * (1 + Math.min(1, away / 40))
-    strip.connect(air).connect(level).connect(side).connect(this.town)
-    level.connect(send)
+    eq.connect(air).connect(level).connect(side).connect(this.town)
+    side.connect(send)
     return strip
   }
 
