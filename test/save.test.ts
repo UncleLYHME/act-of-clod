@@ -64,6 +64,7 @@ test('what another tab has spent is gone before anything is bought here', () => 
   d.text = JSON.stringify({ people: { gary: { cash: 0, stock: { rage: 1 } } } })
   refreshSave(s)
   assert.deepEqual([gary.cash, gary.stock.rage], [0, 1])
+  // once, however often it is asked
   refreshSave(s)
-  assert.equal(gary.cash, 0)
+  assert.deepEqual([gary.cash, gary.stock.rage], [0, 1])
 })
