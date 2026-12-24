@@ -103,6 +103,7 @@ Phones are the target: `src/gfx/tier.ts` holds everything Fast, Medium and Best 
 
 All need `pnpm dev`. `?manual` stops the loop, then `clod.step(n)` advances it. `?q=low|mid|high` fixes quality. `&blank` leaves out the loading screen and the first picture, which are half the cost of starting without a graphics card: use it unless something looks at the page before the first `clod.step` that draws.
 
+- `pnpm warm` keeps a page with the town already built. Leave it running in the background while you work: `pnpm shot`, a filtered `pnpm e2e` and any script that uses `open()` from `tools/browser.mjs` then start at once instead of building the town first. Use `open()` in one-off scripts too, not `chromium.launch`. A page is used once and thrown away when the game changes. `COLD=1` does without. It keeps only one or two pages, so a full run gains little.
 - `pnpm e2e [name ...]` (`fair-*` for money, retries and blame, `foot-*` for walking): reaches every landmark and secret, plays every mode, checks the weather, shops, checks reset, leaks, ghosts and the camera. Names filter by prefix. `WORKERS=n` sets how many browsers. While editing, run it on a build: `pnpm build && pnpm serve`, then `BASE=http://localhost:5261`.
 - `node tools/devices.mjs [keys|pad|touch|upright]`: from the title to a claim form with only a controller, or only fingers, plus the pause and controls pages on each, holding the phone either way up. Screenshots go to `shots/`.
 - `node tools/rooms.mjs [building]`: contact sheets of every room.
