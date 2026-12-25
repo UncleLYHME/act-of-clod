@@ -244,13 +244,16 @@ export default [
       f.finish()
       for (let i = 0; i < 900 && game.state.kind === 'flight'; i++) step(1, 1 / 60, false)
       need(game.state.kind === 'claim', 'not over'); game.state.next()
-      for (let i = 0; i < 900 && town.havoc; i++) step(1, 1 / 60, false)
+      // a wall that has come off tumbles for up to eight seconds, and can lie still in between
+      for (let i = 0; i < 1800 && town.buildings.some(({ collapse: c }) => c && (c.coming || c.time < 8)); i++) step(1, 1 / 60, false)
+      need(!town.havoc, 'something is still coming down')
       // something else is about to happen, which does not make the next fling somebody else's fault
       town.site.later(600, () => {})
       bot.fling({ pull: 0.3, pitch: 0.5 })
       const mine = lumps.filter((t) => t.state !== 'gone' && bot.last.blame.mine(t)).length
       need(bot.last !== f && !mine, mine + ' of ' + lumps.length + ' lumps were blamed on the next fling')
-      need(town.busy && !bot.last.blame.havoc, 'somebody else is blamed for everything in the next fling')
+      need(town.busy, 'nothing else is about to happen')
+      need(!bot.last.blame.havoc, 'somebody else is blamed for everything in the next fling')
       game.toMenu(); game.play('single'); bot.fling({ pull: 0.3, pitch: 0.5 })
       need(bot.last.blame.mine(lumps[0]), 'the town was mended but not forgiven')
       return { lumps: lumps.length }
