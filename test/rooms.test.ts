@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Batch } from '../src/gfx/batch.ts'
 import { PLANS } from '../src/world/plans.ts'
 import { baysOf, ROOM } from '../src/world/facade.ts'
 import { deal } from '../src/world/rooms/deal.ts'
+import { BACKS } from '../src/world/rooms/backs.ts'
+import { FLATS } from '../src/world/rooms/flats.ts'
 import { ITEMS } from '../src/world/rooms/items.ts'
+import { OFFICES } from '../src/world/rooms/offices.ts'
+import { BANK, COUNCIL, HOTEL } from '../src/world/rooms/places.ts'
 
 const town = deal(PLANS), rooms = town.flat()
 
@@ -44,4 +49,30 @@ test('furniture stands inside its room and not inside other furniture', () => {
       })
     })
   })
+})
+
+test('what a room is about is in it, and no room has the same picture twice', () => {
+  const themes = [...FLATS, ...OFFICES, ...HOTEL, ...BANK, ...COUNCIL, ...BACKS], heroes = new Map(themes.flatMap((t) => t.titles.map((title) => [title, t.hero] as const)))
+  let asked = 0
+  for (const r of rooms) {
+    assert.equal(new Set(r.decor.art).size, r.decor.art.length, `${r.name}: ${r.decor.art}`)
+    for (const key of heroes.get(r.name) ?? []) {
+      asked++
+      assert.ok(r.put.some((p) => p.key === key), `${r.name} has no ${key}`)
+    }
+  }
+  assert.ok(asked > 900)
+})
+
+test('furniture stands on the floor, neither over it nor through it', () => {
+  // one of them flies, and the way in to the other is dug out
+  const allowed: Partial<Record<string, number>> = { saucer: 0.16, igloo: -0.13 }
+  for (const [key, item] of Object.entries(ITEMS)) {
+    const b = new Batch()
+    item.build(b, [1, 2])
+    const g = b.bake()
+    g.computeBoundingBox()
+    const gap = (g.boundingBox?.min.y ?? NaN) + item.half[1], most = allowed[key] ?? 0.075
+    assert.ok(Math.abs(gap) <= Math.abs(most), `${item.name}: ${gap.toFixed(3)} m`)
+  }
 })

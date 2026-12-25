@@ -53,6 +53,7 @@
 - Amounts from the last fling no longer hang about in the next one.
 - If you turn your phone when asked, the game does not ask again.
 - Every room has in it what it is named after, and no room has the same picture twice.
+- Hot tubs, igloos, campfires and other furniture stand on the floor. They floated over it or sank into it.
 
 ## 2026-12-23
 
