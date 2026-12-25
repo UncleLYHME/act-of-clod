@@ -151,6 +151,8 @@ async function boot(): Promise<void> {
     paused = true
     game.letGo()
     input.wantLock = false
+    // Safari passes on the Esc that let go of the mouse as well, and that would carry on again in the next frame
+    input.flush()
     input.unlock()
     menus.pause(save, hold.start(), { resume, restart: () => { resume(); game.retry() }, menu: () => { paused = false; hold.stop(); game.toMenu() } })
   }

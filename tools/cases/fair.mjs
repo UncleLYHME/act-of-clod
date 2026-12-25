@@ -73,6 +73,21 @@ export default [
     })()`,
   },
   {
+    name: 'fair-esc',
+    // a press that arrives together with the pause is not the one that carries on. In Safari that is the Esc that lets go of the mouse; here somebody leaves the tab, because nothing listens to the mouse in ?manual
+    js: `(() => { ${NEED}
+      const held = () => document.querySelector('.phone') !== null, esc = () => { input.press('Escape'); input.release('Escape') }
+      game.play('single'); step(2, 1 / 60, false)
+      esc()
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+      try { document.dispatchEvent(new Event('visibilitychange')) } finally { delete document.hidden }
+      need(held(), 'not on hold')
+      step(2, 1 / 60, false); need(held(), 'carried on by itself')
+      esc(); step(2, 1 / 60, false); need(!held(), 'would not carry on')
+      return true
+    })()`,
+  },
+  {
     name: 'fair-tabs',
     // another tab got further: saving here must keep both
     js: `(() => { ${NEED}
