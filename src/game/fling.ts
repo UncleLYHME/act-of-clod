@@ -6,7 +6,7 @@ import { STUNTS } from '../actor/pose.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
 import type { Sound } from '../audio/sound.ts'
 import type { Controls } from '../core/input.ts'
-import { clamp, damp } from '../core/math.ts'
+import { clamp, damp, steer } from '../core/math.ts'
 import type { Particles } from '../gfx/particles.ts'
 import { GRAVITY, type Limb, type Owner, type Physics } from '../physics/physics.ts'
 import { Lit } from './lit.ts'
@@ -184,14 +184,14 @@ export class Fling implements Shaken {
     const keen = c.x !== 0 || c.y !== 0, still = !this.strolling ? 0.9 : keen ? 3.2 : 1.4
     // sliding along the street and wanting to go somewhere is wanting to get up
     if (keen && !(this.strolling && this.bruised && speed < 4)) {
-      const k = (this.bruised ? 3.5 : 7) * this.gear.steer * game, s = Math.sin(rig.yaw), q = Math.cos(rig.yaw)
-      r.shove(V.set((c.x * q + c.y * s) * k, 0, (c.x * s - c.y * q) * k))
+      const k = (this.bruised ? 3.5 : 7) * this.gear.steer * game, to = steer(c.x, c.y, rig.yaw)
+      r.shove(V.set(to.x * k, 0, to.z * k))
     }
     if (this.gear.glide && speed > 6 && !r.gripping) r.shove(V.set(0, GRAVITY * this.gear.glide * game, 0))
     if (c.flop && this.nerve >= FLOP_COST * this.perks.flop && !r.gripping) {
       this.nerve -= FLOP_COST * this.perks.flop
-      const s = Math.sin(rig.yaw), q = Math.cos(rig.yaw), y = c.y || (c.x ? 0 : 1)
-      r.shove(V.set((c.x * q + y * s) * 5, this.settled > 0.05 || speed < 6 ? 7 : 4.6, (c.x * s - y * q) * 5).multiplyScalar(this.gear.spring), 1.4)
+      const to = steer(c.x, c.y || (c.x ? 0 : 1), rig.yaw)
+      r.shove(V.set(to.x * 5, this.settled > 0.05 || speed < 6 ? 7 : 4.6, to.z * 5).multiplyScalar(this.gear.spring), 1.4)
       sound.play('flop')
       this.w.particles.burst('puff', r.position(new THREE.Vector3()), { n: 6, speed: 2.4, size: 0.16, life: 0.5, color: 0xf5e6cf })
       this.settled = 0
@@ -270,12 +270,12 @@ export class Fling implements Shaken {
 
   /** Once per fling: Gary takes it personally. */
   private explodeSelf(c: Controls): void {
-    const { ragdoll: r, rig, doll } = this.w, at = r.position(new THREE.Vector3()), s = Math.sin(rig.yaw), q = Math.cos(rig.yaw), y = c.y || (c.x ? 0 : 1)
+    const { ragdoll: r, rig, doll } = this.w, at = r.position(new THREE.Vector3()), to = steer(c.x, c.y || (c.x ? 0 : 1), rig.yaw)
     this.tantrums--
     this.nerve = 100
     r.release()
     blast(this, at.clone().setY(at.y - 0.8), 0.45, 0.95)
-    r.shove(V.set((c.x * q + y * s) * 9, 10, (c.x * s - y * q) * 9), 2)
+    r.shove(V.set(to.x * 9, 10, to.z * 9), 2)
     this.settled = 0
     this.stop = 0.09
     doll.head.mood = 'scream'

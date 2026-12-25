@@ -6,6 +6,12 @@ export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 /** Frame-rate independent approach to a target. */
 export const damp = (a: number, b: number, rate: number, dt: number): number => lerp(b, a, Math.exp(-rate * dt))
 
+/** Where a stick points on the ground: `x` to the right and `y` ahead of somebody facing `heading`. */
+export const steer = (x: number, y: number, heading: number): { x: number; z: number } => {
+  const s = Math.sin(heading), q = Math.cos(heading)
+  return { x: x * q + y * s, z: x * s - y * q }
+}
+
 export interface Rng {
   (): number
   range(lo: number, hi: number): number

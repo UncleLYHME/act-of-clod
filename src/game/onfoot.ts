@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { STUNTS } from '../actor/pose.ts'
 import type { Controls } from '../core/input.ts'
-import { clamp } from '../core/math.ts'
+import { clamp, steer } from '../core/math.ts'
 import type { Zone } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Part } from '../rules/claim.ts'
@@ -51,10 +51,10 @@ export class OnFoot implements Encounters {
   }
 
   control(c: Controls, heading: number, dt: number): void {
-    const s = Math.sin(heading), q = Math.cos(heading), stunt = STUNTS[c.stunt]
+    const stunt = STUNTS[c.stunt]
     // a thumb that is all the way out means it
     const run = c.grab || (c.device === 'touch' && Math.hypot(c.x, c.y) > 0.94)
-    this.me.want({ x: c.x * q + c.y * s, z: c.x * s - c.y * q, run, jump: c.flop, pose: stunt?.pose ?? null })
+    this.me.want({ ...steer(c.x, c.y, heading), run, jump: c.flop, pose: stunt?.pose ?? null })
     this.sore -= dt
     this.w.doll.head.mood = this.sore > 0 ? 'hurt' : stunt ? 'smug' : !this.me.grounded && this.me.vel.y < -6 ? 'scream' : 'calm'
     if (c.tantrum) this.dive()
