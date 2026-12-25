@@ -19,11 +19,13 @@ function face(b: Batch, ry: number, dx: number, dz: number, y: number): void {
 /** Three blocks, a bell and a hat, stacked with confidence. Knock out any of them and the rest follows. */
 export function clockTower(s: Site): Thing {
   const w = WIDE, stack: { thing: Thing; y: number }[] = []
-  let going = false
+  /** Everything from here up is on its way down already. */
+  let gone = Infinity, counted = false
   const topple = (from: Thing): void => {
-    if (going) return
-    going = true
-    const base = from.home.p.y, push = new THREE.Vector3().copy(from.body.linvel() as THREE.Vector3).setY(0)
+    const base = from.home.p.y
+    if (base > gone - 0.1) return
+    gone = base
+    const push = new THREE.Vector3().copy(from.body.linvel() as THREE.Vector3).setY(0)
     if (push.length() < 1) push.set(s.rng() - 0.5, 0, 1)
     push.normalize()
     s.sound.play('creak', { at: from.home.p })
@@ -31,7 +33,9 @@ export function clockTower(s: Site): Thing {
     s.later(0.35, () => {
       s.sound.play('rumble', { at: from.home.p })
       s.sound.play('bell', { at: from.home.p })
-      s.events.consequence({ id: from.id + 2e6, name: 'Clock tower, all of it', cover: 'building', value: 7000 }, new THREE.Vector3(X, base + 3, Z))
+      // however many goes it takes, it is one tower, and only counts as a building the first time. What somebody else did does not use that up
+      s.events[counted ? 'smashed' : 'consequence']({ id: (stack[0]?.thing.id ?? 0) + 2e6, name: 'Clock tower, all of it', cover: 'building', value: 7000 }, new THREE.Vector3(X, base + 3, Z))
+      counted ||= !s.events.attribute()
       for (const { thing, y } of stack) if (y >= base - 0.1 && thing.state === 'home') {
         const lift = (y - base) / 14
         thing.loosen()
@@ -50,7 +54,7 @@ export function clockTower(s: Site): Thing {
         // still standing, so the next blow counts as the first
         if (t.state === 'home') t.knocked = false
         else topple(t)
-      }, onReset: () => { going = false },
+      }, onReset: () => { gone = Infinity; counted = false },
     }) })
   }
   for (let k = 0; k < 3; k++) part({
