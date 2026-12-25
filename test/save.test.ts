@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { loadSave, mergeSave, parseSave, refreshSave, storeSave } from '../src/core/save.ts'
+import { firstVisit, loadSave, mergeSave, parseSave, refreshSave, storeSave } from '../src/core/save.ts'
 
 test('a damaged save never stops the game from starting', () => {
   const fresh = parseSave(null)
@@ -67,4 +67,18 @@ test('what another tab has spent is gone before anything is bought here', () => 
   // once, however often it is asked
   refreshSave(s)
   assert.deepEqual([gary.cash, gary.stock.rage], [0, 1])
+})
+
+test('only somebody who has never been here is new', () => {
+  const d = disk('')
+  Object.assign(d, { text: null })
+  storeSave(loadSave())
+  assert.equal(firstVisit(), false, 'it has been stored since')
+  Object.assign(d, { text: null })
+  loadSave()
+  assert.equal(firstVisit(), true)
+  // no flings yet, but that is not the same thing
+  d.text = JSON.stringify({ settings: { quality: 'high' } })
+  loadSave()
+  assert.equal(firstVisit(), false)
 })

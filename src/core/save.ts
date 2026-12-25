@@ -179,6 +179,9 @@ export function loadSave(): Save {
     return fresh()
   }
 }
+/** Nothing has ever been stored here. */
+export const firstVisit = (): boolean => seen === null
+
 export function storeSave(s: Save): void {
   refreshSave(s)
   try {

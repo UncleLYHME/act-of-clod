@@ -13,7 +13,7 @@ import { Sound } from './audio/sound.ts'
 import { outfitOf } from './actor/outfits.ts'
 import { currentPad, Input, type Device } from './core/input.ts'
 import { Beat, breather, Pace } from './core/pace.ts'
-import { loadSave, refreshSave, storeSave, type Settings } from './core/save.ts'
+import { loadSave, firstVisit, refreshSave, storeSave, type Settings } from './core/save.ts'
 import { Game } from './game/game.ts'
 import { Hold } from './game/hold.ts'
 import { Photos } from './game/photos.ts'
@@ -66,8 +66,8 @@ async function boot(): Promise<void> {
   await Promise.all([physics(), fonts()])
   const canvas = need('stage', HTMLCanvasElement), ui = need('ui', HTMLDivElement)
   const forced = params.get('q'), manual = params.has('manual')
-  // nothing with a battery wants to start on High
-  if (!save.flings && matchMedia('(pointer: coarse)').matches) save.settings.quality = 'low'
+  // nothing with a battery wants to start on High, but whoever has chosen it may have it
+  if (firstVisit() && matchMedia('(pointer: coarse)').matches) save.settings.quality = 'low'
   let asked = save.settings.quality
   const quality: Quality = forced === 'low' || forced === 'mid' || forced === 'high' ? forced : save.settings.quality
 

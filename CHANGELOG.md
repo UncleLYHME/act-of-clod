@@ -46,6 +46,7 @@
 - Going back to the menu in the middle of a fling no longer heals you.
 - The sale moves on after every fling, however little is left to buy.
 - When a fast screen slows down to 60 pictures a second, the game settles for that instead of making the picture less sharp over and over.
+- If you choose High on a phone before the first fling, it stays on High.
 
 ## 2026-12-23
 
