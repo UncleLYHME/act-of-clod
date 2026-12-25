@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PLANS } from '../src/world/plans.ts'
-import { ROOM } from '../src/world/facade.ts'
+import { baysOf, ROOM } from '../src/world/facade.ts'
 import { deal } from '../src/world/rooms/deal.ts'
 import { ITEMS } from '../src/world/rooms/items.ts'
 
@@ -30,7 +30,7 @@ test('furniture stands inside its room and not inside other furniture', () => {
   town.forEach((own, i) => {
     const spec = PLANS[i]
     if (!spec) throw new Error('no plan')
-    const cols = Math.max(3, Math.round(spec.w / 4.2)), w = spec.w / cols
+    const { cols } = baysOf(spec), w = spec.w / cols
     own.forEach((r, n) => {
       if (r.secret) return
       const deep = Math.floor(n / cols) % 2 ? spec.d - ROOM : ROOM

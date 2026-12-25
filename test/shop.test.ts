@@ -1,3 +1,4 @@
+import { plainGear } from '../src/rules/gear.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseSave } from '../src/core/save.ts'
@@ -44,7 +45,7 @@ test('upgrades stack and get dearer', () => {
 
 test('everybody is better at something and worse at something', () => {
   // lower is better for these
-  const flip = new Set(['breach', 'soft']), plain = { boost: 1, breach: 1, steer: 1, spring: 1, soft: 1, glide: 0, tip: 0, tantrums: 0 }
+  const flip = new Set(['breach', 'soft']), plain = plainGear()
   for (const id of PERSON_IDS) {
     const g = gearOf(id, emptyWallet()), signs = (Object.keys(plain) as (keyof typeof plain)[]).map((k) => Math.sign(g[k] - plain[k]) * (flip.has(k) ? -1 : 1))
     assert.ok(signs.includes(1) && signs.includes(-1), id)
