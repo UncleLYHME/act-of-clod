@@ -176,6 +176,8 @@ export class Chase implements Happening {
     // crashing is wasted on an empty street
     if (this.van.s > m.crash && site.events.claimant()) this.crash()
     if (this.van.thing.state === 'loose' && this.mode.kind === 'drive') this.spill()
+    // nobody has got away yet, police or no police
+    if (this.mode.kind === 'foot') return true
     if (this.van.over) this.van.leave()
     if (this.police.over) this.police.leave()
     if (this.van.driving || this.police.driving) return true
