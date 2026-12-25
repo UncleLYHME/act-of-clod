@@ -116,3 +116,35 @@ bot.seat = (id, worn = {}, more = {}) => {
   Object.assign(save.people[id], { owned: Object.values(worn), worn, wear: {}, ...more })
   game.sit(id)
 }
+/** Straight into a thing, head first unless told otherwise. */
+bot.hit = (thing, speed = 14, limb = clod.game.ragdoll.limbs.head) => {
+  limb.before.set(0, 0, -speed)
+  bot.last.hit({ kind: 'limb', limb }, { kind: 'thing', thing }, speed)
+}
+/** Flings at the hotel until it is `down`. Which rooms are full of furniture changes with the town, so one shot is not enough to go by. */
+bot.topple = (down) => {
+  const { game, step } = clod
+  for (const [yaw, pitch] of [[0.4778, 0.17], [0.5, 0.17], [0.45, 0.17], [0.53, 0.17], [0.4778, 0.2], [0.5, 0.2]]) {
+    bot.clean()
+    bot.fling({ yaw, pitch })
+    for (let i = 0; i < 260 && !down() && game.state.kind === 'flight'; i++) step(1, 1 / 60, false)
+    if (down()) return
+  }
+  throw new Error('still standing')
+}
+/** Counts what the graphics card is asked for, until `stop`. Nobody looks at the pictures, and without a graphics card they are most of the work, so they are only drawn on request. */
+bot.count = (drawn = false) => {
+  const { renderer } = clod, gl = renderer.getContext(), undo = [], C = { draws: 0, pieces: 0, corners: 0, stop: () => { for (const u of undo.splice(0)) u() } }
+  const spy = (o, k, f) => {
+    const own = Object.hasOwn(o, k), old = o[k]
+    o[k] = (...a) => { C.draws++; f(...a); if (drawn) old.apply(o, a) }
+    undo.push(() => { if (own) o[k] = old; else delete o[k] })
+  }
+  spy(gl, 'drawElements', (m, n) => { C.corners += n })
+  spy(gl, 'drawArrays', (m, s, n) => { C.corners += n })
+  spy(gl, 'drawElementsInstanced', (m, n, t, o, i) => { C.corners += n * i })
+  spy(gl, 'drawArraysInstanced', (m, s, n, i) => { C.corners += n * i })
+  const md = renderer.extensions.get('WEBGL_multi_draw')
+  if (md) spy(md, 'multiDrawElementsWEBGL', (m, c, o, t, s, p, n) => { C.pieces += n; for (let i = 0; i < n; i++) C.corners += c[o + i] })
+  return C
+}

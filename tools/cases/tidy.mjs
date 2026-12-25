@@ -6,7 +6,7 @@ const NEED = `const { game, step, THREE } = clod, need = (ok, what) => { if (!ok
   /** Keeps a fling going, out of the way of all of it. */
   const run = (n, each) => { for (let i = 0; i < n; i++) { if (game.state.kind === 'flight') { bot.last.settled = bot.last.quiet = 0; bot.last.time = 5; game.ragdoll.move(new THREE.Vector3(-60, 60, 60)) } step(1, 1 / 60, false); each?.(i) } }
   const aloft = () => bot.fling({ pull: 0.3, pitch: 0.5 })
-  const hit = (thing, speed, limb = game.ragdoll.all[0]) => { limb.before.set(0, 0, -speed); bot.last.hit({ kind: 'limb', limb }, { kind: 'thing', thing }, speed) };`
+  const hit = (thing, speed, limb = game.ragdoll.all[0]) => bot.hit(thing, speed, limb);`
 
 export default [
   {

@@ -8,9 +8,8 @@ export default [
     js: `(() => {
       const { game, THREE, step } = clod
       bot.fling({ pull: 0.3 })
-      const f = game.state.fling, limb = game.ragdoll.limbs.head ?? Object.values(game.ragdoll.limbs)[0]
       const seen = { panes: 0, doors: 0, walls: 0, signs: 0 }, stuck = []
-      const hit = (t, speed) => { limb.before.set(0, 0, -speed); f.hit({ kind: 'limb', limb }, { kind: 'thing', thing: t }, speed) }
+      const { hit } = bot
       for (const b of game.town.buildings) {
         for (const { thing, cell } of b.shell.panes) { if (!b.shell.rooms.has(cell)) stuck.push('no room behind ' + thing.name); hit(thing, 6); if (thing.state !== 'gone') stuck.push(thing.name); seen.panes++ }
         for (const { thing } of b.shell.doors) { hit(thing, 12); if (thing.state === 'home') stuck.push(thing.name + ' of ' + b.spec.name); seen.doors++ }
@@ -30,19 +29,11 @@ export default [
       bot.fling({ pull: 0.2 }); game.retry()
       const before = bot.census()
       let worst = 0
-      // which rooms are full of furniture changes with the town, so one shot is not enough to go by
-      for (const [yaw, pitch] of [[0.4778, 0.17], [0.5, 0.17], [0.45, 0.17], [0.53, 0.17], [0.4778, 0.2], [0.5, 0.2]]) {
-        bot.fling({ yaw, pitch })
-        for (let i = 0; i < 260 && !hotel.collapse && game.state.kind === 'flight'; i++) step(1, 1 / 60, false)
-        if (hotel.collapse) break
-        if (game.state.kind === 'flight') game.retry()
-        game.toMenu()
-      }
-      if (!hotel.collapse) throw new Error('still standing')
+      bot.topple(() => hotel.collapse)
       for (let i = 0; i < 300 && game.state.kind === 'flight'; i++) { const t = performance.now(); step(1, 1 / 60, false); worst = Math.max(worst, performance.now() - t) }
       const during = bot.census(), f = bot.last.facts()
       if (!f.felled) throw new Error('nobody paid for it')
-      if (game.state.kind === 'claim') game.state.next(); else game.retry()
+      game.retry()
       const after = bot.census()
       if (after !== before) throw new Error('reset: ' + before + ' became ' + after)
       return { total: f.total, chain: f.bestChain, worstMs: Math.round(worst), during }

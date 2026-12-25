@@ -2,8 +2,7 @@
 const EVENTS = ['chase', 'robbery', 'robot', 'fire', 'quarrel', 'ducks', 'funrun', 'cheese', 'party', 'powercut']
 const SETUP = `const { game, step, THREE, camera } = clod, life = game.town.life, { director, traffic, streets, residents, lights } = life
   const start = (id) => { const e = director.all.find((x) => x.id === id); for (let i = 0; i < 12; i++) if (director.start(e)) return e; throw new Error(id + ' would not start') }
-  const limb = game.ragdoll.limbs.head ?? Object.values(game.ragdoll.limbs)[0]
-  const hit = (thing, speed = 14) => { limb.before.set(0, 0, -speed); bot.last.hit({ kind: 'limb', limb }, { kind: 'thing', thing }, speed) }
+  const { hit } = bot
   const run = (seconds, each) => { for (let i = 0; i < seconds * 60; i++) { step(1, 1 / 60, false); if (i % 6 === 0) { life.draw(0.1, camera); each?.(i / 60) } } }
   /** Keep a fling going for as long as the test needs one. */
   const aloft = () => { bot.fling({ pull: 0.2, pitch: 0.5 }); bot.last.settled = 0 }
@@ -327,7 +326,7 @@ export default [
       ${JOIN[id][0]}
       if (!bot.last.marks.has('${JOIN[id][1]}') || bot.last.claim.total <= money) throw new Error('nothing for joining in')` : 'game.retry(); aloft(); start(\'' + id + '\')'}
       step(90, 1 / 60, false)
-      if (game.state.kind === 'claim') game.state.next(); else game.retry()
+      game.retry()
       if (director.now.length) throw new Error('survived the reset')
       const after = bot.census()
       if (after !== before) throw new Error('reset: ' + before + ' became ' + after)

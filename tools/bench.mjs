@@ -3,22 +3,20 @@
 // Without CDP it starts Chrome here. Only believe the picture times from a machine with a real graphics chip.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
-import { BASE } from './browser.mjs'
+import { ARGS, ready } from './browser.mjs'
 
 const [, , quality = 'low', name = 'last', against] = process.argv, only = process.env.ONLY?.split(','), DIR = 'shots/bench'
 // the largest phone we know of, unfolded. SIZE=844x390 for an ordinary one
 const [width, height] = (process.env.SIZE ?? '1225x827').split('x').map(Number)
 const phone = { viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
-const browser = process.env.CDP ? await chromium.connectOverCDP(process.env.CDP) : await chromium.launch({ channel: 'chrome', args: ['--mute-audio', '--ignore-gpu-blocklist', '--no-sandbox', '--enable-precise-memory-info', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])] })
+const browser = process.env.CDP ? await chromium.connectOverCDP(process.env.CDP) : await chromium.launch({ channel: 'chrome', args: [...ARGS, '--enable-precise-memory-info'] })
 const context = await browser.newContext(phone), page = await context.newPage()
 page.on('pageerror', (e) => console.log('ERROR', e.message))
 // the same dice for everybody
 await page.addInitScript(() => { let s = 12345; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } })
 const t0 = Date.now()
-await page.goto(`${BASE}/?manual&q=${quality}`)
-await page.waitForFunction('document.documentElement.dataset.ready', null, { timeout: 120000 })
+await ready(page, `?manual&q=${quality}`)
 const load = Date.now() - t0
-await page.evaluate(readFileSync(new URL('./bot.js', import.meta.url), 'utf8'))
 // as the real start does
 await page.evaluate(() => clod.post.warm().then(() => clod.post.render(0)))
 
@@ -32,15 +30,7 @@ const SCENES = {
   corner: [150, () => { bot.clean(); clod.game.play('single'); window.eye = [-12, 9, -8, 30, 2, -60] }],
   storm: [150, () => { bot.clean(); clod.game.setting({ mode: 'single', time: 'night', weather: 'storm' }); bot.fling({ yaw: 0.05, pitch: 0.3 }) }],
   snow: [150, () => { bot.clean(); clod.game.setting({ mode: 'single', time: 'sunset', weather: 'snow' }); clod.game.play('single') }],
-  topple: [300, () => {
-    const { game } = clod, hotel = game.town.buildings.find((b) => b.spec.name.includes('Hotel') || b.id === 'hotel') ?? game.town.buildings[0]
-    for (const [yaw, pitch] of [[0.4778, 0.17], [0.5, 0.17], [0.45, 0.17], [0.53, 0.17], [0.4778, 0.2], [0.5, 0.2]]) {
-      bot.clean(); bot.fling({ yaw, pitch })
-      for (let i = 0; i < 260 && !game.town.falling && game.state.kind === 'flight'; i++) clod.step(1, 1 / 60, false)
-      if (game.town.falling) return
-    }
-    throw new Error(`nothing fell (${hotel.spec.name})`)
-  }],
+  topple: [300, () => bot.topple(() => clod.game.town.falling)],
 }
 const measure = async ([frames, js]) => {
   const { game, post, renderer, THREE } = clod, gl = renderer.getContext(), px = new Uint8Array(4), now = () => performance.now()
@@ -64,14 +54,11 @@ const measure = async ([frames, js]) => {
   // flat out, so that the chip does not doze off between frames
   const flat = (shadow) => { let best = 1e9; for (let r = 0; r < 5; r++) { post.render(0); sync(); const a = now(); for (let i = 0; i < 12; i++) { post.frame = shadow ? 0 : 1; post.render(0) } sync(); best = Math.min(best, (now() - a) / 12) } return best }
   const picture = flat(false), shadow = flat(true)
-  const C = { draws: 0, pieces: 0, tris: 0 }, undo = [], spy = (o, k, f) => { const old = o[k]; o[k] = function (...a) { f(...a); return old.apply(o, a) }; undo.push(() => { o[k] = old }) }
-  spy(gl, 'drawElements', (m, n) => { C.draws++; C.tris += n / 3 }); spy(gl, 'drawArrays', (m, f, n) => { C.draws++; C.tris += n / 3 })
-  spy(gl, 'drawElementsInstanced', (m, n, t, o, i) => { C.draws++; C.tris += n / 3 * i }); spy(gl, 'drawArraysInstanced', (m, f, n, i) => { C.draws++; C.tris += n / 3 * i })
-  spy(renderer.extensions.get('WEBGL_multi_draw'), 'multiDrawElementsWEBGL', (m, c, o, t, s, p, n) => { C.draws++; C.pieces += n; for (let i = 0; i < n; i++) C.tris += c[o + i] / 3 })
+  const C = bot.count(true)
   post.frame = 1; post.render(0)
-  for (const f of undo) f()
+  C.stop()
   game.moveCamera = move
-  return { sim: at(sim, 0.5), sim99: at(sim, 0.99), simMax: at(sim, 1), ask: at(draw, 0.5), all: at(all, 0.5), all99: at(all, 0.99), allMax: at(all, 1), picture, shadow, kB: made / frames / 1024, ...C, slow }
+  return { sim: at(sim, 0.5), sim99: at(sim, 0.99), simMax: at(sim, 1), ask: at(draw, 0.5), all: at(all, 0.5), all99: at(all, 0.99), allMax: at(all, 1), picture, shadow, kB: made / frames / 1024, draws: C.draws, pieces: C.pieces, tris: C.corners / 3, slow }
 }
 const out = { load }
 for (const [k, [n, js]] of Object.entries(SCENES)) {
