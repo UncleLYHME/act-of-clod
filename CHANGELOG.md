@@ -27,6 +27,7 @@
 - Starting again ends whatever was going on in the street. No getaway van stays behind in the road, and traffic no longer waits for a siren that has gone.
 - After a fire or a quarrel, the people who live there go back to what they were doing. During one, they no longer get up or go to bed.
 - When the getaway van crashes, the robbers always get out.
+- A fright at one stall no longer sends the whole market under the counter.
 
 ## 2026-12-23
 

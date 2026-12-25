@@ -8,7 +8,7 @@ import type { Order } from './looks.ts'
 import { Post } from './post.ts'
 import type { Rhythm } from './rhythm.ts'
 
-interface Stall { post: Post; name: string; order: Order; cries: readonly [string, ...string[]]; acts: readonly [Act, ...Act[]] }
+interface Stall { post: Post; name: string; order: Order; cries: readonly [string, ...string[]]; acts: readonly [Act, ...Act[]]; /** Seconds of fright left. */ scared: number }
 const E = Math.PI / 2, HOT = ['Hot dogs! Probably dog free!', 'Get them while they are legal!', 'Onions are extra!'] as const, FRUIT = ['Two for the price of three!', 'Lovely melons!', 'You squeeze it, you bought it!', 'Fresh! Ish!'] as const
 const CASTLE_FLOOR = 1.17 + FEET
 
@@ -19,12 +19,11 @@ export class Regulars {
   private readonly bouncers: readonly { post: Post; t: number; high: number; act: Act }[]
   private next = 0
   private cry = 4
-  private scared = 0
 
   constructor(site: Site) {
     this.site = site
     // behind means on the other side from the customers
-    const stall = (x: number, z: number, ry: number, back: number, o: Omit<Stall, 'post'>): Stall => ({ ...o, post: new Post(site, 700).at(x - Math.sin(ry) * back, z - Math.cos(ry) * back, ry) })
+    const stall = (x: number, z: number, ry: number, back: number, o: Omit<Stall, 'post' | 'scared'>): Stall => ({ ...o, scared: 0, post: new Post(site, 700).at(x - Math.sin(ry) * back, z - Math.cos(ry) * back, ry) })
     const frank = { name: 'Frank', order: { hat: 'cap', garment: 'apron', prop: 'spoon' }, cries: HOT, acts: ['cook', 'cook', 'hail', 'sweep', 'text'] } as const
     const fruit = { name: 'Fruit seller', order: { garment: 'apron', prop: 'none' }, cries: FRUIT, acts: ['hail', 'present', 'toss', 'stand', 'scratch'] } as const
     this.stalls = [stall(7, 11, -E, 0.95, frank), stall(-12, -46, 0.4, 0.95, frank), ...[-60, -65, -70].map((z) => stall(19, z, -E, 1.15, fruit))]
@@ -35,8 +34,8 @@ export class Regulars {
   }
 
   cast(r: Rng, rhythm: Rhythm): void {
-    this.scared = 0
     for (const s of this.stalls) {
+      s.scared = 0
       if (rhythm.stalls || r.chance(0.12)) s.post.cast(s.name, s.order)
       else s.post.actor.leave()
     }
@@ -50,18 +49,17 @@ export class Regulars {
     }
   }
   scare(at: THREE.Vector3, radius: number): void {
-    if (this.stalls.some(({ post }) => post.actor.up && post.actor.at.distanceTo(at) < radius)) this.scared = 3
+    for (const s of this.stalls) if (s.post.actor.up && s.post.actor.at.distanceTo(at) < radius) s.scared = 3
   }
 
   step(h: number): void {
     const { rng, events, sound } = this.site
-    this.scared -= h
     this.next += h
-    for (const [i, s] of this.stalls.entries()) if (s.post.ready(h, 4)) s.post.wait(this.scared > 0 ? 'cower' : s.acts[Math.floor(this.next / 5 + i * 1.7) % s.acts.length] ?? 'stand', h)
+    for (const [i, s] of this.stalls.entries()) if ((s.scared -= h, s.post.ready(h, 4))) s.post.wait(s.scared > 0 ? 'cower' : s.acts[Math.floor(this.next / 5 + i * 1.7) % s.acts.length] ?? 'stand', h)
     if ((this.cry -= h) < 0) {
       this.cry = rng.range(6, 14)
       const s = rng.pick(this.stalls as [Stall, ...Stall[]])
-      if (s.post.actor.up && this.scared <= 0) events.shout(rng.pick(s.cries), s.post.actor.at.clone().setY(2.4))
+      if (s.post.actor.up && s.scared <= 0) events.shout(rng.pick(s.cries), s.post.actor.at.clone().setY(2.4))
     }
     for (const b of this.bouncers) {
       const { post } = b, { actor } = post
