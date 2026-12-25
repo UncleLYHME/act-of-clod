@@ -39,6 +39,7 @@
 .wide .btn { align-self: end; justify-self: start; min-width: 130px; }
 .sold { position: absolute; left: 50%; top: 40px; translate: -50% 0; rotate: -12deg; padding: 6px 15px 3px; border: 5px solid; border-radius: 9px; color: var(--stamp); background: rgb(246 236 210 / .9); font: 27px/1 var(--shout); pointer-events: none; animation: sold 1.5s both; }
 @keyframes sold { 0% { transform: scale(3); opacity: 0; } 14%, 78% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sold { animation-duration: 1.5s !important; animation-timing-function: step-end; } }
 .shop-page footer { display: flex; align-items: center; gap: 14px; padding: 12px 18px 14px; background: var(--wood); border-top: 4px solid var(--ink); border-radius: 0 0 9px 9px; }
 .shop-page footer .btn { flex: none; }
 .patter { position: relative; flex: 1; margin: 0; padding: 7px 13px 8px; background: #fffaf0; border: 3px solid var(--ink); border-radius: 13px; font-size: 15px; font-weight: 800; line-height: 1.2; text-wrap: balance; }

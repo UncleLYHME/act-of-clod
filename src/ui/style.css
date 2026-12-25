@@ -72,7 +72,10 @@ kbd { font: 700 13px var(--type); padding: 3px 7px 1px; border-radius: 5px; back
 .toast strong { font: 25px/1.1 var(--shout); }
 .toast.on { animation: toast 4.2s ease-out; }
 @keyframes toast { 0% { opacity: 0; transform: translateY(-90px); } 7%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .toast.on { animation-duration: 4.2s !important; animation-timing-function: step-end; } }
+@media (prefers-reduced-motion: reduce) {
+  .toast.on { animation-duration: 4.2s !important; animation-timing-function: step-end; }
+  .note.on { animation-duration: 1.8s !important; animation-timing-function: step-end; }
+}
 .bar { height: 12px; padding: 2px; background: var(--ink); border-radius: 6px; overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 4px; background: var(--marker); transform-origin: left; }
 
@@ -280,7 +283,7 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
   .toast { width: calc(100% - 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  *, *::before { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
 .rank { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; font-size: 14px; font-weight: 700; }
