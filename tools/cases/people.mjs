@@ -39,6 +39,36 @@ export default [
       return { nana, names }
     })()`,
   },
+  {
+    name: 'people-once',
+    // making somebody takes a phone a whole frame, so the store does it once for whoever sits down, and not at all for looking round
+    js: `(() => {
+      const { game, save } = clod, need = (ok, what) => { if (!ok) throw new Error(what) }, card = (id) => document.querySelector('[data-id=' + id + '] button'), on = () => JSON.stringify(game.doll.worn)
+      const made = (act) => { const seen = new Set([game.doll]), real = game.tryOn; game.tryOn = function (w) { real.call(this, w); seen.add(this.doll) }; try { act() } finally { delete game.tryOn } return seen.size - 1 }
+      Object.assign(save.people.nana, { owned: ['rinse'], worn: { hair: 'rinse' } })
+      Object.assign(save.people.gary, { owned: ['cone'], worn: { hat: 'cone' }, cash: 1e6 })
+      game.sit('gary')
+      const out = { open: made(() => game.menus.shop(save, 'people')) }
+      for (const [what, id] of [['hire', 'nana'], ['play as', 'gary'], ['play as again', 'nana']]) {
+        out[what] = made(() => card(id).click())
+        need(game.doll.outfit.id === id && on() === JSON.stringify(save.people[id].worn), what + ' ' + id + ': ' + game.doll.outfit.id + ' in ' + on())
+      }
+      // the same clothes, put on in another order
+      const both = { hat: 'cone', hair: 'rinse' }
+      game.tryOn(both)
+      out['other order'] = made(() => game.tryOn({ hair: 'rinse', hat: 'cone' }))
+      game.tryOn(bot.me().worn)
+      out.department = made(() => document.querySelector('[data-tab=hair]').click())
+      need(JSON.stringify(Object.values(out)) === '[0,1,1,1,0,0]', 'made too often: ' + JSON.stringify(out))
+      // what is only tried on goes on, and comes off again
+      const plain = on(), other = [...document.querySelectorAll('.ware')].find((li) => li.dataset.id !== 'rinse')
+      other.dispatchEvent(new PointerEvent('pointerenter'))
+      need(on().includes(other.dataset.id), 'cannot try on ' + other.dataset.id)
+      document.querySelector('.shop-list').dispatchEvent(new PointerEvent('pointerleave'))
+      need(on() === plain, 'still wearing ' + on())
+      return out
+    })()`,
+  },
   ...PERSON_IDS.map((id) => ({
     name: `people-bandages-${id}`,
     // look at the gauze from all round, in every outfit: it has to be the first thing in the way

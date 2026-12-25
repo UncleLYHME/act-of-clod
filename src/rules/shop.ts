@@ -1,5 +1,5 @@
 /** Where the money goes: wallets, prices and what things do. The stock is in catalogue.ts. */
-import { ITEMS, type Item, type Slot } from './catalogue.ts'
+import { ITEMS, SLOTS, type Item, type Slot } from './catalogue.ts'
 import { addGear, plainGear, type Gear } from './gear.ts'
 import { PEOPLE, type PersonId } from './people.ts'
 
@@ -69,6 +69,8 @@ export function buy(w: Wallet, i: Item, sale: string | null): boolean {
   w.worn = { ...w.worn, [i.slot]: i.id }
   return true
 }
+/** What somebody has on in one line, whichever of it they put on first. */
+export const wearing = (worn: Worn): string => SLOTS.map((s) => worn[s] ?? '').join()
 /** Put on, or take off if it is already on. */
 export function wear(w: Wallet, i: Item): void {
   if (!w.owned.includes(i.id)) return

@@ -22,7 +22,7 @@ import { discover, GNOMES, gnomesFound, SECRET_BONUS, SECRETS } from '../rules/s
 import { condition, weather, hospitalBill } from '../rules/wear.ts'
 import type { Gear } from '../rules/gear.ts'
 import { PEOPLE, type PersonId } from '../rules/people.ts'
-import { gearOf, pay, REDEAL, useExtras, type Extra, type Worn } from '../rules/shop.ts'
+import { gearOf, pay, REDEAL, useExtras, type Extra, type Worn, wearing } from '../rules/shop.ts'
 import { surprise } from './surprises.ts'
 import { WEATHER } from '../rules/conditions.ts'
 import { hints, type Moment } from '../ui/hints.ts'
@@ -85,6 +85,8 @@ export class Game {
   private t = 0
   private bellTold = false
   private browsing: Tab | null = null
+  /** Who is in the chair, and in what. */
+  private dressed: string
   private loaded: ReadonlySet<string> = new Set()
   private readonly deck: Deck
   /** What happens when they have finished walking about. */
@@ -139,6 +141,7 @@ export class Game {
     this.walker = new Walker(this.physics, this.ragdoll, () => this.save.outfit)
     this.deck = new Deck(this.physics)
     this.doll = fine(() => new Doll(outfitOf(o.save.outfit), sitter(o.save).worn))
+    this.dressed = this.look(sitter(o.save).worn)
     this.scene.add(this.doll.root)
     this.rig = new Rig(o.camera, this.physics)
     this.dots = dots()
@@ -188,12 +191,20 @@ export class Game {
     this.sit(id)
     return true
   }
+  private look(worn: Worn): string {
+    return `${this.save.outfit} ${wearing(worn)}`
+  }
   /** Put clothes on the doll without paying for them. */
   tryOn(worn: Worn): void {
-    this.doll.dispose()
-    this.doll = fine(() => new Doll(outfitOf(this.save.outfit), worn))
+    // the store asks at every turn, mostly for what they have on already, and making somebody takes a phone a whole frame
+    const look = this.look(worn)
+    if (look !== this.dressed) {
+      this.dressed = look
+      this.doll.dispose()
+      this.doll = fine(() => new Doll(outfitOf(this.save.outfit), worn))
+      this.scene.add(this.doll.root)
+    }
     this.doll.treat(this.me.wear)
-    this.scene.add(this.doll.root)
   }
   /** In the shop the camera goes to the front of the chair and the picture moves over for the price list. */
   browse(department: Tab | null): void {
