@@ -88,6 +88,21 @@ export default [
     })()`,
   },
   {
+    name: 'fair-start',
+    // Safari only hands over the mouse during the click on Start, and asking again in the next frame would be one too many
+    js: `(() => { ${NEED}
+      let asked = 0
+      game.toMenu('setup'); step(2, 1 / 60, false)
+      input.canvas.requestPointerLock = () => { asked++; return Promise.resolve() }
+      try {
+        document.querySelector('.setup .btn.main').click()
+        need(game.state.kind === 'aim' && asked === 1, 'asked ' + asked + ' times during the click')
+        step(3, 1 / 60, false); need(asked === 1, 'asked ' + asked + ' times in all')
+      } finally { delete input.canvas.requestPointerLock }
+      return true
+    })()`,
+  },
+  {
     name: 'fair-tabs',
     // another tab got further: saving here must keep both
     js: `(() => { ${NEED}

@@ -92,7 +92,10 @@ async function boot(): Promise<void> {
       // a phone has little enough screen without the address bar
       if (input.device === 'touch' && !document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(layDown, () => undefined)
       if (input.device === 'touch') turnFirst(ui, () => game.play(m))
-      else game.play(m)
+      else {
+        game.play(m)
+        grip()
+      }
     },
     setting: (s) => game.setting(s),
     seat: (id) => game.sit(id),
@@ -124,6 +127,14 @@ async function boot(): Promise<void> {
   input.onDevice = show
   show(input.device)
   const game = new Game({ renderer, camera, hud, menus, sound, save })
+  /** Takes hold of the mouse, or lets go of it. Safari only hands it over during the click itself, not a frame later. Up here because the menu can be used before the town is finished. */
+  const grip = (): void => {
+    if (game.wantsMouse === input.wantLock || paused) return
+    input.wantLock = game.wantsMouse
+    input.flush()
+    if (game.wantsMouse) input.lock()
+    else input.unlock()
+  }
   await game.build(loading.part(0.06, 0.95))
   const post = new Post(renderer, game.scene, camera, quality)
   const setQuality = (q: Quality): void => {
@@ -185,12 +196,7 @@ async function boot(): Promise<void> {
     const { holding } = menus
     nav.update(dt, currentPad())
     menus.tick(dt, input)
-    if (game.wantsMouse !== input.wantLock && !paused) {
-      input.wantLock = game.wantsMouse
-      input.flush()
-      if (game.wantsMouse) input.lock()
-      else input.unlock()
-    }
+    grip()
     const c = input.read(dt)
     if (c.pause) {
       if (!paused) pause()

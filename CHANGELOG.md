@@ -5,6 +5,7 @@
 - Trying again after a building came down takes less time, most of all on a phone and after several of them.
 - The game no longer takes most of a minute to load in a background tab.
 - In Safari, Esc pauses the game and it stays paused, instead of often carrying on by itself without the mouse.
+- In Safari, Start takes hold of the mouse straight away. It used to need another click.
 - If the device runs out of room while the game is loading, it starts again or says so, instead of showing the menu on a blank page.
 - The pages of the store open at once on a phone. The pictures follow one by one.
 - The first bandage in a crash no longer makes the picture stutter on a phone.
