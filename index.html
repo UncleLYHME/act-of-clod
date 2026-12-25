@@ -94,6 +94,13 @@
       #loading.go .flyer { animation: through .72s .3s linear both; }
       #loading.go .rip { animation: rip .01s .6s linear forwards; }
       #loading.go .sheet { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 210'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round' stroke='%23000'%3E%3Cpath d='M100 82 L100 116' stroke-width='57'/%3E%3Cpath d='M92 80 L56 62 L32 28' stroke-width='25'/%3E%3Cpath d='M108 80 L146 64 L172 32' stroke-width='25'/%3E%3Cpath d='M88 122 L66 152 L52 186' stroke-width='29'/%3E%3Cpath d='M112 122 L138 150 L146 186' stroke-width='29'/%3E%3Cpath d='M100 40 L100 44' stroke-width='51'/%3E%3C/g%3E%3C/svg%3E") center / 0 0 no-repeat, linear-gradient(#000 0 0) center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 210'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round' stroke='%23000'%3E%3Cpath d='M100 82 L100 116' stroke-width='57'/%3E%3Cpath d='M92 80 L56 62 L32 28' stroke-width='25'/%3E%3Cpath d='M108 80 L146 64 L172 32' stroke-width='25'/%3E%3Cpath d='M88 122 L66 152 L52 186' stroke-width='29'/%3E%3Cpath d='M112 122 L138 150 L146 186' stroke-width='29'/%3E%3Cpath d='M100 40 L100 44' stroke-width='51'/%3E%3C/g%3E%3C/svg%3E") center / 0 0 no-repeat, linear-gradient(#000 0 0) center / 100% 100% no-repeat; -webkit-mask-composite: xor; mask-composite: exclude; animation: punch .01s .6s linear forwards, thump .16s .6s ease-out, drop .55s .94s cubic-bezier(.6, 0, .9, .5) forwards; }
+      /* the menu is in front, and only the sling is left to look at. #ui comes after this in the page */
+      #loading.behind { z-index: 0; }
+      #loading.behind :is(.letterhead, .doing, .gauge, .hold, .version, .drips) { visibility: hidden; }
+      #loading.behind:not(.go) .clod svg { animation: none; }
+      #loading:focus { outline: none; }
+      /* out from behind the title */
+      @media (orientation: portrait) { #loading.behind .scene { translate: 0 -20vh; } }
       #loading.fade { pointer-events: none; animation: fade .25s linear forwards; }
       /* style.css gives every .sheet its clicks back, and the menu under this one is ready */
       #loading:is(.go, .fade) .sheet { pointer-events: none; }
@@ -122,7 +129,6 @@
   </head>
   <body>
     <canvas id="stage"></canvas>
-    <div id="ui"></div>
     <div id="loading">
       <div class="sheet">
         <p class="letterhead"><strong>Clod Mutual</strong>Form 27B: consent to be flung</p>
@@ -180,6 +186,7 @@
         }, 20000)
       </script>
     </div>
+    <div id="ui"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

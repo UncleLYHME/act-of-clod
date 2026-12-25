@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { breathe } from '../core/breathe.ts'
 import { bounds } from './bounds.ts'
 import { LAYER } from './layers.ts'
 import { rest, type Rest } from './rest.ts'
@@ -65,9 +66,13 @@ export class Pool {
     for (const g of shapes) {
       if (small.size % 8 === 0) await told(small.size / shapes.length)
       small.set(g, levels(g))
+      await breathe()
     }
     const rests = new Map([...quiet].filter((o) => o.parent === scene).map((o) => [o, rest(o)]))
-    for (const meshes of many) this.fill(meshes, small, rests)
+    for (const meshes of many) {
+      this.fill(meshes, small, rests)
+      await breathe()
+    }
   }
 
   private fill(meshes: readonly THREE.Mesh[], small: ReadonlyMap<THREE.BufferGeometry, ReturnType<typeof levels>>, rests: ReadonlyMap<THREE.Object3D, Rest>): void {

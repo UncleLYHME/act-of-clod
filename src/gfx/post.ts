@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { clamp } from '../core/math.ts'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
-import { busy, Rehearsal } from './rehearsal.ts'
+import { breathe } from '../core/breathe.ts'
+import { clamp } from '../core/math.ts'
+import { busy, kind, Rehearsal } from './rehearsal.ts'
 import { SIGHT } from './sight.ts'
 import { FLAT, Soft } from './soft.ts'
 import { hurry, peep, surfaceUniforms } from './surface.ts'
@@ -52,6 +53,8 @@ function compact(renderer: THREE.WebGLRenderer): boolean {
 
 /** More dots than this, and two samples each will have to do. */
 const MANY = 1.3e6
+/** Bytes from which something is sent to the graphics chip by itself. */
+const HEAVY = 200000
 
 /** The town, then its glow and the shade in its corners from a much smaller copy, and then everything else in one go straight to the screen. */
 export class Post {
@@ -89,6 +92,7 @@ export class Post {
   setQuality(q: Quality): void {
     const { shiny } = TIERS[q], other = shiny !== TIERS[this.quality].shiny
     this.quality = q
+    this.changes++
     this.sharp = 1
     this.bare = 0
     hurry(!shiny)
@@ -112,30 +116,63 @@ export class Post {
     return true
   }
 
-  /** Build the shaders before anyone is looking, off the main thread where the browser can. */
+  /** Build the shaders and hand over the corners before anyone is looking. All of that at once is most of a second on a phone, and somebody may be at the menu. */
   async warm(): Promise<void> {
-    const { renderer, scene, camera, plain } = this
-    // everything over the whole picture as well, or the first picture would do those one after the other
+    const { renderer, scene, camera, plain, changes } = this, kinds = new Map<string, THREE.Object3D>(), heavy = new Map<THREE.BufferAttribute, boolean>()
+    scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line)) return
+      const { material, geometry } = o as THREE.Mesh
+      for (const m of [material].flat()) kinds.set([m.uuid, kind(o), o.receiveShadow].join(), o)
+      if (!o.layers.test(camera.layers)) return
+      for (const a of [...Object.values(geometry.attributes), geometry.index]) if (a instanceof THREE.BufferAttribute && a.array.byteLength > HEAVY) heavy.set(a, a === geometry.index)
+    })
+    await breathe()
+    // for the target they will be drawn to, or they would be built twice
+    const begin = async (o: THREE.Object3D, target: THREE.WebGLRenderTarget | null, among?: THREE.Scene): Promise<void> => {
+      renderer.setRenderTarget(target)
+      renderer.compile(o, camera, among)
+      renderer.setRenderTarget(null)
+      await breathe()
+    }
+    // everything over the whole picture as well, or the first picture would do those one after the other. Not as part of the town: that has lights and fog, and so other shaders
     const sheet = new THREE.BufferGeometry()
     for (const [k, n] of [['position', 3], ['uv', 2]] as const) sheet.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n))
-    const begin = (m: THREE.Material): void => { renderer.compile(new THREE.Mesh(sheet, m), camera) }
-    begin(this.last.material)
-    // for the target they will be drawn to, or they would be built twice
-    renderer.setRenderTarget(plain)
-    this.soft.materials.forEach(begin)
-    renderer.compile(scene, camera)
+    await begin(new THREE.Mesh(sheet, this.last.material), null)
+    for (const m of this.soft.materials) await begin(new THREE.Mesh(sheet, m), plain)
+    for (const o of kinds.values()) await begin(o, plain, scene)
     const needed = new Set(renderer.info.programs)
     // nobody has to wait for the holes
     peep(true)
-    renderer.compile(scene, camera)
+    for (const o of kinds.values()) await begin(o, plain, scene)
     peep(false)
-    renderer.setRenderTarget(null)
     while (busy(renderer, needed)) await new Promise((next) => setTimeout(next, 10))
+    // drawing nothing with it is the only way to have three send it off
+    const stage = new THREE.Scene(), dot = new THREE.WebGLRenderTarget(1, 1), paint = new THREE.MeshBasicMaterial()
+    for (const [a, index] of heavy) {
+      const g = new THREE.BufferGeometry().setAttribute('position', index ? new THREE.BufferAttribute(new Float32Array(3), 3) : a), o = new THREE.Mesh(g, paint)
+      if (index) g.setIndex(a)
+      g.setDrawRange(0, 0)
+      // or it would be measured first, millions of corners and all
+      g.boundingSphere = new THREE.Sphere()
+      o.frustumCulled = false
+      stage.add(o)
+      renderer.setRenderTarget(dot)
+      renderer.render(stage, camera)
+      renderer.setRenderTarget(null)
+      stage.remove(o)
+      await breathe()
+    }
+    dot.dispose()
+    paint.dispose()
+    // somebody was in the settings meanwhile
+    if (this.changes !== changes) return this.warm()
     this.warmed = true
     this.rehearsal.start()
   }
   private readonly rehearsal: Rehearsal
   private warmed = false
+  /** Of the quality. */
+  private changes = 0
 
   resize(): void {
     const w = innerWidth, h = innerHeight, tier = TIERS[this.quality]

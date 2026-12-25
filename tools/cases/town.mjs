@@ -156,6 +156,73 @@ export default [
     })()`,
   },
   {
+    name: 'boot-menu',
+    // a second game in a frame, the way people get it: the menu is there before the town, and what they do meanwhile counts
+    js: `(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+      const start = async (play) => {
+        const frame = document.body.appendChild(document.createElement('iframe'))
+        frame.style.cssText = 'width: 640px; height: 360px'
+        frame.src = '?q=low'
+        const until = async (what, f) => {
+          for (let i = 0; i < 6000; i++) {
+            const v = f(frame.contentDocument)
+            if (v) return v
+            await wait(20)
+          }
+          throw new Error('waited too long for ' + what)
+        }
+        const ready = () => frame.contentDocument.documentElement?.dataset.ready
+        const button = (text) => [...frame.contentDocument.querySelectorAll('.menus button')].find((b) => b.textContent.startsWith(text))
+        try {
+          await until('the menu', (d) => d?.querySelector('.menus .doors'))
+          if (ready()) throw new Error('the menu waited for the town')
+          if (!button('Store').disabled) throw new Error('a store without a town')
+          button('Play').click()
+          await play({ w: frame.contentWindow, d: frame.contentDocument, ready, button, town: () => until('the town', ready) })
+        } finally {
+          frame.remove()
+        }
+      }
+      const key = 'act-of-clod.v1', mine = localStorage.getItem(key), deaf = (e) => e.stopImmediatePropagation()
+      // this page would take over what the other ones store
+      addEventListener('storage', deaf, true)
+      try {
+        await start(async ({ w, d, ready, button, town }) => {
+          button('Night').click()
+          if (ready()) throw new Error('too late to prove anything')
+          await town()
+          if (!d.querySelector('.menus .setup')) throw new Error('lost the page they were on')
+          if (!w.clod.game.climate.night) throw new Error('forgot that it is night')
+          button('Back').click()
+          if (button('Store').disabled) throw new Error('the store stayed shut')
+        })
+        await start(async ({ w, d, ready, button, town }) => {
+          const pick = [...d.querySelectorAll('.games .choice')].at(-1), mode = pick.dataset.choice
+          pick.click()
+          button('Start').click()
+          if (ready()) throw new Error('too late to prove anything')
+          if (d.querySelector('.menus .sheet') || d.querySelector('#loading.behind')) throw new Error('nothing says that they have to wait')
+          // another tab saves something else before the town is there
+          const other = JSON.parse(localStorage.getItem(key)), time = other.setup.time
+          other.setup.time = time === 'night' ? 'day' : 'night'
+          other.settings.volume = 0.35
+          localStorage.setItem(key, JSON.stringify(other))
+          await town()
+          const { game, save } = w.clod
+          if (save.settings.volume !== 0.35 || game.sound.volume !== 0.35) throw new Error('missed what the other tab did to the sound')
+          if (save.setup.time !== time || game.climate.night !== (time === 'night')) throw new Error('started with the setup of the other tab')
+          if (game.state.kind !== 'aim' || game.mode.id !== mode) throw new Error('wanted ' + mode + ', got ' + game.state.kind + ' ' + game.mode.id)
+        })
+      } finally {
+        if (mine === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, mine)
+        await wait(100)
+        removeEventListener('storage', deaf, true)
+      }
+    })()`,
+  },
+  {
     name: 'boot-broken',
     // a second game in a frame that does not get all its files: the loading screen has to say which kind of trouble it is, and only then
     js: `(async () => {
@@ -239,8 +306,8 @@ export default [
             frame.src = '?q=low'
             await new Promise((r) => { frame.onload = r })
             const left = frame.contentDocument.getElementById('loading')
-            for (let i = 0; !left.className && i < 1200; i++) await new Promise((r) => setTimeout(r, 100))
-            if (left.className !== way) throw new Error('left with "' + left.className + '" and not ' + way)
+            for (let i = 0; !left.matches('.go, .fade') && i < 1200; i++) await new Promise((r) => setTimeout(r, 100))
+            if (!left.classList.contains(way)) throw new Error('left with "' + left.className + '" and not ' + way)
             if (!localStorage.getItem(key)) throw new Error('nothing was stored, so the next visit is a first one again')
           } finally {
             frame.remove()

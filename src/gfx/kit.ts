@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { breathe } from '../core/breathe.ts'
 import { Batch, type Cut, type Detail } from './batch.ts'
 import { bounds } from './bounds.ts'
 import { MOST } from './facets.ts'
@@ -141,8 +142,13 @@ export class Kit {
       const own = members.map((i) => items[i]?.geo ?? -1), packed = packer.add(own.map((geo, k) => ({ geo: geos[geo] ?? block, cuts: this.outlines.get(members[k] ?? -1) ?? [] })))
       packed.shapes.forEach((shape, k) => { shapes[own[k] ?? -1] = shape })
       views.push(packed.views)
+      await breathe()
     }
-    geos.forEach((g, i) => { shapes[i] ??= mesh.addGeometry(bounds(g)) })
+    for (const [i, g] of geos.entries()) {
+      if (shapes[i] !== undefined) continue
+      shapes[i] = mesh.addGeometry(bounds(g))
+      await breathe()
+    }
     const plain = mesh.addGeometry(bounds(block))
     for (const g of [...geos, block]) g.dispose()
     geos.length = 0
@@ -159,6 +165,7 @@ export class Kit {
       // just inside the walls, or they would stand in their own shade
       mesh.setMatrixAt(bundle.block, M.compose(bundle.box.getCenter(V), Q, bundle.box.getSize(S).subScalar(EDGE * 2)))
     })
+    await breathe()
     this.outlines.clear()
     mesh.nearest = this.bundles.size > 0
     mesh.castShadow = mesh.receiveShadow = true

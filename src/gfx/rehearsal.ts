@@ -11,7 +11,8 @@ const HANDFUL = 24
 
 /** Three keeps to itself whether the pieces of a `BatchedMesh` have colours of their own. `speed-peep` checks that it is still called that. */
 const coloured = (m: THREE.BatchedMesh): boolean => Boolean((m as unknown as { _colorsTexture: unknown })._colorsTexture)
-const kind = (o: THREE.Mesh): string => (o instanceof THREE.BatchedMesh ? `batch ${coloured(o)}` : o instanceof THREE.InstancedMesh ? `many ${o.instanceColor !== null}` : 'one')
+/** What three makes a shader of its own for, besides the material and whether there is shade on it. */
+export const kind = (o: THREE.Object3D): string => (o instanceof THREE.BatchedMesh ? `batch ${coloured(o)}` : o instanceof THREE.InstancedMesh ? `many ${o.instanceColor !== null}` : 'one')
 const shared = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): boolean => a instanceof THREE.InstancedBufferAttribute
 const layout = (g: THREE.BufferGeometry): string => Object.entries(g.attributes).map(([k, a]) => `${k}${a.itemSize}${a.array.constructor.name}${a.normalized}${shared(a)}`).sort().join()
 

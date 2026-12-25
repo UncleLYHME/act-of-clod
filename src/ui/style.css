@@ -115,6 +115,7 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
 .doors .btn.main { padding-block: 20px 22px; font-size: 44px; }
 .doors .btn:hover, .doors .btn:focus-visible { translate: 10px 0; }
 .doors em { font: 700 18px var(--type); color: var(--ok); }
+.doors :disabled em { color: inherit; }
 
 .setup { padding: 20px clamp(16px, 4vw, 56px); display: grid; align-items: center; justify-items: start; }
 .setup-page { width: min(560px, 100%); padding: 20px 24px 0; background: var(--paper); border: 4px solid var(--ink); border-radius: 12px; box-shadow: 0 10px 0 rgb(28 36 68 / .5); }

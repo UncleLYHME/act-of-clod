@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { atOnce } from '../core/breathe.ts'
 import { makeRng, type Rng } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { TimeId, WeatherId } from '../rules/conditions.ts'
@@ -19,15 +20,15 @@ import { Traffic } from './traffic.ts'
 
 /** Everybody in town, and whatever they are up to. Dealt again on every reset, so it is never the same place twice. */
 export class Life {
-  readonly residents: Residents
-  readonly lights: Switchboard
-  readonly streets: Streets
-  readonly traffic: Traffic
-  readonly director: Director
-  readonly hoist: Hoist
-  readonly glaziers: Glaziers
-  readonly regulars: Regulars
-  readonly notices: Notices
+  residents!: Residents
+  lights!: Switchboard
+  streets!: Streets
+  traffic!: Traffic
+  director!: Director
+  hoist!: Hoist
+  glaziers!: Glaziers
+  regulars!: Regulars
+  notices!: Notices
   /** Off for tests that need the same town every time. */
   wild = true
   private readonly indoors: Crowd
@@ -35,15 +36,20 @@ export class Life {
   private time: TimeId = 'day'
   private weather: WeatherId = 'clear'
 
-  constructor(site: Site, buildings: readonly Building[], tram: Thing, upset: (t: Thing) => void) {
-    const suites = buildings.flatMap((b) => [...b.shell.rooms.values()])
-    this.indoors = new Crowd(site.scene, 620, { shadow: false, far: 75 })
+  constructor(site: Site) {
     this.site = site
+    this.indoors = new Crowd(site.scene, 620, { shadow: false, far: 75 })
+  }
+  /** Nobody lives here until this is done. */
+  *moveIn(buildings: readonly Building[], tram: Thing, upset: (t: Thing) => void): Generator<void> {
+    const { site } = this, suites = buildings.flatMap((b) => [...b.shell.rooms.values()])
     this.streets = new Streets(site, 46)
     this.traffic = new Traffic(site, tram, upset)
     this.streets.coming = (x, z) => this.traffic.coming(x, z)
+    yield
     this.lights = new Switchboard(site, suites)
     this.residents = new Residents(site, this.indoors, suites, this.lights, 620)
+    yield
     this.hoist = new Hoist(site, this.streets)
     this.glaziers = new Glaziers(site, this.streets, this.traffic.fleet)
     this.regulars = new Regulars(site)
@@ -57,11 +63,11 @@ export class Life {
   }
 
   /** What sort of evening it is decides who is in. */
-  setting(time: TimeId, weather: WeatherId): void {
+  *setting(time: TimeId, weather: WeatherId): Generator<void> {
     if (time === this.time && weather === this.weather) return
     this.time = time
     this.weather = weather
-    this.reset()
+    yield* this.deal()
   }
 
   /** Before each physics step. */
@@ -107,11 +113,16 @@ export class Life {
   }
 
   reset(): void {
+    atOnce(this.deal())
+  }
+  *deal(): Generator<void> {
     this.director.stop()
     this.lights.reset()
     const r = this.rng, day = rhythm(this.time, this.weather)
     this.residents.cast(r, this.time, day)
+    yield
     this.streets.cast(r, { rain: this.weather === 'rain' || this.weather === 'storm', cold: this.weather === 'snow' }, day)
+    yield
     this.traffic.cast(r, day.cars, this.weather !== 'clear')
     this.hoist.cast(this.wild)
     this.glaziers.cast(r, this.wild)

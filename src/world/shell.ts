@@ -101,7 +101,6 @@ export class Shell {
     this.plan = rooms
     this.hooks = hooks
     this.to = place(spec.x, spec.z, spec.ry)
-    this.build()
   }
 
   bay(i: number): Bay {
@@ -133,10 +132,14 @@ export class Shell {
     return Math.abs(Math.sin(this.spec.ry + turn)) > 0.5 ? [z, y, x] : [x, y, z]
   }
 
-  private build(): void {
+  /** Put all of it there. */
+  *build(): Generator<void> {
     const { site: s, spec, structure } = this, r = s.rng, { cols, floors } = structure.grid, d = spec.d
     const decor = (i: number): Decor => this.room(i).decor
-    for (let i = 0; i < structure.damage.length; i++) this.furnish(i, this.room(i))
+    for (let i = 0; i < structure.damage.length; i++) {
+      this.furnish(i, this.room(i))
+      yield
+    }
     for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
       const i = structure.index({ c, r: 0, f }), j = structure.index({ c, r: 1, f }), bay = this.bay(i), door = f === 0 && !spec.base && c === cols >> 1, shop = f === 0 && spec.shop !== undefined
       this.slabs[i] = this.piece(i, (b) => slab(b, bay, 0, -ROOM, decor(i), f ? decor(i - cols * 2) : undefined))
@@ -148,15 +151,18 @@ export class Shell {
       if (door) this.door(i, { x: bay.x, z: -0.15, turn: 0 }, own, hole, spec.shop ? `${spec.shop.name}, front door` : 'Front door', true)
       else this.pane(i, { x: bay.x, z: -0.14, turn: 0 }, own, hole, shop ? `${spec.shop?.name} window` : f ? 'Upstairs window' : 'Street window', f ? 190 : 420)
 
+      yield
       this.wall('inner', i, { x: bay.x, z: -ROOM, turn: 0 }, own, DOOR, (b) => partition(b, own, DOOR, decor(i), decor(j)), 'Partition wall')
       this.door(i, { x: bay.x, z: -ROOM, turn: 0 }, own, DOOR, 'Bedroom door', false)
 
+      yield
       const rear: Frame = { x: bay.x, z: -d, turn: Math.PI }
       const k = holeFor(spec, bay, 1, false)
       this.wall('side', j, rear, own, k, (b) => plainWall(b, spec, own, k, decor(j)), `${spec.name}, back wall`)
       this.pane(j, { ...rear, z: -d + 0.14 }, own, k, 'Back window', 190)
 
       for (const e of [-1, 1] as const) if (c === (e < 0 ? 0 : cols - 1)) for (const [cell, z0, z1] of [[i, 0, -ROOM], [j, -ROOM, -d]] as const) this.end(cell, bay, e, z0, z1, decor(cell))
+      yield
       // a shop is one big room at the front, whatever goes on behind it
       if (c > 0) for (const [cell, z0, z1] of [[i, -WALL, -ROOM + 0.08], [j, -ROOM - 0.08, -d + WALL]] as const) if (!shop || cell === j) {
         const depth = z0 - z1, at: Frame = { x: bay.x - bay.w / 2, z: (z0 + z1) / 2, turn: 0 }, hh = (bay.y1 - bay.y0) / 2 - 0.16
@@ -166,6 +172,7 @@ export class Shell {
     for (let c = 0; c < cols; c++) {
       const top = structure.index({ c, r: 0, f: floors - 1 }), bay = this.bay(top)
       this.roofs.push(this.piece(top, (b) => roof(b, spec, bay, ([-1, 1] as const).filter((e) => c === (e < 0 ? 0 : cols - 1)), [decor(top), decor(top + cols)])))
+      yield
     }
     if (spec.roof === 'flat') for (let c = 0; c < cols; c++) if (r.chance(0.6)) {
       const at = this.to(this.bays[c]?.x ?? 0, 0, r.range(-d + 1.8, -2)), chimney = r.chance(0.45)
@@ -181,6 +188,7 @@ export class Shell {
       const at = this.to(this.bays[c]?.x ?? 0, 0, z)
       this.heaps.push({ piece: s.goods.of(`heap${spec.color}${(c + (z < -4 ? 1 : 0)) % 3}`, (b) => heap(b, spec.color, r), at, c * 1.7), at: new THREE.Vector3(...at) })
     }
+    yield
     this.fascia()
   }
 

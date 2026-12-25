@@ -187,14 +187,19 @@ export default [
       }
       try {
         // nothing is played or drawn before this, or it would have made whatever is missing by itself
-        choose('high')
+        choose('mid')
         game.toMenu()
+        // somebody goes to the settings in the middle of it
+        let n = 0
+        swap(renderer, 'compile', (old) => (...a) => { if (++n === 12) choose('high'); return old.apply(renderer, a) })
         await post.warm()
-        const made = names().length
+        if (n < 24 || post.quality !== 'high') throw new Error('not in the middle: ' + n)
+        // the town, and what goes over the whole picture
+        const all = () => renderer.info.programs.filter((p) => p.type === 'MeshStandardMaterial' || p.type === 'ShaderMaterial').length, made = all()
         game.play('single')
         clod.step(20, 1 / 60, false)
         post.render(0)
-        if (names().length > made) throw new Error('something in town is not made behind the loading screen')
+        if (all() > made) throw new Error('not made behind the loading screen: ' + (all() - made))
         rehearse('high')
         wall('high')
         change('mid')

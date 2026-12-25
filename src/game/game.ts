@@ -3,6 +3,7 @@ import { Doll } from '../actor/doll.ts'
 import { outfitOf } from '../actor/outfits.ts'
 import { Ragdoll } from '../actor/ragdoll.ts'
 import type { Sound } from '../audio/sound.ts'
+import { atOnce, gradually } from '../core/breathe.ts'
 import type { Controls, Device } from '../core/input.ts'
 import { clamp, damp, makeRng, money } from '../core/math.ts'
 import type { Report } from '../core/report.ts'
@@ -152,21 +153,35 @@ export class Game {
   async build(report: Report): Promise<void> {
     await this.town.build((done, doing) => report(done * 0.94, doing))
     await report(0.94, 'Rounding down your chances')
-    this.setting(this.save.setup)
-    this.toMenu()
+    const { setup } = this.save
+    await gradually(this.outside())
+    storeSave(this.save)
+    await gradually(this.town.restore())
+    // whoever is at the menu already stays on their page
+    const { share } = this.rig
+    this.sitDown()
+    this.rig.aside(share)
     this.pool = new Pool(this.scene)
     await this.pool.collect(new Set(this.physics.things.flatMap(({ spec: { object: o, nature } }) => (o && nature !== 'moved' ? [o] : []))), (done) => report(0.95 + done * 0.05, 'Rounding down your chances'))
+    this.built = true
+    // they may have asked for other weather in the meantime
+    if (this.save.setup !== setup) atOnce(this.outside())
   }
+  private built = false
   /** Everything that would otherwise be drawn one by one. */
   pool: Pool | null = null
 
-  /** Which game, what time and what weather. The town behind the menu changes at once. */
+  /** Which game, what time and what weather. The town behind the menu changes at once, if there is one. */
   setting(s: Setup): void {
     this.save.setup = s
-    this.climate.set(s.time, s.weather)
-    this.town.life.setting(s.time, s.weather)
-    this.ragdoll.slick(WEATHER[s.weather].grip)
+    if (this.built) atOnce(this.outside())
     storeSave(this.save)
+  }
+  private *outside(): Generator<void> {
+    const { time, weather } = this.save.setup
+    this.climate.set(time, weather)
+    yield* this.town.life.setting(time, weather)
+    this.ragdoll.slick(WEATHER[weather].grip)
   }
 
   private get me(): Person {
@@ -241,13 +256,16 @@ export class Game {
     if (this.state.kind === 'flight') this.bruise(this.state.fling)
     this.state = { kind: 'menu' }
     this.mend()
+    this.sitDown()
+    this.menus[page](this.save)
+  }
+  private sitDown(): void {
     this.reload()
     this.sling.yaw = 0
     this.sling.pitch = 0.12
     this.hud.show(false)
     // from wherever the last one ended up, through who knows how many walls
     this.rig.cut(V.set(-2.6, ROOF + 2.7, 45.4), MENU_LOOK)
-    this.menus[page](this.save)
   }
 
   play(id: ModeId): void {

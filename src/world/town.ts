@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { atOnce, breathe, gradually } from '../core/breathe.ts'
 import type { Report } from '../core/report.ts'
 import type { Thing, ThingSpec } from '../physics/thing.ts'
 import { cracks, LOOK } from '../gfx/surface.ts'
@@ -54,30 +55,37 @@ export class Town {
     const s = this.site, rooms = deal(PLANS)
     await report(0, 'Laying the pavement you will land on')
     ground(s)
+    await breathe()
     for (const [i, plan] of PLANS.entries()) {
       await report(0.01 + (i / PLANS.length) * 0.53, `Putting up ${plan.name}`)
-      this.buildings.push(new Building(s, plan, rooms[i] ?? []))
+      const b = new Building(s, plan, rooms[i] ?? [])
+      await gradually(b.raise())
+      this.buildings.push(b)
+      s.physics.meet()
+      await breathe()
     }
     await report(0.54, 'Balancing the condemned ones')
-    condemned(s)
-    office(s)
-    doughnutShop(s)
-    clockTower(s)
-    fountain(s)
+    for (const put of [condemned, office, doughnutShop, clockTower, fountain]) {
+      put(s)
+      await breathe()
+    }
     this.spout = new Spout(s)
     banner(s)
     await report(0.545, 'Hanging a piano over the pavement')
     crane(s)
     await report(0.55, 'Parking the cars badly')
-    this.street()
-    this.skittles = this.plaza()
+    await gradually(this.street())
+    this.skittles = await gradually(this.plaza())
     this.movers = new Movers(s)
     await report(0.565, 'Storing the gas next to the fireworks')
     this.explosives()
+    await breathe()
     outskirts(s)
     await report(0.57, 'Painting the sky')
     this.sky = studio(s)
+    await breathe()
     backdrop(s, (x, z, pad) => this.buildings.some((b) => b.near(x, z, pad)))
+    await breathe()
     tunnels(s)
     flies(s)
     await report(0.585, 'Gluing it all together')
@@ -88,18 +96,20 @@ export class Town {
     s.goods.tint(0, 1, 1, 1)
     await report(0.95, 'Hiding the gnomes')
     gnomes(s)
+    await breathe()
     // so that everybody can see where the walls are
     s.physics.world.step()
     await report(0.968, 'Moving everybody in')
     this.blinds = new Blinds(s.goods, this.buildings.flatMap((b) => [...b.shell.rooms.values()]))
-    this.life = new Life(s, this.buildings, this.movers.tram, (t) => this.upset(t))
+    this.life = new Life(s)
+    await gradually(this.life.moveIn(this.buildings, this.movers.tram, (t) => this.upset(t)))
     this.movers.ahead = (x, way) => this.life.traffic.inTheWay(x, way)
     await report(0.976, 'Winding everybody up')
-    this.reset()
+    await gradually(this.restore())
     await s.physics.settle((done) => report(0.985 + done * 0.015, 'Putting the furniture down'))
   }
 
-  private street(): void {
+  private *street(): Generator<void> {
     const s = this.site
     for (const z of [43, 32.5, 15, 0]) lamp(s, [-5.6, z])
     for (const z of [40, 27.5, 9.5, 0]) lamp(s, [5.6, z])
@@ -111,12 +121,14 @@ export class Town {
     sodaMachine(s, [-8.2, 13.9, E])
     sodaMachine(s, [8.2, 30.6, W])
     hotdogs(s, [7, 11, W])
+    yield
     // parked cars, more or less inside the lines
     const parked: readonly (readonly [number, number, number, number, boolean?])[] = [[-4, 36, 0, 1], [-4, 29.6, 0.05, 3], [-4, 14.5, -0.04, 2], [-3.9, 8, 0, 0, true], [4, 38, Math.PI, 4], [4, 15.8, Math.PI + 0.06, 0], [4, 9, Math.PI, 2]]
     for (const [x, z, ry, c, taxi] of parked) this.park(carSpec([x, 0, z], ry, taxi ? 0xe8b23c : (CAR_COLORS[c] ?? CAR_COLORS[0]), taxi))
     this.park(vanSpec([4.05, 0, 31.4], Math.PI, { name: 'Plumber\'s van', color: 0x4f8f9f, band: 0xf0e2c0, value: 1500 }))
     for (const [x, z] of [[4.6, 23.6], [4.6, 21.9], [3.3, 23.4], [3.4, 21.7], [-4.5, 3.6], [-3.4, 3.9], [-4.4, 1.9]] as const) cone(s, [x, z])
     for (const [x, z] of [[-12, -13.1], [-20, -13.1], [13, -13.1], [22, -13.1], [-30, -13.4], [31, -13.4]] as const) lamp(s, [x, z])
+    yield
     for (const [x, z] of [[-28, -18], [28, -18], [-28, 0], [28, 0]] as const) tree(s, [x, z], 1.1)
     // between the office and the doughnuts
     for (const [x, z] of [[-6.4, -20], [6.4, -20], [-6.4, -33], [6.4, -33]] as const) tree(s, [x, z], 0.85)
@@ -133,9 +145,10 @@ export class Town {
     this.site.add(combustible(this.site, spec, (t) => this.upset(t)))
   }
 
-  private plaza(): Thing[] {
+  private *plaza(): Generator<void, Thing[]> {
     const s = this.site
     fireworksVan(s, [11.5, KERB, -48.5], -0.7)
+    yield
     for (const [x, z, c] of [[-29, -46, 0], [-29.5, -51, 1], [-25.6, -48.4, 0], [-29, -56.5, 1]] as const) cafeSet(s, [x, z, x * 0.7 + z], c ? [0xd9583f, 0xf5ead2] : [0x3f8f8a, 0xf5ead2])
     for (const [x, z] of [[28.5, -47], [27.8, -52.5]] as const) cafeSet(s, [x, z, z], [0xe8b23c, 0xf5ead2])
     fruitStall(s, [19, -60, W], 0xcf3a2f, 'Apple a Day')
@@ -143,9 +156,11 @@ export class Town {
     fruitStall(s, [19, -70, W], 0x8f5fa5, 'Sour Grapes')
     for (let i = 0; i < 9; i++) melon(s, [15.4 + (i % 3) * 0.52, -73.2 + Math.floor(i / 3) * 0.52], KERB + 0.26)
     for (let i = 0; i < 4; i++) melon(s, [15.66 + (i % 2) * 0.52, -72.94 + Math.floor(i / 2) * 0.52], KERB + 0.64)
+    yield
     hotdogs(s, [-12, -46, 0.4])
     bouncyCastle(s, CASTLE.x, CASTLE.z, CASTLE.ry)
     for (const [x, z] of [[-15, -71], [10, -74], [-13, -88], [12, -89], [-32, -64.5], [32, -65], [-26, -92], [32, -92]] as const) tree(s, [x, z], 1.15)
+    yield
     for (const [x, z] of [[-8, -50], [8, -53], [-13.4, -77], [8.5, -78], [-22, -80], [27, -74]] as const) lamp(s, [x, z])
     for (const [x, z, ry] of [[-7.6, -58, E], [7.6, -58, W], [7.6, -66, W], [0, -70.5, Math.PI]] as const) bench(s, [x, z, ry])
     for (const [x, z] of [[-9, -54], [9.4, -69], [-24, -61], [24, -57]] as const) bin(s, [x, z])
@@ -258,16 +273,22 @@ export class Town {
 
   /** Put every bin, bus and bystander back. */
   reset(): void {
+    atOnce(this.restore())
+  }
+  /** The same, for whoever has other things to do. */
+  *restore(): Generator<void> {
     this.site.forget()
     this.fuses.reset()
     this.grudges.reset()
     for (const t of this.site.physics.things) t.reset()
+    yield
     // after the walls, so that pieces which fell go home as well
     for (const b of this.buildings) b.reset()
     this.sky()
     this.movers.cast(this.life.wild)
-    this.site.physics.hush()
-    this.life.reset()
+    yield
+    yield* this.site.physics.hush()
+    yield* this.life.deal()
     this.site.cabins.cast()
     cracks.clear()
   }

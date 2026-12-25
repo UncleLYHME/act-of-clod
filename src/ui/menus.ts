@@ -54,6 +54,8 @@ export class Menus {
   private readonly act: MenuActions
   /** The page that is open, if it does anything by itself. */
   private live: LivePage | null = null
+  /** Nobody can see what they are trying on before there is a town to stand in. */
+  private stocked = false
 
   constructor(parent: HTMLElement, act: MenuActions) {
     this.act = act
@@ -98,9 +100,21 @@ export class Menus {
       h('p', { class: 'tagline' }, 'Get thrown at a town. Bill it.'),
       h('nav', { class: 'doors', 'aria-label': 'Main menu' },
         this.focused(button('Play', () => { this.act.sound('pick'); this.setup(save) }, { class: 'main' })),
-        button('Store', () => this.shop(save), { note: money(sitter(save).cash) }),
+        this.store(save),
         button('Settings', () => this.settings(save, () => this.main(save)))),
       versionButton(unread(save.read, save.flings), () => this.news(save)))
+  }
+
+  private store(save: Save): HTMLElement {
+    const b = button('Store', () => this.shop(save), { note: this.stocked ? money(sitter(save).cash) : 'Opening soon' })
+    b.disabled = !this.stocked
+    b.dataset.door = 'store'
+    return b
+  }
+  /** The town is up. Whoever is on the front page finds the door open, and stays where they are. */
+  openStore(save: Save): void {
+    this.stocked = true
+    this.root.querySelector('[data-door=store]')?.replaceWith(this.store(save))
   }
 
   /** The release notes. Opening them is reading them. */

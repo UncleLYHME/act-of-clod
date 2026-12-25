@@ -8,12 +8,13 @@ import './ui/shop.css'
 import './ui/settings.css'
 import './ui/fit.css'
 import * as THREE from 'three'
+import { hurry } from './core/breathe.ts'
 import { clamp } from './core/math.ts'
 import { Sound } from './audio/sound.ts'
 import { outfitOf } from './actor/outfits.ts'
 import { currentPad, Input, type Device } from './core/input.ts'
 import { Beat, breather, Pace } from './core/pace.ts'
-import { loadSave, firstVisit, refreshSave, storeSave, type Settings } from './core/save.ts'
+import { loadSave, firstVisit, refreshSave, storeSave, type Settings, type Setup } from './core/save.ts'
 import { Game } from './game/game.ts'
 import { Hold } from './game/hold.ts'
 import { Photos } from './game/photos.ts'
@@ -89,20 +90,35 @@ async function boot(): Promise<void> {
 
   const photos = new Photos(renderer), sound = new Sound(), input = new Input(canvas), hud = new Hud(ui), touch = new TouchPad(ui, input)
   let paused = false
+  /** Whether there is a town to be thrown at, and what was picked before there was. */
+  let ready = false, waiting = null as Setup | null
+  const start = (s: Setup): void => {
+    if (ready) return game.play(s.mode)
+    waiting = s
+    hurry()
+    renderer.setAnimationLoop(null)
+    menus.close()
+    loading.comeForward()
+  }
   const menus = new Menus(ui, {
     play: (m) => {
       sound.wake()
       sound.play('pick')
       // a phone has little enough screen without the address bar
       if (input.device === 'touch' && !document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(layDown, () => undefined)
-      if (input.device === 'touch') turnFirst(ui, () => game.play(m))
+      // what they see now, whatever another tab does while they turn the phone
+      const s = { ...save.setup, mode: m }
+      if (input.device === 'touch') turnFirst(ui, () => start(s))
       else {
-        game.play(m)
+        start(s)
         grip()
       }
     },
     setting: (s) => game.setting(s),
-    seat: (id) => game.sit(id),
+    seat: (id) => {
+      game.sit(id)
+      loading.dress(outfitOf(save.outfit))
+    },
     hire: (id) => game.hire(id),
     discharge: () => game.discharge(),
     redeal: () => game.redeal(),
@@ -139,18 +155,54 @@ async function boot(): Promise<void> {
     if (game.wantsMouse) input.lock()
     else input.unlock()
   }
-  await game.build(loading.part(0.06, 0.95))
   const post = new Post(renderer, game.scene, camera, quality)
-  const setQuality = (q: Quality): void => {
+  let setQuality = (q: Quality): void => post.setQuality(q)
+  sound.setVolume(save.settings.volume, save.settings.music)
+  tune(save.settings)
+  addEventListener('resize', () => {
+    post.resize()
+    game.rig.reframe()
+  })
+  // the same game in another tab
+  addEventListener('storage', () => refreshSave(save))
+  addEventListener('pointerdown', () => sound.wake())
+  addEventListener('keydown', (e) => {
+    sound.wake()
+    if (e.code === 'Escape' && !e.repeat && !input.wantLock) {
+      menus.goBack()
+      input.flush()
+    }
+  })
+
+  // nobody has to wait for the town to read the menu, except the tools, which look at both
+  if (!manual && !blank) {
+    menus.main(save)
+    loading.stepBack()
+    // the first click may come long before the town
+    sound.prepare()
+    let last = performance.now()
+    renderer.setAnimationLoop((now) => {
+      const dt = clamp((now - last) / 1000, 0, 0.05)
+      last = now
+      nav.update(dt, currentPad())
+      menus.tick(dt, input)
+      // notices when somebody picks up a controller
+      input.read(dt)
+    })
+  }
+  await game.build(loading.part(0.06, 0.95))
+  // saving looks at what other tabs have stored
+  sound.setVolume(save.settings.volume, save.settings.music)
+  tune(save.settings)
+  if (manual || blank) menus.main(save)
+  setQuality = (q) => {
     post.setQuality(q)
     game.sky.setShadows(TIERS[q].shadow.size)
     game.sky.shine(TIERS[q].shiny)
     game.town.see(TIERS[q])
     if (game.pool) game.pool.fine = TIERS[q].fine
   }
-  setQuality(quality)
-  sound.setVolume(save.settings.volume, save.settings.music)
-  tune(save.settings)
+  setQuality(post.quality)
 
   const hold = new Hold(game, { camera, hud, sound })
   const resume = (): void => {
@@ -179,20 +231,6 @@ async function boot(): Promise<void> {
     pause()
     // nothing moves until somebody comes back, so the wind and the rain have to stop here
     sound.update({ speed: 0, pull: 0, slow: 1, ear: camera.matrixWorld.elements })
-  })
-  addEventListener('resize', () => {
-    post.resize()
-    game.rig.reframe()
-  })
-  // the same game in another tab
-  addEventListener('storage', () => refreshSave(save))
-  addEventListener('pointerdown', () => sound.wake())
-  addEventListener('keydown', (e) => {
-    sound.wake()
-    if (e.code === 'Escape' && !e.repeat && !input.wantLock) {
-      menus.goBack()
-      input.flush()
-    }
   })
 
   const sim = (dt: number): void => {
@@ -316,16 +354,22 @@ async function boot(): Promise<void> {
       post.render(dt, (!game.wantsMouse || paused) && now - input.touched > 300)
     })
   }
+  ready = true
+  menus.openStore(save)
   document.documentElement.dataset.ready = 'true'
-  if (manual) loading.remove()
-  else {
-    loading.launch(seen)
-    sound.prepare()
+  if (waiting) {
+    // another tab may have picked something else since
+    game.setting(waiting)
+    game.play(waiting.mode)
   }
+  if (manual) loading.remove()
+  else loading.launch(seen)
 }
 
 boot().catch((e: unknown) => {
   const able = typeof WebAssembly === 'object' && document.createElement('canvas').getContext('webgl2') !== null
+  // whatever page was open is of no use any more
+  document.getElementById('ui')?.replaceChildren()
   loading.fail(able ? 'Act of Clod could not start. A browser extension may be in the way: turn them off for this page and reload.' : 'Act of Clod could not start. It needs a browser with WebGL 2 and WebAssembly.')
   throw e
 })

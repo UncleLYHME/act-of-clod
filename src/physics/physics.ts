@@ -68,6 +68,16 @@ export class Physics {
     // And all the shapes again for every body taken away, after it has forgotten that body's own. A fallen building is dozens of them.
     this.world.colliders.unmapRemovedColliders = () => undefined
     this.queue = new RAPIER.EventQueue(true)
+    // the browser only gets round to reading the longest part of it once it is needed
+    this.meet()
+  }
+
+  /** Get to know everything that has been added, without any time going by. All of the town at once is half a second on a phone. */
+  meet(): void {
+    const { world } = this, was = world.timestep
+    world.timestep = 0
+    world.step()
+    world.timestep = was
   }
 
   own(c: Collider, o: Owner): void {
@@ -110,7 +120,7 @@ export class Physics {
   }
 
   /** Whatever was just put back wakes at the next step. Take that step now, and send it all to sleep before it costs half a second of everybody's time. */
-  hush(): void {
+  *hush(): Generator<void> {
     this.world.timestep = STEP
     // twice, because the first lot wakes whatever leans on it
     for (let i = 0; i < 2; i++) {
@@ -125,6 +135,7 @@ export class Physics {
         // so that `reset` checks it has not crept
         t.stirred = true
       }
+      yield
     }
   }
 

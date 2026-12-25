@@ -16,6 +16,7 @@
 - The first click or tap of a visit holds the game up for less time.
 - The town is built faster, so the game starts sooner on every device.
 - The first time a wall opens up between you and the camera no longer makes the game hang for a moment, unless you start to play as soon as the menu is there.
+- The menu is there within about a second, while the town is still being built behind it. Building itself takes slightly longer than without a menu in front: press Start early and you wait for the rest of it. The store opens when the town is up.
 
 ## 2026-12-24
 

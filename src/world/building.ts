@@ -27,10 +27,10 @@ export class Building {
   private readonly ruins: Collapse[] = []
   private readonly site: Site
   private readonly to: Shell['to']
-  private readonly core: Thing
+  private core!: Thing
   private readonly bays: readonly Bay[]
   /** Index of the first roof collider on the core; floors come before them. */
-  private readonly roofFrom: number
+  private roofFrom = 0
   /** Several limbs land within a few milliseconds; that is one blow, not five. */
   private recent = { cell: -1, amount: 0, left: 0 }
   private groan = 0
@@ -46,6 +46,11 @@ export class Building {
     this.structure = new Structure({ cols, rows: 2, floors }, spec.need)
     this.shell = new Shell(site, spec, this.structure, bays, rooms, { struck: (w, s) => this.struck(w, s), spill: (at, n) => this.spill(at, n) })
     this.to = this.shell.to
+  }
+  /** Nothing of it is there until this is done. */
+  *raise(): Generator<void> {
+    const { site, spec } = this, { cols } = this.structure.grid
+    yield* this.shell.build()
     const shapes: Shape[] = []
     for (let i = 0; i < this.structure.damage.length; i++) shapes.push(this.floor(i))
     this.roofFrom = shapes.length

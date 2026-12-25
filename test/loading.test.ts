@@ -58,7 +58,7 @@ test('the joke on the way out is for whoever has not seen it', (t) => {
   page(t, false)
   for (const [seen, calm, way] of [[false, false, 'go'], [true, false, 'fade'], [false, true, 'fade']] as const) {
     const classes: string[] = []
-    const box = { querySelector: () => null, setAttribute: () => {}, addEventListener: () => {}, classList: { add: (c: string) => classes.push(c) } }
+    const box = { querySelector: () => null, setAttribute: () => {}, blur: () => {}, addEventListener: () => {}, classList: { add: (c: string) => classes.push(c) } }
     Object.assign(document, { getElementById: () => box })
     Object.assign(globalThis, { matchMedia: () => ({ matches: calm }) })
     new Loading().launch(seen)

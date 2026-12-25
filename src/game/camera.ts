@@ -291,7 +291,7 @@ export class Rig {
     this.share = share
     this.reframe()
   }
-  private share = 0
+  share = 0
   /** After the window has changed shape, or the phone has been turned. */
   reframe(): void {
     const { share } = this, w = innerWidth, h = innerHeight
