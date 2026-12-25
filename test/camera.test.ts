@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { Rig } from '../src/game/camera.ts'
+import { surfaceUniforms } from '../src/gfx/surface.ts'
 import { Physics, RAPIER } from '../src/physics/physics.ts'
 
 await RAPIER.init()
@@ -13,8 +14,8 @@ function scene(...boxes: readonly (readonly [readonly [number, number, number], 
   world.step()
   return {
     /** One frame, with them here. Says whether the lens is inside something, and how far off it is. */
-    film(at: THREE.Vector3, vel: THREE.Vector3): { buried: boolean; far: number } {
-      rig.follow(at, vel, { x: 0, y: 0 }, 1 / 60)
+    film(at: THREE.Vector3, vel: THREE.Vector3, inside: { out: THREE.Vector3; depth: number } | null = null): { buried: boolean; far: number } {
+      rig.follow(at, vel, { x: 0, y: 0 }, 1 / 60, inside)
       let buried = false
       world.intersectionsWithPoint(cam.position, () => !(buried = true))
       return { buried, far: cam.position.distanceTo(at) }
@@ -47,6 +48,35 @@ test('turning round with a wall behind and a ceiling above does not end in the w
     if (ahead.length() < 0.3) continue
     const off = ahead.normalize().dot(new THREE.Vector3(Math.sin(rig.heading), 0, -Math.cos(rig.heading)))
     assert.ok(off > 0.85, `frame ${i}: forwards is ${(Math.acos(off) * 57.3).toFixed(0)} degrees off`)
+  }
+})
+
+test('from one side of a building to the other is one cut, not a trip round it', () => {
+  // floor, ceiling and the walls at the ends: the two long sides are windows
+  const { film, cam } = scene([[8, 0.2, 5], [0, 4, 0]], [[8, 0.2, 5], [0, 8, 0]], [[0.2, 2, 5], [-8, 6, 0]], [[0.2, 2, 5], [8, 6, 0]]), vel = new THREE.Vector3(0, 0, -6), was = new THREE.Vector3()
+  cam.position.set(0, 6, 12)
+  let cuts = 0
+  for (let z = 4.5; z > -4.5; z -= 0.1) {
+    const front = z > -1.5
+    film(new THREE.Vector3(0, 5.5, z), vel, { out: new THREE.Vector3(0, 0, front ? 1 : -1), depth: front ? 5 - z : 5 + z })
+    const far = cam.position.distanceTo(was)
+    was.copy(cam.position)
+    if (z > 3) continue
+    if (far > 5) cuts++
+    else assert.ok(far < 0.7, `rushed ${far.toFixed(1)} m in one frame at ${z.toFixed(1)}`)
+  }
+  assert.equal(cuts, 1)
+})
+
+test('the wall is open on the very frame that the camera cuts to the other side of it', () => {
+  const { film, cam } = scene([[8, 0.2, 5], [0, 4, 0]], [[8, 0.2, 5], [0, 8, 0]], [[8, 2, 0.2], [0, 6, 5]], [[8, 2, 0.2], [0, 6, -5]]), vel = new THREE.Vector3(0, 0, -6)
+  cam.position.set(0, 6, 12)
+  for (let z = 4; z > -4; z -= 0.1) {
+    const front = z > -1.5
+    film(new THREE.Vector3(0, 5.5, z), vel, { out: new THREE.Vector3(0, 0, front ? 1 : -1), depth: front ? 5 - z : 5 + z })
+    if (z > 2) continue
+    const { x, y, z: wide, w: deep } = surfaceUniforms.uPeep.value
+    assert.ok(wide > 0 && deep > 0 && Math.hypot(x - 0.5, y - 0.5) < 0.3, `nothing to see at ${z.toFixed(1)}: ${[x, y, wide, deep].map((v) => v.toFixed(2)).join()}`)
   }
 })
 

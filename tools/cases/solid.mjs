@@ -74,4 +74,45 @@ const contained = (k) => ({
     return { frames, worst: +worst.toFixed(3) }
   })()`,
 })
-export default [0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)])
+const sides = {
+  name: 'look-in',
+  // somebody lying about in the middle of a room does not send the camera from one side of the building to the other and back
+  js: `(() => {
+    const { game, THREE } = clod, bad = []
+    let seen = 0
+    for (const b of game.town.buildings) {
+      const { d } = b.spec, at = (z) => new THREE.Vector3(...b.to(0, 2, -z)), side = (z) => game.town.outlook(at(z))?.out.toArray().map((v) => v.toFixed(1)).join()
+      if (game.town.outlook(new THREE.Vector3(0, 500, 0)) !== null) throw new Error('indoors in the sky')
+      const got = []
+      for (let z = 0.5; z < d - 0.4; z += 0.05) got.push(side(z + Math.sin(z * 90) * 0.6))
+      const flips = got.filter((v, i) => i && v && got[i - 1] && v !== got[i - 1]).length
+      if (got.some(Boolean)) seen++
+      if (flips > 1) bad.push(b.spec.name + ' ' + flips)
+    }
+    // nor does going back and forth between two neighbours, at a depth where either side would do
+    const { town } = game
+    let shared = 0
+    for (const b of town.buildings) {
+      const { w, d } = b.spec, at = (x) => new THREE.Vector3(...b.to(x, 2, -(d / 2 + 1.5))), next = town.buildings.find((o) => o !== b && !b.outlook(at(w / 2 + 0.5)) && o.outlook(at(w / 2 + 0.5)))
+      if (!next) continue
+      shared++
+      for (const z of [d - 1, 1]) {
+        town.outlook(new THREE.Vector3(0, 500, 0)); town.outlook(new THREE.Vector3(...b.to(w / 2 - 1, 2, -z)))
+        const got = []
+        for (let i = 0; i < 12; i++) got.push(town.outlook(at(w / 2 + (i % 2 ? 0.5 : -0.5)))?.out.toArray().map((v) => v.toFixed(1)).join())
+        const flips = got.filter((v, i) => i && v !== got[i - 1]).length
+        if (flips > 1) bad.push(b.spec.name + ' and ' + next.spec.name + ' ' + flips)
+      }
+    }
+    // and the weather, which asks about other places, has no say in it
+    const { d } = town.buildings[0].spec, mid = new THREE.Vector3(...town.buildings[0].to(0, 2, -(d / 2 + 1))), before = [d - 1, 1].map((z) => {
+      town.outlook(new THREE.Vector3(0, 500, 0)); town.outlook(new THREE.Vector3(...town.buildings[0].to(0, 2, -z)))
+      if (town.indoors(new THREE.Vector3(0, 500, 0)) || !town.indoors(mid)) throw new Error('does not know indoors from outdoors')
+      return town.outlook(mid).out.toArray().map((v) => v.toFixed(1)).join()
+    })
+    if (before[0] === before[1]) throw new Error('forgot which side it was on')
+    if (!seen || !shared || bad.length) throw new Error(seen + ' looked at, changed its mind: ' + bad)
+    return { seen, shared }
+  })()`,
+}
+export default [...[0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)]), sides]

@@ -511,7 +511,7 @@ export class Game {
     const speed = this.ragdoll.held ? 0 : W.length()
     this.moveCamera(dt, c, V.clone(), W.clone())
     this.sky.update(V)
-    this.climate.draw(dt, this.camera.position, this.town.outlook(V) !== null)
+    this.climate.draw(dt, this.camera.position, this.town.indoors(V))
     this.doll.update(this.ragdoll, dt * slow, this.state.kind === 'menu' ? Math.sin(this.t * 0.7) * 0.4 : 0, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0)
     this.sound.update({ speed, pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
     this.showHud(dt, fling, c.device)
@@ -562,7 +562,7 @@ export class Game {
         this.rig.orbit(MENU_LOOK, 5.9, 0.35, -2.62 + Math.sin(this.t * 0.13) * 0.14, dt, 2.2, 46); break
       case 'aim': this.rig.aim(this.sling.pouch, this.sling.direction(W), this.sling.pull, dt); break
       case 'flight':
-        if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && this.state.fling.time < 1.4) this.particles.burst('puff', V.copy(at).setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
+        if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
         this.rig.follow(at, vel, { x: c.lookX, y: c.lookY }, dt, this.state.fling.foot ? null : this.town.outlook(at)); break
       case 'claim':
         if (this.town.outlook(at)) this.rig.follow(at, W.set(0, 0, 0), { x: 0, y: 0 }, dt, this.town.outlook(at))

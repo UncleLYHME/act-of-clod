@@ -174,11 +174,11 @@ export class Building {
   private get outwards(): THREE.Vector3 {
     return new THREE.Vector3(Math.sin(this.spec.ry), 0, Math.cos(this.spec.ry))
   }
-  /** Which side to look in from, for somebody indoors: whichever outside wall is nearer. */
-  outlook(p: THREE.Vector3): { out: THREE.Vector3; depth: number } | null {
+  /** Which side to look in from, for somebody indoors: whichever outside wall is nearer. `was` is where they were being watched from, in this building or the one next door: the other side has to be clearly better than that. */
+  outlook(p: THREE.Vector3, was: THREE.Vector3 | null = null): { out: THREE.Vector3; depth: number } | null {
     if (this.inside(p) === null) return null
-    const front = -this.local(p).z, back = this.spec.d - front
-    return front <= back + 3 ? { out: this.outwards, depth: front } : { out: this.outwards.negate(), depth: back }
+    const front = -this.local(p).z, back = this.spec.d - front, out = this.outwards, same = was ? was.dot(out) : 0
+    return front <= back + (same > 0.5 ? 5 : same < -0.5 ? 1 : 3) ? { out, depth: front } : { out: out.negate(), depth: back }
   }
 
   step(h: number): void {

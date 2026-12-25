@@ -105,12 +105,12 @@ export class Rig {
     this.focus.lerp(T, 1 - Math.exp(-4 * dt))
     this.cam.position.lerp(v.spot, 1 - Math.exp(-1.6 * dt))
     this.dodge(v.spot, target)
-    this.peek(target, dt)
     this.finish(56, dt)
+    this.peek(target, dt)
     return true
   }
 
-  /** Open the walls between the camera and somebody, if there are any. */
+  /** Open the walls between the camera and somebody, if there are any. Comes last: it has to know which way the camera looks. */
   private peek(target: THREE.Vector3, dt: number): void {
     const shut = clear(this.physics, target, this.cam.position) < 0.97
     this.peep = damp(this.peep, shut ? 1 : 0, shut ? 9 : 5, dt)
@@ -164,14 +164,15 @@ export class Rig {
     if (this.crane(target, dt)) return
     T.copy(target).addScaledVector(vel, 0.05)
     // indoors: stand in the street and look in through the window, like the neighbours do
-    if (inside) {
-      const turn = Math.atan2(-inside.out.x, inside.out.z) - this.yaw
-      if (this.idle > 0.4) {
-        this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-6 * dt))
-        this.pitch = damp(this.pitch, -0.04, 5, dt)
-      }
+    let across = false
+    if (inside && this.idle > 0.4) {
+      const side = Math.atan2(-inside.out.x, inside.out.z) - this.yaw, turn = Math.atan2(Math.sin(side), Math.cos(side))
+      // from the other side of the building: be there, not on the way there through the neighbours
+      across = Math.abs(turn) > 2
+      this.yaw += across ? turn : turn * (1 - Math.exp(-6 * dt))
+      this.pitch = across ? -0.04 : damp(this.pitch, -0.04, 5, dt)
     }
-    this.focus.lerp(T, 1 - Math.exp(-16 * dt))
+    this.focus.lerp(T, across ? 1 : 1 - Math.exp(-16 * dt))
     D.set(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch))
     if (!inside && !this.walking && this.idle > 0.4) this.sidestep(dt)
     D.set(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch))
@@ -179,13 +180,13 @@ export class Rig {
     const peek = inside && D.dot(inside.out) > 0.8
     // from outside the wall, as far back as the building across the way allows
     const free = peek ? inside.depth + 0.6 + this.room(T.copy(this.focus).addScaledVector(D, inside.depth + 0.6), D, 4.6) : this.room(this.focus, D, want)
-    this.dist = free < this.dist ? damp(this.dist, free, 18, dt) : damp(this.dist, free, 3, dt)
+    this.dist = across ? free : free < this.dist ? damp(this.dist, free, 18, dt) : damp(this.dist, free, 3, dt)
     P.copy(this.focus).addScaledVector(D, this.dist)
     P.y = Math.max(P.y + 0.25, 0.45)
-    this.cam.position.lerp(P, 1 - Math.exp(-22 * dt))
+    this.cam.position.lerp(P, across ? 1 : 1 - Math.exp(-22 * dt))
     if (this.dodge(P.copy(this.focus).addScaledVector(D, Math.min(free, this.dist)), target)) this.dist = this.cam.position.distanceTo(this.focus)
-    this.peek(target, dt)
     this.finish(58 + clamp((speed - 12) / 32) * 20, dt)
+    this.peek(target, dt)
   }
 
   /** Slow circle round a point: menus and paperwork. */

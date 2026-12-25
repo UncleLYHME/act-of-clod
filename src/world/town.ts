@@ -40,6 +40,8 @@ export class Town {
   skittles: readonly Thing[] = []
   private readonly site: Site
   private sky: () => void = () => {}
+  /** Side of the building that somebody indoors is being watched from. Null while they are not. */
+  private watched: THREE.Vector3 | null = null
 
   constructor(s: Site) {
     this.site = s
@@ -206,12 +208,15 @@ export class Town {
   later(seconds: number, act: () => void): void {
     this.site.later(seconds, act)
   }
+  indoors(p: THREE.Vector3): boolean {
+    return this.buildings.some((b) => b.outlook(p) !== null)
+  }
+  /** Where to watch somebody indoors from. For the camera only: it remembers the answer, so that the next one is not the other side for no good reason. */
   outlook(p: THREE.Vector3): ReturnType<Building['outlook']> {
-    for (const b of this.buildings) {
-      const view = b.outlook(p)
-      if (view) return view
-    }
-    return null
+    let view: ReturnType<Building['outlook']> = null
+    for (const b of this.buildings) if ((view = b.outlook(p, this.watched))) break
+    this.watched = view?.out ?? null
+    return view
   }
   /** Whose room is this? Only answers the first time. */
   visit(at: THREE.Vector3): ReturnType<Building['visit']> {
