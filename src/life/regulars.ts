@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Rng } from '../core/math.ts'
-import type { Site } from '../world/context.ts'
+import { place, type Site } from '../world/context.ts'
 import { CASTLE } from '../world/landmarks.ts'
 import type { Act } from './acts.ts'
 import { FEET } from './actor.ts'
@@ -28,8 +28,8 @@ export class Regulars {
     const fruit = { name: 'Fruit seller', order: { garment: 'apron', prop: 'none' }, cries: FRUIT, acts: ['hail', 'present', 'toss', 'stand', 'scratch'] } as const
     this.stalls = [stall(7, 11, -E, 0.95, frank), stall(-12, -46, 0.4, 0.95, frank), ...[-60, -65, -70].map((z) => stall(19, z, -E, 1.15, fruit))]
     this.bouncers = [[-1.6, -0.6], [1.5, -1], [0.1, 1.5]].map(([x = 0, z = 0]) => {
-      const s = Math.sin(CASTLE.ry), c = Math.cos(CASTLE.ry)
-      return { post: new Post(site, 900).at(CASTLE.x + x * c + z * s, CASTLE.z - x * s + z * c, CASTLE.ry), t: 0, high: 1, act: 'jumps' }
+      const [px, , pz] = place(CASTLE.x, CASTLE.z, CASTLE.ry)(x, 0, z)
+      return { post: new Post(site, 900).at(px, pz, CASTLE.ry), t: 0, high: 1, act: 'jumps' }
     })
   }
 

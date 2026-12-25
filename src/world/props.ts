@@ -4,7 +4,7 @@ import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import { KERB } from './ground.ts'
-import type { Site } from './context.ts'
+import { place, type Site } from './context.ts'
 
 export type Spot = readonly [number, number, number?]
 
@@ -102,7 +102,7 @@ export function cafeSet(s: Site, [x, z, ry = 0]: Spot, colors: readonly [number,
   })
   for (const e of [-1, 1]) {
     s.add({
-      name: 'Bistro chair', cover: 'food', value: 90, nature: 'loose', at: [x + Math.cos(ry) * e * 0.95, KERB + 0.46, z - Math.sin(ry) * e * 0.95], ry: ry + (e * Math.PI) / 2 + Math.PI, mass: 5,
+      name: 'Bistro chair', cover: 'food', value: 90, nature: 'loose', at: place(x, z, ry)(e * 0.95, KERB + 0.46, 0), ry: ry + (e * Math.PI) / 2 + Math.PI, mass: 5,
       shapes: [{ kind: 'box', half: [0.21, 0.23, 0.21], at: [0, -0.22, 0] }, { kind: 'box', half: [0.2, 0.24, 0.03], at: [0, 0.25, -0.2] }],
       object: prototype('chair', (b) => {
         b.cyl(0.22, 0.22, 0.05, 0, 0, 0, 0xb87a44, LOOK.wood, 14)

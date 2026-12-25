@@ -3,7 +3,7 @@ import { Batch } from '../gfx/batch.ts'
 import { notice } from '../gfx/signs.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
-import type { Site } from './context.ts'
+import { place, type Site } from './context.ts'
 
 export interface Board {
   name: string
@@ -41,7 +41,7 @@ export function board(s: Site, o: Board): Thing[] {
     g.add(back.mesh())
     const x = (e * w) / 2
     halves.push(s.add({
-      name: o.name, cover: 'street', value: o.value ?? 320, nature: 'bolted', tally: { what: 'signs', id }, at: [o.at[0] + x * Math.cos(ry), o.at[1], o.at[2] - x * Math.sin(ry)], ry, mass: 24, grip: 55, object: g, friction: 0.6, bounce: 0.15,
+      name: o.name, cover: 'street', value: o.value ?? 320, nature: 'bolted', tally: { what: 'signs', id }, at: place(o.at[0], o.at[2], ry)(x, o.at[1], 0), ry, mass: 24, grip: 55, object: g, friction: 0.6, bounce: 0.15,
       shapes: [{ kind: 'box', half: [w / 2, o.h / 2, 0.08] }, ...(legs ? [{ kind: 'post' as const, r: 0.07, h: legs, at: [e * w * 0.35, -legs / 2 - o.h / 2, -0.1] as const }] : [])],
       debris: { bit: 'crumb', color: [0xe9dfc8, 0xb87a44], n: 14 },
       onKnock: (t) => {
