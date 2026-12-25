@@ -5,6 +5,7 @@ import { bounds } from './bounds.ts'
 import { facets, type Facet } from './facets.ts'
 import { Roll } from './roll.ts'
 import { surface } from './surface.ts'
+import { build } from './tier.ts'
 
 const EDGE = 0.12
 /** From closer than this, see everything. */
@@ -163,7 +164,7 @@ export class Kit {
     // measured while the corners are still here: once the graphics chip has them, the copy in memory goes
     mesh.computeBoundingBox()
     mesh.computeBoundingSphere()
-    for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) if (a instanceof THREE.BufferAttribute) a.onUpload(empty)
+    if (!build.keep) for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) if (a instanceof THREE.BufferAttribute) a.onUpload(empty)
     this.order.push(...this.bundles.values())
     for (const b of this.order) this.wrap(b)
     scene.add(mesh)

@@ -73,6 +73,7 @@ async function boot(): Promise<void> {
 
   // phones never get the fine edges: nobody could see them, and they are three quarters of the work
   build.coarse = quality === 'low' || matchMedia('(pointer: coarse)').matches
+  build.keep = blank
 
   await loading.report(0.04, 'Sharpening two enormous pencils')
   const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false })

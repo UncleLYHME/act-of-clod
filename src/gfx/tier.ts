@@ -34,5 +34,5 @@ export const TIERS: Record<Quality, Tier> = {
 }
 
 /** Settled before anything is built, and then for good: shapes are only worked out once.
- * `coarse` leaves out the edges and curves that nobody can see on a phone. */
-export const build = { coarse: false }
+ * `coarse` leaves out the edges and curves that nobody can see on a phone. `keep` holds on to every corner, for tests that look along a ray. */
+export const build = { coarse: false, keep: false }
