@@ -9,7 +9,7 @@ import type { Site } from './context.ts'
 import { PLANS } from './plans.ts'
 import { deal } from './rooms/deal.ts'
 import { Spout } from './spout.ts'
-import { barrel, combustible, crate, Fuses, gasMain } from './bangs.ts'
+import { barrel, combustible, crate, Fuses, gasMain, where } from './bangs.ts'
 import { Grudges } from './grudges.ts'
 import { gnomes, loo, phones } from './hidden.ts'
 import { board } from './signage.ts'
@@ -159,7 +159,7 @@ export class Town {
 
   /** Whoever was in the car would like a word. */
   private upset(t: Thing): void {
-    const p = new THREE.Vector3().copy(t.body.translation() as THREE.Vector3), side = p.x > 0 ? 2.7 : -2.7
+    const p = where(t), side = p.x > 0 ? 2.7 : -2.7
     this.site.later(1.1, () => this.grudges.provoke(p.setX(p.x + side), 'motorist', this.site.cabins.out(t)))
   }
 

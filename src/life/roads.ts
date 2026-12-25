@@ -73,3 +73,6 @@ export const ROADS = {
 } as const satisfies Record<string, Road>
 export type RoadId = keyof typeof ROADS
 export const ROAD_IDS = Object.keys(ROADS) as [RoadId, ...RoadId[]]
+
+/** A place `s` metres along, `side` metres off the middle of the lane, and which way the road goes there. */
+export const beside = (road: Road, s: number, side: number): [x: number, z: number, yaw: number] => { const p = road.at(s); return [p.x + Math.cos(p.yaw) * side, p.z - Math.sin(p.yaw) * side, p.yaw] }

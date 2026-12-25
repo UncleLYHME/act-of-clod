@@ -214,11 +214,7 @@ export class Thing implements Insured {
 
   /** Copy the physics pose to the picture. */
   sync(): void {
-    const { object: o, skin } = this.spec
-    skin?.place(P.copy(this.body.translation() as THREE.Vector3), Q.copy(this.body.rotation() as THREE.Quaternion))
-    if (!o) return
-    o.position.copy(this.body.translation() as THREE.Vector3)
-    o.quaternion.copy(this.body.rotation() as THREE.Quaternion)
+    if (this.spec.object || this.spec.skin) this.carried(P.copy(this.body.translation() as THREE.Vector3), Q.copy(this.body.rotation() as THREE.Quaternion))
   }
 
   /** This will do. Unless it has fallen over, or off. */

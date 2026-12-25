@@ -1,11 +1,12 @@
 import * as THREE from 'three'
+import { where } from './bangs.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import { KERB } from './ground.ts'
 import type { Site } from './context.ts'
 
-type Spot = readonly [number, number, number?]
+export type Spot = readonly [number, number, number?]
 
 export function bin(s: Site, [x, z, ry = 0]: Spot): Thing {
   return s.add({
@@ -182,7 +183,7 @@ export function sodaMachine(s: Site, [x, z, ry = 0]: Spot): Thing {
     shapes: [{ kind: 'box', half: [0.55, 1, 0.42] }], debris: { bit: 'puff', color: [0xe8792a, 0xf5c08a, 0xfbe9cf], n: 26 },
     onKnock: (t) => {
       s.sound.play('fizz', { at: t.home.p })
-      s.events.explode(new THREE.Vector3().copy(t.body.translation() as THREE.Vector3), 0.5)
+      s.events.explode(where(t), 0.5)
     },
     object: prototype('soda', (b) => {
       b.box(1.1, 2, 0.84, 0, 0, 0, 0x2f7f9a, LOOK.gloss, 0.09)

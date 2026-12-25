@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { where } from './bangs.ts'
 import { Batch, prototype } from '../gfx/batch.ts'
 import { CONTENTS } from '../physics/physics.ts'
 import type { Shape, Strike, Thing } from '../physics/thing.ts'
@@ -245,7 +246,7 @@ export class Shell {
       ...(it.debris ? { debris: it.debris } : {}), ...(it.mark ? { mark: it.mark } : {}),
       skin: { place: (p, q) => s.goods.place(id, p, q), show: (on) => s.goods.show(id, on) },
       onKnock: (t) => {
-        const p = new THREE.Vector3().copy(t.body.translation() as THREE.Vector3)
+        const p = where(t)
         if (cash) this.hooks.spill(p, cash)
         if (it.sound) s.sound.play(it.sound, { at: p })
         // half the kitchens in town would go up, one after the other, if it did not take a guest
@@ -258,10 +259,9 @@ export class Shell {
 
   private fascia(): void {
     const { spec, site: s, to } = this, shop = spec.shop
-    if (!shop) return
-    const w = spec.w - 1, high = spec.h > 7
-    if (high) this.signs.push(...board(s, { name: `${shop.name} sign`, lines: [shop.name.toUpperCase()], w: w * 0.86, h: 0.72, bg: shop.signBg, ink: shop.signInk, at: to(0, 4.2, 0.24), ry: spec.ry }))
-    if (!high) return
+    if (!shop || spec.h <= 7) return
+    const w = spec.w - 1
+    this.signs.push(...board(s, { name: `${shop.name} sign`, lines: [shop.name.toUpperCase()], w: w * 0.86, h: 0.72, bg: shop.signBg, ink: shop.signInk, at: to(0, 4.2, 0.24), ry: spec.ry }))
     // striped canvas: the best trampoline money can buy
     const canvas = new Batch(), n = Math.round(w / 0.62), aw = w / n
     for (let i = 0; i < n; i++) {

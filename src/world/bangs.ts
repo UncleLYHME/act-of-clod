@@ -8,7 +8,8 @@ import { KERB } from './ground.ts'
 
 type Point = readonly [number, number]
 
-const where = (t: Thing): THREE.Vector3 => new THREE.Vector3().copy(t.body.translation() as THREE.Vector3)
+/** Where it is by now. */
+export const where = (t: Thing): THREE.Vector3 => new THREE.Vector3().copy(t.body.translation() as THREE.Vector3)
 
 /** Wooden crate of something the council has asked about twice. */
 export function crate(s: Site, at: readonly [number, number, number], power: number, then?: () => void): Thing {

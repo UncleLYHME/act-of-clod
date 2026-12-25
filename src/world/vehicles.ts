@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { where } from './bangs.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { ThingSpec } from '../physics/thing.ts'
@@ -126,7 +127,7 @@ export function fireworksVan(s: Site, at: readonly [number, number, number], ry:
     ...vanSpec(at, ry, { name: 'Fireworks van', color: 0x3f3a7a, band: 0xe8b23c, value: 2600 }), object, cover: 'hazard', nature: 'bolted', grip: 60, touchy: 7,
     onKnock: (t) => {
       s.events.mark('fireworks')
-      s.events.explode(new THREE.Vector3().copy(t.body.translation() as THREE.Vector3), 1)
+      s.events.explode(where(t), 1)
     },
   })
 }
@@ -153,8 +154,7 @@ export function tramBody(b: Batch): void {
     for (const x of [-1, 1]) b.box(0.1, 0.98, 0.5, x * 1.06, 0.55, e * 4.9, 0xc9432f, LOOK.gloss, 0.03)
     b.box(1.1, 0.26, 0.1, 0, 1.26, e * 5.25, 0xfff0c4, LOOK.glow, 0.04)
     for (const x of [-0.75, 0.75]) b.ball(0.17, x, -0.45, e * 5.24, 0xfff0c4, LOOK.lamp, { s: [1, 1, 0.5] })
-    for (const z of [2.6, 3.8]) wheel(b, 0.8, -1.12, e * z, 0.3)
-    for (const z of [2.6, 3.8]) wheel(b, -0.8, -1.12, e * z, 0.3)
+    for (const x of [0.8, -0.8]) for (const z of [2.6, 3.8]) wheel(b, x, -1.12, e * z, 0.3)
     b.box(2.1, 0.4, 3, 0, -1.1, e * 3.2, 0x3a3c4a, LOOK.rubber, 0.08)
   }
   b.pipe([[-0.5, 1.6, -0.8], [0, 2.2, 0], [-0.5, 2.8, 0.8]], 0.04, 0x3a3c4a, LOOK.metal, 6)

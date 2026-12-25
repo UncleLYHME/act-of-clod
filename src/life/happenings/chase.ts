@@ -7,12 +7,11 @@ import { combustible } from '../../world/bangs.ts'
 import { carSpec, vanSpec } from '../../world/vehicles.ts'
 import { Car } from '../car.ts'
 import type { Order } from '../looks.ts'
-import { ROADS, type Road, type RoadId } from '../roads.ts'
+import { beside, type RoadId, ROADS } from '../roads.ts'
 import type { Happening, Player, Stage } from './stage.ts'
 
 const V = new THREE.Vector3()
 /** A place on the road, `side` metres off the middle of the lane. */
-const shift = (road: Road, s: number, side: number): [number, number, number] => { const p = road.at(s); return [p.x + Math.cos(p.yaw) * side, p.z - Math.sin(p.yaw) * side, p.yaw] }
 const TAUNTS = ['You will never take us alive!', 'Drive! DRIVE!', 'Which one is the clutch?!', 'I said left!', 'We are out of petrol!'] as const
 const ORDERS = ['Stop! Or I will say stop again!', 'Pull over! Please!', 'This is the police! Obviously!'] as const
 
@@ -189,7 +188,7 @@ export class Chase implements Happening {
     const { road } = c
     if (!road) return
     const lane = Math.abs(c.at.x) < 5 ? -3.35 : -2.75, clear = (side: number): boolean => {
-      for (let d = 2; d < 5 + c.v * 0.8; d += 2.5) if (this.stage.traffic.fleet.clash(c, ...shift(road, c.s + d, side), 0.2)) return false
+      for (let d = 2; d < 5 + c.v * 0.8; d += 2.5) if (this.stage.traffic.fleet.clash(c, ...beside(road, c.s + d, side), 0.2)) return false
       return true
     }
     const wobble = Math.sin(this.t * 1.7 + (c === this.van ? 0 : 1)) * 0.3, side = clear(0) ? wobble : clear(lane) ? lane : wobble

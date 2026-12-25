@@ -5,7 +5,7 @@ import type { Collider } from '@dimforge/rapier3d-compat'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
 import type { Fleet, Vehicle } from './fleet.ts'
-import type { Road } from './roads.ts'
+import { beside, type Road } from './roads.ts'
 
 const Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), FROM = new THREE.Vector3(), DIR = new THREE.Vector3()
 const OPEN = 99
@@ -108,8 +108,8 @@ export class Car implements Vehicle {
     const was = this.v
     this.v += clamp(aim - this.v, -13 * h, 5.5 * h)
     if (this.gap < 1.4 && careful) this.v = Math.min(this.v, 0.4)
-    const next = this.s + this.v * h, p = road.at(next), side = this.swerve, x = p.x + Math.cos(p.yaw) * side, z = p.z - Math.sin(p.yaw) * side
-    const turn = wrap(p.yaw - this.yaw), yaw = this.yaw + turn * (1 - Math.exp(-12 * h))
+    const next = this.s + this.v * h, [x, z, way] = beside(road, next, this.swerve)
+    const turn = wrap(way - this.yaw), yaw = this.yaw + turn * (1 - Math.exp(-12 * h))
     // two cars never share a place, whoever is driving
     if (this.stuck(x, z, yaw)) return this.halt()
     this.gap -= Math.abs(this.v) * h
@@ -129,15 +129,15 @@ export class Car implements Vehicle {
   reverse(h: number): void {
     const { road } = this
     if (!road || !this.driving) return
-    const s = Math.max(0, this.s - 1.7 * h), p = road.at(s), x = p.x + Math.cos(p.yaw) * this.swerve, z = p.z - Math.sin(p.yaw) * this.swerve
+    const s = Math.max(0, this.s - 1.7 * h), [x, z, way] = beside(road, s, this.swerve)
     this.v = 0
-    if (this.stuck(x, z, p.yaw)) return
+    if (this.stuck(x, z, way)) return
     this.s = s
-    this.yaw = p.yaw
+    this.yaw = way
     this.move(x, z)
-    this.thing.before.set(-Math.sin(p.yaw) * 1.7, 0, -Math.cos(p.yaw) * 1.7)
+    this.thing.before.set(-Math.sin(way) * 1.7, 0, -Math.cos(way) * 1.7)
     this.thing.body.setNextKinematicTranslation(P.set(x, this.thing.home.p.y, z))
-    this.thing.body.setNextKinematicRotation(Q.setFromAxisAngle(DIR.set(0, 1, 0), p.yaw))
+    this.thing.body.setNextKinematicRotation(Q.setFromAxisAngle(DIR.set(0, 1, 0), way))
   }
   /** Whether somebody is already there. Anybody who is caught up with them already may still move apart. */
   private stuck(x: number, z: number, yaw: number): boolean {

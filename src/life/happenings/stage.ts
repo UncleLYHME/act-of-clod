@@ -43,6 +43,7 @@ export class Player {
     this.stage = stage
     this.actor = actor
     this.feet = new Walker(stage.site, actor)
+    stage.site.extras.push(actor)
   }
 
   /** Head for a corner of the pavement. */
@@ -147,9 +148,6 @@ export class Stage {
       if (!p.route.length) p.toward(this.rng.range(-20, 20), this.rng.range(-60, 30))
       p.run(actor.who.gait.walk, 'walk', h)
     }
-  }
-  animate(dt: number): void {
-    for (const p of this.troupe) if (p.actor.shown) p.actor.animate(dt)
   }
   reset(): void {
     for (const p of this.troupe) {

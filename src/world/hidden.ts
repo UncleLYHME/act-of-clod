@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { where } from './bangs.ts'
 import { clamp } from '../core/math.ts'
 import { prototype } from '../gfx/batch.ts'
 import { sign } from '../gfx/signs.ts'
@@ -23,7 +24,7 @@ export function gnomes(s: Site): void {
     const floor = y - (hit?.timeOfImpact ?? y)
     s.add({
       name: 'Missing gnome', cover: 'street', value: 900, nature: 'loose', at: [x, floor + 0.46, z], ry: Math.atan2(-x, 50 - z), mass: 6, bounce: 0.6, shapes: [{ kind: 'post', r: 0.22, h: 0.9 }], debris: { bit: 'star', color: [0xcf3a2f, 0xf2c23a], n: 24 },
-      onKnock: (t) => s.events.secret(`gnome${i}`, new THREE.Vector3().copy(t.body.translation() as THREE.Vector3), new THREE.Vector3()),
+      onKnock: (t) => s.events.secret(`gnome${i}`, where(t), new THREE.Vector3()),
       object: prototype('gnome', (b) => {
         b.spin([[0, -0.45], [0.2, -0.43], [0.22, -0.25], [0.16, 0], [0.1, 0.06]], 0, 0, 0, 0x3f7f9f, LOOK.gloss, 16)
         b.ball(0.13, 0, 0.1, 0.01, 0xf0c0a0, LOOK.gloss).ball(0.04, 0, 0.09, 0.14, 0xe89080, LOOK.gloss)
@@ -81,9 +82,9 @@ export function loo(s: Site, x: number, z: number): Thing {
     onKnock: (me) => {
       s.sound.play('fizz', { at: me.home.p })
       s.events.secret('loo', me.home.p.clone(), new THREE.Vector3())
-      s.events.watch(() => new THREE.Vector3().copy(me.body.translation() as THREE.Vector3), 3.6)
+      s.events.watch(() => where(me), 3.6)
       for (let i = 0; i < 26; i++) s.later(0.5 + i * 0.075, () => {
-        const v = me.body.linvel(), p = new THREE.Vector3().copy(me.body.translation() as THREE.Vector3)
+        const v = me.body.linvel(), p = where(me)
         me.body.setLinvel({ x: v.x * 0.9, y: clamp(v.y + 3, 4, 24), z: v.z * 0.9 }, true)
         me.body.setAngvel({ x: 0, y: 5, z: 0 }, true)
         p.y -= 1.2
@@ -92,7 +93,7 @@ export function loo(s: Site, x: number, z: number): Thing {
         if (i === 0) s.events.updraught(me.home.p, 3.2, 23)
       })
       s.later(2.6, () => {
-        const p = new THREE.Vector3().copy(me.body.translation() as THREE.Vector3)
+        const p = where(me)
         s.events.explode(p, 0.9)
         me.remove()
       })

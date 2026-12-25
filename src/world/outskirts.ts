@@ -1,14 +1,11 @@
 import * as THREE from 'three'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
-import type { Thing } from '../physics/thing.ts'
 import { place, type Site } from './context.ts'
-import { barrel, combustible } from './bangs.ts'
+import { barrel, combustible, where } from './bangs.ts'
 import { board } from './signage.ts'
-import { cone, tree } from './props.ts'
+import { cone, type Spot, tree } from './props.ts'
 
-type Spot = readonly [number, number, number?]
-const where = (t: Thing): THREE.Vector3 => new THREE.Vector3().copy(t.body.translation() as THREE.Vector3)
 
 function cow(s: Site, [x, z, ry = 0]: Spot): void {
   s.add({
@@ -37,7 +34,7 @@ function hay(s: Site, [x, z]: Spot, y = 0): void {
 
 function shed(s: Site, [x, z, ry = 0]: Spot, color: number): void {
   const at = place(x, z, ry), wall = (name: string, lx: number, y: number, lz: number, half: readonly [number, number, number], draw: (b: Batch) => void, key: string, door = false): void => {
-    s.add({ name, cover: 'building', value: door ? 200 : 170, nature: 'bolted', ...(door ? { onKnock: (t) => s.sound.play('door', { at: t.body.translation() }) } : { onKnock: (t) => s.sound.play('snap', { at: t.body.translation() }) }), at: at(lx, y, lz), ry, mass: 16, grip: 30, shapes: [{ kind: 'box', half }], debris: { bit: 'crumb', color: [color, 0xc79a62], n: 18 }, object: prototype(`shed${key}${color}`, draw) })
+    s.add({ name, cover: 'building', value: door ? 200 : 170, nature: 'bolted', onKnock: (t) => s.sound.play(door ? 'door' : 'snap', { at: t.body.translation() }), at: at(lx, y, lz), ry, mass: 16, grip: 30, shapes: [{ kind: 'box', half }], debris: { bit: 'crumb', color: [color, 0xc79a62], n: 18 }, object: prototype(`shed${key}${color}`, draw) })
   }
   const planks = (w: number, h: number) => (b: Batch): void => { for (let i = 0; i < 6; i++) b.box(w / 6 - 0.02, h, 0.08, -w / 2 + (w / 6) * (i + 0.5), 0, 0, i % 2 ? color : new THREE.Color(color).offsetHSL(0, 0, -0.04), LOOK.wood, 0) }
   wall('Shed, back', 0, 1.1, -1.2, [1.4, 1.1, 0.05], planks(2.8, 2.2), 'b')
