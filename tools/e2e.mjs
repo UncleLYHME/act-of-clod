@@ -13,6 +13,7 @@ import secrets from './cases/secrets.mjs'
 import shop from './cases/shop.mjs'
 import solid from './cases/solid.mjs'
 import speed from './cases/speed.mjs'
+import tidy from './cases/tidy.mjs'
 import town from './cases/town.mjs'
 import weather from './cases/weather.mjs'
 
@@ -22,7 +23,7 @@ mkdirSync(OWED, { recursive: true })
 const owe = (name) => writeFileSync(`${OWED}/${name}`, '')
 
 const args = process.argv.slice(2), again = args.includes('--failed'), only = args.filter((a) => a !== '--failed'), due = new Set(readdirSync(OWED))
-const queue = [...solid, ...fair, ...foot, ...people, ...cars, ...life, ...shop, ...town, ...weather, ...landmarks, ...secrets, ...speed].filter((c) => (!only.length || only.some((o) => c.name.startsWith(o))) && (!again || due.has(c.name)))
+const queue = [...solid, ...fair, ...foot, ...people, ...cars, ...life, ...shop, ...town, ...weather, ...landmarks, ...tidy, ...secrets, ...speed].filter((c) => (!only.length || only.some((o) => c.name.startsWith(o))) && (!again || due.has(c.name)))
 let failed = 0
 
 const WORKERS = Number(process.env.WORKERS ?? 7)
