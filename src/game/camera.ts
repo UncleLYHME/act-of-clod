@@ -94,7 +94,9 @@ export class Rig {
     }
     const at = v.at(), see = [v.out ? at.clone().addScaledVector(v.out, 1.5) : at.clone().setY(at.y + 1.2), target.clone().setY(target.y + 0.6)]
     // once a second, check that nothing has got in the way
-    const blocked = v.spot !== null && v.age > 1.1 && clear(this.physics, see[0] ?? at, v.spot) < 1 && clear(this.physics, see[1] ?? at, v.spot) < 1
+    const check = v.age > 1.1
+    if (check) v.age = 0
+    const blocked = v.spot !== null && check && clear(this.physics, see[0] ?? at, v.spot) < 1 && clear(this.physics, see[1] ?? at, v.spot) < 1
     if (!v.spot || blocked) {
       v.age = 0
       v.spot = overlook(this.physics, see, { size: v.size, yaw: this.yaw, from: this.cam.position, out: v.out })
@@ -273,12 +275,13 @@ export class Rig {
     this.dist = 6
   }
 
-  /** Remember this shot. Call what comes back to return to it. */
+  /** Put this shot aside, whatever it was of. Call what comes back to return to it. */
   bookmark(): () => void {
-    const at = this.cam.position.clone(), look = this.focus.clone(), { yaw, pitch, dist, lens } = this
+    const at = this.cam.position.clone(), look = this.focus.clone(), { yaw, pitch, dist, lens, view } = this
+    this.view = null
     return () => {
       this.cut(at, look)
-      Object.assign(this, { yaw, pitch, dist, lens })
+      Object.assign(this, { yaw, pitch, dist, lens, view })
       this.aside(0)
     }
   }

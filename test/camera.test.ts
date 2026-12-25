@@ -6,6 +6,8 @@ import { surfaceUniforms } from '../src/gfx/surface.ts'
 import { Physics, RAPIER } from '../src/physics/physics.ts'
 
 await RAPIER.init()
+// it asks how wide the picture is before it picks a spot
+Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800 })
 
 /** A street with these boxes in it, as [half size, middle], and somebody with a camera behind them. */
 function scene(...boxes: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[]) {
@@ -87,4 +89,18 @@ test('somebody under a low roof is filmed from outside it', () => {
     const { buried, far } = film(who, new THREE.Vector3())
     assert.ok(!buried && far > 1, `frame ${i}: ${buried ? 'in the roof' : 'inside their head'}`)
   }
+})
+
+test('a pause does not use up the shot it interrupts', () => {
+  const { film, cam, rig } = scene(), who = new THREE.Vector3(0, 1, 0), still = new THREE.Vector3(), tower = new THREE.Vector3(20, 8, 0)
+  cam.position.set(0, 5, 10)
+  rig.glance(() => tower, 5.5, new THREE.Vector3(0, 0, 1), 30)
+  for (let i = 0; i < 90; i++) film(who, still)
+  const was = cam.position.clone(), back = rig.bookmark()
+  // somebody indoors is filmed the usual way while they wait
+  for (let i = 0; i < 360; i++) film(who, still, { out: new THREE.Vector3(0, 0, 1), depth: 3 })
+  assert.ok(cam.position.distanceTo(was) > 5, 'a pause is not the moment to look at something else')
+  back()
+  for (let i = 0; i < 60; i++) film(who, still)
+  assert.ok(cam.position.distanceTo(was) < 3, `${cam.position.distanceTo(was).toFixed(1)} m from where it was`)
 })

@@ -40,6 +40,7 @@
 - A light touch no longer uses up a telephone box.
 - Every part of a ruin that comes down is on the claim, not only the first.
 - The loading bar no longer jumps ahead and back again.
+- The camera carries on with the same shot after a pause, indoors as well.
 
 ## 2026-12-23
 
