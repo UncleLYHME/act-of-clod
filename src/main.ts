@@ -310,7 +310,10 @@ async function boot(): Promise<void> {
   }
   document.documentElement.dataset.ready = 'true'
   if (manual) loading.remove()
-  else loading.launch()
+  else {
+    loading.launch()
+    sound.prepare()
+  }
 }
 
 boot().catch((e: unknown) => {

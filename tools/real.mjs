@@ -11,8 +11,13 @@ const buildings = (on) => page.evaluate(`clod.game.scene.traverse((o) => { if (o
 
 try {
   await buildings(false)
-  // a hidden tab that still gets frames, as in Firefox, stays quiet
+  // what sounds come back from goes up after the first click, not during it, and the noise of a button does not hurry it
+  await page.evaluate("addEventListener('pointerdown', () => { const s = clod.game.sound; s.play('pick'); window.first = { picked: s.last.has('pick'), echo: !!s.studio.desk.echo.buffer } }, { once: true }); 0")
   await page.mouse.click(2, 2)
+  const first = await page.evaluate('window.first')
+  need(first?.picked && !first.echo, `the first click to leave the echo for later: ${JSON.stringify(first)}`)
+  await until('clod.game.sound.studio?.desk.echo.buffer')
+  // a hidden tab that still gets frames, as in Firefox, stays quiet
   const rain = 'clod.game.sound.studio.air.rain.level.gain.value'
   await page.evaluate("clod.game.setting({ mode: 'single', time: 'day', weather: 'storm' })")
   await until(`clod.game.sound.studio && ${rain} > 0.05`)

@@ -10,6 +10,7 @@
 - The pages of the store open at once on a phone. The pictures follow one by one.
 - The first bandage in a crash no longer makes the picture stutter on a phone.
 - On a slower phone, a crash with a lot going on no longer stutters as much from its own noise.
+- The first click or tap of a visit holds the game up for less time.
 
 ## 2026-12-24
 

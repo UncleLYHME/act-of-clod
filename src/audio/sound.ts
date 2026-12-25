@@ -5,6 +5,7 @@ import { EFFECTS, traits, type Effect } from './effects.ts'
 import { MIX, PLAYER } from './mix.ts'
 import { Band } from './music.ts'
 import { Tension } from './sling.ts'
+import { Pantry, type Stock } from './stock.ts'
 import { Synth } from './synth.ts'
 import { Takes } from './takes.ts'
 import { grunt, plea, scream } from './voices.ts'
@@ -33,12 +34,22 @@ export class Sound {
   private music = 0.35
   private readonly last = new Map<Effect, number>()
   private playing: number[] = []
+  private readonly pantry = new Pantry()
 
+  /** Whatever can be done before the first click, once the menu is up. */
+  prepare(): void {
+    if (this.live) return
+    void this.pantry.prepare()
+    // Chrome starts the part of it that makes sound when it is first needed, and the click would wait for that. A question about the speakers starts it as well. It asks the player nothing. Not for Safari and Firefox, where nobody has measured it
+    if ('userAgentData' in navigator) navigator.mediaDevices?.enumerateDevices().catch(() => undefined)
+  }
   /** Browsers only allow sound after a click or key press. */
   wake(): void {
     if (!this.live) {
       this.live = new AudioContext({ latencyHint: 'interactive' })
-      this.open(this.live)
+      this.set(this.live, this.pantry.take(this.live.sampleRate))
+      // the picture first. In a hidden tab this waits, and `play` sees to it
+      requestAnimationFrame(() => { setTimeout(() => this.studio?.desk.build()) })
       // not now: this click has enough to do
       setTimeout(() => {
         if (this.takes || !this.studio) return
@@ -55,9 +66,13 @@ export class Sound {
   }
   /** Set up on any audio context, including one that only writes to memory. */
   open(ctx: BaseAudioContext): void {
-    const desk = new Desk(ctx)
+    this.set(ctx).build()
+  }
+  private set(ctx: BaseAudioContext, stock?: Stock): Desk {
+    const desk = new Desk(ctx, stock)
     this.studio = { ctx, desk, air: new Air(desk), band: new Band(desk), tape: new Tension(desk, () => plea(new Synth(desk, desk.strip(undefined, PLAYER.plea)), this.who)) }
     this.setVolume(this.volume, this.music)
+    return desk
   }
 
   setVolume(volume: number, music: number): void {
@@ -93,8 +108,11 @@ export class Sound {
     const limit = FOREGROUND.has(e) ? CROWD : CROWD - 4
     if (this.playing.length >= limit && !duck) return
     this.last.set(e, t)
+    const mix = MIX[e]
+    // buttons have no echo, and one of them may be the first click
+    if (mix[1] > 0) s.desk.build()
     if (duck) s.desk.hushBand(duck)
-    const strip = s.desk.strip(cue.at, MIX[e]), k = cue.k ?? 1, take = this.takes?.pick(e, k)
+    const strip = s.desk.strip(cue.at, mix), k = cue.k ?? 1, take = this.takes?.pick(e, k)
     if (take) {
       const src = s.ctx.createBufferSource()
       src.buffer = take.buffer
@@ -121,6 +139,7 @@ export class Sound {
     const s = this.studio
     if (!s || !this.awake) return
     this.quiet()
+    s.desk.build()
     const synth = new Synth(s.desk, s.desk.strip(undefined, PLAYER.scream)), v = scream(synth, this.who, seconds)
     this.voice = { ...v, until: synth.until }
   }
