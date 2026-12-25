@@ -101,7 +101,7 @@ async function open(touch) {
     const phone = await context.newCDPSession(page)
     await page.goto(`${BASE}/?manual&q=low&blank`)
     await page.waitForFunction('document.documentElement.dataset.ready')
-    await page.evaluate(readFileSync(new URL('./bot.js', import.meta.url), 'utf8') + ';window.asNew = JSON.stringify(clod.save);0')
+    await page.evaluate(readFileSync(new URL('./bot.js', import.meta.url), 'utf8') + ';window.asNew = JSON.stringify(clod.save);window.asFramed = clod.game.rig.bookmark();0')
     return { browser, page, phone, touch }
   } catch (e) {
     await browser.close()
@@ -125,10 +125,12 @@ await Promise.all(Array.from({ length: Math.min(Number(process.env.WORKERS ?? 5)
       // off the phone first, or the town stays on hold
       await page.evaluate(`document.querySelector('.menus [data-back]')?.click(); document.querySelector('[data-digit="5"]')?.click(); clod.step(2, 1 / 60, false); 0`)
       // nobody has been here before, on any size
-      await page.evaluate('localStorage.clear();clod.game.toMenu();Object.assign(clod.save, JSON.parse(asNew));bot.clean();clod.save.people.gary.cash=1284500;clod.save.lifetime=640000;localStorage.setItem("act-of-clod.upright", 1);0')
+      await page.evaluate('localStorage.clear();asFramed();clod.game.toMenu();Object.assign(clod.save, JSON.parse(asNew));bot.clean();clod.save.people.gary.cash=1284500;clod.save.lifetime=640000;localStorage.setItem("act-of-clod.upright", 1);0')
       // the pages are what matters: a big picture takes a computer without a graphics card for ever
       if (width > 1300) await page.evaluate(`clod.renderer.setPixelRatio(0.3); clod.post.plain.setSize(${Math.floor(width * 0.3)}, ${Math.floor(height * 0.3)}); clod.post.soft.size(${Math.floor(width * 0.3)}, ${Math.floor(height * 0.3)}, 0.3); 0`)
       for (const [name, go] of pages) {
+        // out of the store by the door, or the camera stays there. Before anything else: on hold nobody would pose again
+        await page.evaluate('if (clod.game.browsing) clod.game.browse(null)')
         if (name === 'controls' && !pages.some(([n]) => n === 'hold')) await page.evaluate(PAGES.hold + ';0')
         await page.evaluate(go + ';clod.step(2, 1 / 60, true);0')
         if (!await page.evaluate(there(name))) throw new Error(`${name} did not open`)
