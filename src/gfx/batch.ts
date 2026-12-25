@@ -26,14 +26,39 @@ export function fine<T>(make: () => T): T {
 }
 const coarse = (): boolean => build.coarse && !careful
 
+/** A shape, and the numbers it was asked for with. */
+interface Made { size: readonly number[]; shape: THREE.BufferGeometry; next: Made | undefined }
+const exact = new Map<string, Map<number, Made>>(), NUMBER = new Float64Array(1), HALVES = new Int32Array(NUMBER.buffer)
+/** What was made the last time somebody asked for exactly this. */
+function once(kind: string, size: readonly number[], make: () => THREE.BufferGeometry): THREE.BufferGeometry {
+  const key = coarse() ? `${kind}-` : kind
+  let all = exact.get(key), hash = 0
+  if (!all) exact.set(key, all = new Map())
+  for (let i = 0; i < size.length; i++) {
+    NUMBER[0] = size[i] as number
+    hash = Math.imul(hash ^ (HALVES[0] as number), 0x9e3779b1) ^ (HALVES[1] as number)
+    hash ^= hash >>> 15
+  }
+  const first = all.get(hash)
+  for (let m = first; m; m = m.next) if (same(m.size, size)) return m.shape
+  const shape = make()
+  all.set(hash, { size, shape, next: first })
+  return shape
+}
+function same(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
 const shapes = new Map<string, THREE.BufferGeometry>()
-/** The town asks for the same window sill, bottle and table leg hundreds of times. Each is worked out once. */
-function shape(kind: string, size: readonly number[], make: () => THREE.BufferGeometry): THREE.BufferGeometry {
+/** The town asks for the same window sill, bottle and table leg hundreds of times. Each is worked out once. Nearly the same is good enough, but writing that down takes longer than finding what has been here before. */
+const shape = (kind: string, size: readonly number[], make: () => THREE.BufferGeometry): THREE.BufferGeometry => once(kind, size, () => {
   const key = kind + (coarse() ? '-' : '+') + size.map((n) => n.toFixed(4)).join()
   let g = shapes.get(key)
   if (!g) shapes.set(key, g = tidy(make()))
   return g
-}
+})
 /** Corners that are the same are only kept once. Some shapes come with three of each. */
 function tidy(g: THREE.BufferGeometry): THREE.BufferGeometry {
   g.deleteAttribute('uv')
@@ -41,11 +66,18 @@ function tidy(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 /** Fewer sides on a phone, down to a point. */
 const sides = (n: number, r: number): number => coarse() ? Math.min(n, r > 1 ? 18 : r > 0.3 ? 11 : 7) : n
+/** Every plain box is this one, stretched: the same corners in the same order, looking the same way. */
+const CUBE = new THREE.BoxGeometry(2, 2, 2), CORNERS = CUBE.getAttribute('position').array
+function cube(w: number, h: number, d: number): THREE.BufferGeometry {
+  const half = [w / 2, h / 2, d / 2], place = new Float32Array(CORNERS.length)
+  for (let i = 0; i < place.length; i++) place[i] = (CORNERS[i] as number) * (half[i % 3] as number)
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(place, 3)).setAttribute('normal', CUBE.getAttribute('normal')).setIndex(CUBE.index)
+}
 /** A block with a soft edge. */
 function block(w: number, h: number, d: number, bevel: number): THREE.BufferGeometry {
   // nobody can see a bevel on a window bar, and there are thousands of them
   const r = (Math.min(w, h, d) < 0.14 && Math.max(w, h, d) > 0.6) || (coarse() && bevel < 0.1) ? 0 : Math.min(bevel, w * 0.48, h * 0.48, d * 0.48)
-  return shape('box', [w, h, d, r], () => r < 0.004 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, r))
+  return shape('box', [w, h, d, r], () => r < 0.004 ? cube(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, r))
 }
 
 /** Collects coloured shapes and bakes them into a single mesh. */
@@ -104,8 +136,10 @@ export class Batch {
   }
   /** Cable, pipe or limb through a list of points. */
   pipe(points: readonly (readonly [number, number, number])[], r: number, color: THREE.ColorRepresentation, look: Look = LOOK.paint, seg = 16): this {
-    const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal')
-    return this.put(new THREE.TubeGeometry(curve, coarse() ? Math.ceil(seg * 0.6) : seg, r, coarse() ? 4 : 7), color, look)
+    return this.put(once('pipe', [seg, r, ...points.flat()], () => {
+      const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal')
+      return tidy(new THREE.TubeGeometry(curve, coarse() ? Math.ceil(seg * 0.6) : seg, r, coarse() ? 4 : 7))
+    }), color, look)
   }
   /** Round, and even all over. */
   gem(r: number, detail: number, x: number, y: number, z: number, color: THREE.ColorRepresentation, look: Look = LOOK.paint, t?: Turn): this {

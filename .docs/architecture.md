@@ -51,7 +51,7 @@ Rules worth keeping:
 - Nothing in town may bounce back faster than it arrived (`LIVELY` in `shell.ts`). A trampoline that did once demolished the town before anybody touched it. Throw people up with `spring` (`ThingSpec`) or `updraught` instead.
 - `src/game/blame.ts` says whose fault something is. Things that move by themselves (`moved`, `offstage`, `wilful`) only go on the claim once the player has hit them; anything that pays has to ask it. Whatever the town touches, however gently, is the town's until the player hits it; something in `src/life` that throws things about without touching them does it inside `events.unprompted`. A building, and every collapse, remembers who did it (`culprit`); once somebody else's has come down (`havoc`), whatever is loose is not the player's doing until they hit it. It is kept from one fling to the next until `Game.mend` puts the town back.
 - `storeSave` merges with whatever another tab has written since. A new field in `Save` needs a line in `mergeSave`.
-- `Batch` shares each shape between everything that uses it (`shape` in `batch.ts`), so never change a geometry after `put`. This is what keeps loading short.
+- `Batch` shares each shape between everything that uses it (`shape` in `batch.ts`), so never change a geometry after `put`. This is what keeps loading short. It is found by the exact numbers it was asked for with (`once`), and pipes are shared as well: do not make one from numbers that are different every time, because shapes are never thrown away.
 
 ## Speed
 
