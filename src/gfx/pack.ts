@@ -19,7 +19,6 @@ export class Packer {
   private looks = new Int8Array(0)
   private list = new Uint32Array(0)
   private room = new Int32Array(0)
-  private readonly words = new Map<string, Uint32Array>()
 
   constructor(mesh: Roll) {
     this.mesh = mesh
@@ -33,7 +32,7 @@ export class Packer {
       start.push(n)
       n += geo.getAttribute('position').count
       near += geo.index?.count ?? 0
-      for (const c of cuts.flat()) all += c.corners.length
+      for (const view of cuts) for (const c of view) all += c.corners.length
     }
     if (this.looks.length < n) this.looks = new Int8Array(n)
     if (this.list.length < near) this.list = new Uint32Array(near)
@@ -62,24 +61,34 @@ export class Packer {
     return { shapes, views: faces }
   }
 
-  /** The corners of all pieces in their new places, without triangles. */
+  /** The corners of all pieces in their new places, which are already in the mesh, without triangles. */
   private lay(pieces: readonly Piece[], start: readonly number[], to: Uint32Array, n: number): THREE.BufferGeometry {
     const out = new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(new Uint32Array(0), 1))
     for (const [name, { array, itemSize, normalized }] of Object.entries(pieces[0]?.geo.attributes ?? {})) {
       // everything about a corner comes in fours of bytes, whatever is in them
-      const size = (itemSize * array.BYTES_PER_ELEMENT) / 4
-      let into = this.words.get(name)
-      if (!into || into.length < n * size) this.words.set(name, into = new Uint32Array(n * size))
-      pieces.forEach(({ geo }, i) => {
-        const a = geo.getAttribute(name).array
-        spread(new Uint32Array(a.buffer, a.byteOffset, a.byteLength / 4), into, size, to, start[i] ?? 0)
-      })
-      out.setAttribute(name, new THREE.BufferAttribute(new (array.constructor as new (b: ArrayBufferLike, from: number, n: number) => THREE.TypedArray)(into.buffer, 0, n * itemSize), itemSize, normalized))
+      const place = this.mesh.next(name, n) ?? new (array.constructor as new (n: number) => THREE.TypedArray)(n * itemSize), size = (itemSize * array.BYTES_PER_ELEMENT) / 4, into = words(place)
+      pieces.forEach(({ geo }, i) => { spread(words(geo.getAttribute(name).array), into, size, to, start[i] ?? 0) })
+      out.setAttribute(name, new THREE.BufferAttribute(place, itemSize, normalized))
     }
     return out
   }
 }
 
+const words = (a: THREE.TypedArray): Uint32Array => new Uint32Array(a.buffer, a.byteOffset, a.byteLength / 4)
+/** One loop for each size there is: this goes past every corner in town. */
 function spread(from: Uint32Array, into: Uint32Array, size: number, to: Uint32Array, first: number): void {
-  for (let i = 0, v = first; i < from.length; v++) for (let k = 0, at = (to[v] as number) * size; k < size; k++) into[at++] = from[i++] as number
+  const n = from.length / size
+  if (size === 1) for (let i = 0; i < n; i++) into[to[first + i] as number] = from[i] as number
+  else if (size === 2) for (let i = 0, k = 0; i < n; i++, k += 2) {
+    const at = (to[first + i] as number) * 2
+    into[at] = from[k] as number
+    into[at + 1] = from[k + 1] as number
+  }
+  else if (size === 3) for (let i = 0, k = 0; i < n; i++, k += 3) {
+    const at = (to[first + i] as number) * 3
+    into[at] = from[k] as number
+    into[at + 1] = from[k + 1] as number
+    into[at + 2] = from[k + 2] as number
+  }
+  else throw new Error(`No corner has ${size} words of anything`)
 }

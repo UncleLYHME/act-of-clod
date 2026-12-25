@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import { SIGHT } from './sight.ts'
 
+/** Where a shape is kept. */
+interface Range { vertexStart: number; vertexCount: number; reservedVertexCount: number; indexStart: number; indexCount: number; reservedIndexCount: number; start: number; count: number; boundingBox: THREE.Box3 | null; boundingSphere: THREE.Sphere | null }
 /** What three keeps to itself. `speed-roll` checks that it still means what we think. */
 interface Inside {
   _instanceInfo: readonly { visible: boolean }[]
-  _geometryInfo: readonly { start: number; count: number }[]
+  _geometryInfo: readonly Range[]
+  _visibilityChanged: boolean
   _multiDrawStarts: Int32Array
   _multiDrawCounts: Int32Array
   _multiDrawCount: number
@@ -68,6 +71,35 @@ export class Roll extends THREE.BatchedMesh {
     const shape = this.addGeometry(view)
     // copied by now, and part of something far bigger
     view.setIndex(null)
+    return shape
+  }
+  /** Where the next corners will go, for whoever can write them there without making them somewhere else first: `addGeometry` finds them in place. Null as long as there is nothing in here at all. */
+  next(name: string, corners: number): THREE.TypedArray | null {
+    const a = this.geometry.attributes[name]
+    if (!a) return null
+    const first = a.count - this.unusedVertexCount
+    return a.array.subarray(first * a.itemSize, (first + corners) * a.itemSize)
+  }
+  /** What three does, but a whole list at a time. It goes through two function calls for every corner of every triangle, and a town has millions of those. */
+  override setGeometryAt(shape: number, g: THREE.BufferGeometry): number {
+    const { attributes, index } = this.geometry, info = this.inside._geometryInfo[shape], from = g.index?.array, position = g.getAttribute('position'), alike = Object.entries(attributes).every(([name, a]) => { const b = g.getAttribute(name); return b instanceof THREE.BufferAttribute && b.array.constructor === a.array.constructor })
+    // only for what is new, whole, and made of the same numbers, each kind in a list of its own
+    if (!info || !index || !from || !alike || info.indexCount !== -1 || info.reservedVertexCount !== position.count || info.reservedIndexCount !== from.length) return super.setGeometryAt(shape, g)
+    const { vertexStart, indexStart } = info, to = index.array
+    for (const [name, a] of Object.entries(attributes)) {
+      const { array } = g.getAttribute(name), at = vertexStart * a.itemSize
+      if (array.buffer !== a.array.buffer) a.array.set(array, at)
+      else if (array.byteOffset !== a.array.byteOffset + at * a.array.BYTES_PER_ELEMENT) throw new Error('Corners in the wrong place')
+      a.needsUpdate = true
+    }
+    for (let i = 0; i < from.length; i++) to[indexStart + i] = (from[i] as number) + vertexStart
+    index.needsUpdate = true
+    info.vertexCount = position.count
+    info.indexCount = info.count = from.length
+    info.start = indexStart
+    info.boundingBox = g.boundingBox?.clone() ?? null
+    info.boundingSphere = g.boundingSphere?.clone() ?? null
+    this.inside._visibilityChanged = true
     return shape
   }
   override addInstance(shape: number): number {

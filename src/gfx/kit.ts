@@ -131,7 +131,10 @@ export class Kit {
       verts += g.getAttribute('position').count
       index += g.index?.count ?? 0
     }
-    for (const { members } of bundles) for (const i of members) index += (geos[items[i]?.geo ?? -1]?.index?.count ?? 0) + (this.outlines.get(i) ?? []).flat().reduce((n, c) => n + c.corners.length, 0)
+    for (const { members } of bundles) for (const i of members) {
+      index += geos[items[i]?.geo ?? -1]?.index?.count ?? 0
+      for (const view of this.outlines.get(i) ?? []) for (const c of view) index += c.corners.length
+    }
     const mesh = new Roll(items.length + bundles.length * (1 + (1 + VIEWS.length) * MOST), verts, index, surface(this.cracks)), packer = new Packer(mesh), views: Face[][][] = []
     for (const { members } of bundles) {
       await told((views.length / bundles.length) * 0.95)
