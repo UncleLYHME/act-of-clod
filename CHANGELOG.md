@@ -48,6 +48,7 @@
 - When a fast screen slows down to 60 pictures a second, the game settles for that instead of making the picture less sharp over and over.
 - If you choose High on a phone before the first fling, it stays on High.
 - The Controls page says how to look round and strike a pose on foot, and you can try the arrow keys on it.
+- The claim form says "1 event", not "1 events".
 
 ## 2026-12-23
 

@@ -45,12 +45,14 @@ export function bar(share: number): HTMLElement {
   return h('div', { class: 'bar' }, i)
 }
 
+const count = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`
+
 /** Form 27-B: the whole fling on one sheet of paper. */
 export function claimForm(d: FormData, buttons: readonly HTMLElement[]): HTMLElement {
   const { claim } = d
   const lines = [...claim.lines].sort((a, b) => b.amount - a.amount), room = Math.max(3, 6 - Math.min(5, d.extras.length)), top = lines.slice(0, room), rest = lines.slice(room)
   const rows = top.map((l) => h('tr', {}, h('td', {}, l.text), h('td', {}, l.chain > 1 && l.kind !== 'feat' ? `event ${l.chain}` : ''), h('td', {}, money(l.amount))))
-  if (rest.length) rows.push(h('tr', { class: 'rest' }, h('td', {}, `and ${rest.length} further items`), h('td'), h('td', {}, money(rest.reduce((a, l) => a + l.amount, 0)))))
+  if (rest.length) rows.push(h('tr', { class: 'rest' }, h('td', {}, `and ${count(rest.length, 'further item')}`), h('td'), h('td', {}, money(rest.reduce((a, l) => a + l.amount, 0)))))
   if (!rows.length) rows.push(h('tr', {}, h('td', {}, 'Nothing was hit. Please attach evidence.'), h('td'), h('td', {}, '$0')))
   // dares and secrets first: they are what somebody was trying to do
   const extras = [...d.extras].sort((a, b) => Number(b[0].startsWith('Dare')) - Number(a[0].startsWith('Dare'))), shown = extras.length > 5 ? 4 : 5, more = extras.slice(shown)
@@ -60,7 +62,7 @@ export function claimForm(d: FormData, buttons: readonly HTMLElement[]): HTMLEle
     h('header', {}, h('div', {}, h('strong', {}, 'Clod Mutual'), h('span', {}, 'Form 27-B, Accidental Everything')), h('span', { class: 'round' }, d.round)),
     h('div', { class: 'form-body' },
       h('div', { class: 'items' },
-        h('dl', {}, h('dt', {}, 'Claimant'), h('dd', {}, d.claimant), h('dt', {}, 'Longest chain'), h('dd', {}, `${claim.bestChain} events`), h('dt', {}, 'Worst knock'), h('dd', {}, `${Math.round(claim.hardest * 3.6)} km/h`)),
+        h('dl', {}, h('dt', {}, 'Claimant'), h('dd', {}, d.claimant), h('dt', {}, 'Longest chain'), h('dd', {}, count(claim.bestChain, 'event')), h('dt', {}, 'Worst knock'), h('dd', {}, `${Math.round(claim.hardest * 3.6)} km/h`)),
         h('table', {}, h('tbody', {}, ...rows)),
       ),
       h('aside', {}, diagram(claim.hurt), h('span', {}, `${claim.hurt.size} of 11 parts`), h('span', {}, d.condition), h('span', { class: 'cash' }, 'Wallet ', h('b', {}, money(d.cash)))),
