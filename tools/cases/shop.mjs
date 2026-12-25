@@ -18,6 +18,26 @@ export default [
     })()`,
   },
   {
+    name: 'found-once',
+    // captions do not play again whenever the rest of the display comes back
+    js: `(async () => {
+      const { hud } = clod.game, need = (ok, what) => { if (!ok) throw new Error(what) }, playing = (q) => document.querySelector(q).getAnimations().length
+      bot.fling({ yaw: 0, pitch: 0.4 })
+      for (const [q, go] of [['.note', () => hud.say('Timber!')], ['.toast', () => hud.toast('A gnome', 'It does not look grateful.')]]) {
+        hud.begin(''); go()
+        const [a] = document.querySelector(q).getAnimations()
+        need(a, 'no ' + q); a.finish()
+        for (let n = 0; n < 200 && document.querySelector(q).classList.contains('on'); n++) await new Promise((d) => setTimeout(d, 20))
+        hud.show(false); need(!playing(q), q + ' plays while hidden'); hud.show(true)
+        need(!playing(q), q + ' played again after a pause')
+        // cut short by the end of a fling
+        go(); hud.show(false); hud.begin(''); hud.show(true)
+        need(!playing(q), q + ' came along to the next fling')
+      }
+      return true
+    })()`,
+  },
+  {
     name: 'found-news',
     // something found and something on the news share the top of the screen, so they take turns
     js: `(() => {

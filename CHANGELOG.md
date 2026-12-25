@@ -14,6 +14,7 @@
 - Flying through a building, the camera cuts to the other side once instead of rushing round the corner.
 - When you find something while the news is on, they take turns at the top of the screen. With reduced motion switched on, you now see what you found at all.
 - Whoever you hire or switch to in the store no longer turns up in the last person's clothes.
+- "Timber!" and the other big captions no longer play again after a pause or on the next fling.
 
 ## 2026-12-23
 

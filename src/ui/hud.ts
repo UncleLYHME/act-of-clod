@@ -52,7 +52,8 @@ export class Hud {
     const jobs = h('div', { class: 'right' }, this.tally, this.list)
     // on an upright screen the news goes under the dares, however many lines they take
     new ResizeObserver(() => this.live.style.setProperty('--under', `${jobs.offsetTop + jobs.offsetHeight + 8}px`)).observe(jobs)
-    this.toastBox.addEventListener('animationend', () => this.toastBox.classList.remove('on'))
+    // or it plays again whenever the rest of this comes back
+    for (const e of [this.toastBox, this.note]) e.addEventListener('animationend', () => e.classList.remove('on'))
     this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox)), jobs, this.chain, this.strip, this.keys, this.note, this.live, this.toastBox, this.grab)
     parent.append(this.root)
   }
@@ -69,6 +70,7 @@ export class Hud {
     this.strip.replaceChildren()
     this.told.clear()
     this.toastBox.classList.remove('on')
+    this.note.classList.remove('on')
     for (const b of this.bubbles.splice(0)) b.el.remove()
     this.live.classList.remove('on')
     this.liveLeft = 0
