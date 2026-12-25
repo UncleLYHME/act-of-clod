@@ -28,6 +28,7 @@
 - After a fire or a quarrel, the people who live there go back to what they were doing. During one, they no longer get up or go to bed.
 - When the getaway van crashes, the robbers always get out.
 - A fright at one stall no longer sends the whole market under the counter.
+- A sign that was changing when you started again no longer stays half scrambled.
 
 ## 2026-12-23
 

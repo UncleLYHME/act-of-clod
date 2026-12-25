@@ -62,13 +62,15 @@ export class Notices {
   cast(r: Rng, time: TimeId, weather: WeatherId, wild: boolean): void {
     this.scene = { ...this.scene, time, weather }
     this.queue.length = 0
+    // half way through is nobody's idea of a sign
+    const torn = this.flipping?.name
     this.flipping = null
     this.headline = 0
     this.next = r.range(1, 4)
     // a new day, a new set of signs. Only the ones that changed are painted again
     for (const [name, b] of this.site.boards) {
       const to = wild && r.chance(0.6) ? this.say(name, r) : b.lines
-      if ((this.now.get(name) ?? b.lines).join() !== to.join()) this.write(name, to)
+      if (name === torn || (this.now.get(name) ?? b.lines).join() !== to.join()) this.write(name, to)
       this.now.set(name, to)
     }
   }
