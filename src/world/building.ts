@@ -139,6 +139,8 @@ export class Building {
   /** Something went off nearby. */
   blast(at: THREE.Vector3, radius: number, power: number): void {
     const { rows, cols } = this.structure.grid, reach = radius * 0.8
+    // most of the town is nowhere near it
+    if (!this.near(at.x, at.z, reach)) return
     const hits: { cell: number; d: number; at: THREE.Vector3 }[] = []
     for (let i = 0; i < this.structure.standing * rows * cols; i++) {
       const b = this.shell.bay(i), z = this.structure.cell(i).r ? -ROOM - 1 : 0
