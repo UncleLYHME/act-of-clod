@@ -44,7 +44,7 @@
   .total { font-size: min(25px, 6.6cqw); }
   [data-device='touch'] .dares { width: 44cqw; padding: 6px 9px; font-size: 12.5px; }
   .tally { max-width: 44cqw; padding: 5px 9px; font-size: 14px; line-height: 1.2; }
-  .live { left: var(--edge) !important; right: var(--edge); top: 226px !important; width: auto; max-width: none; transform: translate(0, -14px); }
+  .live { left: var(--edge) !important; right: var(--edge); top: max(226px, var(--under, 0px)) !important; width: auto; max-width: none; transform: translate(0, -14px); }
   .live.on { transform: none; }
   .chain { bottom: auto; top: 42cqh; }
   .strip { bottom: auto; top: calc(42cqh + 100px); }
@@ -88,11 +88,18 @@
   .dial { min-width: 104px; }
   .reading { font-size: 12px; }
   .slip li:nth-child(n + 3) { display: none; }
-  .live { top: 206px !important; font-size: 12.5px; }
   .thumb.pull { width: 108px; height: 108px; }
   .said { position: static; margin: 0 0 8px; padding-inline: 10px; font-size: 16px; }
   .said::after, .handset { display: none; }
   .line { padding-top: 0; }
+}
+/* no room for the news between the dares and the chain: it takes the place of the dares for as long as it is up */
+@container (orientation: portrait) and ((max-width: 367px) or ((max-width: 385px) and (max-height: 782px)) or ((max-width: 599px) and (max-height: 744px))) {
+  .live { left: auto !important; top: 70px !important; width: 44cqw; font-size: 12.5px; }
+  .live b { padding: 4px 6px; font-size: 12px; }
+  .live span { padding: 5px 8px; }
+  .right:not(.zone) { transition: opacity .18s; }
+  .hud:has(.live.on) .right:not(.zone) { opacity: 0; }
 }
 
 /* a phone on its side */
@@ -188,7 +195,7 @@
   }
 }
 @media (min-width: 600px) and (max-width: 900px) and (min-height: 561px) {
-  [data-device='touch'] .live { top: 250px !important; max-width: calc(100cqw - 48px); }
+  [data-device='touch'] .live { top: max(250px, var(--under, 0px)) !important; max-width: calc(100cqw - 48px); }
 }
 
 /* anything held upright: whoever it is about stands above the page */

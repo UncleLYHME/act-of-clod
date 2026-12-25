@@ -49,7 +49,10 @@ export class Hud {
 
   constructor(parent: HTMLElement) {
     this.chain.append(this.chainCount, this.chainName, h('div', {}, this.chainBar))
-    this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox)), h('div', { class: 'right' }, this.tally, this.list), this.chain, this.strip, this.keys, this.note, this.live, this.toastBox, this.grab)
+    const jobs = h('div', { class: 'right' }, this.tally, this.list)
+    // on an upright screen the news goes under the dares, however many lines they take
+    new ResizeObserver(() => this.live.style.setProperty('--under', `${jobs.offsetTop + jobs.offsetHeight + 8}px`)).observe(jobs)
+    this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox)), jobs, this.chain, this.strip, this.keys, this.note, this.live, this.toastBox, this.grab)
     parent.append(this.root)
   }
 

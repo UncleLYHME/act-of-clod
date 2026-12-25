@@ -15,7 +15,9 @@ const FULL = `(() => { const { game } = clod, c = game.hud
   for (const [text, amount, cover] of [['Crumbs, front wall', 1240, 'building'], ['Family hatchback, somewhat used', 12850, 'motor'], ['Grand piano from the fourth floor', 128500, 'contents'], ['Portable toilet', 1100, 'street'], ['Upstairs window', 190, 'building'], ['Bystander, with hot dog', 900, 'person']]) c.line({ kind: 'cover', text, amount, cover, linked: true, chain: 9 })
   c.follow(0, () => null)
   c.root.querySelector('.total').textContent = '$1,284,500'
-  c.dares([{ text: 'Stay in the air for 12 seconds in one go', have: 3, need: 12 }, { text: 'Introduce yourself to 4 strangers', have: 1, need: 4 }, { text: 'Disturb 1 thing that goes bang', have: 0, need: 1 }])
+  // the longest there are, dealt for real, or the next step puts back whatever came up
+  clod.save.dares = [{ what: 'street', n: 16 }, { what: 'rooms', n: 6 }, { what: 'people', n: 9 }]
+  c.tally.hidden = false; c.tally.textContent = 'Fling 3 of 5. $128,450 banked'
   c.news('Local man seen again. Residents ask who keeps firing him.'); c.root.querySelector('.chain').classList.add('on'); c.root.querySelector('.chain b').textContent = '×3.75'; c.root.querySelector('.chain span').textContent = '28 linked events' })()`
 const fling = "clod.game.toMenu(); clod.save.settings; bot.fling({ yaw: 0.05, pitch: 0.4 }); clod.step(40, 1 / 60, false); clod.game.town.life.notices; "
 const PAGES = {
