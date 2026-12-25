@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { breather, Beat, Pace } from '../src/core/pace.ts'
+import { Arrears, breather, Beat, Pace } from '../src/core/pace.ts'
 
 /** A pretend machine: some work that is always there, and some for every pixel. */
 function machine(base: number, perPixel: number, cap = 60) {
@@ -164,9 +164,9 @@ test('a second takes a second on every screen', () => {
 
 test('menus rest between pictures, and a fling never does', () => {
   /** Pictures in one second on a screen with this many beats. */
-  const drawn = (hz: number, playing: boolean, focused: boolean): number => {
+  const drawn = (hz: number, playing: boolean, focused: boolean, covered = false): number => {
     let last = 0, n = 0
-    for (let i = 1; i <= hz; i++) if ((i * 1000) / hz - last >= breather(playing, focused)) { last = (i * 1000) / hz; n++ }
+    for (let i = 1; i <= hz; i++) if ((i * 1000) / hz - last >= breather(playing, focused, covered)) { last = (i * 1000) / hz; n++ }
     return n
   }
   for (const hz of [30, 60, 75, 120, 144]) assert.equal(drawn(hz, true, false), hz)
@@ -174,6 +174,42 @@ test('menus rest between pictures, and a fling never does', () => {
   assert.equal(drawn(75, false, true), 75)
   assert.equal(drawn(120, false, true), 60)
   assert.equal(drawn(144, false, true), 72)
+  // behind a page as big as the screen
+  assert.equal(drawn(60, false, true, true), 30)
+  assert.equal(drawn(120, false, true, true), 30)
+  assert.equal(drawn(120, true, true, true), 120)
   assert.equal(drawn(60, false, false), 20)
   assert.equal(drawn(120, false, false), 20)
+})
+
+test('a second behind a menu takes a second, in pieces that physics can manage', () => {
+  /** How long everything thinks a second was, on a screen with this many beats and a picture every `rest` ms. */
+  const second = (hz: number, rest: number): { all: number; longest: number; times: number } => {
+    const arrears = new Arrears(), pieces: number[] = []
+    let last = 0
+    for (let i = 1; i <= hz; i++) {
+      arrears.add(1 / hz)
+      if (i < hz && (i * 1000) / hz - last < rest) continue
+      last = (i * 1000) / hz
+      arrears.settle((dt) => pieces.push(dt))
+    }
+    return { all: pieces.reduce((a, b) => a + b, 0), longest: Math.max(...pieces), times: pieces.length }
+  }
+  for (const hz of [30, 50, 60, 75, 120, 144]) for (const rest of [0, 12.5, 29, 45]) {
+    const { all, longest, times } = second(hz, rest)
+    assert.ok(Math.abs(all - 1) < 1e-9, `${hz} Hz, ${rest} ms: ${all} s`)
+    assert.ok(longest < 1 / 28, `${hz} Hz, ${rest} ms: a piece of ${longest} s`)
+    assert.ok(times <= hz, `${hz} Hz, ${rest} ms: ${times} pieces`)
+  }
+  // a slow machine is not given more to do for being slow
+  const arrears = new Arrears(), pieces: number[] = []
+  arrears.add(0.05)
+  arrears.settle((dt) => pieces.push(dt))
+  assert.deepEqual(pieces, [0.05])
+  // what was owed behind a menu is not taken out of the fling
+  for (let i = 0; i < 5; i++) arrears.add(1 / 120)
+  arrears.forget()
+  arrears.add(1 / 120)
+  arrears.settle((dt) => pieces.push(dt))
+  assert.deepEqual(pieces.slice(1), [1 / 120])
 })

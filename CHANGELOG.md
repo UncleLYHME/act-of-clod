@@ -18,6 +18,7 @@
 - The first time a wall opens up between you and the camera no longer makes the game hang for a moment, unless you start to play as soon as the menu is there.
 - After a building came down, doors, signs, lamp posts and now and then the tram no longer sink through the road.
 - After a wreck, chairs and safes no longer end up a little way into the floor when the town is put back.
+- The menus use less of the battery, most of all on a 120 Hz screen or while you are in another window.
 - The menu is there within about a second, while the town is still being built behind it. Building itself takes slightly longer than without a menu in front: press Start early and you wait for the rest of it. The store opens when the town is up.
 
 ## 2026-12-24

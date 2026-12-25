@@ -48,6 +48,9 @@ const button = (text: string, act: () => void, o: { class?: string; key?: string
   return b
 }
 
+/** Share of the screen behind a page from which the town may take its time. On an upright phone the Play page hides three quarters, but whoever is in the chair looks out over the top. */
+const MOST = 0.8
+
 /** All the paperwork that stops the game: title, Play, store, claim form, pause. */
 export class Menus {
   readonly root = h('div', { class: 'menus' })
@@ -56,6 +59,7 @@ export class Menus {
   private live: LivePage | null = null
   /** Nobody can see what they are trying on before there is a town to stand in. */
   private stocked = false
+  private measured: { page: Element | null; size: string; covered: boolean } = { page: null, size: '', covered: false }
 
   constructor(parent: HTMLElement, act: MenuActions) {
     this.act = act
@@ -66,6 +70,16 @@ export class Menus {
   /** Once a frame, running or not. */
   tick(dt: number, input: Input): void {
     this.live?.tick(dt, input)
+  }
+  /** Whether the page leaves next to nothing of the town to look at. Only pages that cannot be seen through. Measured once for every page and size of screen, because asking makes the browser lay it out. */
+  get covered(): boolean {
+    const page = this.root.querySelector(':scope > .setup > *, :scope > .manual > *'), size = `${innerWidth} ${innerHeight}`
+    if (!page) return false
+    if (this.measured.page !== page || this.measured.size !== size) {
+      const r = page.getBoundingClientRect(), w = Math.min(innerWidth, r.right) - Math.max(0, r.left), h = Math.min(innerHeight, r.bottom) - Math.max(0, r.top)
+      this.measured = { page, size, covered: w > 0 && h > 0 && w * h > innerWidth * innerHeight * MOST }
+    }
+    return this.measured.covered
   }
   /** On the line to the insurers, rather than reading something. */
   get holding(): boolean {

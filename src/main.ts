@@ -13,7 +13,7 @@ import { clamp } from './core/math.ts'
 import { Sound } from './audio/sound.ts'
 import { outfitOf } from './actor/outfits.ts'
 import { currentPad, Input, type Device } from './core/input.ts'
-import { Beat, breather, Pace } from './core/pace.ts'
+import { Arrears, Beat, breather, Pace } from './core/pace.ts'
 import { loadSave, firstVisit, refreshSave, storeSave, type Settings, type Setup } from './core/save.ts'
 import { Game } from './game/game.ts'
 import { Hold } from './game/hold.ts'
@@ -337,18 +337,25 @@ async function boot(): Promise<void> {
     await loading.report(1, 'Letting go')
     // taken away during one of these waits
     if (gone) return
-    const beat = new Beat()
-    let last = performance.now(), drawn = last
+    const beat = new Beat(), arrears = new Arrears()
+    let last = performance.now(), drawn = last, playing = false
     renderer.setAnimationLoop((now) => {
       // Firefox still gives a hidden tab a frame now and then, and one is enough to bring the rain back
       if (document.hidden) return
       const real = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, beat.steady(real))
       last = now
+      if (playing !== (game.wantsMouse && !paused)) {
+        playing = !playing
+        arrears.forget()
+      }
+      arrears.add(dt)
       // before drawing: a canvas that changes size goes blank
       watch(real)
-      sim(dt)
-      // only the picture waits: clocks, buttons and sticks go on as usual
-      if (!post.blank && now - drawn < breather(game.wantsMouse && !paused, document.hasFocus())) return
+      const early = (): boolean => !post.blank && now - drawn < breather(playing, document.hasFocus(), menus.covered), busy = input.fiddling() || now - input.touched < 100
+      // nobody is shown what the town does in between, so it is worked out in time for the picture. Except for a key or a button: that may be up again by then
+      if (early() && !busy) return
+      arrears.settle(sim)
+      if (early()) return
       count(Math.max(0, (now - drawn) / 1000))
       drawn = now
       post.render(dt, (!game.wantsMouse || paused) && now - input.touched > 300)

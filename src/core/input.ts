@@ -55,6 +55,7 @@ export class Input {
   private readonly pads = new Set<number>()
   /** Pad buttons that were down when a menu closed. They count again once they have been let go. */
   private readonly stale = new Set<number>()
+  private fiddled = false
   private button = false
   /** Mouse buttons, wherever the pointer is, and when it last moved. */
   private clicks = 0
@@ -147,6 +148,13 @@ export class Input {
     if (this.clicks & 2) on.add('MouseRight')
     if (!on.size && performance.now() - this.moved < 120) on.add('MouseMove')
     return on
+  }
+
+  /** Somebody is busy with a controller, or has only just let go. Keys and clicks report themselves, but these have to be looked at every time or a short tap is missed. */
+  fiddling(): boolean {
+    const pad = currentPad(), was = this.fiddled
+    this.fiddled = pad !== null && (pad.buttons.some((b) => b.pressed || b.value > 0.35) || pad.axes.slice(0, 4).some((v) => Math.abs(v) > 0.16))
+    return this.fiddled || was
   }
 
   /** Forget presses made in a menu. */

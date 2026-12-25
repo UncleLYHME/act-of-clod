@@ -9,9 +9,32 @@ const HASTE = 6, DIRE = 1 / 28
 
 /**
  * Milliseconds to leave between one picture and the next. Menus and a stopped town look the same at 60 as at 120, and
- * nobody looks closely at a window they are not working in. A fling is never held back.
+ * nobody looks closely at a window they are not working in, or at what sticks out from behind a page that is nearly as
+ * big as the screen (`covered`). A fling is never held back.
  */
-export const breather = (playing: boolean, focused: boolean): number => (playing ? 0 : focused ? 12.5 : 45)
+export const breather = (playing: boolean, focused: boolean, covered = false): number => (playing ? 0 : !focused ? 45 : covered ? 29 : 12.5)
+
+/** Time that went by without a picture. It is made up for before the next one, or clocks and cars would be slow behind a menu. */
+export class Arrears {
+  private owed = 0
+  private longest = 0
+
+  /** Playing starts or stops here, and has nothing to make up for. */
+  forget(): void {
+    this.owed = this.longest = 0
+  }
+  /** Another beat of the screen. */
+  add(dt: number): void {
+    this.owed += dt
+    this.longest = Math.max(this.longest, dt)
+  }
+  /** In one go if that is a thirtieth or a single slow frame, otherwise in pieces: physics leaves out what does not fit in one. */
+  settle(live: (dt: number) => void): void {
+    const n = Math.max(1, Math.ceil(this.owed / Math.max(1 / 30, this.longest) - 0.05)), each = this.owed / n
+    this.owed = this.longest = 0
+    for (let i = 0; i < n; i++) live(each)
+  }
+}
 
 const BEATS = [1 / 120, 1 / 60, 1 / 30] as const
 /**
