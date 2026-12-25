@@ -91,12 +91,14 @@ export class Switchboard {
     return this.cut > 0
   }
 
+  /** The share of the light that gets as far as `at`. People are lit a bit further out than furniture: `spare`. */
+  private fall(c: Circuit, at: THREE.Vector3, spare = 0): number {
+    return POOLED.has(c.mood) ? 0.05 + 1.1 * (1 - Math.min(1, V.copy(at).distanceTo(c.source) / (c.reach + spare))) ** 2 : 1
+  }
   /** How well somebody at `at` is lit. */
   glow(s: Suite, at: THREE.Vector3): number {
-    const c = this.of(s), k = Math.max(c.now.r, c.now.g, c.now.b)
-    if (!POOLED.has(c.mood)) return k
-    const fall = 1 - Math.min(1, V.copy(at).distanceTo(c.source) / (c.reach + 0.6))
-    return k * (0.05 + 1.1 * fall * fall)
+    const c = this.of(s)
+    return Math.max(c.now.r, c.now.g, c.now.b) * this.fall(c, at, 0.6)
   }
 
   update(dt: number, eye: THREE.Vector3): void {
@@ -129,9 +131,8 @@ export class Switchboard {
     if (sum === c.painted && c.source.distanceToSquared(c.from) < 0.04) return
     c.painted = sum
     c.from.copy(c.source)
-    const spot = POOLED.has(c.mood)
     for (const g of c.suite.goods) {
-      const away = out(g.thing), far = spot ? 1 - Math.min(1, V.copy(g.thing.home.p).distanceTo(c.source) / c.reach) : 1, k = spot ? 0.05 + 1.1 * far * far : 1
+      const away = out(g.thing), k = this.fall(c, g.thing.home.p)
       const lit = (x: number): number => away ? 1 : 0.32 + 0.68 * Math.min(1, x * k)
       this.site.goods.tint(g.piece, lit(c.now.r), lit(c.now.g), lit(c.now.b))
     }
