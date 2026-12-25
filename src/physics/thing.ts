@@ -100,6 +100,8 @@ export class Thing implements Insured {
   readonly colliders: Collider[]
   readonly home: { p: THREE.Vector3; q: THREE.Quaternion }
   readonly before = new THREE.Vector3()
+  /** How fast it was turning by then, in radians a second. */
+  spin = 0
   readonly mass: number
   state: 'home' | 'loose' | 'gone'
   knocked = false
@@ -110,7 +112,10 @@ export class Thing implements Insured {
   /** Kept by whoever is steering it. */
   yaw = 0
 
+  private readonly physics: Physics
+
   constructor(physics: Physics, spec: ThingSpec) {
+    this.physics = physics
     this.spec = spec
     this.name = spec.name
     this.cover = spec.cover
@@ -148,6 +153,7 @@ export class Thing implements Insured {
     if (this.state !== 'home' || this.spec.nature === 'fixed' || this.brittle) return
     this.state = 'loose'
     this.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true)
+    this.physics.loosened.add(this)
   }
 
   remove(): void {
@@ -202,6 +208,7 @@ export class Thing implements Insured {
     this.body.setTranslation(p, true)
     this.body.setRotation(q, true)
     this.body.setLinvel(v, true)
+    this.physics.loosened.add(this)
   }
 
   /** Copy the physics pose to the picture. */

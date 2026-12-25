@@ -1,6 +1,7 @@
 import type { ImpulseJoint, RigidBody } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { RAPIER, type Limb, type Physics } from '../physics/physics.ts'
+import { Steady } from '../physics/steady.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Part } from '../rules/claim.ts'
 import { BONES, JOINTS, POSES, target, type Pose, type PoseName } from './pose.ts'
@@ -9,6 +10,9 @@ const V = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Euler()
 const QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QT = new THREE.Quaternion(), QE = new THREE.Quaternion()
 const vec = (v: { x: number; y: number; z: number }, out: THREE.Vector3): THREE.Vector3 => out.set(v.x, v.y, v.z)
 const quat = (q: { x: number; y: number; z: number; w: number }, out: THREE.Quaternion): THREE.Quaternion => out.set(q.x, q.y, q.z, q.w)
+
+/** Where a limb is in a doll that stands up straight at the origin. */
+const middle = (p: Part): readonly [number, number, number] => BONES.find((b) => b.part === p)?.at ?? [0, 0, 0]
 
 /** Limbs only touch the world, never each other. */
 const GROUPS = (0x0002 << 16) | 0x0001
@@ -63,6 +67,8 @@ export class Ragdoll {
       thighL: get('thighL'), thighR: get('thighR'), shinL: get('shinL'), shinR: get('shinR'),
     }
     this.mass = BONES.reduce((a, b) => a + b.mass, 0)
+    physics.steady = new Steady(physics.limbs, () => this.mend())
+    physics.held = () => this.gripping
     for (const j of JOINTS) {
       const parent = get(j.parent), child = get(j.child)
       const local = (l: Limb) => {
@@ -132,6 +138,16 @@ export class Ragdoll {
   move(to: THREE.Vector3): void {
     const d = to.clone().sub(this.position(new THREE.Vector3()))
     for (const l of this.all) l.body.setTranslation(vec(l.body.translation(), V).add(d), true)
+  }
+
+  /** Every joint closed again, with each limb still turned the way it is. */
+  private mend(): void {
+    for (const j of JOINTS) {
+      const parent = this.limbs[j.parent].body, child = this.limbs[j.child].body, a = middle(j.parent), b = middle(j.child)
+      V.set(j.at[0] - a[0], j.at[1] - a[1], j.at[2] - a[2]).applyQuaternion(quat(parent.rotation(), QA)).add(vec(parent.translation(), W))
+      W.set(j.at[0] - b[0], j.at[1] - b[1], j.at[2] - b[2]).applyQuaternion(quat(child.rotation(), QB))
+      child.setTranslation(V.sub(W), true)
+    }
   }
 
   /** Change everyone's velocity at once, with a little chaos so no two flops look alike. */

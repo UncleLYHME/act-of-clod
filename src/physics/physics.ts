@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import type { Collider, EventQueue, RigidBody, World } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { Part } from '../rules/claim.ts'
+import type { Steady } from './steady.ts'
 import type { Thing } from './thing.ts'
 
 export { RAPIER }
@@ -31,17 +32,26 @@ export const FEET = (0x0022 << 16) | 0x0011, UNDERFOOT = (0x0010 << 16) | 0x0020
 /** Bits of building go through each other: a pile that has to be worked out brick by brick never lies still. The rooms on their way down push everything but the bits. */
 export const BITS = (0x0001 << 16) | 0xfffe, MASONRY = (0x0001 << 16) | 0xffff
 
+/** How much faster than whatever ran into them somebody can end up. */
+const BOUNCE = 1.6
+
 const N = new THREE.Vector3(), R = new THREE.Vector3()
 
 export class Physics {
   readonly world: World
   readonly things: Thing[] = []
   readonly limbs: Limb[] = []
+  /** Looks after whoever the limbs belong to. */
+  steady: Steady | null = null
+  /** What they are holding on to. */
+  held: () => Thing | null = () => null
   private readonly queue: EventQueue
   private readonly owners = new Map<number, Owner>()
   private readonly byBody = new Map<number, Thing>()
   /** Things that follow a script; everything else is only looked at while it is awake. */
   private readonly scripted = new Set<Thing>()
+  /** Came off their bolts since the last step. Rapier does not count them as awake until they have been through one. */
+  readonly loosened = new Set<Thing>()
   private live = new Set<Thing>()
   private slept = new Set<Thing>()
   private carry = 0
@@ -76,6 +86,7 @@ export class Physics {
     this.scripted.delete(t)
     this.live.delete(t)
     this.slept.delete(t)
+    this.loosened.delete(t)
     for (const c of t.colliders) this.owners.delete(c.handle)
     this.world.removeRigidBody(t.body)
   }
@@ -119,13 +130,17 @@ export class Physics {
       t.stirred = true
       this.live.add(t)
     })
+    for (const t of this.loosened) if (t.moving) this.live.add(t)
+    this.loosened.clear()
     for (const t of was) if (!this.live.has(t)) {
       t.before.set(0, 0, 0)
+      t.spin = 0
       t.sync()
     }
     this.slept = was
     for (const t of this.live) {
       t.before.copy(t.body.linvel() as THREE.Vector3)
+      t.spin = R.copy(t.body.angvel() as THREE.Vector3).length()
       t.calm = this.tidy && t.before.lengthSq() < 0.25 ? t.calm + this.world.timestep : 0
       if (t.calm < 0.4) continue
       t.calm = 0
@@ -160,13 +175,52 @@ export class Physics {
       before(h)
       for (const l of this.limbs) l.before.copy(l.body.linvel() as THREE.Vector3)
       this.wakeful()
+      // posed limbs go where they are told
+      const steady = this.limbs[0]?.body.isDynamic() ? this.steady : null
+      steady?.note()
       this.world.step(this.queue)
+      steady?.check(() => this.pushed(steady.mass))
       this.queue.drainCollisionEvents((h1, h2, started) => {
         if (!started) return
         const a = this.owners.get(h1), b = this.owners.get(h2)
         if (a && b) hit(a, b, this.closing(h1, h2, a, b))
       })
     }
+  }
+
+  /** Joules that whatever pushed somebody of `mass` kilos in this step, or is held by them, can have given them. Null if nothing did and they were on their own. */
+  private pushed(mass: number): number | null {
+    let most: number | null = null
+    const look = (b: RigidBody, limb: RigidBody): void => {
+      most ??= 0
+      if (b.isFixed()) return
+      // from before the step: afterwards it may be going fast because of them
+      const t = this.byBody.get(b.handle), v = (t?.before ?? R.copy(b.linvel() as THREE.Vector3)).length()
+      if (b.isDynamic()) {
+        const i = b.principalInertia()
+        most = Math.max(most, (b.mass() * v ** 2 + Math.max(i.x, i.y, i.z) * (t?.spin ?? 0) ** 2) / 2)
+        return
+      }
+      // what follows a script does not slow down for anybody
+      const turn = R.copy(b.angvel() as THREE.Vector3).length() * N.copy(b.translation() as THREE.Vector3).distanceTo(limb.translation() as THREE.Vector3)
+      most = Math.max(most, (mass * ((v + turn) * BOUNCE) ** 2) / 2)
+    }
+    for (const { body } of this.limbs) {
+      const own = body.collider(0)
+      this.world.contactPairsWith(own, (c) => {
+        const other = c.parent()
+        if (!other) return
+        // near enough to be looked at is not the same as touching
+        let push = 0
+        this.world.contactPair(own, c, (m) => {
+          for (let i = 0; i < m.numContacts(); i++) push += m.contactImpulse(i)
+        })
+        if (push > 0) look(other, body)
+      })
+    }
+    const held = this.held()?.body
+    if (held && this.limbs[0]) look(held, this.limbs[0].body)
+    return most
   }
 
   private closing(h1: number, h2: number, a: Owner, b: Owner): number {

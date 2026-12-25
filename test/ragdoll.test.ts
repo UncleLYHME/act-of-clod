@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import * as THREE from 'three'
+import { Ragdoll } from '../src/actor/ragdoll.ts'
+import { makeRng } from '../src/core/math.ts'
+import { GRAVITY, Physics, RAPIER } from '../src/physics/physics.ts'
+import { Thing, type ThingSpec } from '../src/physics/thing.ts'
+
+await RAPIER.init()
+
+/** Somebody over an empty car park. */
+function scene(): { physics: Physics; doll: Ragdoll; frame: () => void; energy: () => number } {
+  const physics = new Physics(), doll = new Ragdoll(physics), { world } = physics
+  world.createCollider(RAPIER.ColliderDesc.cuboid(100, 1, 100).setTranslation(0, -1, 0).setFriction(0.6).setRestitution(0.25), world.createRigidBody(RAPIER.RigidBodyDesc.fixed()))
+  return {
+    physics, doll,
+    frame: () => physics.step(1 / 60, 1, { steps: 1, tidy: false }, (h) => doll.flex(h), () => {}),
+    energy: () => doll.all.reduce((a, l) => a + l.mass * (new THREE.Vector3().copy(l.body.linvel() as THREE.Vector3).lengthSq() / 2 + GRAVITY * Math.max(0, l.body.translation().y)), 0),
+  }
+}
+
+/** Something of a ton and a half that people can be hit with. */
+const heavy = (physics: Physics, nature: 'loose' | 'bolted', half: readonly [number, number, number], at: readonly [number, number, number]): Thing => {
+  const spec: ThingSpec = { name: 'Test weight', cover: 'motor', value: 1, nature, mass: 1500, shapes: [{ kind: 'box', half }], at }
+  const t = new Thing(physics, spec)
+  physics.add(t)
+  return t
+}
+
+test('nobody leaves the ground with more than they landed with', () => {
+  // the ones out of ten thousand that used to: up to 82 times as much, and off through the sky
+  for (const seed of [1067, 1269, 2271, 3122, 3463, 3788, 7887, 8856]) {
+    const { physics, doll, frame, energy } = scene(), r = makeRng(seed)
+    // a long fence goes by at an angle, too far off to touch anybody but near enough for the physics to look at: it is not to blame for anything
+    const fence = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(9, 1, -9).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4)))
+    physics.world.createCollider(RAPIER.ColliderDesc.cuboid(0.1, 0.9, 40), fence)
+    doll.place(new THREE.Vector3(0, 1.8, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-3, 3), r.range(-3, 3), r.range(-3, 3))), r.pick(['fly', 'limp', 'ball', 'sit']))
+    frame()
+    doll.launch(new THREE.Vector3(r.range(-6, 6), -r.range(8, 26), r.range(-14, 6)))
+    doll.tone = 0.1
+    doll.pose = 'limp'
+    const had = energy()
+    for (let i = 0; i < 60; i++) {
+      const at = fence.translation()
+      fence.setNextKinematicTranslation({ x: at.x + 10 / 60, y: at.y, z: at.z + 10 / 60 })
+      frame()
+      assert.ok(energy() < had * 1.05, `landing ${seed}: ${Math.round(had)} J became ${Math.round(energy())} J in frame ${i}`)
+    }
+    // and they come to rest on it, not in it or stuck above it
+    const { y } = doll.position(new THREE.Vector3())
+    assert.ok(y > 0 && y < 0.9, `landing ${seed} ends at ${y.toFixed(2)} m`)
+  }
+})
+
+test('a car still knocks people flying', () => {
+  const { physics, doll, frame } = scene(), { world } = physics
+  doll.place(new THREE.Vector3(0, 0.95, 0), new THREE.Quaternion(), 'fly')
+  frame()
+  doll.launch(new THREE.Vector3())
+  const car = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.8, -4))
+  world.createCollider(RAPIER.ColliderDesc.cuboid(0.9, 0.7, 1.8), car)
+  let most = 0
+  for (let i = 0; i < 40; i++) {
+    // 14 metres a second
+    car.setNextKinematicTranslation({ x: 0, y: 0.8, z: car.translation().z + 14 / 60 })
+    frame()
+    most = Math.max(most, doll.velocity(new THREE.Vector3()).z)
+  }
+  assert.ok(most > 9, `only ${most.toFixed(1)} m/s`)
+})
+
+test('a van that spins on the spot knocks people away', () => {
+  const { physics, doll, frame } = scene(), van = heavy(physics, 'loose', [1, 1, 2.4], [0, 1.1, -1.8])
+  doll.place(new THREE.Vector3(1.75, 1, 0.2), new THREE.Quaternion(), 'fly')
+  frame()
+  doll.launch(new THREE.Vector3())
+  doll.tone = 0.1
+  van.body.setAngvel({ x: 0, y: 4.5, z: 0 }, true)
+  let most = 0
+  for (let i = 0; i < 30; i++) {
+    frame()
+    most = Math.max(most, doll.velocity(new THREE.Vector3()).length())
+  }
+  assert.ok(most > 8, `only ${most.toFixed(1)} m/s`)
+})
+
+test('what comes off its bolts hits as hard as it falls', () => {
+  const { physics } = scene(), roof = heavy(physics, 'bolted', [2, 0.3, 2], [0, 2.35, 0]), speeds: number[] = []
+  physics.step(1 / 60, 1, { steps: 1, tidy: false }, () => {
+    speeds.push(roof.before.y)
+    if (roof.state !== 'home') return
+    roof.loosen()
+    roof.body.setLinvel({ x: 0, y: -8.5, z: 0 }, true)
+  }, () => {})
+  assert.deepEqual(speeds, [0, -8.5])
+})
+
+test('striking a pose in mid-air costs no speed', () => {
+  for (const [from, to] of [['fly', 'star'], ['star', 'ball']] as const) {
+    const { physics, doll } = scene()
+    // what a slow phone does: 40 frames a second, and two thirds of the steps
+    const frame = (): void => physics.step(1 / 40, 1, { steps: 2 / 3, tidy: false }, (h) => doll.flex(h), () => {})
+    doll.place(new THREE.Vector3(0, 20, 0), new THREE.Quaternion(), from)
+    frame()
+    doll.launch(new THREE.Vector3(0, 0, 10))
+    doll.tone = 1
+    for (let i = 0; i < 28; i++) {
+      doll.pose = i < 8 ? from : to
+      frame()
+      const { z } = doll.velocity(new THREE.Vector3())
+      assert.ok(z > 9.7, `${from} to ${to}: down to ${z.toFixed(2)} m/s`)
+    }
+  }
+})
