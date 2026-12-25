@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { LOOK, looks, surface, tints } from '../gfx/surface.ts'
+import { LOOK, plain, surface } from '../gfx/surface.ts'
 import { BITS } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
@@ -86,9 +86,5 @@ function lump(): THREE.BufferGeometry {
     p.setXYZ(i, x * off, y * off, z * off)
   }
   g.computeVertexNormals()
-  g.setAttribute('color', tints(new Float32Array(n * 3).fill(1)))
-  const look = new Float32Array(n * 4)
-  for (let i = 0; i < n; i++) look.set(LOOK.matte, i * 4)
-  g.setAttribute('aLook', looks(look))
-  return g
+  return plain(g, LOOK.matte)
 }

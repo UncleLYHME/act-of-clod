@@ -9,6 +9,9 @@ const VOWELS: Record<Vowel, readonly [number, number, number]> = { a: [820, 1250
 const FORMANTS = [[5, 1], [8, 0.6], [9, 0.28]] as const
 const FLOOR = 0.0001
 
+/** `k` is how hard, `step` how many there have been in a row. */
+export type Sfx = (s: Synth, k: number, step: number) => void
+
 /** The instruments. One of these is made for each sound, and everything it plays goes down the same strip. */
 export class Synth {
   /** When the last note is over. */

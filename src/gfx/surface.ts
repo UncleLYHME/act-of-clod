@@ -230,11 +230,13 @@ export function glass(opacity: number): THREE.MeshStandardMaterial {
   m.defines = { ...m.defines, MIRROR: '' }
   return m
 }
-export function pane(g: THREE.BufferGeometry): THREE.BufferGeometry {
+/** White all over, for whatever colours it in later, and the same look everywhere. */
+export function plain(g: THREE.BufferGeometry, kind: Look): THREE.BufferGeometry {
   const n = g.getAttribute('position').count, look = new Float32Array(n * 4)
-  for (let i = 0; i < n; i++) look.set(LOOK.gloss, i * 4)
+  for (let i = 0; i < n; i++) look.set(kind, i * 4)
   return g.setAttribute('color', tints(new Float32Array(n * 3).fill(1))).setAttribute('aLook', looks(look))
 }
+export const pane = (g: THREE.BufferGeometry): THREE.BufferGeometry => plain(g, LOOK.gloss)
 let peeping = false, brisk = false
 /** Walls can have a hole in them. A graphics card that knows they might has to paint everything behind every wall, so only say so when it is true. */
 export function peep(on: boolean): void {

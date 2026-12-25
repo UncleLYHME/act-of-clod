@@ -1,6 +1,5 @@
-import { any, scatter, up, type Synth } from './synth.ts'
+import { any, scatter, type Sfx, type Synth, up } from './synth.ts'
 
-type Sfx = (s: Synth, k: number, step: number) => void
 /** Coins go up this as a chain grows. */
 const LADDER = [0, 2, 4, 7, 9] as const
 

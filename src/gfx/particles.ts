@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { TAU } from '../core/math.ts'
 import { build } from './tier.ts'
-import { LOOK, looks, surface, tints, type Look } from './surface.ts'
+import { LOOK, plain, surface, type Look } from './surface.ts'
 
 export type Bit = 'star' | 'shard' | 'puff' | 'paper' | 'crumb' | 'cash' | 'cube'
 interface Kind {
@@ -69,13 +69,7 @@ export class Particles {
   constructor(scene: THREE.Scene) {
     const geo = shapes()
     const make = (bit: Bit): Kind => {
-      const g = geo[bit]
-      const n = g.getAttribute('position').count
-      g.setAttribute('color', tints(new Float32Array(n * 3).fill(1)))
-      const look = new Float32Array(n * 4)
-      for (let i = 0; i < n; i++) look.set(PHYS[bit].look, i * 4)
-      g.setAttribute('aLook', looks(look))
-      const mesh = new THREE.InstancedMesh(g, surface(), POOL)
+      const mesh = new THREE.InstancedMesh(plain(geo[bit], PHYS[bit].look), surface(), POOL)
       mesh.frustumCulled = false
       mesh.castShadow = bit !== 'puff' && !build.coarse
       M.makeScale(0, 0, 0)

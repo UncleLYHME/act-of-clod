@@ -1,7 +1,6 @@
 import type { PersonId } from '../rules/people.ts'
-import { any, type Synth, type Vowel } from './synth.ts'
+import { any, type Sfx, type Synth, type Vowel } from './synth.ts'
 
-type Sfx = (s: Synth, k: number, step: number) => void
 
 /** How each of them takes it. */
 interface Voice { hz: readonly [number, ...number[]]; say: readonly [Vowel, ...Vowel[]]; wobble: readonly [number, number]; wave?: OscillatorType; breath: number; grunt: number; plea: readonly [Vowel, ...Vowel[]] }

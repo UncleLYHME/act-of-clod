@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Batch } from '../gfx/batch.ts'
-import { LOOK } from '../gfx/surface.ts'
+import { type Look, LOOK } from '../gfx/surface.ts'
 import type { Part } from '../rules/claim.ts'
 import type { Slot } from '../rules/catalogue.ts'
 import type { Worn } from '../rules/shop.ts'
@@ -34,6 +34,7 @@ export function accessories(w: Worn, o: Outfit): Garment[] {
     out.push({ part: p, slot, mesh: m })
   }
   const arms = (b: Batch, c: number): void => { for (const s of [-1, 1]) b.pipe([[s * 0.17, 0.05, 0.25], [s * 0.245, 0.04, 0.02]], 0.011, c, LOOK.gloss, 3) }
+  const straps = (b: Batch, c: number): void => { for (const s of [-1, 1]) b.pipe([[s * 0.13, 0.17, -0.18], [s * 0.15, 0.23 + bulk * 0.3, 0.02 + bulk], [s * 0.15, 0.02, 0.21 + bulk * 2.1], [s * (0.18 + bulk), -0.2, 0.05 + bulk], [s * 0.1, -0.2, -0.24]], 0.02, c, LOOK.matte, 14) }
   const rims = (b: Batch, c: number, r = 0.09): void => {
     for (const s of [-1, 1]) b.ring(r, 0.013, s * EYE.x, EYE.y, EYE.z, c, LOOK.gloss, { ry: s * 0.12 })
     b.box(0.04, 0.014, 0.014, 0, EYE.y + 0.02, EYE.z + 0.01, c, LOOK.gloss, 0)
@@ -61,7 +62,7 @@ export function accessories(w: Worn, o: Outfit): Garment[] {
     case 'beacon': on('head', (b) => b.cyl(0.115, 0.13, 0.05, 0, 0.275, -0.01, 0x22242e, LOOK.rubber, 20).cyl(0.08, 0.09, 0.13, 0, 0.36, -0.01, 0xff9a2a, LOOK.glow, 18).ball(0.08, 0, 0.425, -0.01, 0xffb04a, LOOK.glow, { s: [1, 0.5, 1] }).box(0.03, 0.09, 0.1, 0, 0.36, -0.01, 0xfff0c0, LOOK.glow, 0), top); break
   }
   const k = o.belly
-  const wrap = (b: Batch, c: number, look: (typeof LOOK)[keyof typeof LOOK], grow: number, seg = 22): Batch => b.spin([[0.17 * k + grow, -0.31], [0.215 * k + grow, -0.24], [0.232 * k + grow, -0.13], [0.225 + grow, 0], [0.212 + grow, 0.1], [0.16 + grow, 0.19]], 0, 0, 0, c, look, seg, { s: [1, 1, 0.84] })
+  const wrap = (b: Batch, c: number, look: Look, grow: number, seg = 22): Batch => b.spin([[0.17 * k + grow, -0.31], [0.215 * k + grow, -0.24], [0.232 * k + grow, -0.13], [0.225 + grow, 0], [0.212 + grow, 0.1], [0.16 + grow, 0.19]], 0, 0, 0, c, look, seg, { s: [1, 1, 0.84] })
   slot = 'body'
   switch (w.body) {
     case 'cardboard': on('chest', (b) => { b.box(0.52, 0.46, 0.05, 0, -0.06, 0.235, 0xc79a62, LOOK.wood, 0.005).box(0.52, 0.46, 0.05, 0, -0.06, -0.225, 0xc79a62, LOOK.wood, 0.005); for (const s of [-1, 1]) b.box(0.09, 0.03, 0.46, s * 0.15, 0.205, 0, 0xb0854f, LOOK.wood, 0).box(0.045, 0.16, 0.01, s * 0.12, -0.02, 0.264, 0x5a3420, LOOK.matte, 0).put(new THREE.ConeGeometry(0.055, 0.09, 3), 0x5a3420, LOOK.matte, s * 0.12, 0.09, 0.264, { s: [1, 1, 0.1] }); b.box(0.4, 0.05, 0.012, 0, -0.2, 0.264, 0xe8d9b0, LOOK.gloss, 0) }); break
@@ -84,7 +85,7 @@ export function accessories(w: Worn, o: Outfit): Garment[] {
   switch (w.back) {
     case 'cape': on('chest', (b) => { for (let i = 0; i < 7; i++) b.box(0.085, 0.72, 0.02, (i - 3) * 0.078, -0.17, -0.235 - Math.sin((i / 6) * Math.PI) * 0.035 - (i % 2) * 0.02, i % 2 ? 0xd9303a : 0xe8505f, LOOK.matte, 0.006, { rx: 0.12 }); b.ring(0.17 + bulk * 0.6, 0.03, 0, 0.19 + bulk * 0.3, bulk, 0xd9303a, LOOK.matte, UP, 20) }); break
     case 'wings': on('chest', (b) => { for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.box(0.62 - i * 0.07, 0.1, 0.02, s * (0.38 - i * 0.03), 0.2 - i * 0.085, -0.26 - i * 0.006, i % 2 ? 0xd9b078 : 0xc79a62, LOOK.wood, 0, { rz: s * (0.42 - i * 0.12), ry: s * 0.25 }); b.box(0.2, 0.32, 0.04, 0, 0, -0.23, 0x8a6a40, LOOK.wood, 0) }); break
-    case 'rocket': on('chest', (b) => { b.spin([[0.05, -0.42], [0.1, -0.34], [0.12, -0.1], [0.12, 0.18], [0.07, 0.34], [0, 0.42]], 0, 0, -0.33, 0xe8e4d8, LOOK.gloss, 20).spin([[0.075, 0.33], [0, 0.43]], 0, 0, -0.33, 0xd9303a, LOOK.gloss, 18).cyl(0.06, 0.1, 0.1, 0, -0.44, -0.33, 0x4b4e5e, LOOK.metal, 16); for (let i = 0; i < 3; i++) b.box(0.02, 0.2, 0.17, Math.sin(i * 2.094 + Math.PI) * 0.15, -0.32, -0.33 + Math.cos(i * 2.094 + Math.PI) * 0.15, 0xd9303a, LOOK.gloss, 0, { ry: i * 2.094 }); for (const s of [-1, 1]) b.pipe([[s * 0.13, 0.17, -0.18], [s * 0.15, 0.23 + bulk * 0.3, 0.02 + bulk], [s * 0.15, 0.02, 0.21 + bulk * 2.1], [s * (0.18 + bulk), -0.2, 0.05 + bulk], [s * 0.1, -0.2, -0.24]], 0.02, 0x5a3420, LOOK.matte, 14) }); break
+    case 'rocket': on('chest', (b) => { b.spin([[0.05, -0.42], [0.1, -0.34], [0.12, -0.1], [0.12, 0.18], [0.07, 0.34], [0, 0.42]], 0, 0, -0.33, 0xe8e4d8, LOOK.gloss, 20).spin([[0.075, 0.33], [0, 0.43]], 0, 0, -0.33, 0xd9303a, LOOK.gloss, 18).cyl(0.06, 0.1, 0.1, 0, -0.44, -0.33, 0x4b4e5e, LOOK.metal, 16); for (let i = 0; i < 3; i++) b.box(0.02, 0.2, 0.17, Math.sin(i * 2.094 + Math.PI) * 0.15, -0.32, -0.33 + Math.cos(i * 2.094 + Math.PI) * 0.15, 0xd9303a, LOOK.gloss, 0, { ry: i * 2.094 }); straps(b, 0x5a3420) }); break
     case 'brolly': on('chest', (b) => {
       const y = 0.92, z = -0.3
       b.cyl(0.016, 0.016, 1.3, 0, 0.32, z, 0x5a3420, LOOK.wood, 8).pipe([[0, -0.32, z], [0, -0.4, z], [0, -0.42, z - 0.07], [0, -0.35, z - 0.1]], 0.02, 0xd9b04a, LOOK.wood, 8).cyl(0.004, 0.012, 0.08, 0, y + 0.09, z, 0xd9b04a, LOOK.metal, 6)
@@ -97,7 +98,7 @@ export function accessories(w: Worn, o: Outfit): Garment[] {
       for (const q of [z - 0.02, z - 0.13]) b.ring(0.3, 0.012, 0, 0, q, 0xc0c4c8, LOOK.metal, {}, 30).ring(0.17, 0.008, 0, 0, q, 0xc0c4c8, LOOK.metal, {}, 24)
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; b.box(0.008, 0.3, 0.008, Math.sin(a) * 0.15, Math.cos(a) * 0.15, z - 0.13, 0xc0c4c8, LOOK.metal, 0, { rz: -a }).box(0.01, 0.01, 0.12, Math.sin(a) * 0.3, Math.cos(a) * 0.3, z - 0.075, 0xc0c4c8, LOOK.metal, 0) }
       for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.3; b.box(0.13, 0.22, 0.012, Math.sin(a) * 0.13, Math.cos(a) * 0.13, z - 0.075, 0x4fa5b0, LOOK.gloss, 0.004, { rz: -a, ry: 0.35 }) }
-      for (const s of [-1, 1]) b.pipe([[s * 0.13, 0.17, -0.18], [s * 0.15, 0.23 + bulk * 0.3, 0.02 + bulk], [s * 0.15, 0.02, 0.21 + bulk * 2.1], [s * (0.18 + bulk), -0.2, 0.05 + bulk], [s * 0.1, -0.2, -0.24]], 0.02, 0x4b505c, LOOK.matte, 14)
+      straps(b, 0x4b505c)
     }); break
   }
   return out

@@ -1,6 +1,5 @@
-import { any, scatter, type Synth } from './synth.ts'
+import { any, scatter, type Sfx } from './synth.ts'
 
-type Sfx = (s: Synth, k: number, step: number) => void
 
 /** Things hitting things, and what comes off them. `k` is how hard. */
 export const HITS = {

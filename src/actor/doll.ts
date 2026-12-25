@@ -13,11 +13,13 @@ import { Fit } from './fit.ts'
 import { accessories, buttonsUp } from './wardrobe.ts'
 import { HAND_DROP, type Ragdoll } from './ragdoll.ts'
 
+/** What their clothes are made of. The dummy's are painted on. */
+const clothOf = (o: Outfit): Look => (o.torso === 'dummy' ? LOOK.paint : LOOK.matte)
 const A = new THREE.Vector3(), M = new THREE.Vector3(), B = new THREE.Vector3(), SIDE = new THREE.Vector3(), Q = new THREE.Quaternion(), F = new THREE.Vector3()
 
 function chest(o: Outfit): THREE.Mesh {
   const b = new Batch(), k = o.belly
-  const cloth: Look = o.torso === 'dummy' ? LOOK.paint : LOOK.matte
+  const cloth = clothOf(o)
   b.spin([[0, -0.33], [0.17 * k, -0.32], [0.215 * k, -0.24], [0.232 * k, -0.13], [0.225, 0], [0.215, 0.1], [0.17, 0.18], [0.09, 0.225], [0, 0.23]], 0, 0, 0, o.shirt, cloth, 22, { s: [1, 1, 0.82] })
   for (const s of [-1, 1]) b.ball(0.092, s * 0.215, 0.125, 0, o.shirt, cloth)
   switch (o.torso) {
@@ -64,7 +66,7 @@ function hips(o: Outfit): THREE.Mesh {
   const b = new Batch()
   b.spin([[0, -0.15], [0.11, -0.14], [0.19, -0.07], [0.215 * o.belly, 0.03], [0.21 * o.belly, 0.1], [0, 0.12]], 0, 0, 0, o.trousers, LOOK.matte, 20, { s: [1, 1, 0.84] })
   // the tops of the legs, or there is daylight when they swing
-  for (const s of [-1, 1]) b.ball(0.119, s * 0.1, -0.055, 0, o.trousers, o.torso === 'dummy' ? LOOK.paint : LOOK.matte, { s: [1, 1, 1] })
+  for (const s of [-1, 1]) b.ball(0.119, s * 0.1, -0.055, 0, o.trousers, clothOf(o), { s: [1, 1, 1] })
   b.ring(0.212 * o.belly, 0.022, 0, 0.075, 0, o.torso === 'office' ? 0x4a2a1a : o.accent, LOOK.paint, { rx: Math.PI / 2, s: [1, 0.85, 1.2] })
   b.box(0.07, 0.055, 0.03, 0, 0.075, 0.186 * o.belly, 0xd9b04a, LOOK.metal, 0.012)
   return b.mesh()
@@ -97,12 +99,12 @@ function briefcase(): THREE.Mesh {
 }
 
 const armRings = (o: Outfit): RingSpec[] => {
-  const cloth = { color: o.shirt, look: o.torso === 'dummy' ? LOOK.paint : LOOK.matte }, skin = { color: o.skin, look: LOOK.matte }
+  const cloth = { color: o.shirt, look: clothOf(o) }, skin = { color: o.skin, look: LOOK.matte }
   if (o.sleeve === 'long') return [[0, 0.088], [0.12, 0.085], [0.25, 0.078], [0.38, 0.073], [0.5, 0.072], [0.62, 0.068], [0.75, 0.064], [0.88, 0.066], [0.97, 0.07], [0.975, 0.04]].map(([t = 0, r = 0]) => ({ t, r, ...cloth }))
   return [...[[0, 0.088], [0.1, 0.088], [0.2, 0.09], [0.3, 0.096], [0.36, 0.1], [0.361, 0.06]].map(([t = 0, r = 0]) => ({ t, r, ...cloth })), ...[[0.362, 0.058], [0.48, 0.057], [0.6, 0.055], [0.75, 0.053], [0.9, 0.047], [1, 0.045]].map(([t = 0, r = 0]) => ({ t, r, ...skin }))]
 }
 const legRings = (o: Outfit): RingSpec[] => {
-  const cloth = { color: o.trousers, look: o.torso === 'dummy' ? LOOK.paint : LOOK.matte }, sock = { color: o.accent, look: LOOK.matte }
+  const cloth = { color: o.trousers, look: clothOf(o) }, sock = { color: o.accent, look: LOOK.matte }
   return [...[[0, 0.118], [0.12, 0.116], [0.26, 0.108], [0.4, 0.098], [0.52, 0.094], [0.64, 0.092], [0.76, 0.092], [0.86, 0.097], [0.861, 0.06]].map(([t = 0, r = 0]) => ({ t, r, ...cloth })), ...[[0.862, 0.055], [1, 0.056]].map(([t = 0, r = 0]) => ({ t, r, ...sock }))]
 }
 
