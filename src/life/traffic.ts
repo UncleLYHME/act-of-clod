@@ -238,7 +238,6 @@ export class Traffic {
       return
     }
     d.waited = d.hold = 0
-    d.pace = this.rng.range(6.5, 11.5)
     d.car.enter(road, 0, d.pace)
   }
 }

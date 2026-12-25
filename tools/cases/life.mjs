@@ -112,6 +112,20 @@ export default [
     })()`,
   },
   {
+    name: 'life-wet',
+    // everybody takes it easy in the rain, and that goes for whoever turns up later as well
+    js: `(() => {
+      ${SETUP}
+      game.setting({ mode: 'single', time: 'day', weather: 'rain' }); life.reset(); director.on = false
+      game.play('single')
+      const out = new Set(traffic.drivers.filter((d) => !d.car.driving))
+      let came = 0
+      run(40, () => { for (const d of traffic.drivers) if (!d.car.driving) out.add(d); else if (out.delete(d)) { came++; if (d.pace > 11.5 * 0.8) throw new Error('late, and in a hurry: ' + d.pace) } })
+      if (came < 5) throw new Error('only ' + came + ' turned up')
+      return { came }
+    })()`,
+  },
+  {
     name: 'life-fountain',
     // wait for it
     js: `(() => {
