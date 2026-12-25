@@ -77,7 +77,6 @@ export class Input {
       this.use('keys')
       if (!this.locked) this.lock()
       if (e.button === 0) this.button = true
-      if (e.button === 2) this.press('RightMouse')
     })
     // a second button going down while the first is held is not a new pointer
     canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.wantLock && this.device === 'keys') this.tapped.add('RightMouse') })

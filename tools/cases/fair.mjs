@@ -43,6 +43,19 @@ export default [
     })()`,
   },
   {
+    name: 'fair-click',
+    // the other mouse button lets go of the sling, and is not still down on the Controls page afterwards
+    js: `(() => { ${NEED}
+      const click = () => { for (const [E, kind] of [[PointerEvent, 'pointerdown'], [MouseEvent, 'mousedown'], [PointerEvent, 'pointerup'], [MouseEvent, 'mouseup']]) input.canvas.dispatchEvent(new E(kind, { button: 2, buttons: kind.endsWith('down') ? 2 : 0, pointerType: 'mouse', bubbles: true })) }
+      game.play('single'); step(2, 1 / 60, false); input.wantLock = true
+      input.press('Space'); step(30, 1 / 60, false); need(game.sling.pull > 0.2, 'did not pull')
+      click(); step(20, 1 / 60, false); need(game.state.kind === 'aim' && game.sling.pull < 0.2, 'did not let go: ' + game.sling.pull)
+      input.release('Space'); step(2, 1 / 60, false); need(game.state.kind === 'aim', 'flung anyway')
+      need(!input.lit().has('RightMouse'), 'still held down')
+      return true
+    })()`,
+  },
+  {
     name: 'fair-pause',
     // letting go of the button while on hold is not a launch, and supplies are gone the moment they are used
     js: `(() => { ${NEED}

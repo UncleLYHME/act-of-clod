@@ -21,6 +21,7 @@
 - People at their windows look at you as you fly past, instead of twitching.
 - Bouncing off the clock tower no longer stops it from coming down later.
 - A building that somebody else brings down is no longer on your claim, and neither is what it lands on.
+- After a right click, the Controls page no longer thinks a button is still held down.
 
 ## 2026-12-23
 
