@@ -62,9 +62,13 @@ export class Director {
     }
   }
 
-  reset(r: Rng): void {
+  /** Call everything off, while the people and the cars it borrowed are still the ones it borrowed. */
+  stop(): void {
     for (const e of this.now) e.end()
     this.now.length = 0
+  }
+  reset(r: Rng): void {
+    this.stop()
     this.stage.rng = r
     this.stage.reset()
     this.next = r.range(1, 3.5)

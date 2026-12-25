@@ -63,8 +63,8 @@ export class Traffic {
     this.rng = r
     this.most = Math.max(2, Math.round(this.drivers.length * share))
     this.on.clear()
-    for (const d of this.drivers) d.car.leave()
-    this.guests.length = 0
+    for (const c of [...this.drivers.map((d) => d.car), ...this.guests]) c.leave()
+    this.guests.length = this.pulled = 0
     for (const d of this.drivers) {
       Object.assign(d, { pace: r.range(6.5, 11.5) * (wet ? 0.8 : 1), patience: r.range(3, 8), waited: 0, back: 0, hold: 0, ready: null, due: r.range(1, 14) } satisfies Partial<Driver>)
       if (this.driving >= this.most || r.chance(0.35)) continue

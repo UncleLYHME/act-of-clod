@@ -24,6 +24,7 @@
 - Cars that turn up later drive as carefully in the rain as the ones that were there already.
 - After a right click, the Controls page no longer thinks a button is still held down.
 - Shadows are quicker to draw, most of all on Best, and take up half the memory.
+- Starting again ends whatever was going on in the street. No getaway van stays behind in the road, and traffic no longer waits for a siren that has gone.
 
 ## 2026-12-23
 

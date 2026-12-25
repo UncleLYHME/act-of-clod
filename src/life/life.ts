@@ -107,6 +107,7 @@ export class Life {
   }
 
   reset(): void {
+    this.director.stop()
     this.lights.reset()
     const r = this.rng, day = rhythm(this.time, this.weather)
     this.residents.cast(r, this.time, day)
