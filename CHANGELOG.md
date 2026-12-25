@@ -30,6 +30,8 @@
 - A fright at one stall no longer sends the whole market under the counter.
 - A sign that was changing when you started again no longer stays half scrambled.
 - Furniture that lands in the street is no longer as dark as the room it came from.
+- The crossings over the side street are painted on the road.
+- People on the grass stand on it, not just above it.
 
 ## 2026-12-23
 

@@ -3,28 +3,35 @@ import type { Site } from './context.ts'
 
 export const KERB = 0.14
 
+type Slab = readonly [name: string, x0: number, x1: number, z0: number, z1: number, color: number]
+/** Everything that is paved. */
+const SLABS: readonly Slab[] = [
+  ...([-1, 1] as const).flatMap((e): Slab[] => {
+    const lo = (a: number, c: number): [number, number] => (e < 0 ? [-c, -a] : [a, c])
+    return [
+      ['The pavement', ...lo(5, 24), -3.9, 47, 0xcfb9a2], ['The pavement', ...lo(5, 24), -40, -12.1, 0xcfb9a2],
+      ['The far pavement', ...lo(24, 75), -40, -12.1, 0xc4b09c], ['The far pavement', ...lo(24, 75), -3.9, 0, 0xc4b09c],
+    ]
+  }),
+  ['Premium Plaza', -36, 36, -98, -40, 0xdcc3a4],
+]
+/** Paving, or the kerb round it. The rest is road and grass. */
+export const paved = (x: number, z: number): boolean => SLABS.some(([, x0, x1, z0, z1]) => x > x0 - 0.12 && x < x1 + 0.12 && z > z0 - 0.12 && z < z1 + 0.12)
+
 /** Roads, pavements, the plaza, and the rest of the world pretending to be further away. */
 export function ground(s: Site): void {
   const b = s.scenery
-  const pave = (name: string, x0: number, x1: number, z0: number, z1: number, color: number, look = LOOK.paving): void => {
-    const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2
-    b.box(w, 0.4, d, x, KERB - 0.2, z, color, look, 0.03)
-    b.box(w + 0.24, 0.36, d + 0.24, x, KERB - 0.225, z, 0xb5a99f, LOOK.matte, 0.04)
-    s.add({ name, cover: 'street', value: 60, nature: 'fixed', at: [x, KERB - 0.25, z], shapes: [{ kind: 'box', half: [w / 2, 0.25, d / 2] }], friction: 0.7, debris: { bit: 'puff', color: [0xd9c8b0], n: 3 } })
-  }
   b.box(260, 0.5, 300, 0, -0.27, -20, 0x6f7f58, LOOK.grass, 0)
   b.box(10.4, 0.1, 90, 0, -0.03, 3, 0x8a8086, LOOK.asphalt, 0)
   b.box(150, 0.1, 8.4, 0, -0.029, -8, 0x8a8086, LOOK.asphalt, 0)
   s.add({ name: 'The road', cover: 'street', value: 80, nature: 'fixed', at: [0, -1, -20], shapes: [{ kind: 'box', half: [130, 1, 150] }], friction: 0.75, debris: { bit: 'puff', color: [0xb8aca0], n: 3 } })
-  for (const e of [-1, 1] as const) {
-    const lo = (a: number, c: number): [number, number] => (e < 0 ? [-c, -a] : [a, c])
-    pave('The pavement', ...lo(5, 24), -3.9, 47, 0xcfb9a2)
-    pave('The pavement', ...lo(5, 24), -40, -12.1, 0xcfb9a2)
-    pave('The far pavement', ...lo(24, 75), -40, -12.1, 0xc4b09c)
-    pave('The far pavement', ...lo(24, 75), -3.9, 0, 0xc4b09c)
+  for (const [name, x0, x1, z0, z1, color] of SLABS) {
+    const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2
+    b.box(w, 0.4, d, x, KERB - 0.2, z, color, LOOK.paving, 0.03)
+    b.box(w + 0.24, 0.36, d + 0.24, x, KERB - 0.225, z, 0xb5a99f, LOOK.matte, 0.04)
+    s.add({ name, cover: 'street', value: 60, nature: 'fixed', at: [x, KERB - 0.25, z], shapes: [{ kind: 'box', half: [w / 2, 0.25, d / 2] }], friction: 0.7, debris: { bit: 'puff', color: [0xd9c8b0], n: 3 } })
   }
   b.box(56, 0.1, 6, 0, -0.028, 67.4, 0x8a8086, LOOK.asphalt, 0)
-  pave('Premium Plaza', -36, 36, -98, -40, 0xdcc3a4, LOOK.paving)
   b.cyl(11, 11, 0.06, 0, KERB + 0.02, -62, 0xc99f82, LOOK.cobbles, 48)
   b.ring(11, 0.14, 0, KERB + 0.02, -62, 0xa9826c, LOOK.matte, { rx: Math.PI / 2, s: [1, 1, 0.5] }, 56)
 
@@ -36,5 +43,7 @@ export function ground(s: Site): void {
     b.box(0.5, 0.02, 2.4, i * 0.92, 0.031, -2, white, LOOK.matte, 0)
     b.box(0.5, 0.02, 2.4, i * 0.92, 0.031, 31, white, LOOK.matte, 0)
   }
+  // and over the side street, where people have always crossed
+  for (const e of [-1, 1]) for (let i = -4; i <= 4; i++) b.box(2.4, 0.02, 0.5, e * 6.6, 0.031, -8 + i * 0.92, white, LOOK.matte, 0)
   for (const z of [-7.2, -8.8]) b.box(150, 0.03, 0.09, 0, 0.032, z, 0x8a8790, LOOK.metal, 0)
 }

@@ -1,6 +1,6 @@
 import type { Rng } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
-import { KERB } from '../world/ground.ts'
+import { KERB, paved } from '../world/ground.ts'
 
 interface Corner { x: number; z: number; next: number[] }
 
@@ -15,7 +15,8 @@ const PATCHES: readonly (readonly [number, number, number, number, number])[] = 
 const ZEBRAS: readonly (readonly [number, number, number, number])[] = [[-6.2, 31, 6.2, 31], [-6.4, -2, 6.4, -2], [-6.4, -3, -6.8, -12.7], [6.4, -3, 6.8, -12.7]]
 
 export const onRoad = (x: number, z: number): boolean => (Math.abs(x) < 4.95 && z > -40 && z < 47) || (z > -12.05 && z < -3.95 && Math.abs(x) < 75)
-export const groundAt = (x: number, z: number): number => (onRoad(x, z) ? 0.02 : KERB)
+/** Road, pavement, or grass. */
+export const groundAt = (x: number, z: number): number => (onRoad(x, z) ? 0.02 : paved(x, z) ? KERB : 0)
 const DOWN = { x: 0, y: 0, z: 0, w: 1 }, WAIST = 0.85
 
 /** Works out for itself where people can walk, by trying. */
