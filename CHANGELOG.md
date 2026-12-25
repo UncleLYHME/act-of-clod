@@ -3,6 +3,7 @@
 ## 2026-12-25
 
 - Trying again after a building came down takes less time, most of all on a phone and after several of them.
+- The game no longer takes most of a minute to load in a background tab.
 
 ## 2026-12-24
 

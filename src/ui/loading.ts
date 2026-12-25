@@ -36,7 +36,14 @@ export class Loading {
     // small jobs share a frame: the point is to show the work, not to hold it up
     if (performance.now() - this.drawn < REDRAW) return
     await new Promise<void>((next) => {
-      // a tab in the background gets no frames, and still has to load
+      // a tab in the background gets no frames, and its timers are held back. A message is not, and still gives the browser a turn
+      if (document.hidden) {
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = () => { port1.close(); next() }
+        port2.postMessage(0)
+        return
+      }
+      // a page in front that gets no frames still has to load
       const late = setTimeout(next, 120)
       // the second frame only starts once the first is on the screen
       requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { clearTimeout(late); next() })))
