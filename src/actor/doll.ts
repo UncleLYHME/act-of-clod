@@ -64,7 +64,7 @@ function chest(o: Outfit): THREE.Mesh {
 
 function hips(o: Outfit): THREE.Mesh {
   const b = new Batch()
-  b.spin([[0, -0.15], [0.11, -0.14], [0.19, -0.07], [0.215 * o.belly, 0.03], [0.21 * o.belly, 0.1], [0, 0.12]], 0, 0, 0, o.trousers, LOOK.matte, 20, { s: [1, 1, 0.84] })
+  b.spin([[0, -0.15], [0.11, -0.14], [0.19, -0.07], [0.215 * o.belly, 0.03], [0.21 * o.belly, 0.1], [0, 0.12]], 0, 0, 0, o.trousers, clothOf(o), 20, { s: [1, 1, 0.84] })
   // the tops of the legs, or there is daylight when they swing
   for (const s of [-1, 1]) b.ball(0.119, s * 0.1, -0.055, 0, o.trousers, clothOf(o), { s: [1, 1, 1] })
   b.ring(0.212 * o.belly, 0.022, 0, 0.075, 0, o.torso === 'office' ? 0x4a2a1a : o.accent, LOOK.paint, { rx: Math.PI / 2, s: [1, 0.85, 1.2] })
