@@ -58,6 +58,12 @@ test('what is nudged between two flings is not on the next one, even if the last
   blame.touch(drum, jogger, true)
   blame.next([], false)
   assert.equal(blame.mine(drum), false)
+  // and what the last one had hit does not hand anything on
+  const car = thing('moved', 6)
+  blame.on(car, true)
+  blame.touch(drum, car, true)
+  blame.next([], false)
+  assert.equal(blame.mine(drum), false)
   // during a fling it stays with whoever has hit it
   blame.on(drum, true)
   blame.touch(drum, jogger)

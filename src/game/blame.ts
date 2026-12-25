@@ -38,7 +38,7 @@ export class Blame {
       if (t.spec.nature === 'fixed' || v < 0.04) continue
       const first = v > t.before.lengthSq()
       if (this.mine(by)) {
-        if (mine && first && this.fault.get(by)) this.push(t)
+        if (mine && first && !over && this.fault.get(by)) this.push(t)
       } else if (over && first) this.fault.set(t, false)
       else if (!mine) this.on(t, false)
     }
