@@ -107,6 +107,15 @@ bot.clean = () => {
   // the sling is as strong as whoever was in it last, until somebody sits down to play
   game.sling.boost = 1
 }
+/** Until every picture on the page is there. They are taken a step a frame, and the graphics card answers in its own time. */
+bot.pictures = async () => {
+  for (let i = 0; i < 4000; i++) {
+    if (![...document.querySelectorAll('.ware img')].some((e) => e.src.startsWith('data:image/gif'))) return
+    clod.step(1, 1 / 60, false)
+    await new Promise((done) => setTimeout(done, 1))
+  }
+  throw new Error('still waiting for a picture')
+}
 /** Whoever is in the chair. */
 bot.me = () => clod.save.people[clod.save.outfit]
 /** Put somebody in the chair, dressed. */

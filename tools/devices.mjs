@@ -245,7 +245,7 @@ async function thumbs(viewport, name) {
   need(await page.evaluate('clod.game.walker.vel.y') > 2, 'Jump to jump')
   await step(70)
   need((await tap('.thumb.finish')).kind === 'aim', 'to go back to the sling')
-  await page.evaluate('clod.game.toMenu(); clod.game.menus.shop(clod.save, "hat"); clod.step(60, 1 / 60, false)')
+  await page.evaluate('clod.game.toMenu(); clod.game.menus.shop(clod.save, "hat"); clod.step(60, 1 / 60, false); bot.pictures()')
   await shot(`${name}-store`)
   return t
 }

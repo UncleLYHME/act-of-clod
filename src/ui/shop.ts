@@ -38,7 +38,8 @@ const SHOPS: Record<PersonId, { motto: string; says: readonly string[] }> = {
 interface Ware {
   id: string
   name: string
-  photo: string
+  /** Puts the picture in, now or as soon as it has been taken. */
+  photo: (frame: HTMLImageElement) => void
   text: string | readonly [good: string, bad: string]
   tag?: string
   kind?: string
@@ -51,6 +52,9 @@ interface Ware {
   stamp?: string
   act: () => boolean
 }
+
+/** Nothing yet, in a frame of the right size. */
+const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
 /** Everybody has their own gift shop. Point at something to see it on; the button is what costs money. */
 export function shopPage(save: Save, act: ShopActions, start: Tab = 'people', justHired = false): LivePage {
@@ -71,8 +75,8 @@ export function shopPage(save: Save, act: ShopActions, start: Tab = 'people', ju
   const done = (ok: boolean, o: Ware, short: number): void => {
     act.sound(!ok ? 'denied' : o.price === null ? 'pick' : 'cash')
     if (ok) act.changed()
-    // somebody else is in the chair, and in a shop of their own
-    if (sitter(save) !== me) return
+    // whoever is in the chair now has a shop of their own on top of this one, and this one may not send for pictures any more
+    if (!list.isConnected) return
     if (o.price !== null) {
       said.textContent = ok ? 'Sold. No receipts, no refunds.' : `${money(short)} short. Go and hit something.`
       busy = 2.5
@@ -95,15 +99,18 @@ export function shopPage(save: Save, act: ShopActions, start: Tab = 'people', ju
       done(!short && o.act(), o, (o.price ?? 0) - me.cash)
     })
     const text = typeof o.text === 'string' ? [h('span', {}, o.text)] : [h('span', { class: 'good' }, o.text[0]), h('span', { class: 'bad' }, o.text[1])]
-    return h('li', { class: `ware ${o.kind ?? ''}`, 'data-id': o.id }, h('div', { class: 'shelf' }, h('img', { src: o.photo, alt: '', draggable: 'false' }), o.tag ? h('em', {}, o.tag) : null), h('div', { class: 'about' }, h('strong', {}, o.name), ...text), b)
+    const frame = h('img', { src: EMPTY, alt: '', draggable: 'false' })
+    o.photo(frame)
+    return h('li', { class: `ware ${o.kind ?? ''}`, 'data-id': o.id }, h('div', { class: 'shelf' }, frame, o.tag ? h('em', {}, o.tag) : null), h('div', { class: 'about' }, h('strong', {}, o.name), ...text), b)
   }
-  const prop = (id: PropId): string => photos.prop(id)
+  const prop = (id: PropId) => (frame: HTMLImageElement): void => photos.prop(id, frame)
   /** Everything a price depends on, and what it was when the shelves were last filled. */
   const stock = (): string => JSON.stringify([me.cash, me.owned, me.upgrades, me.stock, me.wear, save.hired])
   let priced = ''
   const draw = (): void => {
     const at = list.scrollTop
     priced = stock()
+    photos.forget()
     tabs.replaceChildren(...TABS.map(([id, name]) => {
       const b = h('button', { type: 'button', 'aria-pressed': String(id === tab), 'data-tab': id }, name, sale && items.some((i) => i.id === sale && i.slot === id) ? h('i', { title: 'Something here is on sale' }, 'Sale') : null)
       b.addEventListener('click', () => {
@@ -124,7 +131,7 @@ export function shopPage(save: Save, act: ShopActions, start: Tab = 'people', ju
       list.replaceChildren(
         ...OUTFITS.map((o) => {
           const { fee, pro, con } = PEOPLE[o.id], hired = save.hired.includes(o.id), here = save.outfit === o.id
-          return ware({ id: o.id, name: o.name, photo: photos.person(o.id, save.people[o.id]), text: [pro, con], tag: hired && !here ? `Has ${money(save.people[o.id].cash)}` : '', kind: here ? 'on' : '', price: hired ? null : fee, label: here ? 'Playing' : hired ? 'Play as' : 'Hire', ...(hired ? { pressed: here } : {}), act: () => { if (!hired && !act.hire(o.id)) return false; act.seat(o.id); return true } })
+          return ware({ id: o.id, name: o.name, photo: (frame) => photos.person(o.id, save.people[o.id], frame), text: [pro, con], tag: hired && !here ? `Has ${money(save.people[o.id].cash)}` : '', kind: here ? 'on' : '', price: hired ? null : fee, label: here ? 'Playing' : hired ? 'Play as' : 'Hire', ...(hired ? { pressed: here } : {}), act: () => { if (!hired && !act.hire(o.id)) return false; act.seat(o.id); return true } })
         }),
         ...(bill ? [ware({ id: 'hospital', name: 'Night in hospital', photo: prop('hospital'), text: `${owner}: ${condition(me.wear)}. This heals everything.`, kind: 'wide', price: bill, label: 'Heal', stamp: 'Healed', act: () => { act.discharge(); return true } })] : []))
     } else if (tab === 'kit') {
@@ -142,7 +149,7 @@ export function shopPage(save: Save, act: ShopActions, start: Tab = 'people', ju
     } else {
       list.replaceChildren(...items.filter((i) => i.slot === tab).map((i) => {
         const own = me.owned.includes(i.id), on = me.worn[i.slot] === i.id, cheap = !own && i.id === sale
-        const li = ware({ id: i.id, name: i.name, photo: photos.item(i), text: i.text, tag: cheap ? '40% off until you fling' : own ? 'Yours' : '', kind: `${on ? 'on' : ''} ${cheap ? 'cheap' : ''}`, price: own ? null : priceOf(i, sale), ...(cheap ? { was: i.price } : {}), label: own ? (on ? 'Take off' : 'Wear') : 'Buy', ...(own ? { pressed: on } : {}), ...(own ? {} : { stamp: 'Sold' }), act: () => { if (!own) return buy(me, i, sale); wear(me, i); return true } })
+        const li = ware({ id: i.id, name: i.name, photo: (frame) => photos.item(i, frame), text: i.text, tag: cheap ? '40% off until you fling' : own ? 'Yours' : '', kind: `${on ? 'on' : ''} ${cheap ? 'cheap' : ''}`, price: own ? null : priceOf(i, sale), ...(cheap ? { was: i.price } : {}), label: own ? (on ? 'Take off' : 'Wear') : 'Buy', ...(own ? { pressed: on } : {}), ...(own ? {} : { stamp: 'Sold' }), act: () => { if (!own) return buy(me, i, sale); wear(me, i); return true } })
         li.addEventListener('pointerenter', () => show(i))
         li.addEventListener('click', () => show(i))
         li.addEventListener('focusin', () => show(i))
@@ -162,7 +169,9 @@ export function shopPage(save: Save, act: ShopActions, start: Tab = 'people', ju
       h('div', { class: 'awning', 'aria-hidden': true }, h('i')),
       h('header', {}, h('h2', {}, shop), h('p', {}, motto)),
       tabs, list, h('footer', {}, back, said, till)),
+    gone: () => photos.close(),
     tick(dt) {
+      photos.tick()
       busy -= dt
       if (shown === me.cash) return
       // the drums on the till roll round

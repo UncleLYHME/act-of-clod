@@ -71,15 +71,19 @@ export class Menus {
   }
 
   close(): void {
-    this.live = null
+    this.leave()
     this.root.replaceChildren()
+  }
+  private leave(): void {
+    this.live?.gone?.()
+    this.live = null
   }
   /** Whatever the way out of this page is. */
   goBack(): void {
     this.root.querySelector<HTMLElement>('[data-back]')?.click()
   }
   private open(kind: string, ...nodes: (Node | false)[]): void {
-    this.live = null
+    this.leave()
     const box = h('div', { class: `sheet ${kind}` })
     for (const n of nodes) if (n) box.append(n)
     this.root.replaceChildren(box)
@@ -120,6 +124,8 @@ export class Menus {
 
   shop(save: Save, tab?: Tab, hired = false): void {
     if (!tab) this.act.sound('pick')
+    // the next one sends for its pictures straight away
+    this.leave()
     const page = shopPage(save, {
       open: (tab) => this.act.browse(tab), tryOn: (w) => this.act.tryOn(w), sound: (k) => this.act.sound(k), changed: () => this.act.settings(save.settings), hire: (id) => this.act.hire(id), seat: (id) => { this.act.seat(id); this.shop(save, 'people', true) }, discharge: () => this.act.discharge(), photos: () => this.act.photos(),
       leave: () => { this.act.browse(null); this.main(save) },

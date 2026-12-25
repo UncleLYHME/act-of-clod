@@ -124,12 +124,13 @@ export default [
   {
     name: 'shop-photos',
     // everything for sale has a picture of its own, and the till tells the truth
-    js: `(() => {
+    js: `(async () => {
       const { game, save, step } = clod, seen = new Map(), q = (s) => document.querySelector(s)
       for (const id of ['gary', 'nana', 'dusty', 'unit']) {
         bot.seat(id, {}, { cash: 1000 })
         for (const tab of ['people', 'hair', 'eyes', 'hat', 'body', 'feet', 'back', 'kit']) {
           game.menus.shop(save, tab)
+          await bot.pictures()
           for (const li of document.querySelectorAll('.ware')) {
             const { src } = li.querySelector('img'), was = seen.get(src)
             if (src.length < 3000) throw new Error('nothing in the picture of ' + li.dataset.id)
@@ -148,6 +149,119 @@ export default [
       const want = '$' + bot.me().cash.toLocaleString('en-US')
       if (bot.me().cash >= 10000 || q('.till output').textContent !== want) throw new Error('the till says ' + q('.till output').textContent + ', not ' + want)
       return { photos: seen.size }
+    })()`,
+  },
+  {
+    name: 'shop-waiting',
+    // the pictures come one by one, and whoever is in the store does not have to wait for them
+    js: `(async () => {
+      const { game, save, step, renderer } = clod, m = game.menus, photos = m.act.photos(), need = (ok, what) => { if (!ok) throw new Error(what) }
+      const q = (s) => document.querySelector(s), tab = (id) => q('[data-tab=' + id + ']').click(), empty = () => [...document.querySelectorAll('.ware img')].filter((e) => e.src.startsWith('data:image/gif')).length
+      const beat = async (n) => { for (let i = 0; i < n; i++) { step(1, 1 / 60, false); await new Promise((done) => setTimeout(done, 6)) } }
+      let drawn = 0, read = 0
+      const { render, readRenderTargetPixels } = renderer
+      renderer.render = function (...a) { drawn++; return render.apply(this, a) }
+      renderer.readRenderTargetPixels = function (...a) { read++; return readRenderTargetPixels.apply(this, a) }
+      const old = [photos.album, photos.latest].map((l) => [l, new Map(l)]), fresh = () => old.forEach(([l]) => l.clear())
+      try {
+        fresh()
+        m.shop(save, 'kit')
+        need(empty() === 6 && !drawn, 'a picture before the first frame')
+        // the same place on the page, the same thing in hand, nothing moved
+        const list = q('.shop-list'), hold = q('[data-id=tape] button'), where = () => JSON.stringify([...document.querySelectorAll('.shelf, .shelf img, .ware .btn')].map((e) => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]))
+        hold.focus({ preventScroll: true })
+        list.scrollTop = 40
+        const at = list.scrollTop, before = where()
+        await bot.pictures()
+        need(document.activeElement === hold && hold.isConnected && list.scrollTop === at && where() === before, 'the page moved when the pictures came')
+        need(drawn === 6 && !read, drawn + ' pictures of 6 things, ' + read + ' of them waited for')
+        // the same shelf in peace and quiet, to compare with
+        fresh()
+        tab('hair')
+        await bot.pictures()
+        const calm = new Map([...document.querySelectorAll('.ware')].map((li) => [li.dataset.id, li.querySelector('img').src]))
+        need(calm.size > 1 && new Set(calm.values()).size === calm.size, 'two of the same picture')
+        // round every department before anything is ready, and back: only what is still on the page is finished
+        for (const wait of [0, 1, 2, 3, 4]) {
+          fresh()
+          for (const id of ['hat', 'kit', 'hair', 'people', 'hair']) { tab(id); await beat(wait) }
+          await bot.pictures()
+          const ids = [...document.querySelectorAll('.ware')].map((li) => [li.dataset.id, li.querySelector('img').src])
+          for (const [id, src] of ids) need(photos.album.get(id) === src && src === calm.get(id), 'the wrong picture of ' + id)
+          need(!photos.wanted.size && photos.scene.children.length === 3, 'something was left in the studio')
+        }
+        // buying redraws the shelves
+        fresh()
+        bot.me().cash = 1e6
+        tab('hat'); await beat(1)
+        q('[data-id=cone] button').click()
+        need(document.activeElement === q('[data-id=cone] button'), 'lost the place after a purchase')
+        await bot.pictures()
+        // somebody else in the chair
+        fresh()
+        save.hired = ['gary', 'nana']
+        tab('people'); await beat(2)
+        q('[data-id=nana] button').click()
+        await bot.pictures()
+        need(save.outfit === 'nana' && photos.latest.size === 4, 'not everybody has a portrait')
+        // sitting down where they sat already opens the shop again
+        fresh()
+        m.shop(save, 'people'); await beat(1)
+        q('[data-id=nana] button').click()
+        await bot.pictures()
+        // healed while the portrait is being taken: the old one is not kept
+        fresh()
+        bot.me().wear = { head: 3, chest: 3 }; bot.me().cash = 1e6
+        m.shop(save, 'people'); await beat(3)
+        q('[data-id=hospital] button').click()
+        await bot.pictures()
+        const people = [...photos.album.keys()].filter((k) => k.startsWith('nana'))
+        need(people.length === 1 && people[0] === photos.latest.get('nana') && people[0].endsWith(',0,0]'), 'portraits of Nana: ' + people)
+        // out of the door and into the sling: nothing more is taken until somebody comes back
+        for (const wait of [1, 2, 3]) {
+          fresh()
+          m.shop(save, 'kit'); await beat(wait)
+          q('.shop-page footer button').click()
+          need(!photos.job && !photos.wanted.size && photos.scene.children.length === 3, 'took the work home')
+          bot.fling({ yaw: 0.05, pitch: 0.3 })
+          drawn = 0
+          await beat(20)
+          need(!drawn && game.state.kind === 'flight', 'pictures taken in mid-air: ' + drawn)
+          game.toMenu()
+          m.shop(save, 'kit')
+          await bot.pictures()
+        }
+        // a card that does not answer costs a picture, not the store
+        fresh()
+        const ask = renderer.readRenderTargetPixelsAsync
+        renderer.readRenderTargetPixelsAsync = () => Promise.reject()
+        tab('hat'); await beat(30)
+        renderer.readRenderTargetPixelsAsync = ask
+        need(renderer.getRenderTarget() === null, 'the town is drawn on the film')
+        need(empty() && !photos.wanted.size && !photos.job && photos.scene.children.length === 3, 'stuck')
+        tab('hat')
+        await bot.pictures()
+        // nor does one that never answers at all, and an answer that comes too late spoils nothing
+        fresh()
+        let late
+        renderer.readRenderTargetPixelsAsync = () => new Promise((_, no) => { late = no })
+        tab('kit'); await beat(8)
+        renderer.readRenderTargetPixelsAsync = ask
+        need(photos.away, 'nobody is waiting')
+        Object.assign(photos.away, { until: 0, frames: 1e9 })
+        await beat(1)
+        late()
+        for (let i = 0; i < 400 && empty() > 1; i++) await beat(1)
+        need(empty() === 1 && !photos.away && !photos.job, 'still waiting for it: ' + empty())
+        // something breaks in the middle of a picture
+        fresh()
+        const { compile } = renderer, clear = renderer.getClearAlpha()
+        renderer.compile = () => { throw new Error('no film') }
+        tab('hat')
+        try { await beat(6) } catch { /* that is the idea */ } finally { renderer.compile = compile }
+        need(renderer.getRenderTarget() === null && renderer.getClearAlpha() === clear, 'the studio was left as it was')
+        return { departments: 5 }
+      } finally { Object.assign(renderer, { render, readRenderTargetPixels }) }
     })()`,
   },
   {

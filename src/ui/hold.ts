@@ -6,7 +6,12 @@ import { h, replay, svg } from './dom.ts'
 export interface Limbo { doing: 'sitting' | 'flying' | 'walking'; height: number; total: number; again: string }
 export interface HoldActions { resume(): void; restart(): void; controls(): void; settings(): void; menu(): void; dial(digit: number): void; talk(): void }
 /** A page that moves while everything else does not. */
-export interface LivePage { node: HTMLElement; tick(dt: number, input: Input): void }
+export interface LivePage {
+  node: HTMLElement
+  tick(dt: number, input: Input): void
+  /** Somebody opened another page, or none. */
+  gone?(): void
+}
 
 const LINES = [
   'Your fall is important to us.', 'All our advisers are busy screaming.', 'Did you know you can also fall online?', 'Calls are recorded and played at parties.',

@@ -135,6 +135,7 @@ await Promise.all(Array.from({ length: Math.min(Number(process.env.WORKERS ?? 5)
         if (name === 'controls' && !pages.some(([n]) => n === 'hold')) await page.evaluate(PAGES.hold + ';0')
         await page.evaluate(go + ';clod.step(2, 1 / 60, true);0')
         if (!await page.evaluate(there(name))) throw new Error(`${name} did not open`)
+        await page.evaluate('bot.pictures()')
         await page.evaluate(SETTLE)
         const bad = await page.evaluate(`(${AUDIT})(${touch})`)
         wrong += bad.length
