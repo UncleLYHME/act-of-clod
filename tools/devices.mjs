@@ -1,10 +1,8 @@
 // Plays a fling from the title screen with only a controller, and again with only fingers. node tools/devices.mjs [keys|pad|touch|upright]
-import { chromium } from 'playwright-core'
-import { ARGS, ready } from './browser.mjs'
+import { launch, ready } from './browser.mjs'
 
 const need = (ok, what) => { if (!ok) throw new Error(`expected ${what}`) }
-async function start(o) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ARGS })
+async function start(browser, o) {
   const context = await browser.newContext(o), page = await context.newPage(), errors = []
   page.setDefaultTimeout(60000)
   page.on('pageerror', (e) => errors.push(e.message))
@@ -18,13 +16,13 @@ async function start(o) {
   await ready(page, '?manual&q=low&blank', errors)
   const step = (n = 2, draw = false) => page.evaluate(([n, draw]) => { clod.step(n, 1 / 60, false); if (draw) clod.step(1); return { kind: clod.game.state.kind, pull: clod.game.sling.pull, yaw: clod.game.sling.yaw, focus: document.activeElement?.textContent, title: document.querySelector('.sheet h2')?.textContent } }, [n, draw])
   const shot = async (name) => { await step(1, true); await page.waitForTimeout(350); await page.screenshot({ path: `shots/${name}.png` }) }
-  return { browser, page, errors, step, shot, context }
+  return { page, errors, step, shot, context }
 }
 
 const lit = (page) => page.evaluate("[...document.querySelectorAll('.part.lit')].map((e) => e.dataset.in).join()"), says = (page) => page.evaluate("document.querySelector('.says')?.textContent")
 const runs = {
-  async keys() {
-    const t = await start({ viewport: { width: 1280, height: 720 } }), { page, step, shot } = t
+  async keys(browser) {
+    const t = await start(browser, { viewport: { width: 1280, height: 720 } }), { page, step, shot } = t
     const hit = async (k) => { await page.keyboard.press(k); return step() }, view = () => page.evaluate('JSON.stringify([clod.camera.position.toArray(), clod.game.ragdoll.position(new clod.THREE.Vector3()).toArray()])')
     await page.evaluate("bot.clean(); bot.fling({ yaw: 0.05, pitch: 0.45 }); clod.step(60, 1 / 60, false)")
     const before = await view()
@@ -77,8 +75,8 @@ const runs = {
     need((await hit('5')).kind === 'menu', '5 to quit')
     return t
   },
-  async pad() {
-    const t = await start({ viewport: { width: 1280, height: 720 } }), { page, step, shot } = t
+  async pad(browser) {
+    const t = await start(browser, { viewport: { width: 1280, height: 720 } }), { page, step, shot } = t
     const set = (i, on) => page.evaluate(([i, on]) => { window.padOn = true; Object.assign(window.pad.buttons[i], { pressed: on, value: on ? 1 : 0 }) }, [i, on])
     const stick = (...axes) => page.evaluate((a) => { window.pad.axes = a }, axes)
     const tap = async (i) => { await set(i, true); await step(); await set(i, false); return step() }
@@ -166,11 +164,11 @@ const runs = {
     need(off.kind === 'aim', `X to go back to the sling, not to ${off.kind}`)
     return t
   },
-  touch: () => thumbs({ width: 844, height: 390 }, 'touch'),
-  upright: () => thumbs({ width: 390, height: 844 }, 'upright'),
+  touch: (browser) => thumbs(browser, { width: 844, height: 390 }, 'touch'),
+  upright: (browser) => thumbs(browser, { width: 390, height: 844 }, 'upright'),
 }
-async function thumbs(viewport, name) {
-  const t = await start({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), { page, step, shot } = t
+async function thumbs(browser, viewport, name) {
+  const t = await start(browser, { viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), { page, step, shot } = t
   const cdp = await t.context.newCDPSession(page), points = new Map()
   const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...points].map(([id, [x, y]]) => ({ id, x, y })) })
   const down = (id, x, y) => { points.set(id, [x, y]); return send('touchStart') }, move = (id, x, y) => { points.set(id, [x, y]); return send('touchMove') }, up = (id) => { points.delete(id); return send(points.size ? 'touchMove' : 'touchEnd') }
@@ -257,15 +255,18 @@ if (unknown.length) {
   process.exit(2)
 }
 await Promise.all(Object.entries(runs).filter(([n]) => !want.length || want.includes(n)).map(async ([name, run]) => {
-  let t
+  let browser
   try {
-    t = await run()
+    browser = await launch()
+    const t = await run(browser)
     need(t.errors.length === 0, `no errors, got ${t.errors.join(' | ')}`)
     console.log('PASS', name)
-    await t.browser.close()
   } catch (e) {
     console.log('FAIL', name, e.message)
     process.exitCode = 1
+  } finally {
+    // its place is for the next one, whatever happened
+    await browser?.close()
   }
 }))
 process.exit()

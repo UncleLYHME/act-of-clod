@@ -3,13 +3,13 @@
 // Without CDP it starts Chrome here. Only believe the picture times from a machine with a real graphics chip.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
-import { ARGS, ready } from './browser.mjs'
+import { launch, ready } from './browser.mjs'
 
 const [, , quality = 'low', name = 'last', against] = process.argv, only = process.env.ONLY?.split(','), DIR = 'shots/bench'
 // the largest phone we know of, unfolded. SIZE=844x390 for an ordinary one
 const [width, height] = (process.env.SIZE ?? '1225x827').split('x').map(Number)
 const phone = { viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }
-const browser = process.env.CDP ? await chromium.connectOverCDP(process.env.CDP) : await chromium.launch({ channel: 'chrome', args: [...ARGS, '--enable-precise-memory-info'] })
+const browser = process.env.CDP ? await chromium.connectOverCDP(process.env.CDP) : await launch('--enable-precise-memory-info')
 const context = await browser.newContext(phone), page = await context.newPage()
 page.on('pageerror', (e) => console.log('ERROR', e.message))
 // the same dice for everybody

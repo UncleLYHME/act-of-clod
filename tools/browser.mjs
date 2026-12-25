@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
+import { place } from './places.mjs'
 import { borrow } from './spare.mjs'
 
 export const BASE = process.env.BASE ?? 'http://localhost:5260'
@@ -22,17 +23,41 @@ export async function ready(page, query = '?manual', errors = []) {
   return took
 }
 
+/** Headless Chrome in a place that is already ours, which is given back when it closes. */
+async function start(leave, more = []) {
+  try {
+    const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...ARGS, ...more] })
+    browser.once('disconnected', leave)
+    return browser
+  } catch (e) {
+    leave()
+    throw e
+  }
+}
+/** Headless Chrome, as soon as there is room for one more. */
+export const launch = async (...more) => start(await place(), more)
+
 /** Headless Chrome on the game with the loop stopped, from `pnpm warm` if that is running. Page errors are collected in `errors`. */
 export async function open(query = '?manual', viewport = { width: 1280, height: 720 }) {
   mkdirSync('shots', { recursive: true })
-  const warm = await borrow(BASE, query, viewport, listen)
+  // a page that is only kept takes no place, but somebody using it does
+  const leave = await place(), warm = await borrow(BASE, query, viewport, listen), browser = warm?.browser ?? await start(leave)
   if (warm) {
-    await warm.page.evaluate(readFileSync(BOT, 'utf8'))
-    return warm
+    browser.once('disconnected', leave)
+    // it may have gone while it was handed over, and it only says so once
+    if (!browser.isConnected()) leave()
   }
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ARGS })
-  const page = await browser.newPage({ viewport }), errors = []
-  listen(page, errors)
-  await ready(page, query, errors)
-  return { browser, page, errors }
+  try {
+    if (warm) {
+      await warm.page.evaluate(readFileSync(BOT, 'utf8'))
+      return warm
+    }
+    const page = await browser.newPage({ viewport }), errors = []
+    listen(page, errors)
+    await ready(page, query, errors)
+    return { browser, page, errors }
+  } catch (e) {
+    await browser.close()
+    throw e
+  }
 }

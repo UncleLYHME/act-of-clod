@@ -7,6 +7,7 @@ import { availableParallelism, freemem, loadavg, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { ARGS, BASE } from './browser.mjs'
+import { placeNow } from './places.mjs'
 import { ROOT, SOCKET } from './spare.mjs'
 
 /** Kinds of page to keep, one of each: the ones asked for last. */
@@ -42,6 +43,9 @@ const bin = async (page) => {
 async function load({ base, query }) {
   const made = await stamp(base)
   if (!made || stopping) return null
+  // loading is work like any other. Once it is there it only waits, and whoever borrows it brings a place
+  const leave = await placeNow()
+  if (!leave) return null
   const errors = [], it = { dir: mkdtempSync(join(tmpdir(), 'clod-warm-')), errors, made }
   pages.add(it)
   try {
@@ -60,6 +64,8 @@ async function load({ base, query }) {
     console.log('could not load', query, e.message.split('\n')[0])
     await bin(it)
     return null
+  } finally {
+    leave()
   }
 }
 const nameOf = ({ base, query }) => `${base} ${query}`

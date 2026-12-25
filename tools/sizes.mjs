@@ -1,8 +1,7 @@
 // Every page on every size of screen: nothing cut off, on top of something else, too small to hit or too small to read.
 // node tools/sizes.mjs [part of a size or page name ...]   pictures go to shots/sizes
 import { mkdirSync } from 'node:fs'
-import { chromium } from 'playwright-core'
-import { ARGS, ready } from './browser.mjs'
+import { launch, ready } from './browser.mjs'
 
 /** [width, height, fingers, notch] */
 const SIZES = {
@@ -96,7 +95,7 @@ const SETTLE = `(async () => {
 })()`
 /** One town for every size with the same kind of hands. It is the building that takes the time. */
 async function open(touch) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ARGS })
+  const browser = await launch()
   try {
     const context = await browser.newContext({ viewport: { width: 640, height: 360 }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 }), page = await context.newPage()
     page.setDefaultTimeout(90000)
