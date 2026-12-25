@@ -142,9 +142,11 @@ export function decorate(key: StyleKey, n: number, r: Rng): Decor {
     return v
   }
   const [paper, second] = at(s.papers, n), [floor, boards] = at(s.floors, n + Math.floor(n / s.papers.length)), first = r.int(0, s.art.length - 1)
+  // once all the way round is the first one again, so the last one goes one further
+  const step = 1 + (n % 2), extra = (3 * step) % s.art.length ? 0 : 1
   return {
     paper: shade(paper, r), second, pattern: at(s.patterns, n + Math.floor(n / 6)), dado: s.dado && n % 3 < 2 ? s.dado : 0, floor, boards, rug: at(s.rugs, n), lamp: at(s.lamps, n), ceiling: s.ceiling ?? 0xe9dfca,
-    art: [0, 1, 2, 3].map((i) => at(s.art, first + i * (1 + (n % 2)))),
+    art: [0, 1, 2, 3].map((i) => at(s.art, first + i * step + (i === 3 ? extra : 0))),
   }
 }
 /** No two tins of paint are the same, whatever it says on the lid. */

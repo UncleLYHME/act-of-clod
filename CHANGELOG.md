@@ -52,6 +52,7 @@
 - Screen readers are told which buttons are off, and those no longer light up under the pointer.
 - Amounts from the last fling no longer hang about in the next one.
 - If you turn your phone when asked, the game does not ask again.
+- Every room has in it what it is named after, and no room has the same picture twice.
 
 ## 2026-12-23
 

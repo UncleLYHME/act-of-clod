@@ -1,4 +1,4 @@
-import type { Rng } from '../../core/math.ts'
+import { makeRng, type Rng } from '../../core/math.ts'
 import { ITEMS, type ItemKey } from './items.ts'
 
 /** In metres: across from the middle of the room, back from its front wall. */
@@ -8,8 +8,18 @@ interface Box { x: number; z: number; w: number; d: number }
 
 const hits = (a: Box, b: Box, gap: number): boolean => Math.abs(a.x - b.x) < a.w + b.w + gap && Math.abs(a.z - b.z) < a.d + b.d + gap
 
-/** Put the first thing in pride of place and stand the rest against the walls, facing the window or each other. Whatever will not fit is left out. */
-export function arrange(keys: readonly ItemKey[], room: Space, r: Rng): Put[] {
+/** Furnish a room. Whatever will not fit is left out, except for the first `must`: those are what the room is about. */
+export function arrange(keys: readonly ItemKey[], room: Space, r: Rng, must = 1): Put[] {
+  // moving everything about a bit usually does it. With dice of its own, so that next door stays as it was
+  const spare = makeRng(keys.length)
+  for (let i = 0; i < 40; i++) {
+    const put = place(keys, room, i ? spare : r)
+    if (keys.slice(0, must).every((k) => put.some((p) => p.key === k))) return put
+  }
+  throw new Error(`No room for ${keys.slice(0, must).join(' and ')}`)
+}
+/** The first thing in pride of place, the rest against the walls, facing the window or each other. */
+function place(keys: readonly ItemKey[], room: Space, r: Rng): Put[] {
   const out: Put[] = [], taken: Box[] = [], { w, deep } = room, away = room.door === 'front' ? Math.PI : 0, lo = 0.62, hi = deep - 0.3
   // nobody can open a door with a fridge behind it
   const doorway: Box = { x: 0, z: room.door === 'front' ? 0.35 : deep - 0.35, w: 0.5, d: 0.35 }

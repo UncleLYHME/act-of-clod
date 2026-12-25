@@ -72,7 +72,7 @@ class Dealer {
       // a long room gets everything on the list
       const extras = space.deep > 9 ? kind.side : side ? [side] : [], [decor, tint] = this.decor(kind.style)
       seen.add(lot([...kind.hero, ...extras]))
-      return { name: title, value: kind.value, decor, tint, put: arrange([...kind.hero, ...extras], space, this.rng) }
+      return { name: title, value: kind.value, decor, tint, put: arrange([...kind.hero, ...extras], space, this.rng, kind.hero.length) }
     })
   }
 
