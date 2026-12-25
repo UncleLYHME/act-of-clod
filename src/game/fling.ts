@@ -408,7 +408,8 @@ export class Fling implements Shaken {
       this.nerve = Math.max(0, this.nerve - dt * 9)
       this.settled = 0
       if (held.name === 'The number 9 tram' && this.gripTime >= 3) this.mark('tram')
-      if (!want || this.nerve <= 0) {
+      // it may have driven off the end of the road, with them on it
+      if (!want || this.nerve <= 0 || held.state === 'gone') {
         r.release()
         if (this.gripTime > 0.8) this.pay(`Clung to ${held.name}, ${this.gripTime.toFixed(1)} s`, this.gripTime * 180)
       }

@@ -226,6 +226,7 @@ export class Game {
 
   /** Back in the chair. `page` is what to read there. */
   toMenu(page: 'main' | 'setup' = 'main'): void {
+    if (this.state.kind === 'flight') this.bruise(this.state.fling)
     this.state = { kind: 'menu' }
     this.mend()
     this.reload()
@@ -282,7 +283,8 @@ export class Game {
     this.aim()
   }
   private bruise(f: Fling): void {
-    this.me.wear = weather(this.me.wear, f.claim.hurt, this.gear.soft)
+    // by what they are like now: another tab may have been to the hospital
+    this.me.wear = weather(this.me.wear, f.claim.hurt, this.gear.soft, f.strolling ? 0 : undefined)
     storeSave(this.save)
   }
 
@@ -562,7 +564,7 @@ export class Game {
         this.rig.orbit(MENU_LOOK, 5.9, 0.35, -2.62 + Math.sin(this.t * 0.13) * 0.14, dt, 2.2, 46); break
       case 'aim': this.rig.aim(this.sling.pouch, this.sling.direction(W), this.sling.pull, dt); break
       case 'flight':
-        if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
+        if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && !this.state.fling.strolling && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
         this.rig.follow(at, vel, { x: c.lookX, y: c.lookY }, dt, this.state.fling.foot ? null : this.town.outlook(at)); break
       case 'claim':
         if (this.town.outlook(at)) this.rig.follow(at, W.set(0, 0, 0), { x: 0, y: 0 }, dt, this.town.outlook(at))

@@ -42,6 +42,8 @@
 - The loading bar no longer jumps ahead and back again.
 - The camera carries on with the same shot after a pause, indoors as well.
 - Running into a wall on the way down from a jump bounces you off it, as it does on the way up.
+- You let go of things that have broken or driven away.
+- Going back to the menu in the middle of a fling no longer heals you.
 
 ## 2026-12-23
 
