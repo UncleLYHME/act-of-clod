@@ -42,5 +42,5 @@ These failed because the game was wrong, and the game was changed to make them p
 
 - `Target page, context or browser has been closed`: the computer ran out of room or the run was cut off. Play the case again by itself.
 - A case that fails in 0 or 1 seconds, or only after one particular case: something was left over from the case before it. `bot.clean()` is where that is put right. A case that replaces a function of the game puts it back in a `finally`: `foot-hit` once left the tram unable to stop, and `life-event-chase` and `life-traffic` failed for it (`inside each other`) whenever they came later on the same page.
-- `contained-*` with `camera in a wall`: about 1 time in 20 the lens really does spend a second in a wall, mostly behind the sling, and nobody knows why yet. The flings are played again before it counts.
+- `contained-*` with `camera in a wall`: this one is the game. Until 2026-12-24 it was let off now and then; since then `dodge` in `src/game/camera.ts` has the last word on where the camera goes, and one frame in a wall is a failure.
 - `secret-*` with `not reached in n flings`: play it a few times. If it keeps missing, the target is too hard for people as well; move the target, do not add tries.

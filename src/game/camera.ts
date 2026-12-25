@@ -5,7 +5,9 @@ import { RAPIER, type Physics } from '../physics/physics.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
 import { GROUPS, clear, overlook } from './overlook.ts'
 
-const LENS = new RAPIER.Ball(0.32), STILL = { x: 0, y: 0, z: 0, w: 1 }
+/** Whatever stands still and is not made of air. */
+const SOLID = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.ONLY_FIXED
+const LENS = new RAPIER.Ball(0.32), STILL = { x: 0, y: 0, z: 0, w: 1 }, UP = new THREE.Vector3(0, 1, 0)
 const T = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3()
 
 export class Rig {
@@ -54,9 +56,10 @@ export class Rig {
   walking = false
   /** Which way is forwards in the picture, whoever is filming. */
   get heading(): number {
-    if (!this.view) return this.yaw
     D.copy(this.focus).sub(this.cam.position)
-    return Math.atan2(D.x, -D.z)
+    const seen = Math.atan2(D.x, -D.z)
+    // a wall can have sent the camera round to another side of them than the one it was asked for
+    return this.view || (Math.hypot(D.x, D.z) > 0.25 * D.length() && Math.cos(seen - this.yaw) < 0.88) ? seen : this.yaw
   }
   get filming(): boolean {
     return this.view !== null
@@ -101,6 +104,7 @@ export class Rig {
     T.copy(at).lerp(target, 0.35)
     this.focus.lerp(T, 1 - Math.exp(-4 * dt))
     this.cam.position.lerp(v.spot, 1 - Math.exp(-1.6 * dt))
+    this.dodge(v.spot, target)
     this.peek(target, dt)
     this.finish(56, dt)
     return true
@@ -179,6 +183,7 @@ export class Rig {
     P.copy(this.focus).addScaledVector(D, this.dist)
     P.y = Math.max(P.y + 0.25, 0.45)
     this.cam.position.lerp(P, 1 - Math.exp(-22 * dt))
+    if (this.dodge(P.copy(this.focus).addScaledVector(D, Math.min(free, this.dist)), target)) this.dist = this.cam.position.distanceTo(this.focus)
     this.peek(target, dt)
     this.finish(58 + clamp((speed - 12) / 32) * 20, dt)
   }
@@ -192,6 +197,7 @@ export class Rig {
     this.hole(null, 0)
     const k = 1 - Math.exp(-stiff * dt)
     this.cam.position.lerp(P, k)
+    this.dodge(P, centre)
     this.focus.lerp(centre, k)
     this.finish(fov, dt)
   }
@@ -211,6 +217,42 @@ export class Rig {
       }
     }
     this.yaw += best * (1 - Math.exp(-3.5 * dt))
+  }
+
+  /** Moving smoothly takes the camera through whatever has come in between. Cut to `goal` instead of filming the inside of a wall, or to somewhere else round `who` if that is in one as well. */
+  private dodge(goal: THREE.Vector3, who: THREE.Vector3): boolean {
+    const p = this.onset()
+    if (!this.walled(p)) return false
+    p.copy(goal)
+    if (!this.walled(this.onset())) return true
+    // nearer first, then further round, and from higher up if need be: the first with a clear view of them, or else the first that is not in a wall
+    // `goal` can be right behind them, with a wall in between: that says which way to look, not how far
+    const spare = new THREE.Vector3(), back = Math.max(4, goal.distanceTo(who))
+    let found = false
+    for (const lift of [0, 2.5]) for (let i = 0; i < 12; i++) for (const share of [0.75, 0.5, 0.35, 1]) {
+      const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.52
+      p.copy(goal).sub(who).applyAxisAngle(UP, turn).setLength(back * share).add(who)
+      p.y += lift
+      if (this.walled(this.onset()) || p.distanceTo(who) < 1.2) continue
+      if (clear(this.physics, who, p) === 1) return true
+      if (!found) spare.copy(p)
+      found = true
+    }
+    p.copy(found ? spare : goal)
+    if (!found) this.onset()
+    return true
+  }
+  /** Whatever else happens, the camera stays on the set. */
+  private onset(): THREE.Vector3 {
+    const p = this.cam.position, out = reach(p.x, p.z), most = 0.965 * taper(p.y)
+    if (out > most) p.set((p.x / out) * most, p.y, STUDIO.z + ((p.z - STUDIO.z) / out) * most)
+    p.y = Math.min(STUDIO.top - 4, Math.max(0.4, p.y))
+    return p
+  }
+  private walled(p: THREE.Vector3): boolean {
+    let inside = false
+    this.physics.world.intersectionsWithPoint(p, () => !(inside = true), SOLID)
+    return inside
   }
 
   /** How far the camera can back off from a point before it hits something. */
@@ -252,10 +294,7 @@ export class Rig {
 
   private finish(fov: number, dt: number): void {
     this.t += dt
-    // whatever else happens, the camera stays on the set
-    const p = this.cam.position, out = reach(p.x, p.z), most = 0.965 * taper(p.y)
-    if (out > most) p.set((p.x / out) * most, p.y, STUDIO.z + ((p.z - STUDIO.z) / out) * most)
-    p.y = Math.min(STUDIO.top - 4, Math.max(0.4, p.y))
+    this.onset()
     this.shake = damp(this.shake, 0, 5, dt)
     this.cam.lookAt(this.focus)
     const s = this.shake * this.shake * 0.09

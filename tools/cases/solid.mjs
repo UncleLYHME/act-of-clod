@@ -51,12 +51,7 @@ const contained = (k) => ({
   // flings in every direction, hard, watching the player and the lens
   js: `(() => {
     const { game, camera, step } = clod, { world } = game.physics
-    let frames, buried, worst = 0, where
-    // the camera is allowed one bad day, the player is not
-    for (let go = 0; go < 2 && !(buried / frames <= 0.01); go++) {
-    // from the same start: whoever has flung before has a better sling
-    if (go) bot.clean()
-    frames = buried = 0; where = null
+    let frames = 0, buried = 0, worst = 0, where
     for (let j = 0; j < 7; j++) {
       const yaw = (${k} + j / 7) * Math.PI / 2 - Math.PI
       if (game.state.kind === 'claim') game.toMenu()
@@ -75,9 +70,8 @@ const contained = (k) => ({
         if (inside) { buried++; where ??= [yaw.toFixed(2), n, game.rig.filming, ...camera.position.toArray().map((v) => +v.toFixed(1))].join() }
       }
     }
-    }
-    if (buried / frames > 0.01) throw new Error('camera in a wall for ' + buried + ' of ' + frames + ' frames, first ' + where)
-    return { frames, buried, worst: +worst.toFixed(3) }
+    if (buried) throw new Error('camera in a wall for ' + buried + ' of ' + frames + ' frames, first ' + where)
+    return { frames, worst: +worst.toFixed(3) }
   })()`,
 })
 export default [0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)])
