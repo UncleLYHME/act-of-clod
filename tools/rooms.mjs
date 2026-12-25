@@ -5,14 +5,13 @@ import { open } from './browser.mjs'
 
 const want = process.argv.slice(2)
 const { browser, page, errors } = await open('?manual&q=low', { width: 480, height: 360 })
-const names = await page.evaluate(() => { clod.step(1, 1 / 60, false); clod.renderer.shadowMap.autoUpdate = false; return clod.game.town.buildings.map((b) => b.spec.name) })
+const names = await page.evaluate(() => { clod.step(1, 1 / 60, false); return clod.game.town.buildings.map((b) => b.spec.name) })
 for (const [i, name] of names.entries()) {
   if (want.length && !want.some((w) => name.toLowerCase().includes(w.toLowerCase()))) continue
   const url = await page.evaluate((i) => {
-    const { game, camera, renderer } = clod, b = game.town.buildings[i], { cols, floors } = b.structure.grid, W = 240, H = 180, { spec } = b
+    const { game, camera, renderer, post } = clod, b = game.town.buildings[i], { cols, floors } = b.structure.grid, W = 240, H = 180, { spec } = b
     const sheet = Object.assign(document.createElement('canvas'), { width: W * cols * 2, height: H * floors }), c = sheet.getContext('2d')
     for (const s of b.shell.panes) s.thing.spec.onKnock?.(s.thing)
-    renderer.setRenderTarget(null)
     for (let n = 0; n < b.structure.damage.length; n++) {
       const at = b.structure.cell(n), bay = b.shell.bay(n), back = at.r === 1
       camera.clearViewOffset()
@@ -20,6 +19,9 @@ for (const [i, name] of names.entries()) {
       camera.lookAt(...b.shell.to(bay.x, bay.y0 + 1.05, back ? -6 : -6))
       Object.assign(camera, { fov: 74, aspect: 4 / 3, near: 0.05, far: 22 })
       camera.updateProjectionMatrix()
+      // for the shadows: they are only drawn where the last picture was
+      post.render(0)
+      renderer.setRenderTarget(null)
       renderer.render(game.town.site.scene, camera)
       const x = (at.c + (back ? cols : 0)) * W, y = (floors - 1 - at.f) * H, name = b.shell.rooms.get(n).name
       c.drawImage(renderer.domElement, x, y, W, H)

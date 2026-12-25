@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { SIGHT } from './sight.ts'
 
 /** What three keeps to itself. `speed-roll` checks that it still means what we think. */
 interface Inside {
@@ -93,10 +94,10 @@ export class Roll extends THREE.BatchedMesh {
   }
 
   override onBeforeRender = (_r: unknown, _s: unknown, camera: THREE.Camera): void => { this.call(this.camera, camera, this.nearest) }
-  override onBeforeShadow = (_r: unknown, _o: unknown, _c: unknown, sun: THREE.Camera): void => { this.call(this.sun, sun, false) }
+  override onBeforeShadow = (_r: unknown, _o: unknown, _c: unknown, sun: THREE.Camera): void => { this.call(this.sun, sun, false, true) }
 
-  /** Everybody on the list who is in the picture. */
-  private call(l: List, eye: THREE.Camera, sort: boolean): void {
+  /** Everybody on the list who is in the picture. With `shade`, only if their shadow can be seen as well. */
+  private call(l: List, eye: THREE.Camera, sort: boolean, shade = false): void {
     const { inside, balls, picked, bucket } = this, { ids, n } = l, starts = inside._multiDrawStarts, counts = inside._multiDrawCounts, who = inside._indirectTexture.image.data as Uint32Array
     FRUSTUM.setFromProjectionMatrix(PV.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse), eye.coordinateSystem, eye.reversedDepth)
     FRUSTUM.planes.forEach((p, i) => { P.set([p.normal.x, p.normal.y, p.normal.z, p.constant], i * 4) })
@@ -108,7 +109,7 @@ export class Roll extends THREE.BatchedMesh {
       if (ax * x + ay * y + az * z + aw < r || bx * x + by * y + bz * z + bw < r || cx * x + cy * y + cz * z + cw < r || dx * x + dy * y + dz * z + dw < r || ex * x + ey * y + ez * z + ew < r) continue
       // the near plane last: it also says how far away it is
       const far = fx * x + fy * y + fz * z + fw
-      if (far < r) continue
+      if (far < r || (shade && !SIGHT.catches(x, y, z, -r))) continue
       if (sort) {
         const b = far <= 1 ? 0 : Math.min(BUCKETS - 1, (Math.sqrt(far) * 3) | 0)
         bucket[m] = b

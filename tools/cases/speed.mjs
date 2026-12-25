@@ -159,15 +159,44 @@ export default [
   {
     name: 'speed-roll',
     js: `(() => {
-      // whoever keeps the lists has to agree with three about who is in the picture, and nothing at rest may have moved
-      const { game, camera, THREE } = clod, { scene } = game, usual = THREE.Object3D.prototype.updateMatrixWorld, rolls = scene.children.filter((o) => o.isBatchedMesh), M = new THREE.Matrix4(), ball = new THREE.Sphere(), F = new THREE.Frustum()
+      // whoever keeps the lists has to agree with three about who is in the picture and whose shadow is, and nothing at rest may have moved
+      const { game, camera, THREE } = clod, { scene } = game, usual = THREE.Object3D.prototype.updateMatrixWorld, rolls = scene.children.filter((o) => o.isBatchedMesh), undone = [], M = new THREE.Matrix4(), ball = new THREE.Sphere(), F = new THREE.Frustum()
       const resting = scene.children.filter((o) => Object.hasOwn(o, 'updateMatrixWorld'))
       if (rolls.length < 3 || resting.length < 300) throw new Error('not in use: ' + [rolls.length, resting.length])
+      // long shadows
+      game.setting({ mode: 'single', time: 'sunset', weather: 'clear' })
       bot.fling({ yaw: 0.4778, pitch: 0.17 })
-      let same = 0, edge = 0
+      let same = 0, edge = 0, left = []
+      const { sun } = game.sky, toward = new THREE.Vector3(), at = new THREE.Vector3(), LIT = new THREE.Frustum()
+      // every shadow that was left out of the last map, and from where it falls
+      for (const m of rolls) {
+        const usual = m.onBeforeShadow
+        m.onBeforeShadow = (...a) => {
+          usual(...a)
+          left = left.filter((l) => l.m !== m)
+          toward.copy(sun.position).sub(sun.target.position).normalize()
+          LIT.setFromProjectionMatrix(M.multiplyMatrices(a[3].projectionMatrix, a[3].matrixWorldInverse))
+          const got = new Set(m._indirectTexture.image.data.subarray(0, m._multiDrawCount)), { ids, n: size } = m.sun
+          for (let i = 0; i < size; i++) if (!got.has(ids[i])) {
+            m.getMatrixAt(ids[i], M)
+            m.getBoundingSphereAt(m.getGeometryIdAt(ids[i]), ball).applyMatrix4(M)
+            if (LIT.intersectsSphere(ball)) left.push({ m, x: ball.center.x, y: ball.center.y, z: ball.center.z, r: ball.radius })
+          }
+        }
+        undone.push(() => { m.onBeforeShadow = usual })
+      }
+      let spared = 0
+      const missing = () => {
+        F.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+        for (const { x, y, z, r } of left) for (let down = 0; y - down > -r; down += 1) {
+          ball.set(at.set(x, y, z).addScaledVector(toward, -down / toward.y), r * 0.99)
+          if (F.intersectsSphere(ball)) throw new Error('a shadow is missing from the picture: ' + [x, y, z, r, down])
+        }
+      }
       ${COUNT}
       try { count(); for (let n = 0; n < 40; n++) {
         clod.step(6, 1 / 60, true)
+        spared += left.length
         F.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
         for (const m of rolls) {
           const got = new Set(m._indirectTexture.image.data.subarray(0, m._multiDrawCount)), { ids, n: size } = m.camera
@@ -178,16 +207,32 @@ export default [
             else edge++
           }
         }
+        missing()
         for (const o of resting) {
           const were = []
           o.traverse((x) => were.push([x, x.matrixWorld.clone()]))
           usual.call(o, true)
           for (const [x, was] of were) if (x.matrixWorld.elements.some((e, i) => Math.abs(e - was.elements[i]) > 1e-3)) throw new Error('moved without saying so: ' + game.physics.things.find((t) => t.spec.object === o)?.name)
         }
-      } } finally { for (const u of undo) u() }
+      }
+      // another sun and another size of map, when it is not time for a new one yet
+      game.play('single')
+      clod.step(60, 1 / 60, false)
+      for (const time of ['morning', 'day', 'night', 'sunset']) {
+        // the first few after a quick look round have everything in them
+        for (let n = 0; n < 12; n++) { clod.post.frame = 0; clod.post.render(0) }
+        if (!left.length) throw new Error('nothing to miss')
+        game.setting({ mode: 'single', time, weather: 'clear' })
+        clod.step(1, 1 / 60, false)
+        game.sky.setShadows(sun.shadow.map.width === 2048 ? 1024 : 2048)
+        clod.post.frame = 1
+        clod.post.render(0)
+        missing()
+      } } finally { for (const u of [...undo, ...undone]) u() }
       if (!C.draws) throw new Error('nothing was drawn')
       if (edge > same * 1e-4) throw new Error('wrong about ' + edge + ' of ' + same)
-      return { same, edge, resting: resting.length }
+      if (!spared) throw new Error('the sun draws everything')
+      return { same, edge, spared: Math.round(spared / 40), resting: resting.length }
     })()`,
   },
 ]

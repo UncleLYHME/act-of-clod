@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { SIGHT } from './sight.ts'
 import { Soft } from './soft.ts'
 import { hurry, peep, surfaceUniforms } from './surface.ts'
 import { TIERS, type Quality } from './tier.ts'
@@ -161,8 +162,12 @@ export class Post {
   render(_dt: number): void {
     this.blank = false
     const { renderer, camera, scene } = this
-    // the sun is in no hurry
-    if (this.frame++ % TIERS[this.quality].shadow.every === 0) renderer.shadowMap.needsUpdate = true
+    // the sun is in no hurry, unless somebody can see where it has not been. Whoever else asks for a new map gets it for the sun and the camera of now
+    camera.updateMatrixWorld()
+    if (this.frame++ % TIERS[this.quality].shadow.every === 0 || renderer.shadowMap.needsUpdate || SIGHT.lost(camera)) {
+      SIGHT.take(camera)
+      renderer.shadowMap.needsUpdate = true
+    }
     renderer.getDrawingBufferSize(surfaceUniforms.uFrame.value)
     peep(surfaceUniforms.uPeep.value.z > 0)
     renderer.setRenderTarget(this.plain)
