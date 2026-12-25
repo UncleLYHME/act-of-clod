@@ -49,7 +49,7 @@ export default [
   {
     name: 'weather-hidden',
     js: `(async () => {
-      // a hidden tab gets no frames, so nothing may be left sounding, and it has to come back
+      // a hidden tab stands still, so nothing may be left sounding, and it has to come back. That it does stand still is up to tools/real.mjs
       const { game, step } = clod, { sound } = game, out = {}
       let hidden = false
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })

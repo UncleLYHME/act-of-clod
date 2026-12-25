@@ -11,6 +11,20 @@ const buildings = (on) => page.evaluate(`clod.game.scene.traverse((o) => { if (o
 
 try {
   await buildings(false)
+  // a hidden tab that still gets frames, as in Firefox, stays quiet
+  await page.mouse.click(2, 2)
+  const rain = 'clod.game.sound.studio.air.rain.level.gain.value'
+  await page.evaluate("clod.game.setting({ mode: 'single', time: 'day', weather: 'storm' })")
+  await until(`clod.game.sound.studio && ${rain} > 0.05`)
+  const hide = (on) => page.evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, value: ${on} }); document.dispatchEvent(new Event('visibilitychange'))`)
+  await hide(true)
+  // two chances to go wrong, and then long enough to hear it, by the clock of the sound
+  await page.evaluate('requestAnimationFrame(() => requestAnimationFrame(() => { window.since = clod.game.sound.live.currentTime })); 0')
+  await until('clod.game.sound.live.currentTime > window.since + 1')
+  need(await page.evaluate(rain) < 0.01, 'no rain in a hidden tab')
+  await hide(false)
+  await until(`${rain} > 0.05`)
+  await page.evaluate("delete document.hidden; clod.game.setting({ mode: 'single', time: 'day', weather: 'clear' })")
   await page.getByRole('button', { name: 'Play' }).dispatchEvent('click')
   await page.getByRole('button', { name: 'Night' }).dispatchEvent('click')
   await page.getByRole('button', { name: 'Start' }).dispatchEvent('click')

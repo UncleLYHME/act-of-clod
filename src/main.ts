@@ -160,7 +160,7 @@ async function boot(): Promise<void> {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return
     pause()
-    // no more frames until somebody comes back, so the wind and the rain have to stop here
+    // nothing moves until somebody comes back, so the wind and the rain have to stop here
     sound.update({ speed: 0, pull: 0, slow: 1, ear: camera.matrixWorld.elements })
   })
   addEventListener('resize', () => {
@@ -286,6 +286,8 @@ async function boot(): Promise<void> {
     const beat = new Beat()
     let last = performance.now(), drawn = last
     renderer.setAnimationLoop((now) => {
+      // Firefox still gives a hidden tab a frame now and then, and one is enough to bring the rain back
+      if (document.hidden) return
       const real = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, beat.steady(real))
       last = now
       // before drawing: a canvas that changes size goes blank
