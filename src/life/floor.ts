@@ -34,11 +34,16 @@ export class Floor {
   }
   /** Whether somebody could walk straight from one to the other. */
   clear(a: { x: number; z: number }, b: { x: number; z: number }): boolean {
-    const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2)
-    // the ends may be right up against something: that is usually why they are going there
-    for (let i = 1; i < n; i++) {
-      const k = i / n, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k
-      if (this.taken.some((t) => Math.abs(x - t.x) < t.w - 0.1 && Math.abs(z - t.z) < t.d - 0.1)) return false
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2), left = Math.min(a.x, b.x) - 1e-6, right = Math.max(a.x, b.x) + 1e-6, near = Math.min(a.z, b.z) - 1e-6, far = Math.max(a.z, b.z) + 1e-6
+    for (const t of this.taken) {
+      const w = t.w - 0.1, d = t.d - 0.1
+      // most of the furniture is nowhere near, and this is asked thousands of times whenever the town is put back
+      if (t.x - w > right || t.x + w < left || t.z - d > far || t.z + d < near) continue
+      // the ends may be right up against something: that is usually why they are going there
+      for (let i = 1; i < n; i++) {
+        const k = i / n
+        if (Math.abs(a.x + (b.x - a.x) * k - t.x) < w && Math.abs(a.z + (b.z - a.z) * k - t.z) < d) return false
+      }
     }
     return true
   }
