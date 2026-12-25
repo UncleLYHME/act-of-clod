@@ -21,7 +21,8 @@ export class Navigator {
     this.back = back
     addEventListener('keydown', (e) => {
       const way = ARROWS[e.code]
-      if (!way || !this.open || e.target instanceof HTMLSelectElement) return
+      // on the controls page they are being tried out, like everything else
+      if (!way || !this.open || e.target instanceof HTMLSelectElement || this.trying) return
       if (e.target instanceof HTMLInputElement && (way === 'left' || way === 'right')) return
       e.preventDefault()
       this.go(way)
@@ -30,6 +31,9 @@ export class Navigator {
 
   private get open(): boolean {
     return this.root.childElementCount > 0
+  }
+  private get trying(): boolean {
+    return this.root.querySelector('.controls') !== null
   }
   private get focused(): HTMLElement | null {
     const e = document.activeElement
@@ -53,7 +57,7 @@ export class Navigator {
     this.grace -= dt
     if (!this.open || this.grace > 0) return
     // trying the buttons out: only the way back does anything
-    if (this.root.querySelector('.controls')) {
+    if (this.trying) {
       if (taps.includes(PAD.b)) this.back()
       return
     }

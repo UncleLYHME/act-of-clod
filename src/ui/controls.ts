@@ -11,7 +11,7 @@ const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], WASD = ['Key
 const KEYS: Sheet = {
   sling: [['Aim', 'Mouse or W A S D', ['MouseMove', ...WASD], 'move'], ['Pull back, let go to fling', 'Hold left mouse or Space', ['MouseLeft', 'Space'], 'act'], ['Think again', 'Right mouse or C', ['MouseRight', 'KeyC'], 'menu'], ['Get off and walk', 'E', ['KeyE'], 'menu']],
   air: [['Steer', 'W A S D', WASD, 'move'], ['Look round', 'Mouse', ['MouseMove'], 'move'], ['Flop', 'Space', ['Space'], 'act'], ['Grab and hang on', 'Hold Shift or left mouse', ['ShiftLeft', 'ShiftRight', 'MouseLeft'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Tantrum', 'F', ['KeyF'], 'bang'], ['Finish now', 'Enter or E', ['Enter', 'KeyE'], 'menu']],
-  foot: [['Walk', 'W A S D', WASD, 'move'], ['Run', 'Hold Shift', ['ShiftLeft', 'ShiftRight'], 'act'], ['Jump', 'Space', ['Space'], 'act'], ['Throw yourself', 'F', ['KeyF'], 'bang'], ['Back to the sling', 'E', ['KeyE'], 'menu']],
+  foot: [['Walk', 'W A S D', WASD, 'move'], ['Look round', 'Mouse', ['MouseMove'], 'move'], ['Run', 'Hold Shift', ['ShiftLeft', 'ShiftRight'], 'act'], ['Jump', 'Space', ['Space'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Throw yourself', 'F', ['KeyF'], 'bang'], ['Back to the sling', 'Enter or E', ['Enter', 'KeyE'], 'menu']],
   always: [['Start again, or end the fling', 'R', ['KeyR'], 'menu'], ['Pause', 'Esc or P', ['Escape', 'KeyP'], 'menu']],
 }
 const padSheet = (ps: boolean): Sheet => {
@@ -19,14 +19,14 @@ const padSheet = (ps: boolean): Sheet => {
   return {
     sling: [['Aim', 'Either stick', ['StickL', 'StickR'], 'move'], ['Pull back, let go to fling', `Hold ${n('RT or A', 'R2 or ✕')}`, ['Pad7', 'Pad0'], 'act'], ['Think again', n('B', '○'), ['Pad1'], 'menu'], ['Get off and walk', n('X', '□'), ['Pad2'], 'menu']],
     air: [['Steer', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Flop', n('A', '✕'), ['Pad0'], 'act'], ['Grab and hang on', `Hold ${n('RT or LT', 'R2 or L2')}`, ['Pad7', 'Pad6'], 'act'], ['Strike a pose', 'D-pad', CROSS, 'act'], ['Tantrum', n('RB or LB', 'R1 or L1'), ['Pad5', 'Pad4'], 'bang'], ['Finish now', n('X', '□'), ['Pad2'], 'menu']],
-    foot: [['Walk', 'Left stick', ['StickL'], 'move'], ['Run', `Hold ${n('RT or LT', 'R2 or L2')}`, ['Pad7', 'Pad6'], 'act'], ['Jump', n('A', '✕'), ['Pad0'], 'act'], ['Throw yourself', n('RB or LB', 'R1 or L1'), ['Pad5', 'Pad4'], 'bang'], ['Back to the sling', n('X', '□'), ['Pad2'], 'menu']],
+    foot: [['Walk', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Run', `Hold ${n('RT or LT', 'R2 or L2')}`, ['Pad7', 'Pad6'], 'act'], ['Jump', n('A', '✕'), ['Pad0'], 'act'], ['Strike a pose', 'D-pad', CROSS, 'act'], ['Throw yourself', n('RB or LB', 'R1 or L1'), ['Pad5', 'Pad4'], 'bang'], ['Back to the sling', n('X', '□'), ['Pad2'], 'menu']],
     always: [['Start again, or end the fling', n('Y', '△'), ['Pad3'], 'menu'], ['Pause', n('Menu', 'Options'), ['Pad9'], 'menu']],
   }
 }
 const TOUCH: Sheet = {
   sling: [['Aim', 'Drag anywhere', ['Drag'], 'move'], ['Pull back, let go to fling', 'Hold Pull', ['Pull'], 'act'], ['Change your mind', 'Think again', ['Cancel'], 'menu'], ['Get off and walk', 'Get off', ['Finish'], 'menu']],
   air: [['Steer', 'Left thumb, anywhere', ['Stick'], 'move'], ['Look round', 'Right thumb, anywhere', ['Look'], 'move'], ['Flop', 'Flop', ['Flop'], 'act'], ['Grab and hang on', 'Hold Grab', ['Grab'], 'act'], ['Strike a pose', 'Hold Pose', ['Pose'], 'act'], ['Tantrum', 'Tantrum', ['Rage'], 'bang'], ['Finish now', 'Finish', ['Finish'], 'menu']],
-  foot: [['Walk. Push further to run', 'Left thumb', ['Stick'], 'move'], ['Jump', 'Jump', ['Flop'], 'act'], ['Throw yourself', 'Dive', ['Rage'], 'bang'], ['Back to the sling', 'Sling', ['Finish'], 'menu']],
+  foot: [['Walk. Push further to run', 'Left thumb', ['Stick'], 'move'], ['Look round', 'Right thumb, anywhere', ['Look'], 'move'], ['Jump', 'Jump', ['Flop'], 'act'], ['Strike a pose', 'Hold Pose', ['Pose'], 'act'], ['Throw yourself', 'Dive', ['Rage'], 'bang'], ['Back to the sling', 'Sling', ['Finish'], 'menu']],
   always: [['Pause, or start again', 'II', ['Pause'], 'menu']],
 }
 const DEVICES: readonly (readonly [Device, string])[] = [['keys', 'Keyboard and mouse'], ['pad', 'Controller'], ['touch', 'Touch']]
