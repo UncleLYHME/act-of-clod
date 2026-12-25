@@ -9,6 +9,7 @@
 - If the device runs out of room while the game is loading, it starts again or says so, instead of showing the menu on a blank page.
 - The pages of the store open at once on a phone. The pictures follow one by one.
 - A very slow computer gets to the graphics setting that suits it in about a third of the time.
+- One short hiccup no longer costs a fast computer its graphics setting.
 - The first bandage in a crash no longer makes the picture stutter on a phone.
 - On a slower phone, a crash with a lot going on no longer stutters as much from its own noise.
 - From your second visit on, the menu is there more than a second sooner, and it no longer misses a click on Play while the loading screen leaves.

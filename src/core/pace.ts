@@ -46,6 +46,8 @@ export class Pace {
   private quick = 0
   private frames = 0
   private spent = 0
+  /** Frames in this measurement that crawled. A few very long ones are something falling down, not a slow machine. */
+  private crawled = 0
   private calm = 0
   /** Measurements to sit out before trying anything else. */
   private rest = 0
@@ -68,19 +70,21 @@ export class Pace {
     if (this.quick > 20) this.due = 1 / 120
     this.frames++
     this.spent += dt
+    if (dt > CRAWL) this.crawled++
     // a guess that was wrong should be over quickly
     if (this.frames < (this.trial.kind === 'more' ? WINDOW / 3 : WINDOW)) return
     const each = this.spent / this.frames
+    const crawls = each > CRAWL && this.crawled * 2 > this.frames
     this.rate = 1 / each
     this.skip()
-    this.judge(each)
+    this.judge(each, crawls)
   }
   /** Something else was going on: do not count it. */
   skip(): void {
-    this.frames = this.spent = 0
+    this.frames = this.spent = this.crawled = 0
   }
 
-  private judge(each: number): void {
+  private judge(each: number, crawls: boolean): void {
     const { trial } = this, late = each > this.due / LATE
     this.trial = { kind: 'none' }
     if (trial.kind === 'more' && late) {
@@ -113,7 +117,7 @@ export class Pace {
         }
       }
       this.rest = SULK
-      if (each > CRAWL && this.simpler() && each > DIRE) this.rest = HASTE
+      if (crawls && this.simpler() && each > DIRE) this.rest = HASTE
       return
     }
     if (++this.calm < this.patience) return

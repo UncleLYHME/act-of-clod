@@ -83,6 +83,21 @@ test('fifteen slow seconds do not cost a fast machine two settings', () => {
   assert.equal(steps(120, (_, t) => (t < 15 ? 45 : 16.7)).length, 1)
 })
 
+test('a few very long frames do not cost a fast machine its setting', () => {
+  for (const [n, long] of [[3, 300], [5, 200], [8, 120]] as const) for (const from of [0, 20]) {
+    let left: number = n
+    assert.deepEqual(steps(60, (_, t) => (t >= from && left-- > 0 ? long : 16.7)), [], `${n} of ${long} ms after ${from} s`)
+  }
+})
+
+test('half of a measurement being slow is not enough, and one more frame is', () => {
+  // either way the average is over the limit
+  for (const [slow, want] of [[24, 0], [25, 1]] as const) {
+    let i = 0
+    assert.equal(steps(60, () => (i++ < slow ? 50 : 16.7)).length, want, `${slow} of 48`)
+  }
+})
+
 test('with nothing left to lower, a very slow machine does not fidget', () => {
   const m = machine(0.05, 0)
   m.run(60)
