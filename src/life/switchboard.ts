@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { POOLED, RoomLights, shine, warm, type Light, type Mood } from '../gfx/lights.ts'
+import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
 import type { Suite } from '../world/shell.ts'
 
@@ -17,11 +18,14 @@ interface Circuit {
   /** Seconds left of whatever is wrong with it. */
   tripped: number
   painted: number
+  /** Where the light was at the time. */
+  from: THREE.Vector3
   /** Close enough to see it flicker, and flickering. */
   busy: boolean
 }
 /** How far each of them gets, in metres. */
 const REACH: Partial<Record<Mood, number>> = { lamp: 4.6, telly: 4.8, candle: 3.6, fire: 6, torch: 2.6 }
+const out = (t: Thing): boolean => t.state !== 'home' || t.knocked
 const NEXT: Light = { r: 0, g: 0, b: 0, lamp: 0 }, V = new THREE.Vector3()
 
 /** Every light switch in town. */
@@ -41,7 +45,7 @@ export class Switchboard {
   constructor(site: Site, suites: readonly Suite[]) {
     this.site = site
     suites.forEach((suite, i) => {
-      const c: Circuit = { suite, room: suite.room.decor.room ?? 0, mood: 'on', usual: 'on', seed: (i * 7.31) % 13, now: { r: 1, g: 1, b: 1, lamp: 1 }, source: suite.at.clone(), reach: 0, tripped: 0, painted: -1, busy: true }
+      const c: Circuit = { suite, room: suite.room.decor.room ?? 0, mood: 'on', usual: 'on', seed: (i * 7.31) % 13, now: { r: 1, g: 1, b: 1, lamp: 1 }, source: suite.at.clone(), reach: 0, tripped: 0, painted: -1, from: suite.at.clone(), busy: true }
       this.circuits.set(suite, c)
       this.list.push(c)
     })
@@ -119,12 +123,15 @@ export class Switchboard {
 
   private furniture(c: Circuit): void {
     // only when it can be seen to have changed
-    const sum = Math.round(c.now.r * 14) * 961 + Math.round(c.now.g * 14) * 31 + Math.round(c.now.b * 14)
-    if (sum === c.painted) return
+    let sum = Math.round(c.now.r * 14) * 961 + Math.round(c.now.g * 14) * 31 + Math.round(c.now.b * 14)
+    // out in the street there is daylight
+    for (const g of c.suite.goods) if (out(g.thing)) sum += 29791
+    if (sum === c.painted && c.source.distanceToSquared(c.from) < 0.04) return
     c.painted = sum
+    c.from.copy(c.source)
     const spot = POOLED.has(c.mood)
     for (const g of c.suite.goods) {
-      const away = g.thing.state !== 'home' || g.thing.knocked, far = spot ? 1 - Math.min(1, V.copy(g.thing.home.p).distanceTo(c.source) / c.reach) : 1, k = spot ? 0.05 + 1.1 * far * far : 1
+      const away = out(g.thing), far = spot ? 1 - Math.min(1, V.copy(g.thing.home.p).distanceTo(c.source) / c.reach) : 1, k = spot ? 0.05 + 1.1 * far * far : 1
       const lit = (x: number): number => away ? 1 : 0.32 + 0.68 * Math.min(1, x * k)
       this.site.goods.tint(g.piece, lit(c.now.r), lit(c.now.g), lit(c.now.b))
     }

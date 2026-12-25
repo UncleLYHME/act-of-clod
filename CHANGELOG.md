@@ -29,6 +29,7 @@
 - When the getaway van crashes, the robbers always get out.
 - A fright at one stall no longer sends the whole market under the counter.
 - A sign that was changing when you started again no longer stays half scrambled.
+- Furniture that lands in the street is no longer as dark as the room it came from.
 
 ## 2026-12-23
 
