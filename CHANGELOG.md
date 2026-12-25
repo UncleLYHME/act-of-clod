@@ -50,6 +50,8 @@
 - The Controls page says how to look round and strike a pose on foot, and you can try the arrow keys on it.
 - The claim form says "1 event", not "1 events".
 - Screen readers are told which buttons are off, and those no longer light up under the pointer.
+- Amounts from the last fling no longer hang about in the next one.
+- If you turn your phone when asked, the game does not ask again.
 
 ## 2026-12-23
 

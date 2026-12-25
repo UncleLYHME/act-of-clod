@@ -18,11 +18,13 @@ export function turnFirst(parent: HTMLElement, go: () => void): void {
       svg('circle', { cx: 50, cy: 42, r: 8, fill: '#e3a27c', stroke: INK, 'stroke-width': 3 }), svg('path', { d: 'M50 50v15M50 54l-11 -6M50 54l11 -7M50 65l-7 11M50 65l8 10', fill: 'none', stroke: INK, 'stroke-width': 4, 'stroke-linecap': 'round' }))),
     h('strong', {}, 'Turn your phone sideways'), h('p', {}, 'You see more of the town, and of what you did to it.'), stay)
   const done = (): void => {
+    // either way they have been told
+    remember()
     upright.removeEventListener('change', done)
     box.remove()
     go()
   }
-  stay.addEventListener('click', () => { remember(); done() })
+  stay.addEventListener('click', done)
   upright.addEventListener('change', done)
   parent.append(box)
   stay.focus({ preventScroll: true })

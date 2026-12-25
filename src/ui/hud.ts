@@ -71,7 +71,7 @@ export class Hud {
     this.told.clear()
     this.toastBox.classList.remove('on')
     this.note.classList.remove('on')
-    for (const b of this.bubbles.splice(0)) b.el.remove()
+    for (const b of [...this.bubbles.splice(0), ...this.pops.splice(0)]) b.el.remove()
     this.live.classList.remove('on')
     this.liveLeft = 0
     this.tally.textContent = tally
