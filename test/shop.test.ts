@@ -84,3 +84,13 @@ test('a save keeps its wardrobe and a doctored one gets nothing', () => {
   const bad = parseSave(JSON.stringify({ people: { gary: { cash: -5, owned: ['nope', 'rocket'], worn: { hat: 'crown', back: 'rocket' }, upgrades: { tape: 999 }, stock: { bomb: 'x' } } } })).people.gary
   assert.deepEqual([bad.cash, bad.owned, bad.worn, bad.upgrades.tape, bad.stock.bomb], [0, [], {}, 8, 0])
 })
+
+test('the sale moves on after every fling, however little is left on the shelf', () => {
+  for (const id of PERSON_IDS) {
+    const all = shelf(id)
+    for (let n = 2; n <= all.length; n++) {
+      const owned = all.slice(n).map((i) => i.id), on = Array.from({ length: n }, (_, flings) => onSale(all, owned, flings))
+      assert.equal(new Set(on).size, n, `${id} with ${n} left: ${on}`)
+    }
+  }
+})

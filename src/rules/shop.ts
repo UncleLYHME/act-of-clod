@@ -51,7 +51,8 @@ export const REDEAL = 2000
 /** One thing is always 40% off. It changes with every fling. */
 export function onSale(stock: readonly Item[], owned: readonly string[], flings: number): string | null {
   const left = stock.filter((i) => !owned.includes(i.id))
-  return left[(flings * 7 + 3) % Math.max(1, left.length)]?.id ?? null
+  // no shelf is a multiple of 17, or the sale would stop moving
+  return left[(flings * 17 + 3) % Math.max(1, left.length)]?.id ?? null
 }
 export const priceOf = (i: Item, sale: string | null): number => (i.id === sale ? Math.round((i.price * 0.6) / 100) * 100 : i.price)
 export const upgradePrice = (u: Upgrade, level: number): number => Math.round((u.price * u.grows ** level) / 500) * 500

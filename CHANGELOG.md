@@ -44,6 +44,7 @@
 - Running into a wall on the way down from a jump bounces you off it, as it does on the way up.
 - You let go of things that have broken or driven away.
 - Going back to the menu in the middle of a fling no longer heals you.
+- The sale moves on after every fling, however little is left to buy.
 
 ## 2026-12-23
 
