@@ -1,13 +1,13 @@
 import * as THREE from 'three'
-import { clamp } from '../core/math.ts'
+import { clamp, damp } from '../core/math.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
-import { KERB } from './ground.ts'
 import { Actor } from '../life/actor.ts'
 import { somebody, type Character } from '../life/looks.ts'
+import { groundAt } from '../life/pavement.ts'
 
 interface Grudge {
   thing: Thing
@@ -29,6 +29,8 @@ const SLAPS = ['And stay down!', 'That is for the bonnet!', 'And the paintwork!'
 
 const AGAIN = ['And another thing!', 'I am not finished!', 'You missed!', 'I do pilates!'] as const
 
+/** From the soles up to the middle, with room for a shoe. */
+const WAIST = 0.86
 const P = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
 
 function goose(b: Batch): void {
@@ -67,7 +69,7 @@ export class Grudges {
     const g = this.pool.find((x) => !x.active && x.thing.state === 'gone' && x.goose === (kind === 'goose'))
     if (!g) return
     const t = g.thing
-    P.set(at.x, KERB + 0.86, at.z)
+    P.set(at.x, groundAt(at.x, at.z) + WAIST, at.z)
     if (g.actor) {
       const who = driver ?? somebody(this.site.rng, { hat: 'none', fit: 1 })
       // the colour people go when they have seen their bonnet
@@ -98,7 +100,7 @@ export class Grudges {
         if (g.down < 1.5 || g.left <= 0 || g.time > 14) continue
         g.down = 0
         P.copy(t.body.translation() as THREE.Vector3)
-        t.stand(P.setY(KERB + 0.86))
+        t.stand(P.setY(groundAt(P.x, P.z) + WAIST))
         if (g.actor) g.actor.down = 0
         this.site.sound.play(g.goose ? 'honk' : 'oi', { at: P })
         this.site.events.shout(g.goose ? 'HONK!!' : this.site.rng.pick(AGAIN), P.clone().setY(P.y + 1.5))
@@ -130,14 +132,14 @@ export class Grudges {
       P.addScaledVector(D, run * h)
       if (g.actor) {
         const { actor } = g, fists = run ? 'chase' as const : tired ? 'sulk' as const : 'argue' as const
-        actor.at.copy(P).setY(KERB + 0.86)
+        actor.at.copy(P).setY(damp(P.y, groundAt(P.x, P.z) + WAIST, 14, h))
         if (you && !tired) actor.yaw = Math.atan2(you.x - P.x, you.z - P.z)
         actor.do(g.rest > 0.7 && !tired ? 'box' : fists)
         actor.paces(run * h)
         actor.place(h)
         continue
       }
-      P.y = KERB + 0.86 + Math.abs(Math.sin(g.phase)) * (tired ? 0 : run ? 0.24 : 0.12) - (g.goose ? 0.3 : 0)
+      P.y = groundAt(P.x, P.z) + WAIST + Math.abs(Math.sin(g.phase)) * (tired ? 0 : run ? 0.24 : 0.12) - (g.goose ? 0.3 : 0)
       t.body.setNextKinematicTranslation(P)
       const face = you && !tired ? Math.atan2(you.x - P.x, you.z - P.z) : t.yaw
       t.yaw = face

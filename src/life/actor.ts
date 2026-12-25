@@ -151,7 +151,6 @@ export class Actor {
     this.at.copy(this.thing.body.translation() as THREE.Vector3)
     this.thing.stand(this.at)
     this.was.x = NaN
-    this.thing.knocked = false
     this.down = 0
   }
 

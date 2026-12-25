@@ -186,6 +186,7 @@ export class Thing implements Insured {
   /** Back on its feet after a fall, still cross. Only for things that follow a script. */
   stand(at: THREE.Vector3): void {
     this.state = 'home'
+    this.knocked = false
     this.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true)
     this.body.setTranslation(at, true)
     this.body.setRotation(this.home.q, true)

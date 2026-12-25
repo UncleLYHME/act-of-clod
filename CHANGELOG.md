@@ -34,6 +34,7 @@
 - People on the grass stand on it, not just above it.
 - Fuses that cross the road lie on it.
 - The ducks no longer walk through parked cars.
+- Angry motorists stand on the road, not above it, and notice when they are knocked over a second time.
 
 ## 2026-12-23
 
