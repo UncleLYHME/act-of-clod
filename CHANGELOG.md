@@ -17,6 +17,7 @@
 - "Timber!" and the other big captions no longer play again after a pause or on the next fling.
 - With reduced motion switched on, the big captions and the "Sold" stamp show, and nothing on the settings and pause pages twitches.
 - People at their windows look at you as you fly past, instead of twitching.
+- Bouncing off the clock tower no longer stops it from coming down later.
 
 ## 2026-12-23
 

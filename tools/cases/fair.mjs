@@ -186,6 +186,26 @@ export default [
     })()`,
   },
   {
+    name: 'fair-tower',
+    // bouncing off the clock tower does not use up the one chance to bring it down
+    js: `(() => { ${NEED}
+      bot.fling({ pull: 0.3, pitch: 0.5 })
+      const f = bot.last, { ragdoll, physics } = game, block = physics.things.find((t) => t.name === 'Clock tower' && t.home.p.y < 4), roof = physics.things.find((t) => t.name === 'Tower roof'), limb = ragdoll.all[0]
+      const wait = (n) => { for (let i = 0; i < n; i++) { ragdoll.move(new THREE.Vector3(-60, 60, 60)); f.settled = f.quiet = 0; f.time = 5; step(1, 1 / 60, false) } }
+      limb.before.set(0, 0, -4)
+      f.hit({ kind: 'limb', limb }, { kind: 'thing', thing: block }, 4)
+      wait(30)
+      need(block.state === 'home' && roof.state === 'home', 'that was not a bounce')
+      // where the nearest taxi is, which reaches the bottom of it and no further
+      f.explode(new THREE.Vector3(7, 0.2, -85), 0.55)
+      wait(90)
+      need(block.state !== 'home', 'the block is still there')
+      need(roof.state !== 'home', 'the rest is hanging in the air')
+      game.retry()
+      return true
+    })()`,
+  },
+  {
     name: 'fair-twice',
     // what is left of a building can come down as well, and all of it goes back
     js: `(() => { ${NEED}

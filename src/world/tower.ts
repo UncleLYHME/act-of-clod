@@ -46,7 +46,11 @@ export function clockTower(s: Site): Thing {
     o.draw(b)
     stack.push({ y: o.y, thing: s.add({
       name: o.name, cover: 'building', value: o.value, nature: 'bolted', at: [X + (o.at?.[0] ?? 0), o.y, Z + (o.at?.[1] ?? 0)], mass: o.mass, grip: o.grip, friction: 0.7, bounce: 0.05, shapes: [{ kind: 'box', half: o.half }],
-      object: b.mesh(), debris: { bit: 'crumb', color: [STONE, TRIM], n: 24 }, onKnock: (t) => { if (t.state !== 'home') topple(t) }, onReset: () => { going = false },
+      object: b.mesh(), debris: { bit: 'crumb', color: [STONE, TRIM], n: 24 }, onKnock: (t) => {
+        // still standing, so the next blow counts as the first
+        if (t.state === 'home') t.knocked = false
+        else topple(t)
+      }, onReset: () => { going = false },
     }) })
   }
   for (let k = 0; k < 3; k++) part({
