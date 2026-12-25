@@ -201,11 +201,15 @@ export default [
   },
   {
     name: 'foot-air',
-    // wanting to get up is not a way to fly. Well clear of the welcome banner, which throws people back
+    // wanting to get up is not a way to fly: nothing speeds them up before they hit something, and nobody lifts them after
     js: `(() => { ${NEED}
       put(0, 1, 34); const f = game.state.fling, v = new THREE.Vector3(); f.flatten(); game.ragdoll.launch(new THREE.Vector3(0, 22, 0)); f.bruised = true; input.press('KeyW')
-      let last = 99, top = 0, n = 0
-      for (; !f.foot && n < 900; n++) { run(1); const y = game.ragdoll.position(new THREE.Vector3()).y, up = game.ragdoll.velocity(v).y; top = Math.max(top, y); if (y > 4) need(up < last + 1.5, 'pushed up at ' + y.toFixed(1) + ' m'); last = up }
+      let last = 99, top = 0, n = 0, lift = 0
+      const r = game.ragdoll, { shove } = r
+      r.shove = (dv, chaos) => { lift = Math.max(lift, dv.y); shove.call(r, dv, chaos) }
+      try {
+      for (; !f.foot && n < 900; n++) { lift = 0; run(1); const y = game.ragdoll.position(new THREE.Vector3()).y, up = game.ragdoll.velocity(v).y; top = Math.max(top, y); if (y > 4) need(lift < 1 && (f.claim.lines.length || up < last + 1.5), 'pushed up at ' + y.toFixed(1) + ' m'); last = up }
+      } finally { delete r.shove }
       input.keys.clear(); need(top > 10 && n < 900, 'top ' + top + ' after ' + n)
       return { top, up: +(n / 60).toFixed(1) }
     })()`,
