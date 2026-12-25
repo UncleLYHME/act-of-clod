@@ -163,6 +163,7 @@ export class Fling implements Shaken {
     this.hurtLeft -= game
     this.burstRest -= game
     this.runBlasts(game)
+    this.boom.heat = Math.max(0, this.boom.heat - game * 0.5)
 
     r.position(V)
     this.topHeight = Math.max(this.topHeight, V.y)
@@ -170,7 +171,6 @@ export class Fling implements Shaken {
     this.visit(V)
     if (this.foot) {
       this.nerve = Math.min(100, this.nerve + game * REST)
-      this.boom.heat = Math.max(0, this.boom.heat - game * 0.5)
       if (c.file) this.finish()
       else this.foot.control(c, rig.heading, game)
       return
@@ -211,7 +211,6 @@ export class Fling implements Shaken {
     // riding round on the airship is not a claim
     this.quiet = this.claim.lines.length !== this.lines || r.gripping || this.waiting ? 0 : this.quiet + game
     this.lines = this.claim.lines.length
-    this.boom.heat = Math.max(0, this.boom.heat - game * 0.5)
     if (this.strolling) {
       if (c.file) this.finish()
       else if ((this.settled > (keen ? 0.2 : DOWN) || (this.quiet > 5 && !r.gripping)) && (this.settled > HUNG || this.lying())) this.getUp()
@@ -435,7 +434,7 @@ export class Fling implements Shaken {
     this.stunt = -1
   }
   private pay(text: string, amount: number): void {
-    this.w.announce(this.claim.feat(text, Math.round(amount / 5) * 5), this.w.ragdoll.position(new THREE.Vector3()))
+    this.w.announce(this.claim.feat(text, amount), this.w.ragdoll.position(new THREE.Vector3()))
   }
 
   finish(): void {

@@ -56,7 +56,8 @@ export function onSale(stock: readonly Item[], owned: readonly string[], flings:
 export const priceOf = (i: Item, sale: string | null): number => (i.id === sale ? Math.round((i.price * 0.6) / 100) * 100 : i.price)
 export const upgradePrice = (u: Upgrade, level: number): number => Math.round((u.price * u.grows ** level) / 500) * 500
 
-function pay(w: Wallet, price: number): boolean {
+/** False, and nothing taken, if there is not enough. */
+export function pay(w: Wallet, price: number): boolean {
   if (w.cash < price) return false
   w.cash -= price
   return true

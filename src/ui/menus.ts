@@ -2,7 +2,7 @@ import { money } from '../core/math.ts'
 import { sitter, type Save, type Settings, type Setup } from '../core/save.ts'
 import type { ModeId } from '../game/modes.ts'
 import type { Photos } from '../game/photos.ts'
-import { needed, rankName, rankOf, UNLOCKS } from '../rules/career.ts'
+import { rankName, rankOf, toNext, UNLOCKS } from '../rules/career.ts'
 import { CLAUSES } from '../rules/clauses.ts'
 import { darePay, dareText } from '../rules/dares.ts'
 import { GNOMES, gnomesFound, SECRETS } from '../rules/secrets.ts'
@@ -142,7 +142,7 @@ export class Menus {
     const note = { dares: `Do one in a single fling and it pays, then a new one turns up. Done so far: ${save.daresDone}.`, secrets: `Hidden in the town. Gnomes: ${gnomesFound(save.secrets)} of ${GNOMES}.`, firsts: 'Each one pays a bonus, once.' }[page]
     const list = page === 'dares' ? save.dares.map((d) => row(dareText(d), `Pays ${money(darePay(d))}`)) : page === 'secrets' ? SECRETS.map((s) => save.secrets.includes(s.id) ? row(s.title, s.note, true) : row('???', s.hint)) : CLAUSES.map((c) => row(c.title, c.hint, done.has(c.id)))
     this.open('panel', h('h2', {}, 'Goals'),
-      h('div', { class: 'rank' }, h('span', {}, `Rank ${rank}, ${rankName(rank)}`), bar((save.lifetime - needed(rank)) / (needed(rank + 1) - needed(rank))), h('span', {}, next ? `Rank ${next.rank}: ${next.name}` : '')),
+      h('div', { class: 'rank' }, h('span', {}, `Rank ${rank}, ${rankName(rank)}`), bar(toNext(save.lifetime)), h('span', {}, next ? `Rank ${next.rank}: ${next.name}` : '')),
       h('div', { class: 'shop-tabs', role: 'group', 'aria-label': 'Goals' }, ...tabs), h('p', {}, note), h('ul', { class: 'clause-list' }, ...list),
       h('div', { class: 'row' }, this.back(button('Back', () => this.setup(save))), page === 'dares' && others))
   }

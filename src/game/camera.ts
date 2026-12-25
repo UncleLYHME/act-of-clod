@@ -85,7 +85,7 @@ export class Rig {
     if (v.left <= 0) {
       this.view = null
       // back to the player: walk there if the way is clear, cut if it is not
-      D.set(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch))
+      this.behind(D)
       this.focus.copy(target)
       this.dist = this.room(target, D, 6)
       P.copy(target).addScaledVector(D, this.dist)
@@ -173,9 +173,9 @@ export class Rig {
       this.pitch = across ? -0.04 : damp(this.pitch, -0.04, 5, dt)
     }
     this.focus.lerp(T, across ? 1 : 1 - Math.exp(-16 * dt))
-    D.set(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch))
+    this.behind(D)
     if (!inside && !this.walking && this.idle > 0.4) this.sidestep(dt)
-    D.set(-Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch))
+    this.behind(D)
     const want = 4.6 + clamp(speed / 40) * 2.6
     const peek = inside && D.dot(inside.out) > 0.8
     // from outside the wall, as far back as the building across the way allows
@@ -203,6 +203,10 @@ export class Rig {
     this.finish(fov, dt)
   }
 
+  /** Which way the camera is from whoever it looks at. */
+  private behind(out: THREE.Vector3, yaw = this.yaw): void {
+    out.set(-Math.sin(yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(yaw) * Math.cos(this.pitch))
+  }
   /** Backed into a corner: walk round until there is something to see. */
   private sidestep(dt: number): void {
     this.cramped = damp(this.cramped, this.room(this.focus, D, 4) < 2.8 ? 1 : 0, 6, dt)
@@ -210,7 +214,7 @@ export class Rig {
     let best = 0, most = -1
     for (let i = 1; i <= 12; i++) {
       const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.52
-      P.set(-Math.sin(this.yaw + turn) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw + turn) * Math.cos(this.pitch))
+      this.behind(P, this.yaw + turn)
       const free = this.room(this.focus, P, 5) - Math.abs(turn) * 0.5
       if (free > most) {
         most = free

@@ -4,7 +4,7 @@ import { outfitOf } from '../actor/outfits.ts'
 import { Ragdoll } from '../actor/ragdoll.ts'
 import type { Sound } from '../audio/sound.ts'
 import type { Controls, Device } from '../core/input.ts'
-import { clamp, damp, makeRng } from '../core/math.ts'
+import { clamp, damp, makeRng, money } from '../core/math.ts'
 import type { Report } from '../core/report.ts'
 import { sitter, refreshSave, storeSave, type Person, type Save, type Setup } from '../core/save.ts'
 import { fine } from '../gfx/batch.ts'
@@ -16,13 +16,13 @@ import { REST, ROOF, Sling } from '../launcher/sling.ts'
 import { Pool } from '../gfx/pool.ts'
 import { Physics } from '../physics/physics.ts'
 import type { Line } from '../rules/claim.ts'
-import { needed, perksAt, rankName, rankOf, type Perks } from '../rules/career.ts'
+import { perksAt, rankName, rankOf, toNext, type Perks } from '../rules/career.ts'
 import { dareText, progress, topUp } from '../rules/dares.ts'
 import { discover, GNOMES, gnomesFound, SECRET_BONUS, SECRETS } from '../rules/secrets.ts'
 import { condition, weather, hospitalBill } from '../rules/wear.ts'
 import type { Gear } from '../rules/gear.ts'
 import { PEOPLE, type PersonId } from '../rules/people.ts'
-import { gearOf, REDEAL, useExtras, type Extra, type Worn } from '../rules/shop.ts'
+import { gearOf, pay, REDEAL, useExtras, type Extra, type Worn } from '../rules/shop.ts'
 import { surprise } from './surprises.ts'
 import { WEATHER } from '../rules/conditions.ts'
 import { hints, type Moment } from '../ui/hints.ts'
@@ -182,8 +182,7 @@ export class Game {
   hire(id: PersonId): boolean {
     refreshSave(this.save)
     const { fee } = PEOPLE[id]
-    if (this.save.hired.includes(id) || this.me.cash < fee) return false
-    this.me.cash -= fee
+    if (this.save.hired.includes(id) || !pay(this.me, fee)) return false
     this.save.hired.push(id)
     this.sit(id)
     return true
@@ -208,8 +207,7 @@ export class Game {
   discharge(): void {
     refreshSave(this.save)
     const bill = hospitalBill(this.me.wear)
-    if (this.me.cash < bill) return
-    this.me.cash -= bill
+    if (!pay(this.me, bill)) return
     this.me.wear = {}
     storeSave(this.save)
     this.doll.treat({})
@@ -217,8 +215,7 @@ export class Game {
   /** Three new dares, for people who do not like the old ones. */
   redeal(): void {
     refreshSave(this.save)
-    if (this.me.cash >= REDEAL) this.me.cash -= REDEAL
-    else if (this.save.dares.length) return
+    if (!pay(this.me, REDEAL) && this.save.dares.length) return
     this.save.dares = topUp(this.rng, [], rankOf(this.save.lifetime), this.save.dares.map((d) => d.what))
     storeSave(this.save)
   }
@@ -274,11 +271,7 @@ export class Game {
       return
     }
     if (this.state.kind !== 'aim' && this.state.kind !== 'flight') return
-    if (this.mode.keepsDamage && this.state.kind === 'flight') {
-      this.state.fling.finish()
-      return
-    }
-    if (this.state.kind === 'flight' && this.state.fling.strolling) {
+    if (this.state.kind === 'flight' && (this.mode.keepsDamage || this.state.fling.strolling)) {
       this.state.fling.finish()
       return
     }
@@ -295,7 +288,7 @@ export class Game {
 
   private tally(): string {
     if (this.mode.id === 'strike') return `${this.roundText()}. ${this.town.skittlesDown()} of 10 down`
-    return this.mode.flings > 1 ? `${this.roundText()}. $${Math.round(this.banked).toLocaleString('en-US')} banked` : ''
+    return this.mode.flings > 1 ? `${this.roundText()}. ${money(this.banked)} banked` : ''
   }
 
   private reload(): void {
@@ -454,7 +447,7 @@ export class Game {
       } else this.round++
       this.aim()
     }
-    const text = this.mode.flings === 1 ? '' : over ? `Final total $${Math.round(this.banked).toLocaleString('en-US')}` : this.roundText()
+    const text = this.mode.flings === 1 ? '' : over ? `Final total ${money(this.banked)}` : this.roundText()
     this.file(fling, { extras, payout, was, best, record, round: text, next: over ? 'Go again' : 'Next fling', again, over, walk: over })
   }
 
@@ -468,7 +461,7 @@ export class Game {
     this.hud.show(false)
     this.menus.form({
       claimant: this.doll.outfit.name, claim: fling.claim, verdict, extras: o.extras, payout, best: o.best, record: o.record,
-      round: o.round, news, rank: `Rank ${rank}, ${rankName(rank)}`, toNext: (this.save.lifetime - needed(rank)) / (needed(rank + 1) - needed(rank)), condition: condition(this.me.wear), cash: this.me.cash,
+      round: o.round, news, rank: `Rank ${rank}, ${rankName(rank)}`, toNext: toNext(this.save.lifetime), condition: condition(this.me.wear), cash: this.me.cash,
     }, {
       next: o.next, onNext: again, onMenu: () => this.toMenu(), onSetup: o.over ? () => this.toMenu('setup') : null, onWalk: o.walk ? () => this.walkOff(again) : null,
     })

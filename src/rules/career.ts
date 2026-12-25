@@ -32,6 +32,11 @@ export function rankOf(lifetime: number): number {
   while (lifetime >= needed(r + 1)) r++
   return r
 }
+/** How far along to the next rank, 0 to 1. */
+export function toNext(lifetime: number): number {
+  const rank = rankOf(lifetime)
+  return (lifetime - needed(rank)) / (needed(rank + 1) - needed(rank))
+}
 export function rankName(rank: number): string {
   const i = rank - 1, name = NAMES[Math.min(i, NAMES.length - 1)] ?? NAMES[0]
   return i < NAMES.length ? name : `${name}, page ${i - NAMES.length + 2}`
