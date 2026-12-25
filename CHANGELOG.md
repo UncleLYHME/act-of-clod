@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-25
+
+- Trying again after a building came down takes less time, most of all on a phone and after several of them.
+
 ## 2026-12-24
 
 - Version 0.2 remixes all 51 sound effects, the sling, the weather and the four voices. Quieter wind and less echo make it easier to hear each hit and the money coming in.

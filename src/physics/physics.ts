@@ -65,6 +65,8 @@ export class Physics {
     this.world.numSolverIterations = 6
     // Rapier looks up all twenty thousand of our bodies and shapes after every step, in case a soft one tore. We have none.
     this.world.mapNewSoftBodies = () => undefined
+    // And all the shapes again for every body taken away, after it has forgotten that body's own. A fallen building is dozens of them.
+    this.world.colliders.unmapRemovedColliders = () => undefined
     this.queue = new RAPIER.EventQueue(true)
   }
 
