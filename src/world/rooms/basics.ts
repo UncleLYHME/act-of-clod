@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { LOOK } from '../../gfx/surface.ts'
-import { CREAM, NOTE, WOOD, type Item } from './item.ts'
+import { CREAM, NOTE, rack, WOOD, type Item } from './item.ts'
 
 /** The furniture every town has. */
 export const BASE = {
@@ -70,13 +70,7 @@ export const BASE = {
   },
   stock: {
     name: 'Shelf of stock', value: 380, mass: 28, half: [0.8, 0.85, 0.28], debris: { bit: 'crumb', color: [0xd9674f, 0xf2c23a, 0x5f8f9a, 0x7fb069], n: 28 },
-    build: (b, [c]) => {
-      for (const e of [-0.78, 0.78]) b.box(0.05, 1.7, 0.5, e, 0, 0, c, LOOK.wood, 0)
-      for (let y = 0; y < 4; y++) {
-        b.box(1.56, 0.05, 0.5, 0, -0.8 + y * 0.44, 0, c, LOOK.wood, 0)
-        for (let i = 0; i < 6; i++) b.box(0.18, 0.2 + ((i * 7 + y * 3) % 4) * 0.04, 0.26, -0.62 + i * 0.25, -0.64 + y * 0.44, 0.04, [0xd9674f, 0xf2c23a, 0x5f8f9a, 0x7fb069, 0xe88fb0][(i + y * 2) % 5] ?? 0, LOOK.matte, 0)
-      }
-    },
+    build: (b, [c]) => rack(b, c, 4, (x, y, i, row) => b.box(0.18, 0.2 + ((i * 7 + row * 3) % 4) * 0.04, 0.26, x, y + 0.13, 0.04, [0xd9674f, 0xf2c23a, 0x5f8f9a, 0x7fb069, 0xe88fb0][(i + row * 2) % 5] ?? 0, LOOK.matte, 0), 6),
   },
 } satisfies Record<string, Item>
 
