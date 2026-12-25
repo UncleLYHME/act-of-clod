@@ -15,6 +15,8 @@ function machine(base: number, perPixel: number, cap = 60) {
   }, () => { simpler++ })
   return {
     pace,
+    /** Plugged in, or not. */
+    screen(hz: number) { cap = hz },
     run(seconds: number) {
       for (let t = 0; t < seconds;) {
         // a screen only shows a picture on its own beat
@@ -66,6 +68,36 @@ test('a fast screen is used, once it has shown that it is one', () => {
   m.run(60)
   assert.equal(Math.round(m.now.rate), 120)
   assert.ok(m.now.sharp > 0.7)
+})
+
+test('a fast screen that has gone back to 60 is hardly ever asked again', () => {
+  const m = machine(0.004, 0.006)
+  for (let i = 0; i < 40; i++) m.pace.frame(1 / 120)
+  // long enough to find out
+  m.run(15)
+  const { changes } = m.now
+  m.run(40)
+  assert.equal(m.now.changes, changes)
+  // an hour of it: a few seconds less sharp now and then, less and less often
+  m.run(3600)
+  assert.ok(m.now.changes - changes < 50, `${m.now.changes - changes} changes`)
+  assert.ok(m.now.sharp > 0.99, `left at ${m.now.sharp}`)
+  // and it may be fast again
+  for (let i = 0; i < 40; i++) m.pace.frame(1 / 120)
+  m.run(1)
+  assert.equal(m.now.sharp < 1, true, 'took no notice')
+})
+
+test('a fast screen that was held back for a while gets its speed back', () => {
+  // it has to draw a little less to be fast, so it cannot find out by itself
+  const m = machine(0.002, 0.009, 120)
+  for (let i = 0; i < 40; i++) m.pace.frame(1 / 120)
+  m.run(60)
+  assert.equal(Math.round(m.now.rate), 120)
+  m.screen(60); m.run(60)
+  assert.equal(Math.round(m.now.rate), 60)
+  m.screen(120); m.run(300)
+  assert.equal(Math.round(m.now.rate), 120)
 })
 
 test('frames that are nearly on the beat are on the beat', () => {

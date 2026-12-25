@@ -48,6 +48,9 @@ export class Pace {
   /** Measurements to sit out before trying anything else. */
   private rest = 0
   private patience = 6
+  /** Measurements left before asking again whether the screen is as fast as it once was, and how many next time. */
+  private doubt = Infinity
+  private again = 75
   private trial: Trial = { kind: 'none' }
   private readonly pixels: (k: number) => number
   private readonly simpler: () => void
@@ -85,6 +88,8 @@ export class Pace {
       this.calm = 0
       return
     }
+    // a battery that is being saved is charged sooner or later
+    if (--this.doubt < 0) [this.due, this.doubt] = [1 / 120, Infinity]
     if (this.rest > 0) {
       this.rest--
       return
@@ -96,7 +101,15 @@ export class Pace {
         this.trial = trial.kind === 'less' && !helped ? { kind: 'less', was: trial.was, taken: trial.taken * k } : { kind: 'less', was: each, taken: k }
         return
       }
-      if (trial.kind === 'less' && !helped) this.pixels(1 / trial.taken)
+      if (trial.kind === 'less' && !helped) {
+        this.pixels(1 / trial.taken)
+        // a steady sixtieth whatever it draws: that is the screen now, however fast it once was
+        if (Math.abs(each * 60 - 1) < 0.05) {
+          this.due = 1 / 60
+          this.doubt = this.again
+          this.again = Math.min(1200, this.again * 2)
+        }
+      }
       this.rest = SULK
       if (each > CRAWL) this.simpler()
       return
