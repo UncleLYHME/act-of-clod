@@ -98,6 +98,23 @@ test('nor does it remember the fling before', () => {
   assert.ok(up < down * 0.4 + 3, `down at ${down.toFixed(1)}, up at ${up.toFixed(1)}`)
 })
 
+test('a bounce does not get past the limit bit by bit', () => {
+  // down at 20, up at 9 in the first step, and then half a metre a second more in each of the next eight
+  const { physics, doll, frame } = scene(), { world } = physics, step = world.step.bind(world), v = new THREE.Vector3()
+  doll.place(new THREE.Vector3(0, 30, 0), new THREE.Quaternion(), 'fly')
+  frame()
+  doll.launch(new THREE.Vector3(0, -20, 0))
+  frame()
+  let n = 0
+  world.step = (queue) => {
+    step(queue)
+    const y = n++ ? doll.velocity(v).y + 0.6 : 9
+    for (const { body } of doll.all) body.setLinvel({ x: 0, y, z: 0 }, true)
+  }
+  for (let i = 0; i < 4; i++) frame()
+  assert.ok(doll.velocity(v).y < 10.5, `up at ${v.y.toFixed(1)}`)
+})
+
 test('a knock that nothing owns up to is not mid-air', () => {
   // off the giant doughnut at 84 metres a second: the solver sent them there and then said that nothing had touched them
   const { physics, doll, frame } = scene(), { world } = physics, step = world.step.bind(world), v = new THREE.Vector3()

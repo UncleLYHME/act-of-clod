@@ -10,6 +10,8 @@ const THUD = 0.5
 const REBOUND = 0.4, SPRING = 1.5
 /** Metres a second that nobody's speed as a whole changes by in one step without touching anything. */
 const KNOCK = 0.8
+/** The same for a step of a bounce. They come in several, and gravity alone is worth up to 0.23. */
+const NUDGE = 0.3
 /** Steps that one landing can be spread over. */
 const LANDING = 24
 
@@ -118,7 +120,7 @@ export class Steady {
     const from = this.came[this.latest]
     if (!from) return false
     const knock = N.copy(ALL).sub(from).length()
-    if (knock < KNOCK) return false
+    if (knock < NUDGE) return false
     const rubber = met(N.divideScalar(knock)), out = ALL.dot(N), came = Math.max(0, ...this.came.map((v) => -v.dot(N)))
     if (out <= came * Math.max(REBOUND, rubber) + SPRING) return false
     const extra = pushed(true)
