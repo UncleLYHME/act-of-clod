@@ -244,7 +244,9 @@ async function boot(): Promise<void> {
     sound.update({ speed: 0, pull: 0, slow: 1, ear: camera.matrixWorld.elements })
   })
 
+  const playing = (): boolean => game.wantsMouse && !paused
   const sim = (dt: number): void => {
+    const before = playing()
     // Start on a page further in only goes back to the phone
     const { holding } = menus
     nav.update(dt, currentPad())
@@ -255,6 +257,8 @@ async function boot(): Promise<void> {
       if (!paused) pause()
       else if (holding) resume()
     }
+    // they have only just come back, and this time went by behind the menu
+    if (!before && playing()) return
     touch.show(paused || input.device !== 'touch' ? null : game.moment)
     if (paused) {
       hold.update(dt)
@@ -349,24 +353,28 @@ async function boot(): Promise<void> {
     // taken away during one of these waits
     if (gone) return
     const beat = new Beat(), arrears = new Arrears()
-    let last = performance.now(), drawn = last, playing = false
+    let last = performance.now(), drawn = last, was = false
     renderer.setAnimationLoop((now) => {
       // Firefox still gives a hidden tab a frame now and then, and one is enough to bring the rain back
       if (document.hidden) return
       const real = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, beat.steady(real))
       last = now
-      if (playing !== (game.wantsMouse && !paused)) {
-        playing = !playing
+      if (was !== playing()) {
+        was = !was
         arrears.forget()
       }
       arrears.add(dt)
       // before drawing: a canvas that changes size goes blank
       watch(real)
-      const early = (): boolean => !post.blank && now - drawn < breather(playing, document.hasFocus(), menus.covered), busy = input.fiddling() || now - input.touched < 100
+      const early = (): boolean => !post.blank && now - drawn < breather(was, document.hasFocus(), menus.covered), busy = input.fiddling() || now - input.touched < 100
       // nobody is shown what the town does in between, so it is worked out in time for the picture. Except for a key or a button: that may be up again by then
       if (early() && !busy) return
-      arrears.settle(sim)
-      if (early()) return
+      arrears.settle((part) => {
+        sim(part)
+        return was === playing()
+      })
+      // the camera only turns back to the game in the next one
+      if (was !== playing() || early()) return
       count(Math.max(0, (now - drawn) / 1000))
       drawn = now
       post.render(dt, (!game.wantsMouse || paused) && now - input.touched > 300)

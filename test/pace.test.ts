@@ -191,7 +191,7 @@ test('a second behind a menu takes a second, in pieces that physics can manage',
       arrears.add(1 / hz)
       if (i < hz && (i * 1000) / hz - last < rest) continue
       last = (i * 1000) / hz
-      arrears.settle((dt) => pieces.push(dt))
+      arrears.settle((dt) => pieces.push(dt) > 0)
     }
     return { all: pieces.reduce((a, b) => a + b, 0), longest: Math.max(...pieces), times: pieces.length }
   }
@@ -204,12 +204,19 @@ test('a second behind a menu takes a second, in pieces that physics can manage',
   // a slow machine is not given more to do for being slow
   const arrears = new Arrears(), pieces: number[] = []
   arrears.add(0.05)
-  arrears.settle((dt) => pieces.push(dt))
+  arrears.settle((dt) => pieces.push(dt) > 0)
   assert.deepEqual(pieces, [0.05])
   // what was owed behind a menu is not taken out of the fling
   for (let i = 0; i < 5; i++) arrears.add(1 / 120)
   arrears.forget()
   arrears.add(1 / 120)
-  arrears.settle((dt) => pieces.push(dt))
+  arrears.settle((dt) => pieces.push(dt) > 0)
   assert.deepEqual(pieces.slice(1), [1 / 120])
+  // nor is the rest of it, if they come back in the middle
+  let times = 0
+  for (let i = 0; i < 12; i++) arrears.add(1 / 120)
+  arrears.settle(() => ++times < 2)
+  assert.equal(times, 2)
+  arrears.settle((dt) => pieces.push(dt) > 0)
+  assert.equal(pieces.at(-1), 0)
 })

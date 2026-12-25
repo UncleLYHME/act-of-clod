@@ -88,6 +88,23 @@ export default [
     })()`,
   },
   {
+    name: 'fair-resume',
+    // the time on hold is not added to the flight when a key carries on with it
+    js: `(() => { ${NEED}
+      const held = () => document.querySelector('.phone') !== null, esc = () => { input.press('Escape'); input.release('Escape') }
+      bot.fling(); step(5, 1 / 60, false)
+      esc(); step(1, 1 / 60, false); need(held(), 'not on hold')
+      const { update } = game
+      let flown = 0
+      game.update = (dt, c) => { flown += dt; update.call(game, dt, c) }
+      try {
+        esc(); step(1, 1 / 30, false); need(!held() && flown === 0, 'flew on for ' + flown)
+        step(1, 1 / 120, false); need(flown === 1 / 120, 'flew for ' + flown)
+      } finally { delete game.update }
+      return true
+    })()`,
+  },
+  {
     name: 'fair-start',
     // Safari only hands over the mouse during the click on Start, and asking again in the next frame would be one too many
     js: `(() => { ${NEED}

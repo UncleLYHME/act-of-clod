@@ -28,11 +28,11 @@ export class Arrears {
     this.owed += dt
     this.longest = Math.max(this.longest, dt)
   }
-  /** In one go if that is a thirtieth or a single slow frame, otherwise in pieces: physics leaves out what does not fit in one. */
-  settle(live: (dt: number) => void): void {
+  /** In one go if that is a thirtieth or a single slow frame, otherwise in pieces: physics leaves out what does not fit in one. `live` says whether to go on: the rest is not for whoever starts to play in the middle of it. */
+  settle(live: (dt: number) => boolean): void {
     const n = Math.max(1, Math.ceil(this.owed / Math.max(1 / 30, this.longest) - 0.05)), each = this.owed / n
     this.owed = this.longest = 0
-    for (let i = 0; i < n; i++) live(each)
+    for (let i = 0; i < n && live(each); i++);
   }
 }
 
