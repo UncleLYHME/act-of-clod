@@ -354,12 +354,13 @@ export class Residents {
     }
   }
 
-  private settle(p: Resident, s: Stop, rate: number, dt = 1): void {
+  /** `gaze` is what they would rather look at than what they came here for. */
+  private settle(p: Resident, s: Stop, rate: number, dt = 1, gaze: { yaw: number; act: Act } | null = null): void {
     const { actor, suite } = p, k = 1 - Math.exp(-rate * dt)
     actor.at.lerp(s.on ? V.copy(suite.spot(s.on.x, s.on.z)).setY(suite.spot(0, 0).y + s.on.lift) : V.copy(suite.spot(s.x, s.z)), k)
-    actor.turn(s.yaw, rate, dt)
+    actor.turn(gaze?.yaw ?? s.yaw, gaze ? 5 : rate, dt)
     actor.lying = s.on?.lie ?? false
-    actor.do(s.act)
+    actor.do(gaze?.act ?? s.act)
     actor.hold(p.pace === 'sneak' ? 'sack' : s.prop)
     actor.place()
   }
@@ -380,7 +381,7 @@ export class Residents {
       return
     }
     if (!p.walking) {
-      this.settle(p, stop, 9, dt)
+      this.settle(p, stop, 9, dt, you && stop.window ? this.gaze(actor, you) : null)
       p.wait -= dt
       if (p.wait > 0 || p.stops.length < 2) return
       p.i = (p.i + this.site.rng.int(1, p.stops.length - 1)) % p.stops.length
@@ -413,10 +414,12 @@ export class Residents {
         p.told = true
         this.site.events.shout(p.pace === 'sneak' ? 'I live here! Honest!' : stop.on?.lie ? 'Zzz... what?!' : this.site.rng.pick(GUEST), actor.at.clone().setY(actor.at.y + 1.3))
       }
-    } else if (stop.window && !p.walking && d < 24) {
-      actor.turn(Math.atan2(you.x - actor.at.x, you.z - actor.at.z), 5, 0.02)
-      actor.do(d < 13 ? 'gawp' : 'point')
     }
+  }
+  /** Somebody is flying past the window. */
+  private gaze({ at }: Actor, you: THREE.Vector3): { yaw: number; act: Act } | null {
+    const d = at.distanceTo(you)
+    return d < 24 ? { yaw: Math.atan2(you.x - at.x, you.z - at.z), act: d < 13 ? 'gawp' : 'point' } : null
   }
 
   /** For the tests, and for whoever is counting. */

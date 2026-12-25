@@ -15,6 +15,40 @@ const JOIN = {
 
 export default [
   {
+    name: 'life-gaze',
+    // people at their windows look at whoever flies past, without twitching, and then go back to what they were doing
+    js: `(() => {
+      ${SETUP}
+      aloft()
+      const p = residents.people.find((q) => { const s = q.stops[q.i]; return s?.window && !q.walking && !s.on && !['gawp', 'point'].includes(s.act) && q.actor.up })
+      if (!p) throw new Error('nobody at a window')
+      const { actor, suite } = p, s = p.stops[p.i], out = [Math.sin(suite.yaw), Math.cos(suite.yaw)], side = [out[1], -out[0]], real = actor.do.bind(actor), log = []
+      p.wait = 1e9
+      let jumps = 0
+      actor.do = (act, from) => { if (act !== actor.act) jumps++; real(act, from) }
+      const pass = (far, off, seconds) => {
+        const you = new THREE.Vector3(actor.at.x + out[0] * far + side[0] * off, actor.at.y, actor.at.z + out[1] * far + side[1] * off)
+        jumps = 0
+        // straight to the people, or the sling would have to throw somebody at exactly this window
+        residents.site.events.claimant = () => you
+        for (let i = 0; i < seconds * 60; i++) residents.update(1 / 60, actor.at)
+        const to = Math.atan2(you.x - actor.at.x, you.z - actor.at.z), miss = Math.abs(Math.atan2(Math.sin(to - actor.yaw), Math.cos(to - actor.yaw)))
+        log.push({ far, act: actor.act, jumps, miss: +miss.toFixed(2) })
+        return log.at(-1)
+      }
+      const claimant = residents.site.events.claimant
+      try {
+        for (const [far, act] of [[9, 'gawp'], [18, 'point']]) { const r = pass(far, 5, 2); if (r.act !== act || r.jumps > 1 || r.miss > 0.1) throw new Error(s.act + ': ' + JSON.stringify(log)) }
+        const r = pass(60, 0, 2)
+        if (r.act !== s.act || r.jumps > 1) throw new Error('did not go back to it: ' + JSON.stringify(log))
+      } finally {
+        delete actor.do
+        residents.site.events.claimant = claimant
+      }
+      return log
+    })()`,
+  },
+  {
     name: 'life-rooms',
     // nobody stands about, the lights are all different, and no two evenings are the same
     js: `(() => {
