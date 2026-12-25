@@ -137,6 +137,25 @@ export default [
     })()`,
   },
   {
+    name: 'fair-nudge',
+    // brushing past a thing is enough to be behind whatever it rolls into, and the robot is behind what it throws
+    js: `(() => { ${NEED}
+      const { town, physics } = game, { streets, director } = town.life, far = new THREE.Vector3(-60, 60, 60)
+      bot.fling({ pitch: 0.6, pull: 0.3 })
+      const f = bot.last, man = streets.people.find((p) => p.actor.up).actor.thing, still = f.claim.total
+      const [drum, next] = physics.things.filter((t) => t.spec.nature === 'loose' && !t.spec.offstage && !t.spec.touchy && !t.spec.wilful && !t.brittle && t.cover === 'street' && !t.name.includes('gnome') && t.state === 'home')
+      const meet = (by, t, speed) => { by.body.wakeUp(); by.before.set(speed, 0, 0); f.hit({ kind: 'thing', thing: t }, { kind: 'thing', thing: by }, speed) }
+      meet(man, drum, 1.5); meet(drum, next, 5)
+      need(next.knocked && f.claim.total === still, 'paid ' + (f.claim.total - still) + ' for what a passer-by nudged')
+      const robot = director.all.find((e) => e.id === 'robot'), post = physics.things.find((t) => t.name === 'Lamp post' && t.mass <= 60 && t.state === 'home')
+      for (let i = 0; i < 12 && !director.now.includes(robot); i++) director.start(robot)
+      for (let i = 0; i < 60 && post.state === 'home'; i++) { robot.at.copy(post.home.p).setY(1.55).x += 1; game.ragdoll.move(far); f.settled = f.quiet = 0; step(1, 1 / 60, false) }
+      need(post.state === 'loose', 'the robot left it alone')
+      need(!f.blame.mine(post) && f.claim.total === still, 'paid ' + (f.claim.total - still) + ' for what the robot did')
+      return { still }
+    })()`,
+  },
+  {
     name: 'fair-air',
     // lying in the street for a long time is not a long flight
     js: `(() => { ${NEED}

@@ -20,6 +20,8 @@ export interface TownEvents {
   mark(name: string): void
   /** Remembers whose fault this is, for what comes of it later. Null if it is the claimant's, or there is none. */
   attribute(): ((job: () => void) => void) | null
+  /** Does something the claimant has nothing to do with. */
+  unprompted(job: () => void): void
   /** Whether this fling has that mark already. */
   marked(name: string): boolean
   explode(at: THREE.Vector3, power: number): void

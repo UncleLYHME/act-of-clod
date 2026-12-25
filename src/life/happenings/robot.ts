@@ -115,7 +115,7 @@ export class RogueRobot implements Happening {
       if (t.state !== 'home' || t.cover !== 'street' || t.mass > 60 || t.spec.nature === 'fixed') continue
       const p = t.body.translation(), dx = p.x - at.x, dz = p.z - at.z, d = Math.hypot(dx, dz)
       if (d > 1.5 || Math.abs(p.y - at.y) > 2) continue
-      t.loosen()
+      site.events.unprompted(() => t.loosen())
       t.body.setLinvel({ x: (dx / d) * 7, y: 7, z: (dz / d) * 7 }, true)
       site.sound.play('crunch', { k: 0.4, at: p })
     }

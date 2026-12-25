@@ -121,6 +121,7 @@ export class Game {
           this.town.life.notices.news(text)
         },
         attribute: () => (this.blame.aside ? (job) => this.blame.during(false, job) : null),
+        unprompted: (job) => this.blame.during(false, job),
         marked: (name) => this.state.kind === 'flight' && this.state.fling.marks.has(name),
         reward: (text, amount) => { if (this.state.kind === 'flight') this.state.fling.bonus(text, amount) },
         slap: (how, dir, goose) => { if (this.state.kind === 'flight') this.state.fling.slap(how, dir, goose) },
@@ -500,7 +501,11 @@ export class Game {
       this.climate.step(h)
       if (fling) fling.step(h)
       else if (this.state.kind === 'claim') this.ragdoll.flex(h)
-    }, (a, b, speed) => fling?.hit(a, b, speed))
+    }, (a, b, speed) => {
+      if (fling && !fling.done) fling.hit(a, b, speed)
+      // the town does not stop bumping into things because nobody is in the air
+      else if (a.kind === 'thing' && b.kind === 'thing') this.blame.brush(a.thing, b.thing)
+    })
     this.physics.sync()
     // before the camera looks for them
     if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot)
