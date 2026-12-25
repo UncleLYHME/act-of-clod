@@ -44,6 +44,7 @@ export class Trees {
   private readonly all: Tree[] = []
   private readonly site: Site
   private weather: WeatherId = 'clear'
+  private season: Season = 'summer'
   private t = 0
   private owed = 0
   private frame = 0
@@ -83,6 +84,7 @@ export class Trees {
     this.weather = weather
     this.owed = 0
     const season = !wild ? 'summer' : r.pick(weather === 'storm' ? ['autumn', 'autumn', 'summer'] as const : ['summer', 'summer', 'summer', 'autumn', 'autumn', 'blossom'] as const), cold = weather === 'snow'
+    this.season = cold ? 'summer' : season
     for (const t of this.all) {
       // one of them always gets it wrong
       t.season = cold ? 'summer' : r.chance(0.12) ? 'autumn' : season
@@ -138,7 +140,7 @@ export class Trees {
       t.icing.rotation.copy(t.crown.rotation)
       stir(t)
     }
-    this.owed += dt * w.leaves * (this.weather !== 'storm' && this.all[0]?.season === 'autumn' ? 4 : 1)
+    this.owed += dt * w.leaves * (this.weather !== 'storm' && this.season === 'autumn' ? 4 : 1)
     for (let n = 0; this.owed > 1 && n < 4; n++) {
       this.owed--
       const t = this.all[rng.int(0, this.all.length - 1)]
