@@ -96,8 +96,15 @@ async function boot(): Promise<void> {
   let paused = false
   /** Whether there is a town to be thrown at, and what was picked before there was. */
   let ready = false, waiting = null as Setup | null
-  const start = (s: Setup): void => {
-    if (ready) return game.play(s.mode)
+  /** They pressed Start before there was a town, and another tab may have saved something else since. */
+  const begin = (s: Setup): void => {
+    game.setting(s)
+    game.play(s.mode)
+  }
+  /** `there`: the town was up when they pressed it. */
+  const start = (s: Setup, there: boolean): void => {
+    if (there) return game.play(s.mode)
+    if (ready) return begin(s)
     waiting = s
     hurry()
     renderer.setAnimationLoop(null)
@@ -111,10 +118,10 @@ async function boot(): Promise<void> {
       // a phone has little enough screen without the address bar
       if (input.device === 'touch' && !document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(layDown, () => undefined)
       // what they see now, whatever another tab does while they turn the phone
-      const s = { ...save.setup, mode: m }
-      if (input.device === 'touch') turnFirst(ui, () => start(s))
+      const s = { ...save.setup, mode: m }, there = ready
+      if (input.device === 'touch') turnFirst(ui, () => start(s, there))
       else {
-        start(s)
+        start(s, there)
         grip()
       }
     },
@@ -370,11 +377,7 @@ async function boot(): Promise<void> {
   document.documentElement.dataset.ready = 'true'
   // it all arrived, so the page may try again the next time it does not
   try { sessionStorage.removeItem('broke') } catch { /* then there never was a note */ }
-  if (waiting) {
-    // another tab may have picked something else since
-    game.setting(waiting)
-    game.play(waiting.mode)
-  }
+  if (waiting) begin(waiting)
   if (manual) loading.remove()
   else loading.launch(seen)
 }

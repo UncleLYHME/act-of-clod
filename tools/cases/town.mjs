@@ -179,9 +179,9 @@ export default [
     // a second game in a frame, the way people get it: the menu is there before the town, and what they do meanwhile counts
     js: `(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-      const start = async (play) => {
+      const start = async (play, size = [640, 360]) => {
         const frame = document.body.appendChild(document.createElement('iframe'))
-        frame.style.cssText = 'width: 640px; height: 360px'
+        frame.style.cssText = 'width: ' + size[0] + 'px; height: ' + size[1] + 'px'
         frame.src = '?q=low'
         const until = async (what, f) => {
           for (let i = 0; i < 6000; i++) {
@@ -198,7 +198,7 @@ export default [
           if (ready()) throw new Error('the menu waited for the town')
           if (!button('Store').disabled) throw new Error('a store without a town')
           button('Play').click()
-          await play({ w: frame.contentWindow, d: frame.contentDocument, ready, button, town: () => until('the town', ready) })
+          await play({ w: frame.contentWindow, d: frame.contentDocument, until, ready, button, town: () => until('the town', ready) })
         } finally {
           frame.remove()
         }
@@ -233,6 +233,33 @@ export default [
           if (save.setup.time !== time || game.climate.night !== (time === 'night')) throw new Error('started with the setup of the other tab')
           if (game.state.kind !== 'aim' || game.mode.id !== mode) throw new Error('wanted ' + mode + ', got ' + game.state.kind + ' ' + game.mode.id)
         })
+        // the same with a phone that is asked to turn, and a town that is finished before it does
+        const upright = 'act-of-clod.upright', told = localStorage.getItem(upright)
+        localStorage.removeItem(upright)
+        try {
+          await start(async ({ w, d, until, ready, button, town }) => {
+            button('Night').click()
+            w.dispatchEvent(new w.PointerEvent('pointerdown', { pointerType: 'touch' }))
+            button('Start').click()
+            if (ready() || !d.querySelector('.turn')) throw new Error('not asked to turn before the town was there')
+            const other = JSON.parse(localStorage.getItem(key))
+            if (other.setup.time !== 'night') throw new Error('never saved that it is night')
+            other.setup.time = 'day'
+            localStorage.setItem(key, JSON.stringify(other))
+            await town()
+            const { game, save } = w.clod
+            if (save.setup.time !== 'day') throw new Error('the other tab was not heard')
+            // and changes its mind, which only the town does not hear
+            other.setup.time = 'night'
+            localStorage.setItem(key, JSON.stringify(other))
+            await until('the other tab', () => save.setup.time === 'night')
+            d.querySelector('.turn .btn').click()
+            if (game.state.kind !== 'aim' || !game.climate.night || save.setup.time !== 'night') throw new Error('turned the phone and got ' + game.state.kind + ' by ' + save.setup.time)
+          }, [390, 760])
+        } finally {
+          if (told === null) localStorage.removeItem(upright)
+          else localStorage.setItem(upright, told)
+        }
       } finally {
         if (mine === null) localStorage.removeItem(key)
         else localStorage.setItem(key, mine)
