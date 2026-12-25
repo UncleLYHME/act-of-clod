@@ -93,6 +93,7 @@ export class Soft {
   private readonly look = quad(LOOK, this.seen, { TAPS: 0, WIDE: '1.4' })
   private readonly spread = quad(SPREAD, { tDiffuse: { value: this.small.texture }, texel: { value: new THREE.Vector2() } })
   private readonly melt = quad(MELT, { tDiffuse: { value: this.small.texture }, texel: { value: new THREE.Vector2() } })
+  readonly materials: readonly THREE.Material[] = [this.pen, this.look, this.spread, this.melt].map((q) => q.material)
   private share = 4
   private glows = true
 

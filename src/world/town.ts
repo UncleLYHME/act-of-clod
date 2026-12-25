@@ -84,6 +84,8 @@ export class Town {
     s.scene.add(s.scenery.mesh(true, true))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
     await s.goods.finish(s.scene)
+    // the lamps colour all of this later, and things with colours have a shader of their own
+    s.goods.tint(0, 1, 1, 1)
     await report(0.95, 'Hiding the gnomes')
     gnomes(s)
     // so that everybody can see where the walls are

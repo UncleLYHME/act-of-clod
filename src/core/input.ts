@@ -42,6 +42,8 @@ export class Input {
   invert = false
   rumbles = true
   device: Device = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches ? 'touch' : 'keys'
+  /** When somebody last pressed something, on whatever they are holding. */
+  touched = 0
   /** Pointer lock is only wanted while a fling is on. */
   wantLock = false
   /** Told whenever somebody picks up something else. */
@@ -63,6 +65,7 @@ export class Input {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
+    for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, () => { this.touched = performance.now() }, true)
     addEventListener('keydown', (e) => {
       this.use('keys')
       if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) if (this.wantLock) e.preventDefault()
@@ -193,7 +196,10 @@ export class Input {
       else this.pads.delete(i)
       return now && !was
     }
-    if (pad.buttons.some((b) => b.pressed) || pad.axes.slice(0, 4).some((v) => Math.abs(v) > 0.35)) this.use('pad')
+    const pressed = pad.buttons.some((b) => b.pressed), far = Math.max(0, ...pad.axes.slice(0, 4).map(Math.abs))
+    if (pressed || far > 0.35) this.use('pad')
+    // nobody sends word of these. A page scrolls from here on
+    if (pressed || far > 0.2) this.touched = performance.now()
     if (this.device !== 'pad') return
     c.device = 'pad'
     c.x = clamp(c.x + dead(axis(0)), -1, 1)

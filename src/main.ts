@@ -79,6 +79,8 @@ async function boot(): Promise<void> {
 
   await loading.report(0.04, 'Sharpening two enormous pencils')
   const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false })
+  // three asks after every shader whether it went well, and has to wait for each answer. Nobody but a tool ever hears it
+  renderer.debug.checkShaderErrors = manual || import.meta.env.DEV
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.02
   renderer.shadowMap.enabled = true
@@ -311,7 +313,7 @@ async function boot(): Promise<void> {
       if (!post.blank && now - drawn < breather(game.wantsMouse && !paused, document.hasFocus())) return
       count(Math.max(0, (now - drawn) / 1000))
       drawn = now
-      post.render(dt)
+      post.render(dt, (!game.wantsMouse || paused) && now - input.touched > 300)
     })
   }
   document.documentElement.dataset.ready = 'true'

@@ -115,6 +115,115 @@ export default [
     })()`,
   },
   {
+    name: 'speed-peep',
+    js: `(async () => {
+      // once nobody has touched anything for a moment, the first wall that opens finds every shader made and drawn with twice. The settings are changed the way a player does it: Best has reflections, which are other shaders, and Medium and Fast share theirs
+      const { game, input, post, renderer, save, THREE } = clod, { scene } = game, { rehearsal } = post, gl = renderer.getContext(), md = renderer.extensions.get('WEBGL_multi_draw'), was = post.quality, undone = [], drawn = new Map(), out = {}
+      let now = null, used = null, whole = false
+      const swap = (o, k, f) => { const own = Object.hasOwn(o, k), old = o[k]; o[k] = f(old); undone.unshift(() => { if (own) o[k] = old; else delete o[k] }) }
+      const names = () => renderer.info.programs.filter((p) => p.type === 'MeshStandardMaterial'), keys = new Map(), key = (p) => { if (!keys.has(p)) keys.set(p, names().find((x) => x.program === p)?.cacheKey ?? ''); return keys.get(p) }, holed = (p) => key(p).includes(',PEEP,')
+      // without a graphics card the town is most of the work, so all of it is only drawn when it matters. Anything with a hole in it always is, and nothing counts that is not drawn
+      const watch = (o, k, some = () => true) => swap(o, k, (old) => (...a) => {
+        if (!some(a) || (!whole && !holed(now))) return
+        const n = drawn.get(now) ?? 0
+        // the shaders of this picture, and how often each had been drawn with before it
+        if (used && !used.has(now)) used.set(now, n)
+        drawn.set(now, n + 1)
+        old.apply(o, a)
+      })
+      swap(gl, 'useProgram', (old) => (p) => { now = p; old.call(gl, p) })
+      for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) watch(gl, k)
+      if (md) watch(md, 'multiDrawElementsWEBGL', (a) => a[6] > 0)
+      const press = (q) => document.querySelector('[data-quality=' + q + ']').click()
+      const choose = (q) => {
+        game.toMenu()
+        ;[...document.querySelectorAll('.doors .btn')].at(-1).click()
+        // '?q' goes before what is stored, and pressing what is stored already changes nothing
+        if (save.settings.quality === q && post.quality !== q) press(q === 'mid' ? 'low' : 'mid')
+        press(q)
+        if (post.quality !== q || Boolean(scene.environment) !== (q === 'high')) throw new Error('not really on ' + q)
+      }
+      const change = (q) => {
+        choose(q)
+        game.play('single')
+        clod.step(20, 1 / 60, false)
+        post.render(0)
+      }
+      const wall = (q) => {
+        // whatever is in the picture without a hole, and in the shadows, which are not drawn every time
+        whole = true
+        for (let i = 0; i < 2; i++) { renderer.shadowMap.needsUpdate = true; post.render(0) }
+        const made = renderer.info.programs.length
+        used = new Map()
+        game.rig.hole(game.ragdoll.position(new THREE.Vector3()), 1)
+        post.render(0)
+        game.rig.hole(null, 0)
+        const seen = [...used], open = seen.filter(([p]) => holed(p)).length, late = seen.filter(([, n]) => n < 2)
+        used = null
+        whole = false
+        if (open < 3) throw new Error('no hole on ' + q + ': ' + open + ' of ' + seen.length)
+        if (late.length || renderer.info.programs.length > made) throw new Error('not ready on ' + q + ': ' + late.map(([p, n]) => n + ' x ' + key(p).slice(-60)) + ', ' + (renderer.info.programs.length - made) + ' new')
+        out[q] += ' pictures, ' + open + ' shaders'
+      }
+      const rehearse = (q) => {
+        const props = scene.children.length, alone = () => { if (scene.children.length !== props || renderer.shadowMap.needsUpdate) throw new Error('somebody can see it') }
+        // in the middle of a game nothing happens
+        for (let i = 0; i < 3; i++) post.render(0)
+        let n = 0, slips = 0
+        for (; !rehearsal.over && n < 400; n++) {
+          if (!slips && rehearsal.stage.length) {
+            // a picture that fails leaves nobody behind, and does not count
+            const usual = renderer.render, left = () => rehearsal.stage[0]?.left, before = left()
+            renderer.render = () => { throw new Error('slip') }
+            try { post.render(0, true) } catch (e) { if (e.message !== 'slip') throw e; slips++ } finally { renderer.render = usual }
+            if (!slips || left() !== before || scene.children.length !== props) throw new Error('somebody stayed behind')
+            renderer.shadowMap.needsUpdate = false
+          }
+          post.render(0, true)
+          alone()
+        }
+        if (n < 40 || !slips || !rehearsal.over) throw new Error(q + ' took ' + n)
+        out[q] = n
+      }
+      try {
+        // nothing is played or drawn before this, or it would have made whatever is missing by itself
+        choose('high')
+        game.toMenu()
+        await post.warm()
+        const made = names().length
+        game.play('single')
+        clod.step(20, 1 / 60, false)
+        post.render(0)
+        if (names().length > made) throw new Error('something in town is not made behind the loading screen')
+        rehearse('high')
+        wall('high')
+        change('mid')
+        rehearse('mid')
+        // no hole on Medium: what was rehearsed there is all that Fast has
+        change('low')
+        if (!rehearsal.over) throw new Error('all over again for the same shaders')
+        out.low = 0
+        wall('low')
+        // a controller is only heard by asking: a button, a stick that scrolls slowly, and one that is only worn out
+        const { device } = input, pad = { connected: true, mapping: 'standard', id: 'pad' }
+        swap(navigator, 'getGamepads', () => () => [pad])
+        for (const [pressed, stick, want] of [[true, 0, true], [false, 0.25, true], [false, 0.1, false]]) {
+          Object.assign(pad, { axes: [0, 0, 0, stick], buttons: [{ pressed, value: Number(pressed) }] })
+          input.touched = 0
+          input.read(0)
+          input.use(device)
+          if (input.touched > 0 !== want) throw new Error('wrong about the controller: ' + [pressed, stick])
+        }
+      } finally {
+        for (const u of undone) u()
+        input.flush()
+        change(was)
+        game.toMenu()
+      }
+      return out
+    })()`,
+  },
+  {
     name: 'speed-shadow-map',
     js: `(() => {
       // nothing in it but how deep everything is, on every setting, and shadows to show for it from the first picture on

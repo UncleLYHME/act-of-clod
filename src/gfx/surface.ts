@@ -252,6 +252,16 @@ function define(name: string, on: boolean): void {
     m.needsUpdate = true
   }
 }
+/** A copy that has the hole in it already, or nothing if this never makes way. It is drawn with the very same shader. */
+export function pierced(m: THREE.Material): THREE.Material | null {
+  if (!peepers.has(m)) return null
+  const c = m.clone(), { PEEP: _, ...rest } = m.defines ?? {}
+  c.onBeforeCompile = m.onBeforeCompile
+  c.customProgramCacheKey = m.customProgramCacheKey
+  // last, as `peep` does it: three goes by the order as well
+  c.defines = { ...rest, PEEP: '' }
+  return c
+}
 /** Light worked out the short way, for phones: matt things look the same, and shiny ones nearly. */
 export function hurry(on: boolean): void {
   if (on === brisk) return

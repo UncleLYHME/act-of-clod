@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { busy, Rehearsal } from './rehearsal.ts'
 import { SIGHT } from './sight.ts'
 import { FLAT, Soft } from './soft.ts'
 import { hurry, peep, surfaceUniforms } from './surface.ts'
@@ -72,6 +73,7 @@ export class Post {
     this.renderer = renderer
     this.camera = camera
     this.scene = scene
+    this.rehearsal = new Rehearsal(renderer, scene, camera)
     const last = new THREE.ShaderMaterial({ ...FINISH, uniforms: this.uniforms, depthTest: false, depthWrite: false })
     this.last = new FullScreenQuad(last)
     this.uniforms.tInk.value = this.soft.ink.texture
@@ -85,10 +87,13 @@ export class Post {
   }
 
   setQuality(q: Quality): void {
+    const { shiny } = TIERS[q], other = shiny !== TIERS[this.quality].shiny
     this.quality = q
     this.sharp = 1
     this.bare = 0
-    hurry(!TIERS[q].shiny)
+    hurry(!shiny)
+    // Medium and Fast have the same shaders, and whatever was rehearsed for one is good for the other
+    if (this.warmed && other) this.rehearsal.start()
     this.dress()
     this.resize()
   }
@@ -109,15 +114,28 @@ export class Post {
 
   /** Build the shaders before anyone is looking, off the main thread where the browser can. */
   async warm(): Promise<void> {
+    const { renderer, scene, camera, plain } = this
+    // everything over the whole picture as well, or the first picture would do those one after the other
+    const sheet = new THREE.BufferGeometry()
+    for (const [k, n] of [['position', 3], ['uv', 2]] as const) sheet.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), n))
+    const begin = (m: THREE.Material): void => { renderer.compile(new THREE.Mesh(sheet, m), camera) }
+    begin(this.last.material)
     // for the target they will be drawn to, or they would be built twice
-    for (const holes of [true, false]) {
-      peep(holes)
-      this.renderer.setRenderTarget(this.plain)
-      const ready = this.renderer.compileAsync(this.scene, this.camera)
-      this.renderer.setRenderTarget(null)
-      await ready
-    }
+    renderer.setRenderTarget(plain)
+    this.soft.materials.forEach(begin)
+    renderer.compile(scene, camera)
+    const needed = new Set(renderer.info.programs)
+    // nobody has to wait for the holes
+    peep(true)
+    renderer.compile(scene, camera)
+    peep(false)
+    renderer.setRenderTarget(null)
+    while (busy(renderer, needed)) await new Promise((next) => setTimeout(next, 10))
+    this.warmed = true
+    this.rehearsal.start()
   }
+  private readonly rehearsal: Rehearsal
+  private warmed = false
 
   resize(): void {
     const w = innerWidth, h = innerHeight, tier = TIERS[this.quality]
@@ -159,7 +177,8 @@ export class Post {
   /** A canvas that changes size goes blank, and has to be drawn again at once. */
   blank = true
 
-  render(_dt: number): void {
+  /** `calm`: nobody would notice if this one took a moment longer. */
+  render(_dt: number, calm = false): void {
     this.blank = false
     const { renderer, camera, scene } = this
     // the sun is in no hurry, unless somebody can see where it has not been. Whoever else asks for a new map gets it for the sun and the camera of now
@@ -171,7 +190,16 @@ export class Post {
     renderer.getDrawingBufferSize(surfaceUniforms.uFrame.value)
     peep(surfaceUniforms.uPeep.value.z > 0)
     renderer.setRenderTarget(this.plain)
-    renderer.render(scene, camera)
+    const extra = calm && !this.rehearsal.over
+    let drawn = false
+    try {
+      if (extra) this.rehearsal.enter()
+      renderer.render(scene, camera)
+      drawn = true
+    } finally {
+      // whatever happened, nobody stays behind in the town
+      if (extra) this.rehearsal.leave(drawn)
+    }
     this.soft.draw(renderer, this.plain, camera, scene.fog instanceof THREE.Fog ? Math.min(110, scene.fog.far * 0.7) : 110)
     renderer.setRenderTarget(null)
     this.last.render(renderer)
