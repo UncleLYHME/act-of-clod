@@ -77,6 +77,8 @@ export class Stage {
   readonly residents: Residents
   readonly lights: Switchboard
   readonly homes: readonly Home[]
+  /** Where something is going on already. One disaster at a time. */
+  readonly taken = new Set<Suite>()
   readonly eye = new THREE.Vector3()
   rng: Rng
   private readonly troupe: Player[] = []

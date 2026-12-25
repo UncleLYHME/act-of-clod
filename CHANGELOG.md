@@ -25,6 +25,7 @@
 - After a right click, the Controls page no longer thinks a button is still held down.
 - Shadows are quicker to draw, most of all on Best, and take up half the memory.
 - Starting again ends whatever was going on in the street. No getaway van stays behind in the road, and traffic no longer waits for a siren that has gone.
+- After a fire or a quarrel, the people who live there go back to what they were doing. During one, they no longer get up or go to bed.
 
 ## 2026-12-23
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Rng } from '../../core/math.ts'
 import { prototype, type Batch } from '../../gfx/batch.ts'
+import type { Mood } from '../../gfx/lights.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Happening, Home, Stage } from './stage.ts'
@@ -9,13 +10,14 @@ const V = new THREE.Vector3()
 
 /** Somewhere upstairs at the front that can be seen from the sling, with somebody in. */
 const upstairs = (stage: Stage, r: Rng): Home | undefined => {
-  const all = stage.homes.filter(({ suite: s, building: b }) => s.front && !s.shop && !s.lost && !s.visited && !s.room.secret && s.at.y > 4 && s.at.y < 17 && s.people.length > 0 && Math.abs(b.spec.x) <= 36 && b.spec.z < 45 && b.standing)
+  const all = stage.homes.filter(({ suite: s, building: b }) => s.front && !s.shop && !s.lost && !s.visited && !s.room.secret && !stage.taken.has(s) && s.at.y > 4 && s.at.y < 17 && s.people.length > 0 && Math.abs(b.spec.x) <= 36 && b.spec.z < 45 && b.standing)
   return all[r.int(0, all.length - 1)]
 }
 /** Open the window. The quick way. */
 const smash = (stage: Stage, { building, cell }: Home): void => {
-  const pane = building.shell.panes.find((p) => p.cell === cell && p.thing.state !== 'gone')?.thing
-  if (!pane) return
+  // a corner room has another one round the side, but that is not where they are standing
+  const pane = building.shell.panes.find((p) => p.cell === cell)?.thing
+  if (!pane || pane.state === 'gone') return
   const at = pane.home.p, { site } = stage
   site.particles.burst('shard', at, { n: 22, speed: 4, size: 0.17, life: 1.5, color: [0xbfe3ea, 0x8fc6d8, 0xf5fbfa], spread: 1 })
   site.sound.play('glass', { at })
@@ -40,6 +42,7 @@ export class HouseFire implements Happening {
     this.t = this.smoke = 0
     this.cry = 0.4
     this.saved = false
+    this.stage.taken.add(home.suite)
     this.stage.residents.toWindow(home.suite, 'hail')
     this.stage.lights.set(home.suite, 'fire')
     smash(this.stage, home)
@@ -79,7 +82,11 @@ export class HouseFire implements Happening {
     return this.t < 34
   }
   end(): void {
-    if (this.home && !this.saved) this.stage.lights.set(this.home.suite, 'off')
+    if (this.home) {
+      this.stage.taken.delete(this.home.suite)
+      if (!this.saved) this.stage.lights.set(this.home.suite, 'off')
+      this.stage.residents.asYouWere(this.home.suite)
+    }
     this.home = null
   }
 }
@@ -102,6 +109,7 @@ export class Quarrel implements Happening {
   private readonly stage: Stage
   private readonly junk: Thing[]
   private home: Home | null = null
+  private mood: Mood = 'on'
   private next = 0
   private i = 0
   private t = 0
@@ -120,7 +128,9 @@ export class Quarrel implements Happening {
     this.next = 1
     this.i = this.t = 0
     smash(this.stage, home)
+    this.stage.taken.add(home.suite)
     this.stage.residents.toWindow(home.suite, 'throw')
+    this.mood = this.stage.lights.mood(home.suite)
     this.stage.lights.set(home.suite, 'on')
     this.stage.say(r.pick(['And another thing!', 'You NEVER listen!', 'It is over, Trevor!']), home.suite.spot(0, 0.4))
     return true
@@ -148,6 +158,11 @@ export class Quarrel implements Happening {
     return this.t < 20
   }
   end(): void {
+    if (this.home) {
+      this.stage.taken.delete(this.home.suite)
+      this.stage.lights.set(this.home.suite, this.mood)
+      this.stage.residents.asYouWere(this.home.suite)
+    }
     this.home = null
   }
 }

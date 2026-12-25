@@ -43,6 +43,8 @@ interface Resident {
   told: boolean
   /** What they will do with the rest of the day, in a while: get up, or go to bed. */
   plan: { left: number; stops: Stop[]; mood: Mood } | null
+  /** What they were doing before something came up at the window. */
+  before?: Pick<Resident, 'stops' | 'i' | 'pace'> | null
 }
 type Scene = 'burglar' | 'quarrel' | 'party' | 'keepfit' | 'surprise' | 'bounce' | 'cleaner' | 'decorator'
 /** Rooms with a story, by the hour. */
@@ -285,10 +287,19 @@ export class Residents {
     for (const p of this.people) if (p.suite === s) {
       const x = spots[n++]
       if (x === undefined || !p.actor.up) continue
+      p.before ??= { stops: p.stops, i: p.i, pace: p.pace }
       p.stops = [{ x, z: 0.62, yaw: s.yaw, act, secs: [1e9, 1e9], prop: 'none', on: null, window: false }]
       p.i = 0
       p.pace = 'walk'
       p.scare = 0
+      p.walking = true
+    }
+  }
+  /** It is over. As you were. */
+  asYouWere(s: Suite): void {
+    for (const p of this.people) if (p.suite === s && p.before) {
+      Object.assign(p, p.before)
+      p.before = null
       p.walking = true
     }
   }
@@ -326,7 +337,7 @@ export class Residents {
 
   private life(dt: number): void {
     const r = this.site.rng
-    for (const p of this.people) if (p.plan && p.actor.up && p.scare <= 0 && (p.plan.left -= dt) < 0) {
+    for (const p of this.people) if (p.plan && !p.before && p.actor.up && p.scare <= 0 && (p.plan.left -= dt) < 0) {
       if (!p.suite.lost) this.lights.set(p.suite, p.plan.mood)
       p.stops = p.plan.stops
       p.i = 0
