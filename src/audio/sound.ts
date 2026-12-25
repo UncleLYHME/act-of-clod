@@ -6,6 +6,7 @@ import { MIX, PLAYER } from './mix.ts'
 import { Band } from './music.ts'
 import { Tension } from './sling.ts'
 import { Synth } from './synth.ts'
+import { Takes } from './takes.ts'
 import { grunt, plea, scream } from './voices.ts'
 
 export type { Effect } from './effects.ts'
@@ -23,6 +24,8 @@ interface Studio { ctx: BaseAudioContext; desk: Desk; air: Air; tape: Tension; b
 export class Sound {
   /** Who does the screaming. */
   who: PersonId = 'gary'
+  /** Recordings of the heaviest effects, started after the first click. */
+  takes: Takes | null = null
   private studio: Studio | null = null
   private live: AudioContext | null = null
   private voice: { gain: GainNode; stop(at: number): void; until: number } | null = null
@@ -36,6 +39,12 @@ export class Sound {
     if (!this.live) {
       this.live = new AudioContext({ latencyHint: 'interactive' })
       this.open(this.live)
+      // not now: this click has enough to do
+      setTimeout(() => {
+        if (this.takes || !this.studio) return
+        this.takes = new Takes()
+        void this.takes.make(this.studio.desk)
+      }, 1000)
     }
     // an iPhone can leave it 'interrupted' after a call. A browser that is not ready says no, and the next tap asks again
     if (this.live.state !== 'running') this.live.resume().catch(() => undefined)
@@ -85,8 +94,19 @@ export class Sound {
     if (this.playing.length >= limit && !duck) return
     this.last.set(e, t)
     if (duck) s.desk.hushBand(duck)
-    const strip = s.desk.strip(cue.at, MIX[e]), synth = new Synth(s.desk, strip)
-    EFFECTS[e](synth, cue.k ?? 1, cue.step ?? 0)
+    const strip = s.desk.strip(cue.at, MIX[e]), k = cue.k ?? 1, take = this.takes?.pick(e, k)
+    if (take) {
+      const src = s.ctx.createBufferSource()
+      src.buffer = take.buffer
+      src.playbackRate.value = take.rate
+      strip.gain.value *= take.gain
+      src.connect(strip)
+      src.start()
+      this.playing.push(t + take.buffer.duration / take.rate)
+      return
+    }
+    const synth = new Synth(s.desk, strip)
+    EFFECTS[e](synth, k, cue.step ?? 0)
     this.playing.push(synth.until)
   }
 
