@@ -76,7 +76,7 @@ const fill = (kind) => {
 }
 const empty = async (kind) => { const page = kind.page; kind.page = null; await bin(await page) }
 
-async function lend({ base, query }, line) {
+async function lend({ base, query }, line, loan) {
   const gone = new Promise((done) => (line.destroyed ? done() : line.once('close', done))), key = nameOf({ base, query }), kind = kinds.get(key) ?? { base, query, page: null }
   // from here on nothing else is loaded until this one is back
   lent++
@@ -89,7 +89,8 @@ async function lend({ base, query }, line) {
   try {
     page = await coming
     const fresh = page && page.made === await stamp(base)
-    if (!line.destroyed) line.write(JSON.stringify(fresh ? { endpoint: page.endpoint, errors: page.errors } : null) + '\n')
+    if (fresh) loan.page = page
+    if (!line.destroyed) line.write(JSON.stringify(fresh ? { endpoint: page.endpoint } : null) + '\n')
     await gone
   } finally {
     await bin(page)
@@ -106,9 +107,15 @@ if (await new Promise((done) => connect(SOCKET).on('connect', function () { this
 }
 rmSync(SOCKET, { force: true })
 writeFileSync(TOKEN, me)
+/** Everything the page has complained about up to now. It answers a question of ours first, so nothing is still on its way. */
+const tell = async ({ page }, line) => {
+  await page?.context.pages()[0].evaluate('0').catch(() => undefined)
+  if (!line.destroyed) line.write(JSON.stringify(page?.errors ?? null) + '\n')
+}
 const server = createServer((line) => {
+  const loan = {}
   let said = ''
-  line.on('error', () => undefined).on('data', (d) => { said += d; if (said.endsWith('\n')) { const q = JSON.parse(said); said = ''; void lend(q, line) } })
+  line.on('error', () => undefined).on('data', (d) => { said += d; if (said.endsWith('\n')) { const q = JSON.parse(said); said = ''; void (q === 'errors' ? tell(loan, line) : lend(q, line, loan)) } })
 }).listen(SOCKET)
 const stop = async () => {
   if (stopping) return
