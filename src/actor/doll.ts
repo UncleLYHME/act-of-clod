@@ -3,7 +3,7 @@ import { Batch } from '../gfx/batch.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
 import { PARTS, type Part } from '../rules/claim.ts'
 import { stageOf, type Stage, type Wear } from '../rules/wear.ts'
-import { bandage } from './bandages.ts'
+import { bandage, practise, type Patient } from './bandages.ts'
 import { Head } from './head.ts'
 import { NoodleLimb, type RingSpec } from './limbs.ts'
 import type { Worn } from '../rules/shop.ts'
@@ -123,6 +123,10 @@ export class Doll {
   /** What is on each part that gauze has to go round. */
   private readonly layers: Partial<Record<Part, THREE.Mesh[]>>
   private readonly glasses: THREE.Mesh[] = []
+  /** What the first-aider knows about each part. Goes when the doll goes, and new clothes are a new doll. */
+  private readonly patients = new Map<Part, Patient>()
+  /** Done while nothing has happened yet, a little in every frame. */
+  private readonly fitting = practise((p) => this.patient(p))
 
   constructor(o: Outfit, worn: Worn = {}) {
     this.outfit = o
@@ -197,9 +201,14 @@ export class Doll {
       if (old instanceof THREE.Mesh) old.geometry.dispose()
     }
     if (stage === 0) return
-    const on = this.layers[p]
-    const m = bandage(p, stage, { fit: on ? new Fit(on) : null, eyes: p === 'head' && stage === 3 && this.glasses.length ? new Fit(this.glasses) : null, worn: this.worn, helmet: this.outfit.head === 'helmet' && !this.worn.hair, shortSleeves: this.outfit.sleeve === 'short' })
+    const m = bandage(p, stage, this.patient(p))
     if (m) w.group.add(m)
+  }
+  private patient(p: Part): Patient {
+    const on = this.layers[p]
+    let who = this.patients.get(p)
+    if (!who) this.patients.set(p, who = { fit: on ? new Fit(on) : null, eyes: p === 'head' && this.glasses.length ? new Fit(this.glasses) : null, worn: this.worn, helmet: this.outfit.head === 'helmet' && !this.worn.hair, shortSleeves: this.outfit.sleeve === 'short' })
+    return who
   }
 
   set carrying(v: boolean) {
@@ -210,6 +219,7 @@ export class Doll {
   }
 
   update(r: Ragdoll, dt: number, lookX = 0, lookY = 0): void {
+    this.fitting.next()
     for (const [part, obj] of this.parts) {
       const b = r.limbs[part].body
       obj.position.copy(b.translation() as THREE.Vector3)
