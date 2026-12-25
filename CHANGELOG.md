@@ -23,6 +23,7 @@
 - A building that somebody else brings down is no longer on your claim, and neither is what it lands on.
 - Cars that turn up later drive as carefully in the rain as the ones that were there already.
 - After a right click, the Controls page no longer thinks a button is still held down.
+- Shadows are quicker to draw, most of all on Best, and take up half the memory.
 
 ## 2026-12-23
 

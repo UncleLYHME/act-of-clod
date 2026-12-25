@@ -126,6 +126,37 @@ export default [
     })()`,
   },
   {
+    name: 'speed-shadow-map',
+    js: `(() => {
+      // nothing in it but how deep everything is, on every setting, and shadows to show for it from the first picture on
+      const { game, post, renderer } = clod, gl = renderer.getContext(), { sky } = game, { shadow } = sky.sun, was = [post.quality, shadow.map.width], seen = []
+      const shot = (frame) => { post.frame = frame; post.render(0); const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4); gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px); return px }
+      const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++; return +(n / a.length * 400).toFixed(2) }
+      const look = (q, size, colour) => {
+        post.setQuality(q)
+        sky.setShadows(size)
+        renderer.setRenderTarget(shadow.map)
+        const has = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE) !== gl.NONE
+        renderer.setRenderTarget(null)
+        const first = shot(1), again = shot(0)
+        shadow.intensity = 0
+        const none = shot(1), e = gl.getError(), out = [q, shadow.map.width, has, apart(first, again), apart(first, none), e]
+        shadow.intensity = 1
+        seen.push(out.join(' '))
+        if (shadow.map.width !== size || has !== colour || out[3] > 0.5 || out[4] < 1 || e) throw new Error('not the shadows we know: ' + seen.at(-1))
+      }
+      game.play('single')
+      clod.step(5, 1 / 60, false)
+      // the case before may have counted what it drew instead of drawing it
+      shot(0)
+      for (const [q, size] of [['low', 2048], ['high', 4096], ['mid', 2048]]) look(q, size, false)
+      // a browser that wants a colour to go with it
+      gl.checkFramebufferStatus = () => gl.FRAMEBUFFER_UNSUPPORTED
+      try { look('high', 4096, true) } finally { delete gl.checkFramebufferStatus; look(...was, false) }
+      return { seen }
+    })()`,
+  },
+  {
     name: 'speed-roll',
     js: `(() => {
       // whoever keeps the lists has to agree with three about who is in the picture, and nothing at rest may have moved

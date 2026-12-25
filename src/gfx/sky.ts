@@ -49,12 +49,34 @@ export function skyDome(geometry: THREE.BufferGeometry, centre: THREE.Vector3): 
   return m
 }
 
+/**
+ * A shadow map that only knows how deep everything is. The one three makes has a colour picture as well, as big as the
+ * rest of it and painted again with every redraw, and nobody ever looks at it.
+ */
+function depthOnly(renderer: THREE.WebGLRenderer, size: number): THREE.WebGLRenderTarget {
+  const depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType)
+  depthTexture.compareFunction = THREE.LessEqualCompare
+  depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter
+  // three insists on a colour to begin with: the smallest there is, in case it has to stay
+  const map = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture }), gl = renderer.getContext() as WebGL2RenderingContext, was = renderer.getRenderTarget()
+  renderer.setRenderTarget(map)
+  const colour = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME) as WebGLTexture | null
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0)
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.deleteTexture(colour)
+  // a browser that will not draw without one gets it back
+  else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colour, 0)
+  renderer.resetState()
+  renderer.setRenderTarget(was)
+  return map
+}
+
 /** Sun and ambient light, all from the same few colours. */
 export class Sky {
   readonly sun = new THREE.DirectionalLight()
   private readonly fill = new THREE.HemisphereLight()
   private readonly fog = new THREE.Fog(0)
   private readonly scene: THREE.Scene
+  private readonly renderer: THREE.WebGLRenderer
   private readonly pmrem: THREE.PMREMGenerator
   private readonly studio = new THREE.Scene()
   private reflections: THREE.WebGLRenderTarget | null = null
@@ -67,6 +89,7 @@ export class Sky {
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     this.scene = scene
+    this.renderer = renderer
     this.pmrem = new THREE.PMREMGenerator(renderer)
     this.studio.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), paint('c = mix(horizon * vec3(.46, .44, .5), c, smoothstep(-.12, .02, d.y));')))
     scene.environmentIntensity = 0.45
@@ -78,6 +101,8 @@ export class Sky {
     cam.right = cam.top = 58
     cam.near = 1
     cam.far = 260
+    // three only does this for a map it has made itself
+    cam.updateProjectionMatrix()
     sun.shadow.bias = -0.0004
     sun.shadow.radius = 3
     scene.add(this.fill, sun, sun.target)
@@ -129,14 +154,16 @@ export class Sky {
   }
 
   /** Shadow map size in pixels. */
-  setShadows(size: number): void {
+  setShadows(want: number): void {
+    const s = this.sun.shadow, size = Math.min(want, this.renderer.capabilities.maxTextureSize)
     // bigger squares have to stand further off, or walls get stripes
-    this.sun.shadow.normalBias = 0.06 * Math.max(1, 4096 / size)
-    const s = this.sun.shadow
-    if (s.mapSize.x === size) return
-    s.mapSize.set(size, size)
+    s.normalBias = 0.06 * Math.max(1, 4096 / size)
+    if (s.map?.width === size) return
     s.map?.dispose()
-    s.map = null
+    s.mapSize.set(size, size)
+    s.map = depthOnly(this.renderer, size)
+    // empty, so everything would be in the dark
+    this.renderer.shadowMap.needsUpdate = true
   }
 
   /** Keep the shadow map centred on the action, snapped so edges do not crawl. */
