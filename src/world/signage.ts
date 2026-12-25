@@ -45,6 +45,11 @@ export function board(s: Site, o: Board): Thing[] {
       shapes: [{ kind: 'box', half: [w / 2, o.h / 2, 0.08] }, ...(legs ? [{ kind: 'post' as const, r: 0.07, h: legs, at: [e * w * 0.35, -legs / 2 - o.h / 2, -0.1] as const }] : [])],
       debris: { bit: 'crumb', color: [0xe9dfc8, 0xb87a44], n: 14 },
       onKnock: (t) => {
+        // still up, so nothing has snapped, and the next blow counts as the first
+        if (t.state === 'home') {
+          t.knocked = false
+          return
+        }
         s.sound.play('snap', { at: t.home.p })
         const other = halves.find((x2) => x2 !== t)
         if (other?.state === 'home') s.later(0.45, () => {

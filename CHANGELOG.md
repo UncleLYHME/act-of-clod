@@ -36,6 +36,7 @@
 - The ducks no longer walk through parked cars.
 - Angry motorists stand on the road, not above it, and notice when they are knocked over a second time.
 - Knocking the roof off the clock tower no longer stops the rest of it from coming down.
+- Brushing one half of a sign no longer makes the other half fall off.
 
 ## 2026-12-23
 
