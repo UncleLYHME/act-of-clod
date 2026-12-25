@@ -239,7 +239,8 @@ export class Walker {
         vel.z = z
       }
     }
-    if (vel.y > 0 && m.y < W.y * 0.4) vel.y = 0
+    // a ceiling. On the way down it is only a wall they have just bounced off
+    if (vel.y > 0 && W.y > 0 && m.y < W.y * 0.4) vel.y = 0
     if (this.grounded && !was) {
       const back = meet.landed(this.floor, fall)
       if (!this.on) return
