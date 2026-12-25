@@ -19,7 +19,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 #ui { position: fixed; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); pointer-events: none; }
 [hidden] { display: none !important; }
 kbd { font: 700 13px var(--type); padding: 3px 7px 1px; border-radius: 5px; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); white-space: nowrap; }
-.small { font-size: 14px; }
 
 /* ---- in flight */
 .claim-slip { position: absolute; left: 24px; top: 0; width: 310px; padding: 18px 18px 14px; background: var(--paper); font-family: var(--type); box-shadow: 0 6px 0 rgb(28 36 68 / .25); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), 95% 100%, 90% calc(100% - 7px), 85% 100%, 80% calc(100% - 7px), 75% 100%, 70% calc(100% - 7px), 65% 100%, 60% calc(100% - 7px), 55% 100%, 50% calc(100% - 7px), 45% 100%, 40% calc(100% - 7px), 35% 100%, 30% calc(100% - 7px), 25% 100%, 20% calc(100% - 7px), 15% 100%, 10% calc(100% - 7px), 5% 100%, 0 calc(100% - 7px)); }
@@ -42,7 +41,6 @@ kbd { font: 700 13px var(--type); padding: 3px 7px 1px; border-radius: 5px; back
 .strip svg:last-child { background: var(--marker); }
 @keyframes link { from { transform: scale(0) rotate(-40deg); } }
 @media (max-width: 1100px) { .strip svg { width: 32px; height: 32px; padding: 5px; } }
-@media (prefers-reduced-motion: reduce) { .strip svg { animation: none; } }
 .meters { position: absolute; left: 24px; bottom: 24px; }
 .meter span { display: block; font: 18px var(--shout); color: var(--paper); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; margin-bottom: 4px; }
 .meter div { width: 240px; height: 20px; padding: 4px; background: var(--ink); border-radius: 6px; }
@@ -149,7 +147,6 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
 .form td:nth-child(2) { white-space: nowrap; padding: 4px 10px 2px; opacity: .7; }
 .form td:last-child { text-align: right; font-weight: 700; white-space: nowrap; }
 .form tr.extra { color: var(--ok); font-weight: 700; }
-.form .small { margin: 6px 0 0; color: var(--stamp); }
 .form aside { text-align: center; font-size: 14px; }
 .diagram { width: 100%; display: block; }
 .sum { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-top: 14px; padding-top: 10px; border-top: 3px solid var(--carbon); }
@@ -252,7 +249,6 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
   .form { padding: 16px 16px 18px; }
   .form footer { bottom: -10px; margin: 10px -16px -18px; padding: 10px 16px 16px; }
   .stamp { right: 14px; top: 12px; padding: 5px 11px 3px; border-width: 4px; font-size: 19px; }
-  .round { align-self: end; }
   .sum output { font-size: 34px; }
 }
 /* a phone on its side: the page goes next to the claimant */

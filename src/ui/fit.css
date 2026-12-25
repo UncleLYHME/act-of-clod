@@ -63,8 +63,6 @@
   .fader { grid-template-columns: 40px 66px minmax(0, 1fr); }
   .gag { width: 40px; height: 40px; }
   .levers, .sets > div { grid: auto / auto-flow minmax(0, 1fr); }
-  .face, .faders { min-width: 0; }
-  .fader input { min-width: 0; width: 100%; }
   .choice { padding-inline: 8px; }
   .icons > div { gap: 5px; }
   .icons .choice strong { font-size: clamp(12px, 3.3cqw, 13px); }
@@ -79,7 +77,6 @@
   .shop-page footer { display: flex; justify-content: space-between; padding-block: 6px; }
   .till { margin-top: -20px; }
   .drawer { padding: 3px; }
-  .face { display: block; }
   .faders { margin-top: 6px; }
   .levers, .sets, .face footer { margin-top: 8px; }
   .face footer { flex-wrap: nowrap; }
@@ -122,14 +119,11 @@
   .shop-page footer { justify-content: space-between; padding-block: 5px 6px; }
   .face { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .levers, .sets > div { grid: auto / auto-flow minmax(0, 1fr); gap: 6px; }
-  .levers > *, .sets > div > * { min-width: 0; }
   .fader { grid-template-columns: 40px clamp(48px, 9cqw, 78px) minmax(0, 1fr); }
-  .fader input { min-width: 0; width: 100%; }
   .gag { width: 40px; height: 40px; }
   .sets { gap: 8px; }
   .sets button { padding-inline: 2px; font-size: 13.5px; }
   .setup-page { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
-  .choice { min-width: 0; }
   .choices > div { grid-auto-columns: minmax(0, 1fr); gap: 6px; }
   .icons .choice { padding-inline: 2px; }
   .icons .choice strong { font-size: clamp(12px, 2.1cqw, 15px); }

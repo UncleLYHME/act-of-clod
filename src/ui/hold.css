@@ -47,7 +47,6 @@
 .part { cursor: pointer; }
 .part > :is(rect, circle, path) { stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
 .part.dull > :is(rect, circle, path) { fill: #8792b8; }
-.device .dull text { fill: #1c2444; }
 .part.move > :is(rect, circle, path) { fill: #6fd3bb; }
 .part.act > :is(rect, circle, path) { fill: var(--marker); }
 .part.bang > :is(rect, circle, path) { fill: #ff7a66; }
