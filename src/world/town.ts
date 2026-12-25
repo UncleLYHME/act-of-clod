@@ -80,7 +80,7 @@ export class Town {
     backdrop(s, (x, z, pad) => this.buildings.some((b) => b.near(x, z, pad)))
     tunnels(s)
     flies(s)
-    await report(0.84, 'Gluing it all together')
+    await report(0.585, 'Gluing it all together')
     s.scene.add(s.scenery.mesh(true, true))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
     await s.goods.finish(s.scene)

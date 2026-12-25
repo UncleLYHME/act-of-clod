@@ -39,6 +39,7 @@
 - Brushing one half of a sign no longer makes the other half fall off.
 - A light touch no longer uses up a telephone box.
 - Every part of a ruin that comes down is on the claim, not only the first.
+- The loading bar no longer jumps ahead and back again.
 
 ## 2026-12-23
 
