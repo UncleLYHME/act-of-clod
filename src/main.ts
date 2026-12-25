@@ -241,16 +241,24 @@ async function boot(): Promise<void> {
       return false
     }
   }
+  let gone = false
+  /** Starts again, or says why not. Only once: the check below and the event can both be about the same loss. */
+  const lost = (): void => {
+    if (gone) return
+    gone = true
+    if (fresh()) return location.reload()
+    renderer.setAnimationLoop(null)
+    loading.remove()
+    ui.replaceChildren(Object.assign(document.createElement('p'), { className: 'lost', role: 'alert', textContent: 'This device ran out of room for the town. Close some other apps or tabs, then reload.' }))
+  }
   // a phone that runs short of memory takes the picture away; everything that matters is already saved
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
     storeSave(save)
-    if (fresh()) location.reload()
-    else {
-      renderer.setAnimationLoop(null)
-      ui.replaceChildren(Object.assign(document.createElement('p'), { className: 'lost', role: 'alert', textContent: 'This device ran out of room for the town. Close some other apps or tabs, then reload.' }))
-    }
+    lost()
   })
+  // not listening any sooner: what goes while the town is being built is mostly back by now, and then nothing is wrong
+  if (renderer.getContext().isContextLost()) return lost()
 
   /** Drive the game by hand: used by the screenshot and test tools with ?manual. */
   const step = (n = 1, dt = 1 / 60, draw = true): void => {
@@ -273,6 +281,8 @@ async function boot(): Promise<void> {
     await loading.report(0.965, 'Telling your next of kin')
     post.render(0)
     await loading.report(1, 'Letting go')
+    // taken away during one of these waits
+    if (gone) return
     const beat = new Beat()
     let last = performance.now(), drawn = last
     renderer.setAnimationLoop((now) => {
