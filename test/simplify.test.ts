@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { levels } from '../src/gfx/pool.ts'
-import { simplify } from '../src/gfx/simplify.ts'
+import { simplifier, simplify } from '../src/gfx/simplify.ts'
 
 const tris = (g: THREE.BufferGeometry): number => (g.index?.count ?? 0) / 3
 const size = (g: THREE.BufferGeometry): THREE.Vector3 => {
@@ -15,6 +15,11 @@ test('a round thing keeps its size and loses most of its corners', () => {
   const ball = new THREE.SphereGeometry(0.5, 32, 24), small = simplify(ball, 0.12)
   assert.ok(tris(small) < tris(ball) / 2, `${tris(ball)} became ${tris(small)}`)
   assert.ok(size(small).distanceTo(size(ball)) < 0.06)
+})
+
+test('one after the other gives the same as one at a time', () => {
+  const g = mergeGeometries([new THREE.SphereGeometry(0.5, 32, 24), new THREE.BoxGeometry(1, 0.2, 2)]), simpler = simplifier(g), numbers = (x: THREE.BufferGeometry): unknown => [x.index?.array, x.getAttribute('position').array, x.getAttribute('normal').array]
+  for (const cell of [0.05, 0.36, 0.12]) assert.deepEqual(numbers(simpler(cell)), numbers(simplify(g, cell)))
 })
 
 test('a box stays the box it was', () => {

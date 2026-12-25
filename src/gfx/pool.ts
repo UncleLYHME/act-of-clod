@@ -3,7 +3,7 @@ import { bounds } from './bounds.ts'
 import { LAYER } from './layers.ts'
 import { rest, type Rest } from './rest.ts'
 import { Roll } from './roll.ts'
-import { simplify } from './simplify.ts'
+import { simplifier } from './simplify.ts'
 
 /** Below this it is not worth a pool of its own. */
 const FEW = 12
@@ -154,9 +154,9 @@ function span(g: THREE.BufferGeometry): number {
 }
 /** A shape, and what is left of it from further and further away. The same one again if there was nothing to leave out, or if that would leave out something long and thin, such as string. */
 export function levels(g: THREE.BufferGeometry): (THREE.BufferGeometry | null)[] {
-  const out: (THREE.BufferGeometry | null)[] = [g], size = (x: THREE.BufferGeometry | null): number => x?.index?.count ?? 0
+  const out: (THREE.BufferGeometry | null)[] = [g], simpler = simplifier(g), size = (x: THREE.BufferGeometry | null): number => x?.index?.count ?? 0
   for (const cell of CELLS) {
-    const last = out.at(-1) ?? null, less = simplify(g, cell)
+    const last = out.at(-1) ?? null, less = simpler(cell)
     out.push(last === null || (size(less) === 0 && span(g) < CELLS[1] * 3) ? null : size(less) > 0 && size(less) < size(last) * 0.8 && span(g) - span(less) < cell * 3 ? less : last)
   }
   return out
