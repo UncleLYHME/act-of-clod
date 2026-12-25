@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { LOOK, looks, surface, tints, type Look } from './surface.ts'
+import { LOOK, surface, type Look } from './surface.ts'
 import { build } from './tier.ts'
 
 interface Part {
@@ -46,13 +46,6 @@ function block(w: number, h: number, d: number, bevel: number): THREE.BufferGeom
   // nobody can see a bevel on a window bar, and there are thousands of them
   const r = (Math.min(w, h, d) < 0.14 && Math.max(w, h, d) > 0.6) || (coarse() && bevel < 0.1) ? 0 : Math.min(bevel, w * 0.48, h * 0.48, d * 0.48)
   return shape('box', [w, h, d, r], () => r < 0.004 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, r))
-}
-
-/** Directions do not need four bytes per axis. */
-function facing(n: Float32Array): THREE.BufferAttribute {
-  const out = new Int8Array((n.length / 3) * 4)
-  for (let i = 0, k = 0; i < n.length; i += 3, k += 4) for (let j = 0; j < 3; j++) out[k + j] = Math.round((n[i + j] ?? 0) * 127)
-  return new THREE.BufferAttribute(out, 4, true)
 }
 
 /** Collects coloured shapes and bakes them into a single mesh. */
@@ -120,21 +113,26 @@ export class Batch {
     return this.put(shape('gem', [r, detail], () => new THREE.IcosahedronGeometry(r, detail)), color, look, x, y, z, t)
   }
 
-  /** What is left of it from a distance: nothing shorter than `long` or narrower than `wide`, and no edges on anything thinner than `flat`. */
-  outline({ long, wide, flat }: Detail): THREE.BufferGeometry {
-    const all = this.parts
-    this.parts = all.flatMap((part) => {
-      const { geo, frame: { elements: e } } = part
+  /**
+   * What is left of it from a distance, for each of `views`: nothing shorter than `long` or narrower than `wide`, and no edges
+   * on anything thinner than `flat`. Ask before `bake`: these are lists of the corners that it is about to make.
+   */
+  outlines(views: readonly Detail[]): Cut[][] {
+    const out = views.map((): Cut[] => [])
+    let from = 0
+    for (const { geo, frame: { elements: e } } of this.parts) {
       if (!geo.boundingBox) geo.computeBoundingBox()
-      const box = geo.boundingBox?.getSize(SIZE) ?? SIZE, size = [0, 1, 2].map((k) => box.getComponent(k) * Math.hypot(e[k * 4] ?? 0, e[k * 4 + 1] ?? 0, e[k * 4 + 2] ?? 0)), [thin = 0, middle = 0, most = 0] = size.toSorted((a, b) => a - b)
-      if (most < long || middle < wide) return []
-      return thin < flat ? [{ ...part, geo: faces(geo, size.indexOf(thin)) }] : [part]
-    })
-    const out = this.bake()
-    this.parts = all
+      const box = geo.boundingBox?.getSize(SIZE) ?? SIZE, x = box.x * Math.hypot(e[0], e[1], e[2]), y = box.y * Math.hypot(e[4], e[5], e[6]), z = box.z * Math.hypot(e[8], e[9], e[10])
+      const thin = Math.min(x, y, z), most = Math.max(x, y, z), middle = Math.max(Math.min(x, y), Math.min(Math.max(x, y), z))
+      views.forEach(({ long, wide, flat }, i) => {
+        if (most >= long && middle >= wide) out[i]?.push({ from, corners: thin < flat ? faces(geo, x === thin ? 0 : y === thin ? 1 : 2) : order(geo) })
+      })
+      from += geo.getAttribute('position').count
+    }
     return out
   }
 
+  /** Straight into the small numbers that the graphics card gets: directions in bytes, colours and looks in shorts (as in `tints` and `looks`). */
   bake(): THREE.BufferGeometry {
     let verts = 0
     let indices = 0
@@ -143,29 +141,31 @@ export class Batch {
       verts += n
       indices += geo.index ? geo.index.count : n
     }
-    const position = new Float32Array(verts * 3), normal = new Float32Array(verts * 3), color = new Float32Array(verts * 3), look = new Float32Array(verts * 4)
+    const position = new Float32Array(verts * 3), normal = new Int8Array(verts * 4), color = new Uint16Array(verts * 4), look = new Uint16Array(verts * 4)
     const index = new Uint32Array(indices)
     let v = 0
     let k = 0
     const turn = new THREE.Matrix3()
     for (const { geo, frame, color: c, look: l } of this.parts) {
       const p = geo.getAttribute('position').array, nr = geo.getAttribute('normal').array, count = p.length / 3, m = frame.elements, n = turn.getNormalMatrix(frame).elements
-      for (let i = 0; i < count; i++) {
-        const a = i * 3, b = (v + i) * 3, d = (v + i) * 4, x = p[a] ?? 0, y = p[a + 1] ?? 0, z = p[a + 2] ?? 0, nx = nr[a] ?? 0, ny = nr[a + 1] ?? 0, nz = nr[a + 2] ?? 0
+      const red = short(c.r), green = short(c.g), blue = short(c.b), rough = thousandths(l[0]), metal = thousandths(l[1]), glow = thousandths(l[2]), pattern = Math.round(l[3])
+      for (let i = 0, a = 0, b = v * 3, d = v * 4; i < count; i++, a += 3, b += 3, d += 4) {
+        const x = p[a] ?? 0, y = p[a + 1] ?? 0, z = p[a + 2] ?? 0, nx = nr[a] ?? 0, ny = nr[a + 1] ?? 0, nz = nr[a + 2] ?? 0
         position[b] = m[0] * x + m[4] * y + m[8] * z + m[12]
         position[b + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]
         position[b + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]
         const ux = n[0] * nx + n[3] * ny + n[6] * nz, uy = n[1] * nx + n[4] * ny + n[7] * nz, uz = n[2] * nx + n[5] * ny + n[8] * nz, long = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1
-        normal[b] = ux / long
-        normal[b + 1] = uy / long
-        normal[b + 2] = uz / long
-        color[b] = c.r
-        color[b + 1] = c.g
-        color[b + 2] = c.b
-        look[d] = l[0]
-        look[d + 1] = l[1]
-        look[d + 2] = l[2]
-        look[d + 3] = l[3]
+        normal[d] = Math.round(Math.fround(ux / long) * 127)
+        normal[d + 1] = Math.round(Math.fround(uy / long) * 127)
+        normal[d + 2] = Math.round(Math.fround(uz / long) * 127)
+        color[d] = red
+        color[d + 1] = green
+        color[d + 2] = blue
+        color[d + 3] = 65535
+        look[d] = rough
+        look[d + 1] = metal
+        look[d + 2] = glow
+        look[d + 3] = pattern
       }
       const order = geo.index?.array
       if (order) for (let i = 0; i < order.length; i++) index[k++] = (order[i] ?? 0) + v
@@ -175,9 +175,9 @@ export class Batch {
     this.parts = []
     const out = new THREE.BufferGeometry()
     out.setAttribute('position', new THREE.BufferAttribute(position, 3))
-    out.setAttribute('normal', facing(normal))
-    out.setAttribute('color', tints(color))
-    out.setAttribute('aLook', looks(look))
+    out.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true))
+    out.setAttribute('color', new THREE.BufferAttribute(color, 4, true))
+    out.setAttribute('aLook', new THREE.BufferAttribute(look, 4))
     out.setIndex(new THREE.BufferAttribute(index, 1))
     return out
   }
@@ -210,25 +210,29 @@ export function prototype(key: string, build: (b: Batch) => void): THREE.Mesh {
 /** What can be left out from how far away, in metres. */
 export interface Detail { long: number; wide: number; flat: number }
 
-const SIZE = new THREE.Vector3(), FACES = new WeakMap<THREE.BufferGeometry, (THREE.BufferGeometry | undefined)[]>()
+/** Triangles of one part of a batch: its corners, counted from `from`. */
+export interface Cut { from: number; corners: ArrayLike<number> }
+
+/** Colours and looks in two bytes, rounded as `tints` and `looks` do it. */
+const short = (x: number): number => Math.round(Math.min(1, Math.max(0, Math.fround(x))) * 65535), thousandths = (x: number): number => Math.round(Math.fround(x) * 1000)
+
+const SIZE = new THREE.Vector3(), ORDER = new WeakMap<THREE.BufferGeometry, ArrayLike<number>>(), FACES = new WeakMap<THREE.BufferGeometry, (ArrayLike<number> | undefined)[]>()
+/** All of its triangles. */
+function order(g: THREE.BufferGeometry): ArrayLike<number> {
+  let had = g.index?.array ?? ORDER.get(g)
+  if (!had) ORDER.set(g, had = Uint32Array.from({ length: g.getAttribute('position').count }, (_, i) => i))
+  return had
+}
 /** The front and the back of a slab, without the edges. `axis` is the way it is thin. */
-function faces(g: THREE.BufferGeometry, axis: number): THREE.BufferGeometry {
+function faces(g: THREE.BufferGeometry, axis: number): ArrayLike<number> {
   const had = FACES.get(g) ?? []
   FACES.set(g, had)
-  return had[axis] ??= ((): THREE.BufferGeometry => {
-    const normal = g.getAttribute('normal'), index = g.index?.array ?? Uint32Array.from({ length: normal.count }, (_, i) => i), place = new Map<number, number>(), out = new THREE.BufferGeometry(), list: number[] = []
-    for (let i = 0; i < index.length; i += 3) {
-      const tri = [index[i] ?? 0, index[i + 1] ?? 0, index[i + 2] ?? 0]
-      if (tri.every((v) => Math.abs(normal.getComponent(v, axis)) > 0.5)) for (const v of tri) {
-        if (!place.has(v)) place.set(v, place.size)
-        list.push(place.get(v) ?? 0)
-      }
+  return had[axis] ??= ((): Uint32Array => {
+    const normal = g.getAttribute('normal'), all = order(g), out: number[] = []
+    for (let i = 0; i < all.length; i += 3) {
+      const tri = [all[i] ?? 0, all[i + 1] ?? 0, all[i + 2] ?? 0]
+      if (tri.every((v) => Math.abs(normal.getComponent(v, axis)) > 0.5)) out.push(...tri)
     }
-    for (const name of ['position', 'normal']) {
-      const a = g.getAttribute(name), array = new Float32Array(place.size * 3)
-      for (const [from, to] of place) for (let k = 0; k < 3; k++) array[to * 3 + k] = a.getComponent(from, k)
-      out.setAttribute(name, new THREE.BufferAttribute(array, 3))
-    }
-    return out.setIndex(list)
+    return Uint32Array.from(out)
   })()
 }

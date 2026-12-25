@@ -28,6 +28,7 @@
 - A building that somebody else brings down is no longer on your claim, and neither is what it lands on.
 - Cars that turn up later drive as carefully in the rain as the ones that were there already.
 - After a right click, the Controls page no longer thinks a button is still held down.
+- The town goes up in about two thirds of the time and takes much less memory while it does, so phones are less likely to run out and start again.
 - Shadows are quicker to draw, most of all on Best, and take up half the memory.
 - Starting again ends whatever was going on in the street. No getaway van stays behind in the road, and traffic no longer waits for a siren that has gone.
 - After a fire or a quarrel, the people who live there go back to what they were doing. During one, they no longer get up or go to bed.

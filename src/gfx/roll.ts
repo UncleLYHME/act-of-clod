@@ -33,6 +33,8 @@ export class Roll extends THREE.BatchedMesh {
   private readonly own: Float32Array
   private readonly picked: Int32Array
   private readonly bucket: Uint8Array
+  /** Everything a shape has, but no corners. For `addView`. */
+  private readonly bare = new THREE.BufferGeometry()
 
   constructor(most: number, corners: number, index: number, material: THREE.Material) {
     super(most, corners, index, material)
@@ -50,6 +52,24 @@ export class Roll extends THREE.BatchedMesh {
     return this as unknown as Inside
   }
 
+  /**
+   * One more shape, made of corners that are here already: a wall from far away is the same wall without its trimmings.
+   * `corners` count from `first` in the whole of `geometry`, three to a triangle, and are used up. Has to fit in `index`, like any other.
+   */
+  addView(corners: Int32Array, first: number, box: THREE.Box3, ball: THREE.Sphere): number {
+    // three counts from where the next new corner would go. This brings no new ones, so all of it is behind that
+    const { attributes, index } = this.geometry, back = (attributes.position?.count ?? 0) - this.unusedVertexCount - first, view = this.bare
+    if (!index) throw new Error('A view of nothing')
+    for (let i = 0; i < corners.length; i++) corners[i] = (corners[i] as number) - back
+    for (const [name, a] of Object.entries(attributes)) if (!view.hasAttribute(name)) view.setAttribute(name, new THREE.BufferAttribute(a.array.slice(0, 0), a.itemSize, a.normalized))
+    view.setIndex(new THREE.BufferAttribute(corners, 1))
+    view.boundingBox = box
+    view.boundingSphere = ball
+    const shape = this.addGeometry(view)
+    // copied by now, and part of something far bigger
+    view.setIndex(null)
+    return shape
+  }
   override addInstance(shape: number): number {
     const id = super.addInstance(shape), ball = this.getBoundingSphereAt(shape, BALL) ?? BALL.set(BALL.center.set(0, 0, 0), 0)
     this.own.set([ball.center.x, ball.center.y, ball.center.z, ball.radius], id * 4)

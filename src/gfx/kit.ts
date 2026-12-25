@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { Batch, type Detail } from './batch.ts'
+import { Batch, type Cut, type Detail } from './batch.ts'
 import { bounds } from './bounds.ts'
-import { facets, type Facet } from './facets.ts'
+import { MOST } from './facets.ts'
+import { Packer, type Face } from './pack.ts'
 import { Roll } from './roll.ts'
 import { surface } from './surface.ts'
 import { build } from './tier.ts'
@@ -20,7 +20,7 @@ const VIEWS: readonly (Detail & { from: number })[] = [
 ]
 /** The view for shadows with trimmings. */
 const FAR = 2
-const V = new THREE.Vector3(), Q = new THREE.Quaternion(), C = new THREE.Color(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), BACK = new THREE.Matrix4(), S = new THREE.Vector3()
+const V = new THREE.Vector3(), Q = new THREE.Quaternion(), C = new THREE.Color(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), BACK = new THREE.Matrix4(), S = new THREE.Vector3(), BOX = new THREE.Box3()
 
 interface Item {
   geo: number
@@ -44,7 +44,7 @@ export interface Group {
   middle: boolean
 }
 /** What there is of a bundle that looks one way. */
-interface Side extends Omit<Facet, 'geometry'> { id: number; seen: boolean }
+interface Side extends Omit<Face, 'shape'> { id: number; seen: boolean }
 /** Pieces that are drawn as one for as long as none of them has gone anywhere. */
 interface Bundle {
   group: Group
@@ -87,7 +87,8 @@ export class Kit {
   private still = 0
   private turn = 0
   private readonly geos: THREE.BufferGeometry[] = []
-  private readonly outlines = new Map<number, readonly THREE.BufferGeometry[]>()
+  /** What is left of a piece in each of `VIEWS`. */
+  private readonly outlines = new Map<number, readonly (readonly Cut[])[]>()
   private readonly items: Item[] = []
   private readonly shared = new Map<string, number>()
   private readonly bundles = new Map<string, Bundle>()
@@ -100,7 +101,7 @@ export class Kit {
 
   /** A one-off piece whose geometry is already in world space. */
   one(b: Batch): number {
-    if (this.group) this.outlines.set(this.items.length, VIEWS.map((v) => b.outline(v)))
+    if (this.group) this.outlines.set(this.items.length, b.outlines(VIEWS))
     this.geos.push(b.bake())
     let bundle: Bundle | null = null
     if (this.group) {
@@ -124,39 +125,38 @@ export class Kit {
 
   /** `told` hears how far along it is, 0 to 1. */
   async finish(scene: THREE.Scene, told: (done: number) => Promise<void> = async () => {}): Promise<void> {
-    const pieces = (list: readonly THREE.BufferGeometry[]): Facet[] => facets(together(list))
-    const whole: { bundle: Bundle; views: Facet[][] }[] = []
-    for (const bundle of this.bundles.values()) {
-      await told((whole.length / this.bundles.size) * 0.8)
-      whole.push({ bundle, views: [pieces(bundle.members.flatMap((i) => this.geos[this.items[i]?.geo ?? -1] ?? [])), ...VIEWS.map((_, k) => pieces(bundle.members.flatMap((i) => this.outlines.get(i)?.[k] ?? [])))] })
-    }
-    await told(0.8)
-    const sides = whole.flatMap((w) => w.views.flat()), block = new Batch().box(1, 1, 1, 0, 0, 0, 0xffffff, undefined, 0).bake()
+    const { geos, items } = this, block = new Batch().box(1, 1, 1, 0, 0, 0, 0xffffff, undefined, 0).bake(), bundles = [...this.bundles.values()], shapes: number[] = []
     let verts = 0, index = 0
-    for (const g of [...this.geos, ...sides.map((f) => f.geometry), block]) {
+    for (const g of [...geos, block]) {
       verts += g.getAttribute('position').count
       index += g.index?.count ?? 0
     }
-    const mesh = new Roll(this.items.length + whole.length + sides.length, verts, index, surface(this.cracks))
-    const ids = this.geos.map((g) => mesh.addGeometry(bounds(g)))
-    for (const it of this.items) mesh.setMatrixAt(mesh.addInstance(ids[it.geo] ?? 0), it.at)
+    for (const { members } of bundles) for (const i of members) index += (geos[items[i]?.geo ?? -1]?.index?.count ?? 0) + (this.outlines.get(i) ?? []).flat().reduce((n, c) => n + c.corners.length, 0)
+    const mesh = new Roll(items.length + bundles.length * (1 + (1 + VIEWS.length) * MOST), verts, index, surface(this.cracks)), packer = new Packer(mesh), views: Face[][][] = []
+    for (const { members } of bundles) {
+      await told((views.length / bundles.length) * 0.95)
+      const own = members.map((i) => items[i]?.geo ?? -1), packed = packer.add(own.map((geo, k) => ({ geo: geos[geo] ?? block, cuts: this.outlines.get(members[k] ?? -1) ?? [] })))
+      packed.shapes.forEach((shape, k) => { shapes[own[k] ?? -1] = shape })
+      views.push(packed.views)
+    }
+    geos.forEach((g, i) => { shapes[i] ??= mesh.addGeometry(bounds(g)) })
     const plain = mesh.addGeometry(bounds(block))
-    for (const [i, { bundle, views }] of whole.entries()) {
-      await told(0.85 + (i / whole.length) * 0.15)
-      bundle.views = views.map((list) => list.map(({ geometry, way, from }): Side => {
-        const id = mesh.addInstance(mesh.addGeometry(bounds(geometry)))
+    for (const g of [...geos, block]) g.dispose()
+    geos.length = 0
+    // a piece has the same number here as it has there
+    for (const it of items) mesh.setMatrixAt(mesh.addInstance(shapes[it.geo] ?? 0), it.at)
+    bundles.forEach((bundle, b) => {
+      bundle.views = (views[b] ?? []).map((sides) => sides.map(({ shape, way, from }): Side => {
+        const id = mesh.addInstance(shape), box = mesh.getBoundingBoxAt(shape, BOX)
         mesh.setMatrixAt(id, M.identity())
-        if (geometry.boundingBox) bundle.box.union(geometry.boundingBox)
-        geometry.dispose()
+        if (box) bundle.box.union(box)
         return { id, way, from, seen: true }
       }))
       bundle.block = mesh.addInstance(plain)
       // just inside the walls, or they would stand in their own shade
       mesh.setMatrixAt(bundle.block, M.compose(bundle.box.getCenter(V), Q, bundle.box.getSize(S).subScalar(EDGE * 2)))
-    }
+    })
     this.outlines.clear()
-    for (const g of this.geos) g.dispose()
-    this.geos.length = 0
     mesh.nearest = this.bundles.size > 0
     mesh.castShadow = mesh.receiveShadow = true
     this.mesh = mesh
@@ -282,12 +282,6 @@ export class Kit {
   }
 }
 
-/** Several baked shapes as one. */
-function together(list: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const g = mergeGeometries([...list])
-  if (!g) throw new Error('Those pieces do not go together')
-  return g
-}
 /** Is the eye beyond this side of the box? A metre early, to be safe. */
 function past(box: THREE.Box3, [x, z]: readonly [number, number], eye: THREE.Vector3): boolean {
   return eye.x * x + eye.z * z > Math.max(box.min.x * x, box.max.x * x) + Math.max(box.min.z * z, box.max.z * z) - 1
