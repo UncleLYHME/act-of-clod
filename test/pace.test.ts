@@ -12,7 +12,7 @@ function machine(base: number, perPixel: number, cap = 60) {
     sharp = next
     changes++
     return by
-  }, () => { simpler++ })
+  }, () => { simpler++; return false })
   return {
     pace,
     /** Plugged in, or not. */
@@ -57,6 +57,38 @@ test('a machine that crawls whatever happens gets a simpler town', () => {
   m.run(30)
   assert.ok(m.now.simpler >= 1)
   assert.ok(m.now.sharp > 0.99, `left at ${m.now.sharp}`)
+})
+
+/** Best, Medium and Fast, with a time for each and no pixels to spare. Says when each step down came. */
+function steps(seconds: number, ms: (setting: number, t: number) => number): number[] {
+  const at: number[] = []
+  let t = 0
+  const pace = new Pace(() => 1, () => at.length < 2 && at.push(t) > 0)
+  while (t < seconds) {
+    const dt = ms(at.length, t) / 1000
+    t += dt
+    pace.frame(dt)
+  }
+  return at
+}
+
+test('a very slow machine does not wait long for the lowest setting', () => {
+  const at = steps(60, (setting) => [57, 40, 25][setting]!)
+  assert.equal(at.length, 2)
+  assert.ok(at[1]! < 20, `took ${at[1]!.toFixed(1)} s`)
+})
+
+test('fifteen slow seconds do not cost a fast machine two settings', () => {
+  // from the start: a measurement that is only half slow would not be slow enough
+  assert.equal(steps(120, (_, t) => (t < 15 ? 45 : 16.7)).length, 1)
+})
+
+test('with nothing left to lower, a very slow machine does not fidget', () => {
+  const m = machine(0.05, 0)
+  m.run(60)
+  const { changes } = m.now
+  m.run(300)
+  assert.ok(m.now.changes - changes <= 25, `${m.now.changes - changes} changes in five minutes`)
 })
 
 test('a fast screen is used, once it has shown that it is one', () => {

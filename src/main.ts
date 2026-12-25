@@ -219,10 +219,14 @@ async function boot(): Promise<void> {
   }
 
   const pace = new Pace((k) => post.sharpen(k), () => {
-    if (post.quality === 'low') return void post.strip()
+    if (post.quality === 'low') {
+      post.strip()
+      return false
+    }
     asked = save.settings.quality = post.quality === 'high' ? 'mid' : 'low'
     setQuality(save.settings.quality)
     storeSave(save)
+    return true
   })
   const meter = params.has('fps') ? ui.appendChild(Object.assign(document.createElement('output'), { className: 'fps' })) : null
   /** `dt` is how long the last frame really took. */

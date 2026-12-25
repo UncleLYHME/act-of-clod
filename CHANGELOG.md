@@ -8,6 +8,7 @@
 - In Safari, Start takes hold of the mouse straight away. It used to need another click.
 - If the device runs out of room while the game is loading, it starts again or says so, instead of showing the menu on a blank page.
 - The pages of the store open at once on a phone. The pictures follow one by one.
+- A very slow computer gets to the graphics setting that suits it in about a third of the time.
 - The first bandage in a crash no longer makes the picture stutter on a phone.
 - On a slower phone, a crash with a lot going on no longer stutters as much from its own noise.
 - The first click or tap of a visit holds the game up for less time.

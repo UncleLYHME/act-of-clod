@@ -4,6 +4,8 @@ const WINDOW = 48
 const LATE = 0.9, CRAWL = 1 / 33
 /** Long enough that a wrong guess is not noticed twice. */
 const SULK = 24
+/** The same after a lower setting on a machine so slow that measuring takes ages. A 30 Hz screen is not that slow. */
+const HASTE = 6, DIRE = 1 / 28
 
 /**
  * Milliseconds to leave between one picture and the next. Menus and a stopped town look the same at 60 as at 120, and
@@ -53,10 +55,10 @@ export class Pace {
   private again = 75
   private trial: Trial = { kind: 'none' }
   private readonly pixels: (k: number) => number
-  private readonly simpler: () => void
+  private readonly simpler: () => boolean
 
-  /** `pixels` multiplies the resolution as far as it can, and says by how much it did. `simpler` is for when that is not enough. */
-  constructor(pixels: (k: number) => number, simpler: () => void) {
+  /** `pixels` multiplies the resolution as far as it can, and says by how much it did. `simpler` is for when that is not enough, and says whether there was a lower setting. */
+  constructor(pixels: (k: number) => number, simpler: () => boolean) {
     this.pixels = pixels
     this.simpler = simpler
   }
@@ -111,7 +113,7 @@ export class Pace {
         }
       }
       this.rest = SULK
-      if (each > CRAWL) this.simpler()
+      if (each > CRAWL && this.simpler() && each > DIRE) this.rest = HASTE
       return
     }
     if (++this.calm < this.patience) return
