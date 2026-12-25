@@ -54,7 +54,8 @@ export class Glaziers {
   cast(r: Rng, wild: boolean): void {
     this.trail = []
     this.job = { kind: 'carry' }
-    this.held = this.tries = 0
+    this.held = this.tries = this.turns = 0
+    this.swapped = false
     this.talk = r.range(2, 8)
     if (wild) {
       const { map } = this, a = map.corner(map.any(r)), b = map.corner(a.next[0] ?? 0), d = Math.hypot(b.x - a.x, b.z - a.z) || 1
