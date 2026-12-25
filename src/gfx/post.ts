@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { SIGHT } from './sight.ts'
-import { Soft } from './soft.ts'
+import { FLAT, Soft } from './soft.ts'
 import { hurry, peep, surfaceUniforms } from './surface.ts'
 import { TIERS, type Quality } from './tier.ts'
 
@@ -12,7 +12,7 @@ const FINISH = {
     ink: { value: new THREE.Color(0x1b1d3a) }, rush: { value: 0 }, punch: { value: 0 },
     tSoft: { value: null as THREE.Texture | null }, tGlow: { value: null as THREE.Texture | null }, grid: { value: new THREE.Vector2() }, glow: { value: 0 }, shade: { value: 0 },
   },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  vertexShader: FLAT,
   fragmentShader: /* glsl */ `
     varying vec2 vUv; uniform sampler2D tDiffuse, tInk, tSoft, tGlow; uniform vec2 stride, grid; uniform float rush, punch, glow, shade; uniform vec3 ink;
     void main() {
