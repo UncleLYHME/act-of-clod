@@ -244,7 +244,12 @@ async function boot(): Promise<void> {
     for (let i = 0; i < n; i++) sim(dt)
     if (draw) post.render(dt)
   }
-  Object.assign(window, { clod: { game, post, input, camera, renderer, save, step, THREE } })
+  // only what the tools use, one property at a time: passing THREE itself, or destructuring it, puts all of three.js in the script
+  const classes = {
+    Vector3: THREE.Vector3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Box3: THREE.Box3, Sphere: THREE.Sphere, Frustum: THREE.Frustum, Raycaster: THREE.Raycaster,
+    Object3D: THREE.Object3D, Scene: THREE.Scene, Color: THREE.Color, DirectionalLight: THREE.DirectionalLight, HemisphereLight: THREE.HemisphereLight,
+  }
+  Object.assign(window, { clod: { game, post, input, camera, renderer, save, step, THREE: classes } })
   if (manual) {
     Object.assign(window, { audition: await import('./audio/audition.ts') })
     step(2, 1 / 60, !blank)
