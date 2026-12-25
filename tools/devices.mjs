@@ -162,7 +162,8 @@ const runs = {
     need(await page.evaluate('clod.game.walker.vel.y') > 2, 'A to jump')
     await step(70)
     await tap(2)
-    need((await step(2)).kind === 'aim', 'X to go back to the sling')
+    const off = await step(2)
+    need(off.kind === 'aim', `X to go back to the sling, not to ${off.kind}`)
     return t
   },
   touch: () => thumbs({ width: 844, height: 390 }, 'touch'),
@@ -249,7 +250,12 @@ async function thumbs(viewport, name) {
   return t
 }
 
-const want = process.argv.slice(2)
+const want = process.argv.slice(2), unknown = want.filter((n) => !(n in runs))
+// nothing played is not a pass
+if (unknown.length) {
+  console.error(`No ${unknown.join(' or ')}. There is ${Object.keys(runs).join(', ')}`)
+  process.exit(2)
+}
 await Promise.all(Object.entries(runs).filter(([n]) => !want.length || want.includes(n)).map(async ([name, run]) => {
   let t
   try {

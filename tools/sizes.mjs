@@ -12,7 +12,7 @@ const SIZES = {
   laptop: [1280, 720, false], desktop: [1920, 1080, false], big: [2560, 1440, false], ultrawide: [3440, 1440, false],
 }
 const FULL = `(() => { const { game } = clod, c = game.hud
-  for (const [text, amount, cover] of [['Crumbs, front wall', 1240, 'building'], ['Family hatchback, somewhat used', 12850, 'motor'], ['Grand piano from the fourth floor', 128500, 'contents'], ['Portable toilet', 1100, 'street'], ['Upstairs window', 190, 'building'], ['Bystander, with hot dog', 900, 'person']]) c.line({ kind: 'cover', text, amount, cover, linked: true, chain: 9 })
+  for (const [text, amount, cover] of [['Crumbs, front wall', 1240, 'building'], ['Family hatchback, somewhat used', 12850, 'motor'], ['Grand piano from the fourth floor', 128500, 'contents'], ['Portable toilet', 1100, 'street'], ['Upstairs window', 190, 'building'], ['Bystander, with hot dog', 900, 'people']]) c.line({ kind: 'cover', text, amount, cover, linked: true, chain: 9 })
   c.follow(0, () => null)
   c.root.querySelector('.total').textContent = '$1,284,500'
   // the longest there are, dealt for real, or the next step puts back whatever came up

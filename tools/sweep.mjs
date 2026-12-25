@@ -15,7 +15,8 @@ async function worker(index) {
   const session = await open('?manual&q=low&blank', { width: 320, height: 180 })
   for (const shot of shots.filter((_, i) => i % WORKERS === index)) {
     const result = await session.page.evaluate((o) => {
-      if (clod.game.state.kind === 'claim') clod.game.toMenu()
+      // as if it were the first: bandages and bruises pay
+      bot.clean()
       bot.fling(o)
       const started = performance.now()
       const r = bot.finish()

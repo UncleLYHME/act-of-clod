@@ -38,9 +38,10 @@ const REPORTER = `<script>(() => {
 const packed = new Map()
 const read = (file) => (extname(file) === '.html' ? Buffer.from(readFileSync(file, 'utf8').replace('<head>', () => '<head>' + REPORTER)) : readFileSync(file))
 const pack = (file, how) => {
-  const key = `${how} ${file}`
-  if (!packed.has(key)) packed.set(key, how === 'br' ? brotliCompressSync(read(file), { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }) : gzipSync(read(file)))
-  return packed.get(key)
+  const key = `${how} ${file}`, at = statSync(file).mtimeMs
+  // not every name changes when what is in it does
+  if (packed.get(key)?.at !== at) packed.set(key, { at, body: how === 'br' ? brotliCompressSync(read(file), { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }) : gzipSync(read(file)) })
+  return packed.get(key).body
 }
 const answer = (req, res) => {
   if (req.method === 'POST' && req.url === '/report') {

@@ -82,9 +82,10 @@ if (!only) out.reset = await page.evaluate(() => { const l = []; for (let i = 0;
 await context.close()
 if (!process.env.CDP) await browser.close()
 
+// first, or a run compared with the last one of the same name is compared with itself
+const old = against && existsSync(`${DIR}/${against}.json`) ? JSON.parse(readFileSync(`${DIR}/${against}.json`, 'utf8')) : null
 mkdirSync(DIR, { recursive: true })
 writeFileSync(`${DIR}/${name}.json`, JSON.stringify(out, null, 1))
-const old = against && existsSync(`${DIR}/${against}.json`) ? JSON.parse(readFileSync(`${DIR}/${against}.json`, 'utf8')) : null
 const COLUMNS = { sim: 2, sim99: 1, simMax: 1, ask: 2, picture: 2, shadow: 2, all: 2, all99: 1, allMax: 1, kB: 0, draws: 0, pieces: 0, tris: 0 }
 console.log(''.padEnd(9), ...Object.keys(COLUMNS).map((c) => c.padStart(old ? 13 : 9)))
 for (const k of Object.keys(SCENES)) if (out[k]) console.log(k.padEnd(9), ...Object.entries(COLUMNS).map(([c, d]) => (old?.[k] ? `${old[k][c].toFixed(d)}>${out[k][c].toFixed(d)}` : out[k][c].toFixed(d)).padStart(old ? 13 : 9)))

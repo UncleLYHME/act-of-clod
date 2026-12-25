@@ -16,8 +16,8 @@ async function worker(index) {
       game.play('single')
       step(2, 1 / 60, false)
       game.stroll(new THREE.Vector3(...from), rnd() * 6.28, false, () => {})
-      const f = game.state.fling, bad = [], seen = { up: 0, down: 0, stuck: 0, longest: 0, far: 0, high: 0 }, was = new THREE.Vector3(), t0 = performance.now()
-      let turn = 0, still = 0
+      const f = game.state.fling, bad = [], seen = { up: 0, down: 0, stuck: 0, longest: 0, far: 0, high: 0 }, was = w.pos.clone(), t0 = performance.now()
+      let turn = 0, still = 0, walking = true
       input.press('KeyW')
       for (let n = 0; n < seconds * 60; n++) {
         if (n % 50 === 0) turn = rnd() < 0.3 || still > 40 ? (rnd() - 0.5) * 6 : (rnd() - 0.5) * 1.2
@@ -35,7 +35,9 @@ async function worker(index) {
         still = f.foot && w.pos.distanceTo(was) < 0.008 ? still + 1 : 0
         if (still) seen.stuck++
         seen.longest = Math.max(seen.longest, still)
-        seen.far += f.foot ? w.pos.distanceTo(was) : 0
+        // flying does not count, nor does where they came down
+        seen.far += f.foot && walking ? w.pos.distanceTo(was) : 0
+        walking = f.foot !== null
         seen.high = Math.max(seen.high, p.y)
         was.copy(w.pos)
       }
