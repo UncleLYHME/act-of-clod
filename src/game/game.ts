@@ -504,7 +504,7 @@ export class Game {
     }, (a, b, speed) => {
       if (fling && !fling.done) fling.hit(a, b, speed)
       // the town does not stop bumping into things because nobody is in the air
-      else if (a.kind === 'thing' && b.kind === 'thing') this.blame.brush(a.thing, b.thing)
+      else if (a.kind === 'thing' && b.kind === 'thing') this.blame.touch(a.thing, b.thing, true)
     })
     this.physics.sync()
     // before the camera looks for them

@@ -10,7 +10,7 @@ export class Blame {
   havoc = false
 
   /** Whether two things have run into each other because of the claimant. */
-  between(a: Thing, b: Thing): boolean {
+  private between(a: Thing, b: Thing): boolean {
     return this.started(a, b) || this.started(b, a)
   }
   private started(t: Thing, other: Thing): boolean {
@@ -27,9 +27,26 @@ export class Blame {
   on(t: Thing, mine: boolean): void {
     if (mine || !this.fault.has(t)) this.fault.set(t, mine)
   }
-  /** Two things touched, and neither of them because of the claimant. However gently: what somebody nudges off a pile is on them, and so is whatever that rolls into. */
-  brush(a: Thing, b: Thing): void {
-    for (const [t, by] of [[a, b], [b, a]] as const) if (t.spec.nature !== 'fixed' && by.before.lengthSq() > 0.04 && !this.mine(by)) this.on(t, false)
+  /**
+   * Two things touched, however gently: what somebody nudges off a pile is on them, and so is whatever that rolls into.
+   * Says whether it was because of the claimant. `over` if there is no fling to pay for it, so what the last one did to them no longer counts.
+   */
+  touch(a: Thing, b: Thing, over = false): boolean {
+    const mine = this.between(a, b)
+    for (const [t, by] of [[a, b], [b, a]] as const) {
+      const v = by.before.lengthSq()
+      if (t.spec.nature === 'fixed' || v < 0.04) continue
+      const first = v > t.before.lengthSq()
+      if (this.mine(by)) {
+        if (mine && first && this.fault.get(by)) this.push(t)
+      } else if (over && first) this.fault.set(t, false)
+      else if (!mine) this.on(t, false)
+    }
+    return mine
+  }
+  /** The claimant has moved it. That only needs saying if somebody else had it last. People still go where they like. */
+  push(t: Thing): void {
+    if (t.spec.nature !== 'moved' && this.fault.get(t) === false) this.fault.set(t, true)
   }
   /** Another fling in the same town. What somebody else did stays theirs, and so does whatever that has set moving. `falling` if it is not over yet. */
   next(things: readonly Thing[], falling: boolean): void {

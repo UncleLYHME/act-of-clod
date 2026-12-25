@@ -23,6 +23,8 @@ export interface Consequences {
   crash(part: Part, t: Thing, speed: number, v: THREE.Vector3): number
   /** Off their feet and on their way, at `v`. */
   topple(v: THREE.Vector3, bruised: boolean): void
+  /** Something has been shoved out of the way. */
+  push(t: Thing): void
 }
 
 /** The part between getting off the sling and being hit by a tram. */
@@ -72,7 +74,12 @@ export class OnFoot implements Encounters {
     if (t.state === 'gone') return 1
     if (t.brittle) return this.hit(t, Math.max(into, 3), 0.85)
     if (nature === 'fixed') return into > WALL && !spring ? this.splat(t, into) : 1
-    if (t.state === 'loose' || nature === 'loose') return into > CLUTTER && !t.knocked ? this.hit(t, into, 0.9) : 1
+    if (t.state === 'loose' || nature === 'loose') {
+      if (into > CLUTTER && !t.knocked) return this.hit(t, into, 0.9)
+      // out of the way with it, without anybody being hurt
+      if (into > 0.2) this.then.push(t)
+      return 1
+    }
     if (door) return into > DOOR ? this.hit(t, Math.max(into, SHOVE), 0.8) : 1
     return into > BOLTS ? this.hit(t, into, 0.55) : 1
   }

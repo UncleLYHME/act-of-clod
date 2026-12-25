@@ -226,7 +226,7 @@ export class Fling implements Shaken {
   private up(at: THREE.Vector3, yaw: number, lying: boolean): void {
     const { walker, sound } = this.w
     walker.start(at, yaw, lying)
-    this.foot = new OnFoot(this.w, this.gear, this.worn, { crash: (part, t, speed, v) => this.barge(part, t, speed, v), topple: (v, bruised) => this.topple(v, bruised) })
+    this.foot = new OnFoot(this.w, this.gear, this.worn, { crash: (part, t, speed, v) => this.barge(part, t, speed, v), topple: (v, bruised) => this.topple(v, bruised), push: (t) => this.blame.push(t) })
     this.stunt = -1
     this.air = this.quiet = this.settled = 0
     this.loft.land()
@@ -462,8 +462,7 @@ export class Fling implements Shaken {
     else if (b.kind === 'limb' && a.kind === 'thing') this.crash(b.limb, a.thing, speed)
     else if (a.kind === 'thing' && b.kind === 'thing') {
       // settled before either of them reacts, or it depends on who is asked first
-      const mine = this.blame.between(a.thing, b.thing)
-      if (!mine) this.blame.brush(a.thing, b.thing)
+      const mine = this.blame.touch(a.thing, b.thing)
       this.blame.during(mine, () => {
         this.knock(a.thing, b.thing, speed)
         this.knock(b.thing, a.thing, speed)
