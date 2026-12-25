@@ -6,7 +6,7 @@ import { shelf, SLOTS, SLOT_NAMES, type Item, type Slot } from '../rules/catalog
 import { PEOPLE, type PersonId } from '../rules/people.ts'
 import { buy, EXTRAS, onSale, priceOf, stockUp, upgrade, upgradePrice, UPGRADES, wear, type Worn } from '../rules/shop.ts'
 import { condition, hospitalBill } from '../rules/wear.ts'
-import { h } from './dom.ts'
+import { h, replay } from './dom.ts'
 import type { LivePage } from './hold.ts'
 
 export interface ShopActions {
@@ -61,11 +61,6 @@ export function shopPage(save: Save, act: ShopActions, start: Tab = 'people', ju
   const tabs = h('div', { class: 'shop-tabs', role: 'group', 'aria-label': 'Departments' }), list = h('ul', { class: 'shop-list' })
   const sale = onSale(items, me.owned, save.flings)
 
-  const again = (e: HTMLElement, name: string): void => {
-    e.classList.remove('ring', 'short')
-    void e.offsetWidth
-    e.classList.add(name)
-  }
   const show = (i: Item | null): void => {
     if ((i?.id ?? null) === tried) return
     tried = i?.id ?? null
@@ -81,7 +76,7 @@ export function shopPage(save: Save, act: ShopActions, start: Tab = 'people', ju
     if (o.price !== null) {
       said.textContent = ok ? 'Sold. No receipts, no refunds.' : `${money(short)} short. Go and hit something.`
       busy = 2.5
-      again(till, ok ? 'ring' : 'short')
+      replay(till, ok ? 'ring' : 'short', ok ? 'short' : 'ring')
     }
     tried = null
     act.tryOn(me.worn)

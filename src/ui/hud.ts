@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three'
 import { clamp, damp, money } from '../core/math.ts'
 import { CHAIN_WINDOW, chainMultiplier, type Claim, type Line } from '../rules/claim.ts'
-import { h, within } from './dom.ts'
+import { h, replay, within } from './dom.ts'
 import type { Hint } from './hints.ts'
 import { icon } from './icons.ts'
 
@@ -118,9 +118,7 @@ export class Hud {
 
   say(text: string): void {
     this.note.textContent = text
-    this.note.classList.remove('on')
-    void this.note.offsetWidth
-    this.note.classList.add('on')
+    replay(this.note, 'on')
   }
 
   /** Local news. It is mostly local. Waits its turn if something was just found: `follow` puts it up. */
@@ -133,9 +131,7 @@ export class Hud {
   /** Something hidden turned up. */
   toast(title: string, note: string): void {
     this.toastBox.replaceChildren(h('small', {}, 'Found'), h('strong', {}, title), h('span', {}, note))
-    this.toastBox.classList.remove('on')
-    void this.toastBox.offsetWidth
-    this.toastBox.classList.add('on')
+    replay(this.toastBox, 'on')
     // news that has been up for long enough to read does not come back afterwards
     if (this.liveLeft < 2) this.liveLeft = 0
   }

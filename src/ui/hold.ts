@@ -1,6 +1,6 @@
 import type { Input } from '../core/input.ts'
 import { money } from '../core/math.ts'
-import { h, svg } from './dom.ts'
+import { h, replay, svg } from './dom.ts'
 
 /** What the game is being held in the middle of. */
 export interface Limbo { doing: 'sitting' | 'flying' | 'walking'; height: number; total: number; again: string }
@@ -71,10 +71,7 @@ export function holdPage(limbo: Limbo, act: HoldActions, first: (b: HTMLButtonEl
       if (time < next) return
       next = time + PATIENCE
       said.textContent = lines[n++ % lines.length] ?? ''
-      phone.classList.remove('talking')
-      // restarts the animation
-      void phone.offsetWidth
-      phone.classList.add('talking')
+      replay(phone, 'talking')
       act.talk()
     },
   }

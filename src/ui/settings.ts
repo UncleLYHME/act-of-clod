@@ -1,5 +1,5 @@
 import type { Settings } from '../core/save.ts'
-import { h, svg } from './dom.ts'
+import { h, replay, svg } from './dom.ts'
 import type { LivePage } from './hold.ts'
 
 export interface SettingsActions {
@@ -34,11 +34,7 @@ export function settingsPage(s: Settings, act: SettingsActions, done: HTMLElemen
     says.textContent = text
     tune = k
   }
-  const again = (): void => {
-    box.classList.remove('rattle')
-    void box.offsetWidth
-    box.classList.add('rattle')
-  }
+  const again = (): void => replay(box, 'rattle')
   const fader = (label: string, pic: SVGElement, get: number, max: number, set: (v: number) => string): HTMLElement => {
     const i = h('input', { type: 'range', min: 0, max, step: 0.05, value: get, 'aria-label': label })
     const fill = (): void => { i.style.setProperty('--at', `${(Number(i.value) / max) * 100}%`) }

@@ -20,6 +20,13 @@ export function svg(tag: string, props: Record<string, string | number>, ...chil
   return e
 }
 
+/** Plays the animation that comes with a class from the start, even if it has that class already. `instead` are the ones it takes the place of. */
+export function replay(e: HTMLElement, name: string, ...instead: string[]): void {
+  e.classList.remove(name, ...instead)
+  void e.offsetWidth
+  e.classList.add(name)
+}
+
 /** Where a place on the screen is for something inside `box`, which may start below a notch and be drawn larger than life. */
 export function within(box: HTMLElement, x: number, y: number): { x: number; y: number } {
   const now = performance.now()

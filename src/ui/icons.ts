@@ -1,5 +1,6 @@
 import type { TimeId, WeatherId } from '../rules/conditions.ts'
 import type { Cover } from '../rules/cover.ts'
+import { svg } from './dom.ts'
 
 export type IconName = Cover | TimeId | WeatherId
 
@@ -25,12 +26,4 @@ const PATHS: Record<IconName, string> = {
 }
 
 /** Small picture of what just got hit, or of what it is like outside. */
-export function icon(c: IconName): SVGSVGElement {
-  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path')
-  svg.setAttribute('viewBox', '0 0 24 24')
-  svg.setAttribute('aria-hidden', 'true')
-  p.setAttribute('d', PATHS[c])
-  p.setAttribute('fill-rule', 'evenodd')
-  svg.append(p)
-  return svg
-}
+export const icon = (c: IconName): SVGElement => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: PATHS[c], 'fill-rule': 'evenodd' }))
