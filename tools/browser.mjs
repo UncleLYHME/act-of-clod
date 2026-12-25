@@ -12,11 +12,14 @@ const listen = (page, errors) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 1500)) })
 }
 
-/** Goes to the game, waits until it is there and brings the bot along. */
+/** Goes to the game, waits until it is there and brings the bot along. Says how many milliseconds the game took. */
 export async function ready(page, query = '?manual', errors = []) {
+  const t0 = Date.now()
   await page.goto(`${BASE}/${query}`)
   await page.waitForFunction('document.documentElement.dataset.ready', null, { timeout: 240000 }).catch((e) => { throw new Error([e.message, ...errors].join('\n')) })
+  const took = Date.now() - t0
   await page.evaluate(readFileSync(BOT, 'utf8'))
+  return took
 }
 
 /** Headless Chrome on the game with the loop stopped, from `pnpm warm` if that is running. Page errors are collected in `errors`. */

@@ -14,9 +14,7 @@ const context = await browser.newContext(phone), page = await context.newPage()
 page.on('pageerror', (e) => console.log('ERROR', e.message))
 // the same dice for everybody
 await page.addInitScript(() => { let s = 12345; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } })
-const t0 = Date.now()
-await ready(page, `?manual&q=${quality}`)
-const load = Date.now() - t0
+const load = await ready(page, `?manual&q=${quality}`)
 // as the real start does
 await page.evaluate(() => clod.post.warm().then(() => clod.post.render(0)))
 
