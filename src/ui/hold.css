@@ -34,8 +34,6 @@
 .controls header .btn { padding: 5px 14px 6px; }
 .device-tabs { display: flex; gap: 6px; margin-left: auto; }
 .device-tabs button { padding: 7px 13px; border: 3px solid var(--ink); border-radius: 8px; background: var(--paper-2); font-weight: 800; }
-.device-tabs button:hover { background: #fff8e6; }
-.device-tabs button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 .stage { margin-top: 14px; }
 .device { display: block; width: 100%; max-height: min(300px, 37vh); overflow: visible; }
 .device text { font-family: var(--say); font-weight: 900; text-anchor: middle; fill: var(--ink); pointer-events: none; }

@@ -40,8 +40,6 @@
 .sets { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; margin-top: 14px; font-weight: 800; }
 .sets > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
 .sets button { display: grid; justify-items: center; gap: 2px; padding: 5px 6px 6px; border: 3px solid var(--ink); border-radius: 11px; background: var(--paper-2); font-weight: 800; font-size: 15px; line-height: 1.1; }
-.sets button:hover { background: #fff8e6; }
-.sets button[aria-pressed='true'] { background: var(--marker); }
 .sets svg { width: 58px; }
 .face footer { margin-top: 16px; }
 .face footer .main { flex: 1; font: 22px/1.1 var(--shout); }
