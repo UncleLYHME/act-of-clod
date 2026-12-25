@@ -32,6 +32,7 @@
 - Furniture that lands in the street is no longer as dark as the room it came from.
 - The crossings over the side street are painted on the road.
 - People on the grass stand on it, not just above it.
+- Fuses that cross the road lie on it.
 
 ## 2026-12-23
 

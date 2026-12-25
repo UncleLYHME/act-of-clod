@@ -4,6 +4,7 @@ import { sign } from '../gfx/signs.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing, ThingSpec } from '../physics/thing.ts'
 import type { Site } from './context.ts'
+import { groundAt } from '../life/pavement.ts'
 import { KERB } from './ground.ts'
 
 type Point = readonly [number, number]
@@ -113,11 +114,26 @@ export class Fuses {
 
   /** Lay a cable to somewhere with a name. Returns the match. */
   lay(points: readonly Point[], to: string, end: () => void): () => void {
-    const path = points.map(([x, z]) => new THREE.Vector3(x, KERB + 0.05, z))
-    for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1], b = path[i]
-      if (a && b) this.site.scenery.pipe([[a.x, a.y, a.z], [(a.x + b.x) / 2 + (i % 2 ? 0.25 : -0.25), a.y, (a.z + b.z) / 2], [b.x, b.y, b.z]], 0.05, 0xd9271e, LOOK.gloss, 10)
-    }
+    const lie = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, groundAt(x, z) + 0.05, z), path: THREE.Vector3[] = []
+    points.forEach(([x, z], i) => {
+      const b = lie(x, z), a = path.at(-1)
+      if (a) {
+        const n = Math.ceil(Math.hypot(x - a.x, z - a.z) / 0.1), on = [a]
+        for (let k = 1; k < n; k++) {
+          const p = lie(a.x + ((x - a.x) * k) / n, a.z + ((z - a.z) * k) / n), was = on.at(-1) ?? a
+          // down the kerb, over the road, and up the other side
+          if (p.y !== was.y) on.push(lie(a.x + ((x - a.x) * (k - 1)) / n, a.z + ((z - a.z) * (k - 1)) / n), p)
+        }
+        on.push(b)
+        for (let k = 1; k < on.length; k++) {
+          const p = on[k - 1], q = on[k]
+          if (!p || !q || p.distanceTo(q) < 0.01) continue
+          const slack = Math.min(0.25, p.distanceTo(q) * 0.05) * (i % 2 ? 1 : -1)
+          this.site.scenery.pipe([[p.x, p.y, p.z], [(p.x + q.x) / 2 + slack, (p.y + q.y) / 2, (p.z + q.z) / 2], [q.x, q.y, q.z]], 0.05, 0xd9271e, LOOK.gloss, 10)
+          path.push(q)
+        }
+      } else path.push(b)
+    })
     const cord: Cord = { path, length: path.reduce((n, p, i) => n + (i ? p.distanceTo(path[i - 1] ?? p) : 0), 0), end, s: null, spent: false, label: new THREE.Vector3() }
     this.cords.push(cord)
     return () => {
