@@ -11,7 +11,7 @@ export const SECRETS: readonly Secret[] = [
   { id: 'disco', title: 'Tuesday Night Fever', hint: 'Somebody above the bakery has purple lights on', note: 'Nobody heard you come in.' },
   { id: 'cats', title: 'One Cat Too Many', hint: 'It smells of tuna on the hotel\'s third floor', note: 'There were eight. Now they are everywhere.' },
   { id: 'shark', title: 'No Pets Clause', hint: 'The fish shop has a very fresh delivery upstairs', note: 'It is only small. So far.' },
-  { id: 'press', title: 'Quantitative Easing', hint: 'A back room high above the pizza place hums at night', note: 'The money is as real as you want it to be.' },
+  { id: 'press', title: 'Quantitative Easing', hint: 'A room high above the pizza place hums at night', note: 'The money is as real as you want it to be.' },
   { id: 'tnt', title: 'Amateur Pyrotechnics Society', hint: 'The hotel has a hobby room. Fifth floor', note: 'Membership has just gone down.' },
   { id: 'ducks', title: 'Church of the Great Quack', hint: 'Golden light in Flatpack Court', note: 'You are the prophecy.' },
   { id: 'saucer', title: 'Committee for Outer Space', hint: 'Turn round. That green light behind you is not a lamp', note: 'They took you up for a chat.' },

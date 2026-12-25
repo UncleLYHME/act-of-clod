@@ -54,6 +54,7 @@
 - If you turn your phone when asked, the game does not ask again.
 - Every room has in it what it is named after, and no room has the same picture twice.
 - Hot tubs, igloos, campfires and other furniture stand on the floor. They floated over it or sank into it.
+- The room that hums above the pizza place is at the front now. Hardly anybody could get into the one at the back.
 
 ## 2026-12-23
 

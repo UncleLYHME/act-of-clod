@@ -14,7 +14,7 @@ const PLACES: Record<string, SecretRoom> = {
   '3 Excess Avenue|1|0|2': { name: 'Tuesday Night Fever', secret: 'disco', value: 900, paper: 0xb04fd0, put: [['disco', 0, 3.2, 0], ['speaker', -0.75, 5, 0], ['speaker', 0.75, 5, 0]] },
   'Hotel Precarious|2|0|2': { name: 'One cat too many', secret: 'cats', value: 900, paper: 0x7fd0a0, put: [['cat', -0.8, 2, 0.4], ['cat', -0.4, 2.6, 1], ['cat', 0, 2, -0.3], ['cat', 0.4, 2.8, 2], ['cat', 0.8, 2.2, 3], ['cat', -0.6, 3.8, 0], ['cat', 0.1, 3.6, 1.4], ['cat', 0.6, 4, -1], ['sofa', 0, 5, 0], ['cat', 0.1, 5, 0, 0.86]] },
   '4 Excess Avenue|2|0|2': { name: 'No pets clause', secret: 'shark', value: 900, paper: 0x3fa0d0, put: [['shark', 0, 3.4, 0]] },
-  '1 Excess Avenue|2|1|3': { name: 'Cellar, wrong floor', secret: 'press', value: 1200, paper: 0x5fb060, put: [['press', 0, 3, 0], ['chest', -0.7, 4, 0.3]] },
+  '1 Excess Avenue|2|0|3': { name: 'Cellar, wrong floor', secret: 'press', value: 1200, paper: 0x5fb060, put: [['press', 0, 3, 0], ['chest', -0.7, 4, 0.3]] },
   'Hotel Precarious|1|0|4': { name: 'Amateur Pyrotechnics Society', secret: 'tnt', value: 900, paper: 0xe07030, put: [['tnt', -0.4, 3, 0.2], ['tnt', 0.5, 4, -0.3], ['gas', 0, 4.8, 0]] },
   'Flatpack Court|2|0|3': { name: 'Church of the Great Quack', secret: 'ducks', value: 1000, paper: 0xf0c040, put: [['idol', 0, 4.6, 0], ['duckling', -0.6, 2.4, 0], ['duckling', -0.2, 2.4, 0], ['duckling', 0.2, 2.4, 0], ['duckling', 0.6, 2.4, 0], ['duckling', -0.4, 3.1, 0], ['duckling', 0, 3.1, 0], ['duckling', 0.4, 3.1, 0]] },
   '3 Backlash Lane|1|0|4': { name: 'Committee for Outer Space', secret: 'saucer', value: 1200, paper: 0x40d0a0, put: [['saucer', 0, 3.2, 0]] },

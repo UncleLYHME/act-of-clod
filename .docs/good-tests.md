@@ -25,7 +25,7 @@ These failed because the game was wrong, and the game was changed to make them p
 | `fair-spring` | Trampoline that hardly bounced |
 | `foot-tram`, `foot-hit` | Sliding about on the roof of a tram; being swept along by one standing up |
 | `bell`, `office`, `strike` | Targets nobody could reach from the sling |
-| `secret-model`, `secret-goose`, `secret-cats`, `secret-saucer`, `secret-shark` | Secret rooms nobody could get into |
+| `secret-model`, `secret-goose`, `secret-cats`, `secret-saucer`, `secret-shark`, `secret-press` | Secret rooms nobody could get into |
 | `secret-gnome2`, `secret-gnome3`, `secret-gnome7`, `secret-gnome8` | Gnomes nobody could reach |
 
 `solid-0`, `solid-2`, `solid-3` and `contained-0` to `contained-2` are the same checks from other places, and stay with them.
