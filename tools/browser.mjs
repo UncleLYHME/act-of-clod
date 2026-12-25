@@ -12,6 +12,13 @@ const listen = (page, errors) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 1500)) })
 }
 
+/** Goes to the game, waits until it is there and brings the bot along. */
+export async function ready(page, query = '?manual', errors = []) {
+  await page.goto(`${BASE}/${query}`)
+  await page.waitForFunction('document.documentElement.dataset.ready', null, { timeout: 240000 }).catch((e) => { throw new Error([e.message, ...errors].join('\n')) })
+  await page.evaluate(readFileSync(BOT, 'utf8'))
+}
+
 /** Headless Chrome on the game with the loop stopped, from `pnpm warm` if that is running. Page errors are collected in `errors`. */
 export async function open(query = '?manual', viewport = { width: 1280, height: 720 }) {
   mkdirSync('shots', { recursive: true })
@@ -23,8 +30,6 @@ export async function open(query = '?manual', viewport = { width: 1280, height: 
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ARGS })
   const page = await browser.newPage({ viewport }), errors = []
   listen(page, errors)
-  await page.goto(`${BASE}/${query}`)
-  await page.waitForFunction('document.documentElement.dataset.ready', null, { timeout: 240000 }).catch((e) => { throw new Error([e.message, ...errors].join('\n')) })
-  await page.evaluate(readFileSync(BOT, 'utf8'))
+  await ready(page, query, errors)
   return { browser, page, errors }
 }

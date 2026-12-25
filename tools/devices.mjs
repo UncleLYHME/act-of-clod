@@ -1,11 +1,10 @@
 // Plays a fling from the title screen with only a controller, and again with only fingers. node tools/devices.mjs [keys|pad|touch|upright]
-import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
-import { BASE } from './browser.mjs'
+import { ARGS, ready } from './browser.mjs'
 
 const need = (ok, what) => { if (!ok) throw new Error(`expected ${what}`) }
 async function start(o) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ARGS })
   const context = await browser.newContext(o), page = await context.newPage(), errors = []
   page.setDefaultTimeout(60000)
   page.on('pageerror', (e) => errors.push(e.message))
@@ -16,9 +15,7 @@ async function start(o) {
     // and a browser extension that steps in whenever something is added to the page, and cannot take a string. There is one like this on a real phone
     for (const [on, name] of [[Element.prototype, 'append'], [Element.prototype, 'prepend'], [Node.prototype, 'appendChild'], [Node.prototype, 'insertBefore']]) on[name] = new Proxy(on[name], { apply: (f, self, args) => { args[0].nodeName.toLowerCase(); return Reflect.apply(f, self, args) } })
   })
-  await page.goto(`${BASE}/?manual&q=low&blank`)
-  await page.waitForFunction('document.documentElement.dataset.ready')
-  await page.evaluate(readFileSync(new URL('./bot.js', import.meta.url), 'utf8'))
+  await ready(page, '?manual&q=low&blank', errors)
   const step = (n = 2, draw = false) => page.evaluate(([n, draw]) => { clod.step(n, 1 / 60, false); if (draw) clod.step(1); return { kind: clod.game.state.kind, pull: clod.game.sling.pull, yaw: clod.game.sling.yaw, focus: document.activeElement?.textContent, title: document.querySelector('.sheet h2')?.textContent } }, [n, draw])
   const shot = async (name) => { await step(1, true); await page.waitForTimeout(350); await page.screenshot({ path: `shots/${name}.png` }) }
   return { browser, page, errors, step, shot, context }
