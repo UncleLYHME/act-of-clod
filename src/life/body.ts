@@ -77,7 +77,6 @@ export function wardrobe(plain = false): THREE.BufferGeometry {
   }
   if (plain) return merge(done)
 
-  // hair
   const hair = (style: Hair, fill: (b: Batch) => void): void => add('head', 'hair', ['hair', style], fill)
   const cap = (b: Batch): Batch => round(b, 0.243, 0, 0.62, -0.045, WHITE, LOOK.matte, { s: [1, 0.96, 0.95] })
   hair('short', cap)
@@ -89,7 +88,6 @@ export function wardrobe(plain = false): THREE.BufferGeometry {
   hair('pigtails', (b) => { cap(b); for (const e of [-1, 1]) round(b, 0.09, e * 0.3, 0.52, -0.05, WHITE, LOOK.matte, { s: [0.9, 1.6, 0.9], rz: e * 0.35 }) })
   hair('ring', (b) => { for (const e of [-1, 1]) round(b, 0.1, e * 0.18, 0.58, -0.05, WHITE, LOOK.matte, { s: [0.7, 1.1, 1.6] }); round(b, 0.12, 0, 0.55, -0.16, WHITE, LOOK.matte, { s: [1.5, 1, 0.7] }) })
 
-  // hats
   const hat = (kind: Hat, fill: (b: Batch) => void, tone: Tone = 'own'): void => add('head', tone, ['hat', kind], fill)
   hat('bowler', (b) => b.spin([[0.33, 0], [0.32, 0.03], [0.22, 0.03], [0.21, 0.16], [0.12, 0.25], [0, 0.26]], 0, 0.72, 0, 0x33354a, LOOK.matte, SEG))
   hat('bobble', (b) => { b.spin([[0.262, -0.04], [0.262, 0.04], [0.21, 0.16], [0.08, 0.26], [0, 0.27]], 0, 0.68, -0.01, RED, LOOK.matte, SEG); dot(b, 0.08, 0, 0.98, -0.01, CREAM, LOOK.matte) })

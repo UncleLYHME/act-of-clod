@@ -138,7 +138,6 @@ export function banner(s: Site): void {
   for (const e of [-1, 1]) s.scenery.pipe([[e * 7.5, y + e * 0 + 1.6, z], [e * 9.1, y + 1.9, z]], 0.03, 0x4b4e5e, LOOK.metal, 3)
 }
 
-/** A concert grand on a rope, waiting. Returns the per-frame rope update. */
 export const CRANE = { x: 5.2, z: 26, hook: 15.2 } as const
 /** The crane. What hangs from it, and who is holding the other end, is in `life/hoist.ts`. */
 export function crane(s: Site): void {

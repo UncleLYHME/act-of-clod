@@ -90,7 +90,6 @@ export class Streets {
       Object.assign(c, { mind: { kind: 'walk' }, from, route: [], nosy: r.chance(0.65), think: r() * 2, aside: r.range(-0.2, 0.2), jog, pace: jog ? 1 : day.hurry * r.range(0.92, 1.1) } satisfies Partial<Citizen>)
       const order: Order = jog ? { garment: 'bib', shorts: true, prop: 'none', hat: r.pick(['headphones', 'cap', 'none'] as const), fit: 0.9 } : work ? { ...this.order, wear: 'office', prop: this.order.rain ? 'umbrella' : r.pick(['case', 'case', 'phone', 'mug'] as const) } : this.order
       c.actor.cast(somebody(r, order), V.set(x, groundAt(x, z) + FEET, z), Math.atan2(b.x - a.x, b.z - a.z), jog ? 'Jogger, smug' : work ? 'Commuter, late' : r.pick(NAMES))
-      c.actor.onHit = () => { c.mind = { kind: 'walk' } }
       return
     }
   }
@@ -181,7 +180,6 @@ export class Streets {
         V.copy(actor.at).sub(mind.from).setY(0)
         if (V.lengthSq() < 0.01) V.set(1, 0, 0)
         V.normalize()
-        // towards the corner that is most nearly in the right direction
         const a = Math.atan2(V.x, V.z) + Math.sin(c.aside * 20) * 0.5
         feet.go(actor.at.x + Math.sin(a) * 5, actor.at.z + Math.cos(a) * 5, actor.who.gait.run, 'flee', h)
         return
@@ -264,7 +262,6 @@ export class Streets {
   animate(dt: number): void {
     for (const c of this.people) if (c.actor.shown) c.actor.animate(dt)
   }
-  /** Take somebody who is nowhere near anybody's attention. */
   tally(): Record<string, number> {
     const out: Record<string, number> = {}
     for (const c of this.people) out[c.actor.up ? c.mind.kind : 'down'] = (out[c.actor.up ? c.mind.kind : 'down'] ?? 0) + 1

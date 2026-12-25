@@ -140,11 +140,6 @@ export class Roll extends THREE.BatchedMesh {
     this.inside._instanceInfo.forEach((i, id) => { i.visible = this.getVisibleAt(id) })
     super.raycast(ray, hits)
   }
-
-  /** How many there are to go through, and for whom. */
-  get size(): { camera: number; sun: number } {
-    return { camera: this.camera.n, sun: this.sun.n }
-  }
 }
 
 function put(l: List, id: number, on: boolean): void {

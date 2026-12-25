@@ -50,10 +50,6 @@ export class OnFoot implements Encounters {
     this.me.limp = [bad('thighL', 'shinL'), bad('thighR', 'shinR')]
   }
 
-  get speed(): number {
-    return Math.hypot(this.me.vel.x, this.me.vel.z)
-  }
-
   control(c: Controls, heading: number, dt: number): void {
     const s = Math.sin(heading), q = Math.cos(heading), stunt = STUNTS[c.stunt]
     // a thumb that is all the way out means it

@@ -3,10 +3,6 @@ export const clamp = (x: number, lo = 0, hi = 1): number => Math.min(hi, Math.ma
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 /** Frame-rate independent approach to a target. */
 export const damp = (a: number, b: number, rate: number, dt: number): number => lerp(b, a, Math.exp(-rate * dt))
-export const smooth = (a: number, b: number, x: number): number => {
-  const t = clamp((x - a) / (b - a))
-  return t * t * (3 - 2 * t)
-}
 
 export interface Rng {
   (): number

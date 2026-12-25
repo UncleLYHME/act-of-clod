@@ -104,7 +104,6 @@ export default [
     name: 'foot-struck',
     // cars, bangs and slaps knock them over; a car that is only passing does not
     js: `(() => { ${NEED}
-      const out = {}
       put(0, 1, 20); let f = game.state.fling
       const car = game.physics.things.find((t) => t.cover === 'motor' && t.spec.nature === 'moved')
       f.foot.struck(Object.assign(Object.create(car), { before: new THREE.Vector3(9, 0, 0) }), 9)

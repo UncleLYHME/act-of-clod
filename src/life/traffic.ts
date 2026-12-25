@@ -241,9 +241,4 @@ export class Traffic {
     d.pace = this.rng.range(6.5, 11.5)
     d.car.enter(road, 0, d.pace)
   }
-
-  tally(): { moving: number; waiting: number; off: number; wrecked: number } {
-    const on = this.drivers.filter((d) => d.car.driving)
-    return { moving: on.filter((d) => d.car.v > 0.5).length, waiting: on.filter((d) => d.car.v <= 0.5).length, off: this.drivers.filter((d) => d.car.thing.state === 'gone').length, wrecked: this.drivers.filter((d) => d.car.thing.state === 'loose').length }
-  }
 }

@@ -23,9 +23,6 @@ export class Movers {
     })
     this.airship = new Airship(s)
   }
-  get blimp(): Thing {
-    return this.airship.thing
-  }
 
   /** Runs before every physics step so that things on rails push properly. */
   step(h: number): void {

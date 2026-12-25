@@ -64,10 +64,6 @@ export const BASE = {
     name: 'Gold bullion', value: 2400, mass: 60, half: [0.5, 0.3, 0.4], cash: 16, debris: { bit: 'star', color: [0xf2c23a, 0xffe9b0], n: 24 }, mark: 'gold',
     build: (b) => { for (let y = 0; y < 3; y++) for (let i = 0; i < 4 - y; i++) for (const z of [-0.2, 0.2]) b.box(0.22, 0.16, 0.36, -0.36 + y * 0.12 + i * 0.24, -0.2 + y * 0.17, z, 0xf2b82a, [0.25, 0.7, 0.25, 0], 0.03) },
   },
-  till: {
-    name: 'Shop till', value: 700, mass: 24, half: [0.75, 0.62, 0.35], cash: 34,
-    build: (b) => { b.box(1.5, 0.84, 0.66, 0, -0.2, 0, 0x9f6a45, LOOK.wood, 0.03).box(1.56, 0.06, 0.7, 0, 0.24, 0, CREAM, LOOK.gloss, 0.02).box(0.46, 0.2, 0.4, 0.25, 0.36, 0, 0xcf3a2f, LOOK.gloss, 0.04).box(0.4, 0.2, 0.06, 0.25, 0.52, -0.1, 0x33384a, LOOK.gloss, 0.02).box(0.34, 0.12, 0.02, 0.25, 0.52, -0.06, 0x8fe3a8, LOOK.lamp, 0) },
-  },
   tank: {
     name: 'Tropical fish', value: 560, mass: 24, half: [0.6, 0.6, 0.25], debris: { bit: 'crumb', color: [0x8fc6d8, 0xd5eef2, 0xe8792a], n: 30 },
     build: (b) => { b.box(1.2, 0.6, 0.5, 0, -0.3, 0, 0x33384a, LOOK.wood, 0.03).box(1.16, 0.56, 0.46, 0, 0.28, 0, 0x5fb0c9, LOOK.glow, 0.02); for (let i = 0; i < 4; i++) b.ball(0.07, -0.4 + i * 0.26, 0.2 + (i % 2) * 0.2, 0.24, [0xe8792a, 0xf2c23a][i % 2] ?? 0, LOOK.glow, { s: [1.4, 0.8, 0.3] }) },

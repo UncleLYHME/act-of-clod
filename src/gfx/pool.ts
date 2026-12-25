@@ -88,7 +88,6 @@ export class Pool {
     const ids = new Map([...shapes].map(([g, list]) => [g, list.map((l) => l && add(l))]))
     const members = meshes.map((mesh): Member => {
       const shapes = ids.get(mesh.geometry) ?? [0], id = all.addInstance(shapes[0] ?? 0)
-      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
       all.setMatrixAt(id, mesh.matrixWorld)
       mesh.layers.enable(LAYER.pooled)
       mesh.layers.disable(LAYER.shown)

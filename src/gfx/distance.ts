@@ -34,7 +34,4 @@ export class Distance {
       })
     }
   }
-  get left(): number {
-    return this.all.filter((s) => s.out).length
-  }
 }

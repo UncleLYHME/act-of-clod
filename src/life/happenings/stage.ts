@@ -96,7 +96,6 @@ export class Stage {
     const p = this.troupe.find((q) => !q.busy && !q.actor.shown) ?? this.troupe.find((q) => !q.busy)
     if (!p) return null
     p.busy = true
-    p.leaving = 0
     p.route = []
     p.feet.stuck = p.feet.speed = 0
     p.actor.cast(somebody(this.rng, order), V.set(x, groundAt(x, z) + FEET, z), yaw, name)

@@ -32,7 +32,6 @@ export const plain = (paper: number): Decor => ({ paper, second: CREAM, pattern:
 
 /** One stretch of papered wall, `lo` to `hi` above the floor `y0`. Its face is at `z`, looking towards +z. */
 export function hang(b: Batch, d: Decor, x: number, w: number, lo: number, hi: number, y0: number, z: number): void {
-  if (hi - lo < 0.02 || w < 0.02) return
   const band = (from: number, to: number, c: number, out: number): void => {
     const a = Math.max(lo, from), e = Math.min(hi, to)
     if (e - a > 0.01) b.box(w, e - a, 0.02, x, y0 + (a + e) / 2, z + out, c, INDOORS, 0)
@@ -106,7 +105,6 @@ const ART = {
 } satisfies Record<string, Draw>
 const GILT_ISH: Look = [0.3, 0.5, 0.2, 0]
 export type Art = keyof typeof ART
-export const ARTS = Object.keys(ART) as Art[]
 
 export function picture(b: Batch, d: Decor, i: number, x: number, y: number, z: number): void {
   const art = d.art[i]

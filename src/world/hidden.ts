@@ -70,7 +70,6 @@ export function phones(s: Site, spots: readonly (readonly [number, number, numbe
 
 /** Portable toilet with ambitions. */
 export function loo(s: Site, x: number, z: number): Thing {
-  let lift = false
   const t = s.add({
     name: 'Portable toilet', cover: 'street', value: 1100, nature: 'bolted', at: [x, KERB + 1.15, z], ry: 0.4, mass: 60, grip: 60, shapes: [{ kind: 'box', half: [0.55, 1.15, 0.55] }], debris: { bit: 'crumb', color: [0x5fb0c9, 0x3f8fb0], n: 20 },
     object: prototype('portaloo', (b) => {
@@ -79,13 +78,10 @@ export function loo(s: Site, x: number, z: number): Thing {
       for (let i = 0; i < 3; i++) b.box(0.5, 0.03, 0.05, 0, 0.62 - i * 0.08, 0.57, 0x33607a, LOOK.matte, 0)
     }),
     onKnock: (me) => {
-      if (lift) return
-      lift = true
       s.sound.play('fizz', { at: me.home.p })
       s.events.secret('loo', me.home.p.clone(), new THREE.Vector3())
       s.events.watch(() => new THREE.Vector3().copy(me.body.translation() as THREE.Vector3), 3.6)
       for (let i = 0; i < 26; i++) s.later(0.5 + i * 0.075, () => {
-        if (!lift) return
         const v = me.body.linvel(), p = new THREE.Vector3().copy(me.body.translation() as THREE.Vector3)
         me.body.setLinvel({ x: v.x * 0.9, y: Math.min(24, Math.max(4, v.y + 3)), z: v.z * 0.9 }, true)
         me.body.setAngvel({ x: 0, y: 5, z: 0 }, true)
@@ -95,13 +91,11 @@ export function loo(s: Site, x: number, z: number): Thing {
         if (i === 0) s.events.updraught(me.home.p, 3.2, 23)
       })
       s.later(2.6, () => {
-        if (!lift) return
         const p = new THREE.Vector3().copy(me.body.translation() as THREE.Vector3)
         s.events.explode(p, 0.9)
         me.remove()
       })
     },
-    onReset: () => { lift = false },
   })
   return t
 }

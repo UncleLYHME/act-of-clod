@@ -117,7 +117,6 @@ export class Sling {
 
   /** Where the seat is and which way it faces. */
   seatPose(q: THREE.Quaternion): THREE.Vector3 {
-    this.direction(D)
     q.setFromEuler(new THREE.Euler(-this.pitch * 0.55, Math.PI - this.yaw, 0, 'YXZ'))
     return this.pouch
   }

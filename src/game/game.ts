@@ -355,7 +355,6 @@ export class Game {
     // nowhere to stand is rare; there is always the roof
     const here = this.walker.find(near), at = here ?? new THREE.Vector3(REST.x + 2.7, ROOF + 0.2, REST.z)
     this.after = after
-    this.charging = false
     this.dots.visible = false
     this.sling.pull = 0
     this.loaded = new Set()
@@ -367,7 +366,6 @@ export class Game {
     this.hud.begin('On foot. The insurers pay a quarter.')
     this.hud.dares([])
     this.hud.show(true)
-    this.bellTold = false
   }
 
   private launch(): void {
@@ -435,7 +433,6 @@ export class Game {
     this.sound.play('coin', { step: Math.max(0, line.chain - 1) })
   }
 
-  /** Back from a walk. Dares and firsts are for people who are thrown, and it is nobody's best fling. */
   private comeBack(fling: Fling): void {
     this.rig.walking = false
     this.deck.lay(null)

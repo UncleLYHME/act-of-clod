@@ -101,7 +101,6 @@ export default [
     // hit a parked car, stay near it, get slapped
     js: `(() => {
       const { game, step, THREE } = clod
-      let best = null
       for (const pull of [0.5, 0.7, 0.4]) for (const car of game.physics.things.filter((t) => t.spec.cover === 'motor' && Math.abs(t.home.p.x) < 5 && t.home.p.z > 5 && t.home.p.z < 34)) {
         const a = bot.aim(car.home.p.toArray(), pull)
         if (!a) continue
@@ -118,7 +117,6 @@ export default [
     // dares get done, ranks go up, and the claimant looks worse every time until a night in hospital
     js: `(() => {
       const { game, save } = clod, looks = []
-      const stage = () => { const s = game.doll.root; let n = 0; s.traverse((o) => { if (o.isMesh) n++ }); return n }
       for (let i = 0; i < 8; i++) {
         bot.fling({ yaw: -0.2 + i * 0.05, pitch: 0.02 + (i % 3) * 0.05 })
         bot.finish()

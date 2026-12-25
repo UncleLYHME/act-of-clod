@@ -17,7 +17,6 @@ const smash = (stage: Stage, { building, cell }: Home): void => {
   const pane = building.shell.panes.find((p) => p.cell === cell && p.thing.state !== 'gone')?.thing
   if (!pane) return
   const at = pane.home.p, { site } = stage
-  pane.spec.onKnock?.(pane, 9)
   site.particles.burst('shard', at, { n: 22, speed: 4, size: 0.17, life: 1.5, color: [0xbfe3ea, 0x8fc6d8, 0xf5fbfa], spread: 1 })
   site.sound.play('glass', { at })
   pane.remove()

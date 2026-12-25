@@ -170,8 +170,6 @@ export class Fling implements Shaken {
     this.visit(V)
     if (this.foot) {
       this.nerve = Math.min(100, this.nerve + game * REST)
-      this.settled = 0
-      this.lines = this.claim.lines.length
       this.boom.heat = Math.max(0, this.boom.heat - game * 0.5)
       if (c.file) this.finish()
       else this.foot.control(c, rig.heading, game)
@@ -351,7 +349,6 @@ export class Fling implements Shaken {
     const room = this.w.town.visit(at)
     if (!room) return
     this.rooms++
-    this.slowRest = Math.max(this.slowRest, 0)
     if (this.slowRest <= 0) this.linger(0.4)
     this.write(this.claim.knockOn({ id: room.id, name: room.name, cover: 'contents', value: room.room.value / 0.6 }, 10), room.at.clone(), 10)
   }

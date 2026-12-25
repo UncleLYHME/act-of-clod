@@ -43,7 +43,6 @@ export interface Encounters {
   /** Touched down. `on` sends them back up when it says how fast. */
   landed(on: Thing | null, fall: number): number
   jumped(): void
-  foot(hard: number): void
 }
 
 /** Somebody on their feet: a capsule that knows about kerbs, and a body that is posed on top of it. */

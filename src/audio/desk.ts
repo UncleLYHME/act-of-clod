@@ -101,7 +101,6 @@ export class Desk {
   hold(on: boolean): void {
     this.open = on ? 2600 : 9000
     this.phone.frequency.setTargetAtTime(on ? 620 : 10, this.ctx.currentTime, 0.05)
-    this.muffle(0)
   }
   /** 0 = in the room with you, 1 = coming through a wall. */
   muffle(k: number): void {

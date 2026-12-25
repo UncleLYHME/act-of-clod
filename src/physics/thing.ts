@@ -301,9 +301,5 @@ function shapeDesc(s: Shape): InstanceType<typeof RAPIER.ColliderDesc> {
       if (!d) throw new Error('Those points do not enclose anything')
       return d
     }
-    default: {
-      const never: never = s
-      throw new Error(`Unknown shape ${JSON.stringify(never)}`)
-    }
   }
 }

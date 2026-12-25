@@ -107,7 +107,6 @@ export const JOBS: Partial<Record<ItemKey, Job>> = {
   still: { act: 'drink', where: 'front', name: 'Home brewer', prop: 'mug' },
   xmas: { act: 'gawp', where: 'front', name: 'Somebody shaking presents' },
   // shops
-  till: { act: 'type', where: 'behind', name: 'Shopkeeper', order: { garment: 'apron' } },
   counter: { act: 'present', where: 'behind', name: 'Shopkeeper', order: { garment: 'apron' } },
   bar: { act: 'toss', where: 'behind', name: 'Bartender', order: { garment: 'tie' } },
   mixer: { act: 'cook', where: 'front', name: 'Baker', prop: 'spoon', order: COOK },

@@ -73,7 +73,6 @@ export class Sky {
     scene.fog = this.fog
     const { sun } = this
     sun.castShadow = true
-    sun.shadow.mapSize.set(4096, 4096)
     const cam = sun.shadow.camera
     cam.left = cam.bottom = -58
     cam.right = cam.top = 58

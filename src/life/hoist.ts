@@ -72,7 +72,6 @@ export class Hoist {
     this.talk = rng.range(1, 5)
     this.luck = rng.range(3, 22)
     this.job = wild ? rng.pick([{ kind: 'up' }, { kind: 'up' }, { kind: 'down' }, { kind: 'top', left: 3 }] as const satisfies readonly Job[]) : { kind: 'top', left: Infinity }
-    if (this.job.kind === 'top' && wild) this.job = { kind: 'top', left: 3 }
     const y = wild ? (this.job.kind === 'top' ? HIGH : rng.range(3, 12)) : USUAL
     this.slack = HOOK - y - KNOT
     this.thing.body.setTranslation({ x: X, y, z: Z }, true)
