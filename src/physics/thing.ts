@@ -153,7 +153,7 @@ export class Thing implements Insured {
     if (this.state !== 'home' || this.spec.nature === 'fixed' || this.brittle) return
     this.state = 'loose'
     this.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true)
-    this.physics.loosened.add(this)
+    this.physics.free(this)
   }
 
   remove(): void {
@@ -179,7 +179,7 @@ export class Thing implements Insured {
     this.body.setEnabled(true)
     if (this.spec.object) this.spec.object.visible = true
     this.spec.skin?.show(true)
-    this.physics.loosened.add(this)
+    this.physics.free(this)
     this.sync()
   }
 
@@ -209,7 +209,7 @@ export class Thing implements Insured {
     this.body.setTranslation(p, true)
     this.body.setRotation(q, true)
     this.body.setLinvel(v, true)
-    this.physics.loosened.add(this)
+    this.physics.free(this)
   }
 
   /** Copy the physics pose to the picture. */

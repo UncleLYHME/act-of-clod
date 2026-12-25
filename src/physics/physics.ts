@@ -51,7 +51,9 @@ export class Physics {
   /** Things that follow a script; everything else is only looked at while it is awake. */
   private readonly scripted = new Set<Thing>()
   /** Came off their bolts or turned up since the last step. Rapier does not count them as awake until they have been through one. */
-  readonly loosened = new Set<Thing>()
+  private readonly loosened = new Set<Thing>()
+  /** Told about each of those. */
+  freed: (t: Thing) => void = () => {}
   private live = new Set<Thing>()
   private slept = new Set<Thing>()
   private carry = 0
@@ -77,7 +79,11 @@ export class Physics {
     this.things.push(t)
     this.byBody.set(t.body.handle, t)
     if (t.spec.nature === 'moved') this.scripted.add(t)
-    if (t.spec.nature === 'loose') this.loosened.add(t)
+    if (t.spec.nature === 'loose' || t.spec.rubble) this.free(t)
+  }
+  free(t: Thing): void {
+    this.loosened.add(t)
+    this.freed(t)
   }
   /** Take a thing out of the world for good. Only for rubble; everything else is put back by `reset`. */
   drop(t: Thing): void {

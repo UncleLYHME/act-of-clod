@@ -33,6 +33,7 @@ import { Site } from '../world/context.ts'
 import { Climate } from '../world/climate.ts'
 import { Town } from '../world/town.ts'
 import { Rig } from './camera.ts'
+import { Blame } from './blame.ts'
 import { goodNews, settleFling, settleWalk, type Extras } from './books.ts'
 import { Fling, type Start } from './fling.ts'
 import { MODES, type Mode, type ModeId } from './modes.ts'
@@ -53,6 +54,8 @@ const SHOP_VIEWS: Record<Tab, typeof CLOSE> = { hair: CLOSE, eyes: { ...CLOSE, y
 export class Game {
   readonly scene = new THREE.Scene()
   readonly physics = new Physics()
+  /** For as long as the damage lasts, which can be several flings. */
+  private readonly blame = new Blame()
   readonly particles: Particles
   readonly sky: Sky
   readonly town: Town
@@ -102,7 +105,10 @@ export class Game {
       events: {
         mark: (name) => { if (this.state.kind === 'flight') this.state.fling.mark(name) },
         explode: (at, power) => { if (this.state.kind === 'flight') this.state.fling.explode(at, power) },
-        consequence: (what, at) => { if (this.state.kind === 'flight') this.state.fling.collapse(what, at) },
+        consequence: (what, at) => {
+          if (this.blame.aside) this.blame.havoc = true
+          if (this.state.kind === 'flight') this.state.fling.collapse(what, at)
+        },
         smashed: (what, at) => { if (this.state.kind === 'flight') this.state.fling.smashed(what, at) },
         wrecked: (things, at) => { if (this.state.kind === 'flight') this.state.fling.wreck(things, at) },
         building: (stage, at, out) => this.timber(stage, at, out),
@@ -114,11 +120,7 @@ export class Game {
           if (this.state.kind === 'flight' || this.state.kind === 'aim') this.hud.news(text)
           this.town.life.notices.news(text)
         },
-        attribute: () => {
-          if (this.state.kind !== 'flight' || !this.state.fling.blame.aside) return (job) => job()
-          // by then it may be another fling, which had nothing to do with it either
-          return (job) => { if (this.state.kind === 'flight') this.state.fling.blame.during(false, job); else job() }
-        },
+        attribute: () => (this.blame.aside ? (job) => this.blame.during(false, job) : null),
         marked: (name) => this.state.kind === 'flight' && this.state.fling.marks.has(name),
         reward: (text, amount) => { if (this.state.kind === 'flight') this.state.fling.bonus(text, amount) },
         slap: (how, dir, goose) => { if (this.state.kind === 'flight') this.state.fling.slap(how, dir, goose) },
@@ -128,6 +130,7 @@ export class Game {
         lights: (k) => this.sky.dim(k),
       },
     })
+    this.physics.freed = (t) => this.blame.freed(t)
     this.town = new Town(site)
     this.climate = new Climate(site, this.sky)
     this.sling = fine(() => new Sling(this.scene))
@@ -227,7 +230,7 @@ export class Game {
   /** Back in the chair. `page` is what to read there. */
   toMenu(page: 'main' | 'setup' = 'main'): void {
     this.state = { kind: 'menu' }
-    this.town.reset()
+    this.mend()
     this.reload()
     this.sling.yaw = 0
     this.sling.pitch = 0.12
@@ -241,7 +244,7 @@ export class Game {
     this.mode = MODES[id]
     this.round = 0
     this.banked = 0
-    this.town.reset()
+    this.mend()
     this.aim()
   }
 
@@ -282,7 +285,7 @@ export class Game {
     // walking away from it does not mean walking away unhurt
     if (this.state.kind === 'flight') this.bruise(this.state.fling)
     // the damage so far is part of the score in the long modes
-    if (!this.mode.keepsDamage) this.town.reset()
+    if (!this.mode.keepsDamage) this.mend()
     this.aim()
   }
   private bruise(f: Fling): void {
@@ -315,8 +318,15 @@ export class Game {
     this.ragdoll.place(this.sling.seatPose(Q), Q, 'sit')
   }
 
+  /** Everything back where it was, and forgiven. */
+  private mend(): void {
+    this.town.reset()
+    this.blame.clear()
+  }
   private fly(start: Start, extras: ReadonlySet<Extra['id']>): void {
+    this.blame.next(this.physics.things, this.town.havoc)
     this.state = { kind: 'flight', fling: new Fling({
+      blame: this.blame,
       physics: this.physics, doll: this.doll, ragdoll: this.ragdoll, walker: this.walker, particles: this.particles, sound: this.sound, rig: this.rig, town: this.town,
       announce: (line, at) => this.announce(line, at),
       spectacle: (at, size, seconds) => this.rig.glance(() => at, seconds, null, size),
@@ -331,7 +341,7 @@ export class Game {
   private hopOff(): void {
     const s = this.sling, side = V.set(2.7, 0, -0.3).applyAxisAngle(W.set(0, 1, 0), -s.yaw)
     this.deck.lay(s.yaw)
-    this.stroll(new THREE.Vector3(REST.x + side.x, ROOF + 0.35, REST.z + side.z), s.yaw, false, () => { this.town.reset(); this.aim() })
+    this.stroll(new THREE.Vector3(REST.x + side.x, ROOF + 0.35, REST.z + side.z), s.yaw, false, () => { this.mend(); this.aim() })
     this.sound.play('hop')
   }
   /** Carry on from wherever the last one ended, once it has been paid for. */
@@ -443,7 +453,7 @@ export class Game {
       if (over) {
         this.round = 0
         this.banked = 0
-        this.town.reset()
+        this.mend()
       } else this.round++
       this.aim()
     }

@@ -124,7 +124,7 @@ export class Fuses {
       cord.spent = true
       cord.s = 0
       const run = this.site.events.attribute()
-      cord.end = () => run(end)
+      cord.end = run ? () => run(end) : end
       this.site.sound.play('fizz', { at: this.spark(cord) })
       this.site.events.shout(`That lit a fuse. It goes to ${to}.`, cord.label.copy(this.spark(cord)).setY(2.2))
       this.site.events.watch(() => this.spark(cord), cord.length / BURN + 1.2)

@@ -18,6 +18,7 @@
 - With reduced motion switched on, the big captions and the "Sold" stamp show, and nothing on the settings and pause pages twitches.
 - People at their windows look at you as you fly past, instead of twitching.
 - Bouncing off the clock tower no longer stops it from coming down later.
+- A building that somebody else brings down is no longer on your claim, and neither is what it lands on.
 
 ## 2026-12-23
 

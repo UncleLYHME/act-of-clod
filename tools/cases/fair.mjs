@@ -186,6 +186,64 @@ export default [
     })()`,
   },
   {
+    name: 'fair-fuses',
+    // a car sets off the crates with the fuses: what comes down is on the claim if the claimant hit the car, and not if nobody did
+    js: `(() => { ${NEED}
+      const { town, physics } = game, crates = physics.things.filter((t) => t.name.startsWith('Crate marked')), car = physics.things.find((t) => t.spec.nature === 'moved' && t.cover === 'motor' && t.state === 'home' && t !== town.movers.tram), roof = physics.things.find((t) => t.name === 'Tower roof'), out = {}
+      // three of them are at the far end of a fuse, and are laid first
+      need(crates.length === 6 && car, crates.length + ' crates')
+      for (const mine of [false, true]) {
+        bot.fling({ pull: 0.3, pitch: 0.5 })
+        const f = bot.last, was = f.claim.total, felled = () => town.buildings.filter((b) => !b.standing).length + (roof.state === 'home' ? 0 : 1)
+        // it has just had an accident of its own
+        car.loosen()
+        if (mine) f.blame.on(car, true)
+        for (const crate of crates.slice(3)) { car.before.set(0, 0, 9); f.hit({ kind: 'thing', thing: car }, { kind: 'thing', thing: crate }, 9) }
+        // out of the way of all of it
+        for (let i = 0; i < 700; i++) { game.ragdoll.move(new THREE.Vector3(-60, 60, 60)); f.settled = f.quiet = 0; f.time = 5; step(1, 1 / 60, false); need(game.state.kind === 'flight', 'over too soon') }
+        out[mine] = { down: felled(), felled: f.facts().felled, paid: f.claim.total - was, marks: [...f.marks] }
+        game.retry()
+      }
+      const { false: theirs, true: ours } = out, said = JSON.stringify(out)
+      need(theirs.down > 1 && ours.down > 1, 'nothing came down: ' + said)
+      need(!theirs.felled && !theirs.paid && !theirs.marks.includes('demolition'), 'paid for what somebody else did: ' + said)
+      need(ours.felled > 1 && ours.paid > 20000 && ours.marks.includes('demolition'), 'not paid: ' + said)
+      return out
+    })()`,
+  },
+  {
+    name: 'fair-theirs',
+    // what somebody else brought down stays theirs while it falls, whatever the claimant does to the rest, and in the next fling
+    js: `(() => { ${NEED}
+      const { town, physics } = game, crates = physics.things.filter((t) => t.name.startsWith('Crate marked')), car = physics.things.find((t) => t.spec.nature === 'moved' && t.cover === 'motor' && t.state === 'home' && t !== town.movers.tram), hotel = town.buildings.find((b) => b.spec.name === 'Hotel Precarious')
+      const wait = (done) => { for (let i = 0; i < 900 && !done(); i++) { game.ragdoll.move(new THREE.Vector3(-60, 60, 60)); bot.last.settled = bot.last.quiet = 0; bot.last.time = 5; step(1, 1 / 60, false) } need(done(), 'took too long') }
+      bot.fling({ mode: 'annual', pull: 0.3, pitch: 0.5 })
+      const f = bot.last
+      car.loosen(); car.before.set(0, 0, 9)
+      f.hit({ kind: 'thing', thing: car }, { kind: 'thing', thing: crates[1] }, 9)
+      wait(() => hotel.collapse?.coming)
+      // brushing against what is left
+      hotel.hurt(0, 0.05, car.home.p)
+      wait(() => !hotel.collapse?.coming)
+      const paid = f.claim.total, lumps = physics.things.filter((t) => t.spec.rubble && t.state !== 'gone')
+      need(!paid && !f.facts().felled, 'paid ' + paid + ' for what was falling already')
+      need(lumps.length > 5, lumps.length + ' lumps')
+      f.finish()
+      for (let i = 0; i < 900 && game.state.kind === 'flight'; i++) step(1, 1 / 60, false)
+      need(game.state.kind === 'claim', 'not over'); game.state.next()
+      for (let i = 0; i < 900 && town.havoc; i++) step(1, 1 / 60, false)
+      // something else is about to happen, which does not make the next fling somebody else's fault
+      town.site.later(600, () => {})
+      bot.fling({ pull: 0.3, pitch: 0.5 })
+      const mine = lumps.filter((t) => t.state !== 'gone' && bot.last.blame.mine(t)).length
+      need(bot.last !== f && !mine, mine + ' of ' + lumps.length + ' lumps were blamed on the next fling')
+      need(town.busy && !bot.last.blame.havoc, 'somebody else is blamed for everything in the next fling')
+      game.toMenu(); game.play('single'); bot.fling({ pull: 0.3, pitch: 0.5 })
+      need(bot.last.blame.mine(lumps[0]), 'the town was mended but not forgiven')
+      return { lumps: lumps.length }
+    })()`,
+  },
+  {
     name: 'fair-tower',
     // bouncing off the clock tower does not use up the one chance to bring it down
     js: `(() => { ${NEED}

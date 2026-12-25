@@ -18,8 +18,8 @@ import type { Sound } from '../audio/sound.ts'
 /** What the town may ask of the game around it. */
 export interface TownEvents {
   mark(name: string): void
-  /** Remembers whose fault this is, for what comes of it later. */
-  attribute(): (job: () => void) => void
+  /** Remembers whose fault this is, for what comes of it later. Null if it is the claimant's, or there is none. */
+  attribute(): ((job: () => void) => void) | null
   /** Whether this fling has that mark already. */
   marked(name: string): boolean
   explode(at: THREE.Vector3, power: number): void
@@ -112,7 +112,7 @@ export class Site {
   /** Run something after `seconds` of game time. Forgotten when the town is reset. */
   later(seconds: number, act: () => void): void {
     const run = this.events.attribute()
-    this.timers.push({ left: seconds, act: () => run(act) })
+    this.timers.push({ left: seconds, act: run ? () => run(act) : act })
   }
   tick(h: number): void {
     this.time += h

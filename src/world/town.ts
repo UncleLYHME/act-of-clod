@@ -201,6 +201,10 @@ export class Town {
   get busy(): boolean {
     return this.site.pending || this.fuses.burning || this.grudges.coming || this.falling !== undefined
   }
+  /** Something is still coming down that the claimant had nothing to do with. */
+  get havoc(): boolean {
+    return this.buildings.some((b) => b.theirs)
+  }
   /** How hard the walls are for whoever is about to arrive. */
   brace(breach: number): void {
     this.site.breach = breach

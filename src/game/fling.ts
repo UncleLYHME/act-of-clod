@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Blame, Loft } from './blame.ts'
+import { type Blame, Loft } from './blame.ts'
 import { blast, type Shaken } from './blast.ts'
 import type { Doll } from '../actor/doll.ts'
 import { STUNTS } from '../actor/pose.ts'
@@ -33,6 +33,7 @@ const PATIENCE = 9
 const REST = 9, DOWN = 0.75, HUNG = 3, ON_FOOT = 0.25
 
 export interface FlingWorld {
+  blame: Blame
   physics: Physics
   doll: Doll
   ragdoll: Ragdoll
@@ -83,7 +84,7 @@ export class Fling implements Shaken {
   private falling = 0
   /** Paid out before the claim form: secrets. */
   advance = 0
-  readonly blame = new Blame()
+  readonly blame: Blame
   /** Went for a walk instead: gets up again after every accident, until somebody has had enough. */
   readonly strolling: boolean
   /** On their feet right now. */
@@ -107,6 +108,7 @@ export class Fling implements Shaken {
 
   constructor(w: FlingWorld, o: { start: Start; perks: Perks; wear: Wear; gear: Gear; extras: ReadonlySet<Extra['id']> }) {
     this.w = w
+    this.blame = w.blame
     this.claim = new Claim(o.wear)
     this.perks = o.perks
     this.lit = new Lit(w.particles, w.sound)
@@ -356,10 +358,12 @@ export class Fling implements Shaken {
 
   /** A building came down, and it was not an accident. Well, it was. */
   collapse(what: Insured, at: THREE.Vector3): void {
+    this.w.rig.kick(1.2)
+    // an accident, but somebody else's
+    if (this.blame.aside) return
     this.felled++
     this.mark('demolition')
     if (this.felled > 1) this.mark('dominoes')
-    this.w.rig.kick(1.2)
     this.linger(1)
     this.write(this.claim.knockOn(what, 12), at, 12)
   }
@@ -370,7 +374,7 @@ export class Fling implements Shaken {
   wreck(things: readonly Thing[], at: THREE.Vector3): void {
     for (const t of things) if (!t.knocked) {
       t.knocked = true
-      this.write(this.claim.knockOn(t, 6), at, 6)
+      if (!this.blame.aside) this.write(this.claim.knockOn(t, 6), at, 6)
     }
   }
 

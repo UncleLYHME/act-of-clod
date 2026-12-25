@@ -73,10 +73,13 @@ export class Collapse {
   private readonly most: number
   private dustRest = 0
   private noise = 0
+  /** Whoever brought it down, if that was not the claimant. Hitting what is left does not change that. */
+  readonly culprit: ReturnType<Site['events']['attribute']>
 
   /** `dir` is the way it leans, `floor` the height it all lands at. */
   constructor(site: Site, o: { name: string; lumps: readonly Lump[]; dir: THREE.Vector3; floor: number; color: readonly number[]; landed: () => void }) {
     this.site = site
+    this.culprit = site.events.attribute()
     this.name = o.name
     this.color = o.color
     this.dir = o.dir
@@ -101,6 +104,10 @@ export class Collapse {
   }
 
   step(h: number): void {
+    if (this.culprit) this.culprit(() => this.advance(h))
+    else this.advance(h)
+  }
+  private advance(h: number): void {
     this.time += h
     this.dustRest -= h
     this.noise -= h

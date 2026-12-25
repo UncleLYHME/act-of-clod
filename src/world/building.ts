@@ -34,6 +34,8 @@ export class Building {
   private recent = { cell: -1, amount: 0, left: 0 }
   private groan = 0
   private touched = false
+  /** Does things in the name of whoever is to blame for the state it is in. Null if that is the claimant. */
+  private culprit: ReturnType<Site['events']['attribute']> = null
 
   constructor(site: Site, spec: BuildingSpec, rooms: readonly Room[]) {
     this.site = site
@@ -64,6 +66,11 @@ export class Building {
   /** Something is about to happen, or happening. */
   get busy(): boolean {
     return this.structure.giving !== null || (this.collapse?.moving ?? false)
+  }
+
+  /** Coming down, and not because of the claimant. */
+  get theirs(): boolean {
+    return (this.structure.giving !== null && this.culprit !== null) || (this.collapse !== null && this.collapse.moving && this.collapse.culprit !== null)
   }
 
   /** Floor of a cell in the building's frame. */
@@ -114,10 +121,15 @@ export class Building {
     this.hurt(cell, amount, s.at)
   }
 
+  /** Whoever did some damage answers for what comes down later. Once it is the claimant, it stays that way. */
+  private touch(): void {
+    const run = this.site.events.attribute()
+    if (!run || !this.touched) this.culprit = run
+    this.touched = true
+  }
   private hurt(cell: number, amount: number, at: THREE.Vector3): void {
     if (this.structure.standing === 0) return
-    this.touched = true
-    this.structure.hurt(cell, amount)
+    if (this.structure.hurt(cell, amount).length) this.touch()
     cracks.add(at, 0.9 + amount * 3.4)
     this.site.sound.play('crack', { k: 0.3 + amount * 0.7, at })
     if (amount > 0.3) this.site.particles.burst('puff', at, { n: 5, speed: 3, size: 0.45, life: 1.1, color: [0xd9c8b0], spread: 0.6 })
@@ -149,8 +161,7 @@ export class Building {
     // nothing left to hang from
     for (const door of this.shell.doors) if (door.cell === w.cell && door.thing.home.p.distanceTo(at) < 1.2) door.thing.loosen()
     if (soft) return
-    this.touched = true
-    this.structure.hurt(w.cell, 0.12)
+    if (this.structure.hurt(w.cell, 0.12).length) this.touch()
     for (const pane of this.shell.panes) if (pane.cell === w.cell && pane.thing.state !== 'gone' && pane.thing.home.p.distanceTo(at) < 1.2) pane.thing.remove()
     if (this.structure.cell(w.cell).f === 0 && w.kind === 'front') for (const t of this.shell.signs) t.loosen()
   }
@@ -182,6 +193,10 @@ export class Building {
   }
 
   step(h: number): void {
+    if (this.culprit) this.culprit(() => this.advance(h))
+    else this.advance(h)
+  }
+  private advance(h: number): void {
     this.recent.left -= h
     for (const r of this.ruins) r.step(h)
     this.collapse?.step(h)
@@ -350,6 +365,7 @@ export class Building {
     this.collapse = null
     this.structure.reset()
     this.touched = false
+    this.culprit = null
     this.recent.left = 0
     // switching on a floor that is on already wakes everything that stands on it
     for (const c of this.core.colliders) if (!c.isEnabled()) c.setEnabled(true)
