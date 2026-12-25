@@ -14,6 +14,7 @@ function page(t: TestContext, hidden: boolean) {
   put('requestAnimationFrame', (f: () => void) => c.frames.push(f))
   put('setTimeout', (go: () => void, ms = 0) => { c.timers.set(++c.set, { ms, go }); return c.set })
   put('clearTimeout', (id: number) => c.timers.delete(id))
+  put('matchMedia', undefined)
   return c
 }
 /** Report once, and tell whether that is over without giving the browser a turn. */
@@ -51,4 +52,16 @@ test('a page in front that gets no frames goes on all the same', async (t) => {
   assert.deepEqual(waits(c), [120])
   c.timers.get(1)?.go()
   await wait
+})
+
+test('the joke on the way out is for whoever has not seen it', (t) => {
+  page(t, false)
+  for (const [seen, calm, way] of [[false, false, 'go'], [true, false, 'fade'], [false, true, 'fade']] as const) {
+    const classes: string[] = []
+    const box = { querySelector: () => null, setAttribute: () => {}, addEventListener: () => {}, classList: { add: (c: string) => classes.push(c) } }
+    Object.assign(document, { getElementById: () => box })
+    Object.assign(globalThis, { matchMedia: () => ({ matches: calm }) })
+    new Loading().launch(seen)
+    assert.deepEqual(classes, [way])
+  }
 })

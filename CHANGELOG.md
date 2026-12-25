@@ -11,6 +11,7 @@
 - A very slow computer gets to the graphics setting that suits it in about a third of the time.
 - The first bandage in a crash no longer makes the picture stutter on a phone.
 - On a slower phone, a crash with a lot going on no longer stutters as much from its own noise.
+- From your second visit on, the menu is there more than a second sooner, and it no longer misses a click on Play while the loading screen leaves.
 - The first click or tap of a visit holds the game up for less time.
 
 ## 2026-12-24

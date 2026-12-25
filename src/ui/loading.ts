@@ -57,13 +57,13 @@ export class Loading {
     if (this.box) this.box.dataset.who = o.id
   }
 
-  /** Let go. The game is already running underneath, so nothing waits for this. */
-  launch(): void {
+  /** Let go. The game is already running underneath, but hidden: whoever has `seen` the joke gets there without it. */
+  launch(seen: boolean): void {
     const { box } = this
     if (!box) return
     this.meter?.removeAttribute('role')
     box.setAttribute('aria-hidden', 'true')
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) box.classList.add('fade')
+    if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) box.classList.add('fade')
     else box.classList.add('go')
     box.addEventListener('animationend', (e) => { if (e.target === box) box.remove() })
     // in case the animation never gets to run

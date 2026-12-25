@@ -211,4 +211,48 @@ export default [
       await start(page, wasm((w) => new w.WebAssembly.CompileError('barred')), fails(/browser extension/))
     })()`,
   },
+  {
+    name: 'boot-exit',
+    // the loading screen on its way out is a picture over a menu that already works
+    js: `(async () => {
+      const page = new DOMParser().parseFromString(await (await fetch('?manual&q=low&blank')).text(), 'text/html'), box = document.adoptNode(page.getElementById('loading'))
+      document.body.append(box)
+      try {
+        const under = () => !box.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2))
+        if (under()) throw new Error('clicks go through it before it is done')
+        for (const way of ['go', 'fade']) {
+          box.className = way
+          if (!under()) throw new Error('takes the clicks on its way out: ' + way)
+        }
+      } finally {
+        box.remove()
+      }
+      // a first visit and a second one, in a game that runs by itself
+      const key = 'act-of-clod.v1', mine = localStorage.getItem(key), deaf = (e) => e.stopImmediatePropagation()
+      // this page would take over what the other one stores
+      addEventListener('storage', deaf, true)
+      try {
+        localStorage.removeItem(key)
+        for (const way of ['go', 'fade']) {
+          const frame = document.body.appendChild(document.createElement('iframe'))
+          try {
+            frame.src = '?q=low'
+            await new Promise((r) => { frame.onload = r })
+            const left = frame.contentDocument.getElementById('loading')
+            for (let i = 0; !left.className && i < 1200; i++) await new Promise((r) => setTimeout(r, 100))
+            if (left.className !== way) throw new Error('left with "' + left.className + '" and not ' + way)
+            if (!localStorage.getItem(key)) throw new Error('nothing was stored, so the next visit is a first one again')
+          } finally {
+            frame.remove()
+          }
+        }
+      } finally {
+        if (mine === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, mine)
+        // the last of the news may still be on its way
+        await new Promise((r) => setTimeout(r, 200))
+        removeEventListener('storage', deaf, true)
+      }
+    })()`,
+  },
 ]

@@ -58,6 +58,8 @@ async function boot(): Promise<void> {
     throw new Error('The stylesheet did not arrive')
   }
   const params = new URLSearchParams(location.search), save = loadSave()
+  // building the town already stores something
+  const seen = !firstVisit()
   // for tests that ask questions and never look: no loading screen and no first picture, which are most of the work without a graphics card
   const blank = params.has('blank')
   if (blank) loading.remove()
@@ -315,7 +317,7 @@ async function boot(): Promise<void> {
   document.documentElement.dataset.ready = 'true'
   if (manual) loading.remove()
   else {
-    loading.launch()
+    loading.launch(seen)
     sound.prepare()
   }
 }
