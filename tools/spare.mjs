@@ -35,7 +35,10 @@ export async function borrow(base, query, { width, height }, listen) {
     const page = browser.contexts()[0].pages()[0], errors = []
     listen(page, errors)
     await page.setViewportSize({ width, height })
-    await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
+    // the screen changes a moment after the window, and how sharp the picture is goes by the screen
+    await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h && screen.width === w && screen.height === h, [width, height])
+    // the title makes room above itself on a tall window, but only looks when it opens. The lens only looks when time passes, so let none pass
+    await page.evaluate('{ const { rig, menus } = clod.game; clod.post.resize(); menus.act.aside(innerHeight > innerWidth); rig.finish(rig.lens, 0) }')
     // a canvas that changes size goes blank, which is what `&blank` asks for anyway
     if (!asked.has('blank')) await page.evaluate('new Promise((done, fail) => requestAnimationFrame(() => { try { done(clod.post.render(0)) } catch (e) { fail(e) } }))')
     // what went wrong before we were listening, only asked for now that we are. Some of it we may have heard as well
