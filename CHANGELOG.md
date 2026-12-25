@@ -33,6 +33,7 @@
 - The crossings over the side street are painted on the road.
 - People on the grass stand on it, not just above it.
 - Fuses that cross the road lie on it.
+- The ducks no longer walk through parked cars.
 
 ## 2026-12-23
 

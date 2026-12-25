@@ -139,7 +139,8 @@ export class DuckCrossing implements Happening {
   }
   begin(r: Rng): boolean {
     if (this.ducks.some((d) => d.state !== 'gone')) return false
-    this.z = r.pick([12.2, 25.2, 34.2, 37.8])
+    // between the parked cars and past the manhole covers, not through them
+    this.z = r.pick([19.5, 24.9, 41.5])
     this.way = r.chance(0.5) ? 1 : -1
     this.s = 0
     this.talk = 1
