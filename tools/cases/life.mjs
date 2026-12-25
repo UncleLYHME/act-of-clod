@@ -321,7 +321,8 @@ export default [
       for (let i = 0; i < 8 && !secs; i++) run(10, (t) => { tangled(); if (!secs && !director.now.length) secs = i * 10 + t })
       if (!secs) throw new Error('still going after 80 seconds, ' + game.state.kind + ', ' + director.now.map((x) => x.id) + ', clock ' + life.site.time.toFixed(0))
       ${JOIN[id] ? `
-      game.retry(); aloft(); e = start('${id}'); step(20, 1 / 60, false)
+      // whoever drives into it first gets the blame
+      game.retry(); aloft(); for (const d of traffic.drivers) d.car.leave(); e = start('${id}'); step(20, 1 / 60, false)
       const money = bot.last.claim.total
       ${JOIN[id][0]}
       if (!bot.last.marks.has('${JOIN[id][1]}') || bot.last.claim.total <= money) throw new Error('nothing for joining in')` : 'game.retry(); aloft(); start(\'' + id + '\')'}

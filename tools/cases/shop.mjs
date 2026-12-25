@@ -108,14 +108,15 @@ export default [
         const { tantrums } = game.state.fling
         clod.step(70, 1 / 60, false)
         const { y } = game.ragdoll.velocity(new clod.THREE.Vector3())
-        const r = bot.finish()
-        return { v, y, tantrums, total: r.total, hurt: Object.values(bot.me().wear).reduce((a, b) => a + b, 0), booms: stock.bomb }
+        const r = bot.finish(), sum = (l) => l.reduce((a, b) => a + b, 0)
+        // for as many knocks, or it goes by who happened to land on what
+        return { v, y, tantrums, total: r.total, hurt: sum(Object.values(bot.me().wear)) / sum([...bot.last.claim.hurt.values()].map((n) => Math.min(1, n / 36))), booms: stock.bomb }
       }
       const plain = go('dusty', {}), rocket = go('dusty', { back: 'rocket' }), wings = go('unit', { back: 'wings' }), heavy = go('unit', {}), wrap = go('dusty', { body: 'mat' }), bomb = go('dusty', {}, { bomb: 1, bribe: 1 })
       if (rocket.v < plain.v * 1.08 || rocket.tantrums <= plain.tantrums) throw new Error('rocket ' + JSON.stringify([plain, rocket]))
       if (wings.y < heavy.y + 0.8) throw new Error('wings ' + JSON.stringify([heavy, wings]))
       if (heavy.y > plain.y - 0.3) throw new Error('Unit 4 is not heavy ' + JSON.stringify([plain, heavy]))
-      if (wrap.hurt >= plain.hurt) throw new Error('crash mat ' + JSON.stringify([plain, wrap]))
+      if (!(wrap.hurt < plain.hurt * 0.8)) throw new Error('crash mat ' + JSON.stringify([plain, wrap]))
       if (bomb.booms !== 0) throw new Error('briefcase did not go off')
       return { plain, bomb }
     })()`,
