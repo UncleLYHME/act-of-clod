@@ -56,6 +56,7 @@
 - Hot tubs, igloos, campfires and other furniture stand on the floor. They floated over it or sank into it.
 - The room that hums above the pizza place is at the front now. Hardly anybody could get into the one at the back.
 - You no longer get the bill for things that passers-by knock over, or that the council robot throws about, while you are only standing there.
+- The high notes of a falling piano ring out instead of stopping short.
 
 ## 2026-12-23
 

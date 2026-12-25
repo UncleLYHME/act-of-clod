@@ -13,7 +13,7 @@ export class Desk {
   readonly music: GainNode
   /** One second of white noise. */
   readonly hiss: AudioBuffer
-  /** One plucked string at 110 Hz. */
+  /** One plucked string at 110 Hz. Higher notes play it faster, so it lasts for the longest note at the highest key of a falling piano: 830 Hz for a second and a half. */
   readonly string: AudioBuffer
   private readonly echo: ConvolverNode
   private readonly duck: GainNode
@@ -52,7 +52,7 @@ export class Desk {
     this.hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
     const d = this.hiss.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-    this.string = string(ctx, 110, 1.6)
+    this.string = string(ctx, 110, 11.5)
   }
 
   /** Where the camera is: its world matrix, column by column. */
