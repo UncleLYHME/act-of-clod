@@ -127,6 +127,7 @@ export class Ragdoll {
   launch(v: THREE.Vector3): void {
     this.held = false
     this.tone = 1
+    this.physics.steady?.forget()
     for (const l of this.all) {
       l.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true)
       l.body.setLinvel(v, true)

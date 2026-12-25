@@ -62,6 +62,48 @@ test('nobody leaves the ground with more than they landed with', () => {
   }
 })
 
+/** A limp fall onto something from the height of a man, the same every time. How fast they come down and the fastest they go up again. */
+function fall(seed: number, onto: (physics: Physics) => void = () => {}, before = 0): { down: number; up: number } {
+  const { physics, doll, frame } = scene(), r = makeRng(seed)
+  onto(physics)
+  if (before) {
+    doll.move(new THREE.Vector3(0, 60, 0))
+    doll.launch(new THREE.Vector3(0, -before, 0))
+    for (let i = 0; i < 20; i++) frame()
+  }
+  doll.place(new THREE.Vector3(0, 1.8, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-3, 3), r.range(-3, 3), r.range(-3, 3))), r.pick(['fly', 'limp', 'ball', 'sit']))
+  frame()
+  const down = r.range(8, 26)
+  doll.launch(new THREE.Vector3(r.range(-6, 6), -down, r.range(-14, 6)))
+  doll.tone = 0.1
+  doll.pose = 'limp'
+  let up = 0
+  for (let i = 0; i < 45; i++) {
+    frame()
+    up = Math.max(up, doll.velocity(new THREE.Vector3()).y)
+  }
+  return { down, up }
+}
+
+test('the road is not a trampoline', () => {
+  // the ones out of four thousand that used to turn the whole fall round in one step
+  for (const seed of [375, 1194, 1732, 3142, 3583, 3644, 3738]) {
+    const { down, up } = fall(seed)
+    assert.ok(up < down * 0.4 + 3, `landing ${seed}: down at ${down.toFixed(1)}, up at ${up.toFixed(1)}`)
+  }
+})
+
+test('nor does it remember the fling before', () => {
+  const { down, up } = fall(3142, undefined, 40)
+  assert.ok(up < down * 0.4 + 3, `down at ${down.toFixed(1)}, up at ${up.toFixed(1)}`)
+})
+
+test('a trampoline is', () => {
+  const rubber = (physics: Physics) => void physics.add(new Thing(physics, { name: 'Test trampoline', cover: 'street', value: 1, nature: 'fixed', bounce: 1.5, shapes: [{ kind: 'box', half: [20, 0.2, 20] }], at: [0, 0.2, 0] }))
+  const best = Math.max(...Array.from({ length: 30 }, (_, i) => fall(i + 1, rubber)).map(({ down, up }) => up / down))
+  assert.ok(best > 0.7, `nobody got back more than ${(best * 100).toFixed(0)}% of their speed`)
+})
+
 test('a car still knocks people flying', () => {
   const { physics, doll, frame } = scene(), { world } = physics
   doll.place(new THREE.Vector3(0, 0.95, 0), new THREE.Quaternion(), 'fly')

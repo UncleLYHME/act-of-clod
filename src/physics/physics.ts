@@ -180,7 +180,7 @@ export class Physics {
       const steady = this.limbs[0]?.body.isDynamic() ? this.steady : null
       steady?.note()
       this.world.step(this.queue)
-      steady?.check(() => this.pushed(steady.mass))
+      steady?.check(() => this.pushed(steady.mass), (way) => this.met(way))
       this.queue.drainCollisionEvents((h1, h2, started) => {
         if (!started) return
         const a = this.owners.get(h1), b = this.owners.get(h2)
@@ -222,6 +222,26 @@ export class Physics {
     const held = this.held()?.body
     // it may have been taken out of the world in their hands
     if (held?.isEnabled() && this.limbs[0]) look(held, this.limbs[0].body)
+    return most
+  }
+
+  /** `way` is the way somebody was knocked in this step. It becomes the way the surfaces they hit face, without the friction. Says how bouncy the bounciest of those is. */
+  private met(way: THREE.Vector3): number {
+    let most = 0
+    R.set(0, 0, 0)
+    for (const { body } of this.limbs) {
+      const own = body.collider(0)
+      this.world.contactPairsWith(own, (c) => this.world.contactPair(own, c, (m) => {
+        let push = 0
+        for (let i = 0; i < m.numContacts(); i++) push += m.contactImpulse(i)
+        if (push <= 0) return
+        const n = m.normal(), o = this.owners.get(c.handle)
+        N.set(n.x, n.y, n.z)
+        R.addScaledVector(N, N.dot(way) < 0 ? -push : push)
+        if (o?.kind === 'thing') most = Math.max(most, o.thing.spec.bounce ?? 0)
+      }))
+    }
+    if (R.lengthSq() > 0) way.copy(R).normalize()
     return most
   }
 
