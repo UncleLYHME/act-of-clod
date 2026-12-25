@@ -7,7 +7,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
   for (const [k, v] of Object.entries(props)) {
     if (v === undefined || v === false) continue
     if (k === 'class') e.className = String(v)
-    else e.setAttribute(k, v === true ? '' : String(v))
+    // an empty one means hidden or disabled in HTML, and nothing at all to a screen reader
+    else e.setAttribute(k, v === true && !k.startsWith('aria-') ? '' : String(v))
   }
   // as a node, not as a string: some browser extensions step in here and fall over anything else, and the game with them
   for (const c of children) if (c) e.append(typeof c === 'string' ? document.createTextNode(c) : c)
