@@ -8,7 +8,7 @@
 
 You work for an insurance company with one business model. Two giant pencils and a lot of red tape fling you into a busy town, and everything you break on the way goes on the claim form. Spend the payout on a better fall.
 
-- **Everything breaks.** Every window, door, wall and sign. Every building has rooms to land in, no two of them alike, and every building can come down.
+- **Everything breaks.** Every window, door, wall and sign. Every building has rooms to land in, no two of them alike, and nearly every building can come down.
 - **Nobody is waiting for you.** People cook, argue, commute and sleep. Police chases, robberies, a runaway cheese and a piano on a tired rope all happen with or without you. Joining in pays.
 - **It leaves a mark.** Injuries show, over whatever you are wearing, until you pay for a night in hospital.
 - **All of it is made in code.** Every model, texture and sound is built while the game loads.
