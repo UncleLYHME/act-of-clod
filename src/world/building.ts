@@ -279,7 +279,7 @@ export class Building {
     s.sound.play('rumble', { at })
     s.sound.play('boom', { at })
     // it only counts as a building the first time
-    if (again) s.events.smashed({ id: this.core.id + 2e6, name: `${spec.name}, the rest of it`, cover: 'building', value: 1500 + lumps.length * 160 }, at)
+    if (again) s.events.smashed({ id: this.core.id + (1 + structure.grid.floors - top) * 1e6, name: `${spec.name}, the rest of it`, cover: 'building', value: 1500 + lumps.length * 160 }, at)
     else s.events.consequence({ id: this.core.id + 1e6, name: `${spec.name}, all of it`, cover: 'building', value: 3000 + lumps.length * 160 }, at)
     s.events.building('falling', at, this.outwards)
   }

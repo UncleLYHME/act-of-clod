@@ -38,6 +38,7 @@
 - Knocking the roof off the clock tower no longer stops the rest of it from coming down.
 - Brushing one half of a sign no longer makes the other half fall off.
 - A light touch no longer uses up a telephone box.
+- Every part of a ruin that comes down is on the claim, not only the first.
 
 ## 2026-12-23
 
