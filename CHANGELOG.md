@@ -9,6 +9,7 @@
 - On a phone or tablet held upright, the news no longer covers your dares. On smaller phones it takes their place for a moment.
 - A hard landing no longer throws you back up through the sky.
 - Hard landings on hard ground no longer bounce you like a ball. Bouncy things still do.
+- The giant doughnut no longer now and then sends you off at twice the speed you hit it with.
 - The camera no longer spends a second inside a wall now and then.
 - When you find something while the news is on, they take turns at the top of the screen. With reduced motion switched on, you now see what you found at all.
 

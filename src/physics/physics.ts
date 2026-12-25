@@ -180,7 +180,7 @@ export class Physics {
       const steady = this.limbs[0]?.body.isDynamic() ? this.steady : null
       steady?.note()
       this.world.step(this.queue)
-      steady?.check(() => this.pushed(steady.mass), (way) => this.met(way))
+      steady?.check((knocked) => this.pushed(steady.mass, knocked), (way) => this.met(way))
       this.queue.drainCollisionEvents((h1, h2, started) => {
         if (!started) return
         const a = this.owners.get(h1), b = this.owners.get(h2)
@@ -189,9 +189,10 @@ export class Physics {
     }
   }
 
-  /** Joules that whatever pushed somebody of `mass` kilos in this step, or is held by them, can have given them. Null if nothing did and they were on their own. */
-  private pushed(mass: number): number | null {
+  /** Joules that whatever pushed somebody of `mass` kilos in this step, or is held by them, can have given them. Null if nothing did and they were on their own. `knocked` says that something must have: the solver sometimes loses count of what it pushed with, and then it was whatever is near. */
+  private pushed(mass: number, knocked: boolean): number | null {
     let most: number | null = null
+    const near: [RigidBody, RigidBody][] = []
     const look = (b: RigidBody, limb: RigidBody): void => {
       most ??= 0
       if (b.isFixed()) return
@@ -217,31 +218,37 @@ export class Physics {
           for (let i = 0; i < m.numContacts(); i++) push += m.contactImpulse(i)
         })
         if (push > 0) look(other, body)
+        else near.push([other, body])
       })
     }
     const held = this.held()?.body
     // it may have been taken out of the world in their hands
     if (held?.isEnabled() && this.limbs[0]) look(held, this.limbs[0].body)
-    return most
+    if (most !== null || !knocked) return most
+    for (const [other, limb] of near) look(other, limb)
+    return most ?? 0
   }
 
   /** `way` is the way somebody was knocked in this step. It becomes the way the surfaces they hit face, without the friction. Says how bouncy the bounciest of those is. */
   private met(way: THREE.Vector3): number {
-    let most = 0
+    let most = 0, near = 0
     R.set(0, 0, 0)
     for (const { body } of this.limbs) {
       const own = body.collider(0)
       this.world.contactPairsWith(own, (c) => this.world.contactPair(own, c, (m) => {
         let push = 0
         for (let i = 0; i < m.numContacts(); i++) push += m.contactImpulse(i)
-        if (push <= 0) return
         const n = m.normal(), o = this.owners.get(c.handle)
+        if (o?.kind === 'thing') near = Math.max(near, o.thing.spec.bounce ?? 0)
+        if (push <= 0) return
         N.set(n.x, n.y, n.z)
         R.addScaledVector(N, N.dot(way) < 0 ? -push : push)
         if (o?.kind === 'thing') most = Math.max(most, o.thing.spec.bounce ?? 0)
       }))
     }
-    if (R.lengthSq() > 0) way.copy(R).normalize()
+    // see `pushed`
+    if (R.lengthSq() === 0) return near
+    way.copy(R).normalize()
     return most
   }
 

@@ -8,6 +8,8 @@ const SHARE = 1.12, SPARE = 250
 const THUD = 0.5
 /** Share of the speed at which somebody came in that they can leave with, and metres a second on top of that. People are not rubber balls. */
 const REBOUND = 0.4, SPRING = 1.5
+/** Metres a second that nobody's speed as a whole changes by in one step without touching anything. */
+const KNOCK = 0.8
 /** Steps that one landing can be spread over. */
 const LANDING = 24
 
@@ -84,12 +86,12 @@ export class Steady {
     })
   }
 
-  /** After it. `pushed` is how many joules others can have added, or null in mid-air. `met` turns the way they were knocked into the way the surface they hit faces, and says how bouncy that is. Both are only asked for when it matters. Says whether something was wrong. */
-  check(pushed: () => number | null, met: (way: THREE.Vector3) => number = () => 0): boolean {
+  /** After it. `pushed` is how many joules others can have added, or null in mid-air, and is told whether they were knocked, which does not happen in mid-air. `met` turns the way they were knocked into the way the surface they hit faces, and says how bouncy that is. Both are only asked for when it matters. Says whether something was wrong. */
+  check(pushed: (knocked: boolean) => number | null, met: (way: THREE.Vector3) => number = () => 0): boolean {
     const had = this.energy, inside = had - this.whole
     this.count()
     if (this.energy <= had * SHARE + SPARE) return (this.again = this.bounced(pushed, met))
-    const extra = pushed()
+    const from = this.came[this.latest], extra = pushed(from !== undefined && ALL.distanceTo(from) > KNOCK)
     if (extra === null) {
       this.calm(ALL, Math.min(1, Math.sqrt((inside * SHARE + SPARE) / Math.max(1, this.energy - this.whole))))
       return (this.again = false)
@@ -112,14 +114,14 @@ export class Steady {
   }
 
   /** Takes off what this step added to a bounce beyond what is left of the speed they came in with. Expects the speed of the whole in `ALL`. */
-  private bounced(pushed: () => number | null, met: (way: THREE.Vector3) => number): false {
+  private bounced(pushed: (knocked: boolean) => number | null, met: (way: THREE.Vector3) => number): false {
     const from = this.came[this.latest]
     if (!from) return false
     const knock = N.copy(ALL).sub(from).length()
-    if (knock < 0.8) return false
+    if (knock < KNOCK) return false
     const rubber = met(N.divideScalar(knock)), out = ALL.dot(N), came = Math.max(0, ...this.came.map((v) => -v.dot(N)))
     if (out <= came * Math.max(REBOUND, rubber) + SPRING) return false
-    const extra = pushed()
+    const extra = pushed(true)
     if (extra === null) return false
     const most = came * Math.max(REBOUND, rubber) + SPRING + Math.sqrt((2 * extra) / this.mass)
     if (out > most) for (const { body } of this.limbs) body.setLinvel(V.copy(body.linvel() as THREE.Vector3).addScaledVector(N, -Math.max(0, Math.min(out - from.dot(N), out - most))), true)

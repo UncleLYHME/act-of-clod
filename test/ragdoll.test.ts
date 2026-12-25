@@ -98,6 +98,22 @@ test('nor does it remember the fling before', () => {
   assert.ok(up < down * 0.4 + 3, `down at ${down.toFixed(1)}, up at ${up.toFixed(1)}`)
 })
 
+test('a knock that nothing owns up to is not mid-air', () => {
+  // off the giant doughnut at 84 metres a second: the solver sent them there and then said that nothing had touched them
+  const { physics, doll, frame } = scene(), { world } = physics, step = world.step.bind(world), v = new THREE.Vector3()
+  doll.place(new THREE.Vector3(0, 30, 0), new THREE.Quaternion(), 'fly')
+  frame()
+  doll.launch(new THREE.Vector3(0, -20, -20))
+  frame()
+  world.step = (queue) => {
+    step(queue)
+    for (const { body } of doll.all) body.setLinvel({ x: -50, y: 30, z: 10 }, true)
+    world.step = step
+  }
+  frame()
+  assert.ok(doll.velocity(v).length() < 29, `left at ${v.length().toFixed(0)}`)
+})
+
 test('a trampoline is', () => {
   const rubber = (physics: Physics) => void physics.add(new Thing(physics, { name: 'Test trampoline', cover: 'street', value: 1, nature: 'fixed', bounce: 1.5, shapes: [{ kind: 'box', half: [20, 0.2, 20] }], at: [0, 0.2, 0] }))
   const best = Math.max(...Array.from({ length: 30 }, (_, i) => fall(i + 1, rubber)).map(({ down, up }) => up / down))
