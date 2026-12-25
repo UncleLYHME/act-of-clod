@@ -1,5 +1,5 @@
 // Records every sound through the real mixer, measures it, and writes a .wav of each to shots/sounds.
-// node tools/sounds.mjs [name ...]   e.g. fling-gary twang boom
+// node tools/sounds.mjs [name ...]   e.g. fling-gary-1 twang boom
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { open } from './browser.mjs'
 
@@ -33,9 +33,10 @@ const measure = (l, r) => {
 const { browser, page, errors } = await open('?manual&q=low&blank', { width: 160, height: 90 })
 const names = await page.evaluate('audition.effects')
 const jobs = [...names.map((n) => [n, `audition.effect('${n}')`]), ['boom-far', "audition.effect('boom', 4.5, { at: { x: 80, y: 0, z: -40 } })"], ...['gary', 'nana', 'dusty', 'unit'].map((w) => [`fling-${w}`, `audition.fling('${w}')`]), ['fling-feeble', "audition.fling('gary', 0.15)"], ['fling-music', "audition.fling('gary', 1, 0.35)"]]
+  .filter(([n]) => !only.length || only.includes(n))
 const unknown = only.filter((n) => !jobs.some(([name]) => name === n))
 if (unknown.length) {
-  console.error(`No sound called ${unknown.join(' or ')}. There is ${jobs.map(([n]) => n).join(', ')}`)
+  console.error(`No sound called ${unknown.join(' or ')}. There is ${names.join(', ')}, and those that are listed in tools/sounds.mjs`)
   await browser.close()
   process.exit(2)
 }
@@ -48,7 +49,7 @@ const record = async ([name, js]) => {
   writeFileSync(`shots/sounds/${name}.wav`, wav(l, r))
 }
 // each recording has a thread of its own, so take them six at a time
-const queue = jobs.filter(([n]) => !only.length || only.includes(n)).values()
+const queue = jobs.values()
 await Promise.all(Array.from({ length: 6 }, async () => { for (const job of queue) await record(job) }))
 if (errors.length) { failed++; console.log('FAIL page errors', errors) }
 await browser.close()
