@@ -156,6 +156,25 @@ export default [
     })()`,
   },
   {
+    name: 'again-midair',
+    // whoever gives up in the middle of a flight does not knock over what has just been put back
+    js: `(() => {
+      const { game, step, THREE } = clod, { town, ragdoll } = game, { skittles } = town
+      game.play('single')
+      step(5, 1 / 60, false)
+      const at = skittles.map((t) => ({ t, p: t.home.p.clone() })), from = at[0].p.clone().add(new THREE.Vector3(0, 0.2, 0.5))
+      bot.fling({ pull: 0.2 })
+      ragdoll.move(from)
+      ragdoll.shove(new THREE.Vector3(0, 0, -30).sub(ragdoll.velocity(new THREE.Vector3())))
+      game.toMenu()
+      const off = () => Math.max(...at.map(({ t, p }) => p.distanceTo(t.body.translation())))
+      const now = off()
+      step(60, 1 / 60, false)
+      if (now > 0.05 || off() > 0.05 || town.skittlesDown()) throw new Error('knocked over again: ' + now.toFixed(2) + ', then ' + off().toFixed(2))
+      return { now }
+    })()`,
+  },
+  {
     name: 'boot-menu',
     // a second game in a frame, the way people get it: the menu is there before the town, and what they do meanwhile counts
     js: `(async () => {

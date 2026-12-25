@@ -345,6 +345,10 @@ export class Game {
 
   /** Everything back where it was, and forgiven. */
   private mend(): void {
+    // out of the way first: a few steps go by before everything lies still, and whoever was in the middle of a flight would hit it again
+    this.ragdoll.release()
+    this.walker.stop()
+    this.seat(1)
     this.town.reset()
     this.blame.clear()
   }

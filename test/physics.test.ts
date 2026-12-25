@@ -42,3 +42,35 @@ test('rubble that is taken away leaves none of its shapes behind', () => {
   physics.world.step()
   check([...left, ...next], 'built again')
 })
+
+test('something that is sent to sleep beside something restless stays on the road', () => {
+  const physics = new Physics(), { world } = physics
+  world.createCollider(RAPIER.ColliderDesc.cuboid(20, 1, 20), world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -1, 0)))
+  const crate = (x: number, y: number): Thing => {
+    const t = new Thing(physics, { name: 'Test crate', cover: 'building', value: 1, nature: 'loose', at: [x, y, 0], shapes: [{ kind: 'box', half: [0.5, 0.5, 0.5] }] })
+    physics.add(t)
+    t.body.wakeUp()
+    return t
+  }
+  const lies = crate(0, 0.5), rocks = crate(0.3, 1.5), alone = crate(6, 0.5)
+  let low = Infinity
+  const run = (seconds: number, rock: boolean): void => {
+    for (let i = 0; i < seconds * 60; i++) {
+      if (rock) rocks.body.setAngvel({ x: 0, y: 1, z: 0 }, true)
+      physics.step(1 / 60, 1, { steps: 1 / 2, tidy: false }, () => {}, () => {})
+      low = Math.min(low, lies.body.translation().y)
+    }
+  }
+  run(1, true)
+  for (let i = 0; i < 4; i++) {
+    lies.rest()
+    alone.rest()
+    run(1, true)
+    assert.ok(low > 0.45, `it sank to ${low.toFixed(2)} m`)
+    assert.ok(alone.body.isSleeping(), 'what nothing touches stays asleep')
+  }
+  // and once the other one has stopped as well, so do both
+  run(4, false)
+  assert.ok(lies.body.isSleeping() && rocks.body.isSleeping(), 'they never lie still')
+  assert.ok(low > 0.45, `it sank to ${low.toFixed(2)} m`)
+})

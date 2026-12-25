@@ -109,6 +109,8 @@ export class Thing implements Insured {
   stirred = false
   /** Seconds it has hardly moved. */
   calm = 0
+  /** The step after which it was last sent to sleep. Rapier only does so in the next one. */
+  rested = 0
   /** Kept by whoever is steering it. */
   yaw = 0
 
@@ -243,6 +245,7 @@ export class Thing implements Insured {
     body.setLinvel({ x: 0, y: 0, z: 0 }, false)
     body.setAngvel({ x: 0, y: 0, z: 0 }, false)
     body.sleep()
+    this.rested = this.physics.turn
   }
 
   reset(): void {

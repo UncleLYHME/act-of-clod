@@ -57,6 +57,8 @@ export class Physics {
   private live = new Set<Thing>()
   private slept = new Set<Thing>()
   private carry = 0
+  /** Steps so far. */
+  turn = 0
   /** Things that have stopped moving are put to sleep at once, instead of when everything that touches them has stopped as well. */
   private tidy = false
 
@@ -122,14 +124,16 @@ export class Physics {
   /** Whatever was just put back wakes at the next step. Take that step now, and send it all to sleep before it costs half a second of everybody's time. */
   *hush(): Generator<void> {
     this.world.timestep = STEP
-    // twice, because the first lot wakes whatever leans on it
-    for (let i = 0; i < 2; i++) {
+    // twice, because the first lot wakes whatever leans on it. After a wreck Rapier may need a few more to let go of them all, and until then they sink into the floor
+    for (let i = 0, left = true; i < 2 || (left && i < 30); i++) {
       this.world.step()
+      this.turn++
       const up: Thing[] = []
       this.world.forEachActiveRigidBody((b) => {
         const t = this.byBody.get(b.handle)
         if (t?.spec.nature === 'loose' && t.state === 'home') up.push(t)
       })
+      left = up.length > 0
       for (const t of up) {
         t.rest()
         // so that `reset` checks it has not crept
@@ -147,6 +151,8 @@ export class Physics {
     this.world.forEachActiveRigidBody((b) => {
       const t = this.byBody.get(b.handle)
       if (!t || !b.isDynamic()) return
+      // sent to sleep while something it had to do with was not: Rapier goes on moving it, but forgets what it lies on, and it would sink through the road and fall for good
+      if (b.isSleeping() && t.rested < this.turn) b.wakeUp()
       t.stirred = true
       this.live.add(t)
     })
@@ -199,6 +205,7 @@ export class Physics {
       const steady = this.limbs[0]?.body.isDynamic() ? this.steady : null
       steady?.note()
       this.world.step(this.queue)
+      this.turn++
       steady?.check((knocked) => this.pushed(steady.mass, knocked), (way) => this.met(way))
       this.queue.drainCollisionEvents((h1, h2, started) => {
         if (!started) return
