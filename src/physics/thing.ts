@@ -179,6 +179,7 @@ export class Thing implements Insured {
     this.body.setEnabled(true)
     if (this.spec.object) this.spec.object.visible = true
     this.spec.skin?.show(true)
+    this.physics.loosened.add(this)
     this.sync()
   }
 

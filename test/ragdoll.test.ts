@@ -20,7 +20,7 @@ function scene(): { physics: Physics; doll: Ragdoll; frame: () => void; energy: 
 }
 
 /** Something of a ton and a half that people can be hit with. */
-const heavy = (physics: Physics, nature: 'loose' | 'bolted', half: readonly [number, number, number], at: readonly [number, number, number]): Thing => {
+const heavy = (physics: Physics, nature: 'loose' | 'bolted' | 'moved', half: readonly [number, number, number], at: readonly [number, number, number]): Thing => {
   const spec: ThingSpec = { name: 'Test weight', cover: 'motor', value: 1, nature, mass: 1500, shapes: [{ kind: 'box', half }], at }
   const t = new Thing(physics, spec)
   physics.add(t)
@@ -29,13 +29,23 @@ const heavy = (physics: Physics, nature: 'loose' | 'bolted', half: readonly [num
 
 test('nobody leaves the ground with more than they landed with', () => {
   // the ones out of ten thousand that used to: up to 82 times as much, and off through the sky
-  for (const seed of [1067, 1269, 2271, 3122, 3463, 3788, 7887, 8856]) {
+  for (const seed of [1067, 1269, 2271, 3122, 3463, 3788, 7887, 8856]) for (const gone of [false, true]) {
     const { physics, doll, frame, energy } = scene(), r = makeRng(seed)
     // a long fence goes by at an angle, too far off to touch anybody but near enough for the physics to look at: it is not to blame for anything
     const fence = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(9, 1, -9).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4)))
     physics.world.createCollider(RAPIER.ColliderDesc.cuboid(0.1, 0.9, 40), fence)
     doll.place(new THREE.Vector3(0, 1.8, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.range(-3, 3), r.range(-3, 3), r.range(-3, 3))), r.pick(['fly', 'limp', 'ball', 'sit']))
     frame()
+    if (gone) {
+      // they had hold of a car, and it has left the world since: that does not push anybody either
+      const { x, y, z } = doll.hand('L', new THREE.Vector3()), car = heavy(physics, 'moved', [0.2, 0.2, 0.2], [x, y, z])
+      // out of the way of their arms
+      car.colliders[0]?.setCollisionGroups(0)
+      physics.world.step()
+      assert.ok(doll.grab() === car, 'nothing to hold on to')
+      car.before.set(0, 0, 14)
+      car.remove()
+    }
     doll.launch(new THREE.Vector3(r.range(-6, 6), -r.range(8, 26), r.range(-14, 6)))
     doll.tone = 0.1
     doll.pose = 'limp'
@@ -84,7 +94,7 @@ test('a van that spins on the spot knocks people away', () => {
   assert.ok(most > 8, `only ${most.toFixed(1)} m/s`)
 })
 
-test('what comes off its bolts hits as hard as it falls', () => {
+test('what comes off its bolts or has just turned up hits as hard as it goes', () => {
   const { physics } = scene(), roof = heavy(physics, 'bolted', [2, 0.3, 2], [0, 2.35, 0]), speeds: number[] = []
   physics.step(1 / 60, 1, { steps: 1, tidy: false }, () => {
     speeds.push(roof.before.y)
@@ -93,6 +103,14 @@ test('what comes off its bolts hits as hard as it falls', () => {
     roof.body.setLinvel({ x: 0, y: -8.5, z: 0 }, true)
   }, () => {})
   assert.deepEqual(speeds, [0, -8.5])
+  const made = heavy(physics, 'loose', [0.4, 0.4, 0.4], [20, 5, 0]), back = heavy(physics, 'loose', [0.4, 0.4, 0.4], [30, 5, 0])
+  back.remove()
+  physics.step(1 / 60, 1, { steps: 1, tidy: false }, () => {}, () => {})
+  const late = heavy(physics, 'loose', [0.4, 0.4, 0.4], [40, 5, 0])
+  back.appear(new THREE.Vector3(30, 5, 0))
+  for (const t of [late, back]) t.body.setLinvel({ x: 9, y: 0, z: 0 }, true)
+  physics.step(1 / 120, 1, { steps: 1, tidy: false }, () => {}, () => {})
+  assert.deepEqual([made.before.x, late.before.x, back.before.x], [0, 9, 9])
 })
 
 test('striking a pose in mid-air costs no speed', () => {
