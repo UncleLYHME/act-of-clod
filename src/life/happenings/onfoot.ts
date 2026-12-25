@@ -6,7 +6,7 @@ import type { Thing } from '../../physics/thing.ts'
 import { groundAt } from '../pavement.ts'
 import type { Act } from '../acts.ts'
 import type { Hat } from '../body.ts'
-import type { Happening, Player, Stage } from './stage.ts'
+import { POLICE, ROBBERS, type Happening, type Player, type Stage } from './stage.ts'
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
 
@@ -28,7 +28,7 @@ export class Robbery implements Happening {
     const shop = shops[r.int(0, shops.length - 1)]
     if (!shop) return false
     const door = shop.suite.spot(0, -1.4), yaw = shop.suite.yaw
-    this.thief = stage.hire(door.x, door.z, yaw, 'Shoplifter, ambitious', { hat: 'balaclava', coat: 0x33343f, garment: 'none', prop: 'sack', fit: 0.9 })
+    this.thief = stage.hire(door.x, door.z, yaw, 'Shoplifter, ambitious', { ...ROBBERS, prop: 'sack', fit: 0.9 })
     if (!this.thief) return false
     const { map } = stage.streets
     const to = map.corner(map.near(r, map.nearest(door.x, door.z), 70))
@@ -53,7 +53,7 @@ export class Robbery implements Happening {
     if (keeper?.actor.up) keeper.feet.wait('argue', h)
     if (!officer && this.t > 1.6) {
       const c = thief.actor.at, { map } = stage.streets, from = map.corner(map.near(rng, map.nearest(c.x, c.z), 14))
-      this.officer = stage.hire(from.x, from.z, 0, 'Police officer', { hat: 'police', garment: 'tunic', coat: 0x24345c, legs: 0x1d2233, prop: 'baton' })
+      this.officer = stage.hire(from.x, from.z, 0, 'Police officer', { ...POLICE, prop: 'baton' })
       if (this.officer) {
         this.officer.actor.onHit = () => site.events.reward('Assaulting an officer', 900)
         site.sound.play('whistle', { at: { x: from.x, y: 1.5, z: from.z } })

@@ -14,6 +14,9 @@ import type { Traffic } from '../traffic.ts'
 import { Walker } from '../walker.ts'
 
 /** Something going on in town that the player did not ask for. */
+/** What the two sides of the law wear, whichever of them turn up. */
+export const ROBBERS: Order = { hat: 'balaclava', coat: 0x33343f, garment: 'none', fit: 0.8 }, POLICE: Order = { hat: 'police', garment: 'tunic', coat: 0x24345c, legs: 0x1d2233, fit: 0.85 }
+
 export interface Happening {
   readonly id: string
   /** For the news. Different every time it can be. */

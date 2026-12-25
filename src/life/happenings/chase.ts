@@ -8,14 +8,13 @@ import { carSpec, vanSpec } from '../../world/vehicles.ts'
 import { Car } from '../car.ts'
 import type { Order } from '../looks.ts'
 import { beside, type RoadId, ROADS } from '../roads.ts'
-import type { Happening, Player, Stage } from './stage.ts'
+import { POLICE, ROBBERS, type Happening, type Player, type Stage } from './stage.ts'
 
 const V = new THREE.Vector3()
 /** A place on the road, `side` metres off the middle of the lane. */
 const TAUNTS = ['You will never take us alive!', 'Drive! DRIVE!', 'Which one is the clutch?!', 'I said left!', 'We are out of petrol!'] as const
 const ORDERS = ['Stop! Or I will say stop again!', 'Pull over! Please!', 'This is the police! Obviously!'] as const
 
-const ROBBERS: Order = { hat: 'balaclava', coat: 0x33343f, garment: 'none', fit: 0.8 }, POLICE: Order = { hat: 'police', garment: 'tunic', coat: 0x24345c, legs: 0x1d2233, fit: 0.85 }
 /** Both front seats taken, and nobody in the back. */
 const crew = (spec: ThingSpec, order: Order): Pick<ThingSpec, 'cabin'> => (spec.cabin ? { cabin: { ...spec.cabin, crew: { odds: [1, 1, 0, 0], order } } } : {})
 
