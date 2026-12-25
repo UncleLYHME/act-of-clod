@@ -18,6 +18,27 @@ export default [
     })()`,
   },
   {
+    name: 'found-news',
+    // something found and something on the news share the top of the screen, so they take turns
+    js: `(() => {
+      const { game } = clod, { hud } = game, need = (ok, what) => { if (!ok) throw new Error(what) }, up = (q) => document.querySelector(q).classList.contains('on'), wait = (s) => { for (let n = Math.ceil(s * 60); n > 0; n--) hud.follow(1 / 60, () => null) }
+      const gone = async () => { const [a] = document.querySelector('.toast').getAnimations(); need(a, 'nothing to see of what was found'); a.finish(); for (let n = 0; n < 200 && up('.toast'); n++) await new Promise((d) => setTimeout(d, 20)); need(!up('.toast'), 'what was found stays for ever') }
+      const quiet = () => { hud.begin(''); wait(0.02); need(!up('.live') && !up('.toast'), 'not a clean start') }
+      return (async () => {
+        bot.fling({ yaw: 0, pitch: 0.4 })
+        quiet(); hud.news('Goose elected mayor'); wait(1); need(up('.live'), 'no news')
+        hud.toast('A gnome', 'It does not look grateful.'); wait(0.1); need(up('.toast') && !up('.live'), 'the news is under what was found')
+        await gone(); wait(0.1); need(!up('.toast') && up('.live'), 'the news was cut off')
+        wait(4); need(!up('.live'), 'the news stays for ever')
+        quiet(); hud.toast('A gnome', 'It does not look grateful.'); hud.news('Goose resigns'); wait(4); need(!up('.live'), 'the news did not wait')
+        await gone(); wait(4); need(up('.live'), 'the news lost time while it waited')
+        hud.toast('A gnome', 'It does not look grateful.'); await gone(); wait(0.1); need(!up('.live'), 'old news came back')
+        game.toMenu()
+        return 'took turns'
+      })()
+    })()`,
+  },
+  {
     name: 'shop-spree',
     // by hand, through the page: earn it, buy it, wear it, find it again after a reload
     js: `(() => {

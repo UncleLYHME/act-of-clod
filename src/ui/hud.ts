@@ -52,6 +52,7 @@ export class Hud {
     const jobs = h('div', { class: 'right' }, this.tally, this.list)
     // on an upright screen the news goes under the dares, however many lines they take
     new ResizeObserver(() => this.live.style.setProperty('--under', `${jobs.offsetTop + jobs.offsetHeight + 8}px`)).observe(jobs)
+    this.toastBox.addEventListener('animationend', () => this.toastBox.classList.remove('on'))
     this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox)), jobs, this.chain, this.strip, this.keys, this.note, this.live, this.toastBox, this.grab)
     parent.append(this.root)
   }
@@ -70,6 +71,7 @@ export class Hud {
     this.toastBox.classList.remove('on')
     for (const b of this.bubbles.splice(0)) b.el.remove()
     this.live.classList.remove('on')
+    this.liveLeft = 0
     this.tally.textContent = tally
     this.tally.hidden = !tally
   }
@@ -119,11 +121,10 @@ export class Hud {
     this.note.classList.add('on')
   }
 
-  /** Local news. It is mostly local. */
+  /** Local news. It is mostly local. Waits its turn if something was just found: `follow` puts it up. */
   news(text: string): void {
     const line = this.live.lastElementChild
     if (line) line.textContent = text
-    this.live.classList.add('on')
     this.liveLeft = 4.5
   }
 
@@ -133,6 +134,8 @@ export class Hud {
     this.toastBox.classList.remove('on')
     void this.toastBox.offsetWidth
     this.toastBox.classList.add('on')
+    // news that has been up for long enough to read does not come back afterwards
+    if (this.liveLeft < 2) this.liveLeft = 0
   }
 
   /** The three open dares, ticked off as they happen. */
@@ -159,7 +162,10 @@ export class Hud {
   }
   follow(dt: number, screen: (p: Vector3) => { x: number; y: number } | null): void {
     this.write()
-    if ((this.liveLeft -= dt) < 0) this.live.classList.remove('on')
+    // one at a time: they share the top of the screen, and small ones have no room for both
+    const found = this.toastBox.classList.contains('on')
+    if (!found) this.liveLeft = Math.max(0, this.liveLeft - dt)
+    this.live.classList.toggle('on', !found && this.liveLeft > 0)
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i]
       if (!b) continue
