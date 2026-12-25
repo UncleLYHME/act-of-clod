@@ -44,14 +44,25 @@ const fonts = (): Promise<unknown> => {
   return Promise.race([signs, new Promise((late) => setTimeout(late, 4000))])
 }
 
+/** Anything but a browser that cannot run it means that the file did not get here. */
+const physics = (): Promise<void> => RAPIER.init().catch((e: unknown) => {
+  if (typeof WebAssembly === 'object' && !(e instanceof WebAssembly.CompileError)) loading.fail('Gravity did not arrive: reload the page to order it again.')
+  throw e
+})
+
 async function boot(): Promise<void> {
+  // the first thing in style.css, which would have been here before this
+  if (!getComputedStyle(document.documentElement).getPropertyValue('--shout')) {
+    loading.fail()
+    throw new Error('The stylesheet did not arrive')
+  }
   const params = new URLSearchParams(location.search), save = loadSave()
   // for tests that ask questions and never look: no loading screen and no first picture, which are most of the work without a graphics card
   const blank = params.has('blank')
   if (blank) loading.remove()
   loading.dress(outfitOf(save.outfit))
   await loading.report(0.03, 'Switching the gravity on')
-  await Promise.all([RAPIER.init(), fonts()])
+  await Promise.all([physics(), fonts()])
   const canvas = need('stage', HTMLCanvasElement), ui = need('ui', HTMLDivElement)
   const forced = params.get('q'), manual = params.has('manual')
   // nothing with a battery wants to start on High

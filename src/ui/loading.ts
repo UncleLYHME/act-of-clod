@@ -66,8 +66,9 @@ export class Loading {
     this.box?.remove()
   }
 
-  fail(why: string): void {
-    if (!this.box) return
+  /** Without a reason, the download broke off: index.html has the words, because it may have to say so by itself. The first reason stays. */
+  fail(why = this.text?.dataset.broke ?? ''): void {
+    if (!this.box || this.box.classList.contains('failed')) return
     this.box.classList.add('failed')
     this.box.setAttribute('role', 'alert')
     if (this.text) this.text.textContent = why

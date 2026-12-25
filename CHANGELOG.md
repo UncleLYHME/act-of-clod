@@ -7,6 +7,7 @@
 - The loading screen shows up sooner on a slow connection.
 - The wind and the rain stop when you switch to another tab.
 - The game starts even if a font does not arrive.
+- If the download breaks off, the loading screen says so instead of waiting for good, and it no longer blames a browser extension.
 - On a phone or tablet held upright, the news no longer covers your dares. On smaller phones it takes their place for a moment.
 - A hard landing no longer throws you back up through the sky.
 - Hard landings on hard ground no longer bounce you like a ball. Bouncy things still do.

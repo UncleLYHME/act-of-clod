@@ -4,6 +4,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#24345c" />
+    <script>
+      /* The game cannot say that it never arrived, so the page does. Only for its own script: not the visit counter, a font or the preload. */
+      (() => {
+        const say = () => {
+          const box = document.getElementById('loading'), text = box?.querySelector('[data-doing]')
+          if (!text) return addEventListener('DOMContentLoaded', say)
+          box.classList.add('failed')
+          box.setAttribute('role', 'alert')
+          text.textContent = text.dataset.broke
+        }
+        addEventListener('error', ({ target: t }) => { if (t.type === 'module' && t.src.startsWith(new URL('assets/', document.baseURI))) say() }, true)
+      })()
+    </script>
     <!-- an iPhone only gives up its address bar to things on the home screen -->
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
@@ -138,7 +151,7 @@
           <div class="at lane"><div class="at tape"></div></div>
           <div class="at pencil near"><svg viewBox="0 0 34 180"><g stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"><path d="M17 2 31 38H3z" fill="#e8c99a"/><path d="M17 2l5 13H12z" fill="#2b2c38"/><path d="M3 38h28v112H3z" fill="#e8b23c"/><path d="M12.500 39v110M21.500 39v110" stroke="#b9821f" stroke-width="2.500"/><path d="M3 144h28v16H3z" fill="#c0c4c8"/><path d="M4 160h26v18H4z" fill="#e88a9a"/><path d="M2 48h30v16H2z" fill="var(--stamp)"/></g></svg></div>
         </div>
-        <p class="doing" data-doing>Filling in the forms</p>
+        <p class="doing" data-doing data-broke="The download broke off: reload the page to try again.">Filling in the forms</p>
         <div class="gauge" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill"></div><b aria-hidden="true">slack</b><b aria-hidden="true" class="share" data-share>0%</b><b aria-hidden="true">regrettable</b><div class="slider"></div></div>
         <ul class="hold" aria-hidden="true"><li style="--i: 0">Your fall is important to us.</li><li style="--i: 1">You are number 1 in the queue. There is no queue.</li><li style="--i: 2">Calls are recorded for our amusement.</li><li style="--i: 3">Tip: you can steer. It rarely helps.</li><li style="--i: 4">Please do not stand near the building. Any building.</li><li style="--i: 5">Tip: everything has a price. Hit it and see.</li><li style="--i: 6">If you are happy with your bones, please hang up.</li></ul>
         <svg class="at through rip" viewBox="0 0 200 210" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#fffaf0">
@@ -151,7 +164,14 @@
         <path d="M88 122L66 152 58 172M112 122l26 28 4 22" stroke="var(--trousers)" stroke-width="18"/><path d="M53 183l-1 3M146 183l0 3" stroke="var(--shoes)" stroke-width="18"/>
         <path d="M92 80L56 62 32 28M108 80l38-16 26-32" stroke="var(--skin)" stroke-width="13"/><path d="M92 80L70 69M108 80l22-9" stroke="var(--shirt)" stroke-width="15"/>
         <path d="M100 84v28" stroke="var(--shirt)" stroke-width="46"/><path d="M78 124h44" stroke="var(--trousers)" stroke-width="16"/><path d="M100 40v4" stroke="var(--skin)" stroke-width="40"/><path d="M88 32q12-10 24 0" stroke="var(--hair)" stroke-width="13"/></g></svg></div>
-      <script>document.getElementById('loading').style.setProperty('--start', Math.floor(Math.random() * 7) * 3 + 's')</script>
+      <script>
+        document.getElementById('loading').style.setProperty('--start', Math.floor(Math.random() * 7) * 3 + 's')
+        // a download that hangs is no error. The game moves the ruler as soon as it runs
+        setTimeout(() => {
+          const text = document.querySelector('#loading:not(.failed) [data-doing]')
+          if (text && document.querySelector('#loading [aria-valuenow="0"]')) text.textContent = 'Still downloading, one form at a time'
+        }, 20000)
+      </script>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

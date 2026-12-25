@@ -166,4 +166,54 @@ export default [
       await start(true)
     })()`,
   },
+  {
+    name: 'boot-broken',
+    // a second game in a frame that does not get all its files: the loading screen has to say which kind of trouble it is, and only then
+    js: `(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), page = await (await fetch('?manual&q=low')).text()
+      const start = async (html, before, check) => {
+        const frame = document.body.appendChild(document.createElement('iframe')), w = frame.contentWindow
+        try {
+          w.document.open()
+          w.history.replaceState(null, '', '?manual&q=low')
+          // boot() throws on purpose, which is not an error of this page
+          w.addEventListener('unhandledrejection', (e) => { e.preventDefault(); w.broke = e.reason })
+          before(w)
+          w.document.write(html)
+          w.document.close()
+          const read = (on) => w.document.querySelector(on + ' [data-doing]')?.textContent ?? ''
+          await check(w, () => read('#loading.failed[role=alert]'), () => read('#loading'))
+        } finally {
+          frame.remove()
+        }
+      }
+      const fails = (words) => async (w, failed) => {
+        for (let i = 0; !w.broke && i < 600; i++) await wait(100)
+        if (!w.broke || !words.test(failed())) throw new Error('said "' + failed() + '" and not ' + words + ' after ' + w.broke)
+      }
+      const wasm = (kind) => (w) => { w.WebAssembly.instantiate = w.WebAssembly.instantiateStreaming = async () => { throw kind(w) } }
+      // no script at all, and the page in a hurry
+      let late
+      await start(page.replace(/<script type="module"[^>]*src=[^>]*><.script>/g, ''), (w) => { const real = w.setTimeout.bind(w); w.setTimeout = (f, ms) => ms >= 15000 ? (late = f) : real(f, ms) }, async (w, failed, says) => {
+        const lost = (tag) => {
+          // a script put in this way is never fetched, so nothing is really missing
+          const box = w.document.body.appendChild(w.document.createElement('div'))
+          box.innerHTML = tag + '</script>'
+          box.firstChild.dispatchEvent(new w.Event('error'))
+        }
+        late?.()
+        if (!says().startsWith('Still downloading') || failed()) throw new Error('nothing about a slow download: ' + says())
+        lost('<script defer src="https://static.cloudflareinsights.com/beacon.min.js">')
+        lost('<script type="module" src="https://static.cloudflareinsights.com/assets/beacon.js">')
+        if (failed()) throw new Error('minds a script that is not the game')
+        lost('<script type="module" src="./assets/index.js">')
+        if (!failed().startsWith('The download broke off')) throw new Error('nothing about a lost script: ' + says())
+        late()
+        if (!failed().startsWith('The download broke off')) throw new Error('forgot about the lost script: ' + says())
+      })
+      await start(page.replace('</head>', '<style>:root { --shout: initial !important }</style></head>'), () => {}, fails(/^The download broke off/))
+      await start(page, wasm((w) => new w.TypeError('cut off')), fails(/^Gravity did not arrive/))
+      await start(page, wasm((w) => new w.WebAssembly.CompileError('barred')), fails(/browser extension/))
+    })()`,
+  },
 ]
