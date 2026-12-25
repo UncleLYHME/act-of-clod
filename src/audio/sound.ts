@@ -37,7 +37,8 @@ export class Sound {
       this.live = new AudioContext({ latencyHint: 'interactive' })
       this.open(this.live)
     }
-    if (this.live.state === 'suspended') void this.live.resume()
+    // an iPhone can leave it 'interrupted' after a call. A browser that is not ready says no, and the next tap asks again
+    if (this.live.state !== 'running') this.live.resume().catch(() => undefined)
   }
   /** Running, or about to be: the click that wakes it should be heard as well. */
   private get awake(): boolean {
