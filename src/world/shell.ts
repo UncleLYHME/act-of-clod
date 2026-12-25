@@ -120,7 +120,8 @@ export class Shell {
   private piece(cell: number, fill: (b: Batch) => void, at?: Frame, middle = false): number {
     const b = new Batch(), { x, z, ry } = this.spec, { r, f } = this.structure.cell(cell), way = r ? -1 : 1, blind = this.spec.blind ?? []
     this.site.masonry.group = {
-      key: `${x}|${z}|${f}|${middle ? 'm' : r}`, middle, out: [Math.sin(ry) * way, Math.cos(ry) * way], ends: ([-1, 1] as const).filter((e) => !blind.includes(e)).map((e) => [Math.cos(ry) * e, -Math.sin(ry) * e]),
+      // the head office is two buildings, one on top of the other
+      key: `${x}|${z}|${this.spec.base ?? 0}|${f}|${middle ? 'm' : r}`, middle, out: [Math.sin(ry) * way, Math.cos(ry) * way], ends: ([-1, 1] as const).filter((e) => !blind.includes(e)).map((e) => [Math.cos(ry) * e, -Math.sin(ry) * e]),
       // whatever sticks up above the roof can be seen from the other side
       top: f >= this.structure.grid.floors - 1,
     }
