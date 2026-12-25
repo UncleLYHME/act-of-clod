@@ -93,10 +93,13 @@ export class Desk {
   /** The band stops to look at the explosion. */
   hushBand(seconds: number): void {
     const t = this.ctx.currentTime, g = this.duck.gain
+    // and does not start again because something smaller has gone off as well
+    this.quiet = Math.max(this.quiet, t + seconds)
     g.cancelScheduledValues(t)
     g.setTargetAtTime(0.2, t, 0.03)
-    g.setTargetAtTime(1, t + seconds, 0.5)
+    g.setTargetAtTime(1, this.quiet, 0.5)
   }
+  private quiet = 0
   /** The band plays down the telephone. */
   hold(on: boolean): void {
     this.open = on ? 2600 : 9000
