@@ -1,4 +1,4 @@
-import type { Rng } from '../core/math.ts'
+import { clamp, type Rng } from '../core/math.ts'
 import { ITEMS } from '../world/rooms/items.ts'
 import type { Suite } from '../world/shell.ts'
 
@@ -30,7 +30,7 @@ export class Floor {
   /** Not through the wall. */
   keep(p: { x: number; z: number }): { x: number; z: number } {
     const { w, deep } = this.suite, side = w / 2 - WALLS
-    return { x: Math.min(side, Math.max(-side, p.x)), z: Math.min(deep - WALLS, Math.max(WALLS + 0.2, p.z)) }
+    return { x: clamp(p.x, -side, side), z: clamp(p.z, WALLS + 0.2, deep - WALLS) }
   }
   /** Whether somebody could walk straight from one to the other. */
   clear(a: { x: number; z: number }, b: { x: number; z: number }): boolean {

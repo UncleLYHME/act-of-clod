@@ -8,6 +8,7 @@ import './ui/shop.css'
 import './ui/settings.css'
 import './ui/fit.css'
 import * as THREE from 'three'
+import { clamp } from './core/math.ts'
 import { Sound } from './audio/sound.ts'
 import { outfitOf } from './actor/outfits.ts'
 import { currentPad, Input, type Device } from './core/input.ts'
@@ -205,7 +206,7 @@ async function boot(): Promise<void> {
     cracks.grow(dt)
     const speed = game.state.kind === 'flight' ? game.ragdoll.velocity(new THREE.Vector3()).length() : 0
     const u = post.uniforms
-    u.rush.value += (Math.min(1, Math.max(0, (speed - 20) / 26)) - u.rush.value) * Math.min(1, dt * 6)
+    u.rush.value += (clamp((speed - 20) / 26) - u.rush.value) * Math.min(1, dt * 6)
   }
 
   const pace = new Pace((k) => post.sharpen(k), () => {

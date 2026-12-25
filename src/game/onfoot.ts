@@ -109,7 +109,7 @@ export class OnFoot implements Encounters {
     const { sound, particles } = this.w, { pos } = this.me
     if (on?.spec.spring && fall > 2.5) {
       on.spec.onStrike?.(on, { at: pos.clone(), v: new THREE.Vector3(0, -fall, 0), speed: fall, by: null })
-      return Math.min(15, Math.max(7.5, fall * on.spec.spring * 1.12))
+      return clamp(fall * on.spec.spring * 1.12, 7.5, 15)
     }
     if (fall < 3) return 0
     sound.play('step', { k: clamp(fall / 9, 0.4, 1), at: pos })

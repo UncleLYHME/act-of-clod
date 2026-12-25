@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { clamp, damp } from '../core/math.ts'
+import { clamp, damp, wrap } from '../core/math.ts'
 import { surfaceUniforms } from '../gfx/surface.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
@@ -127,7 +127,7 @@ export class Rig {
     const depth = -P.z
     P.applyMatrix4(this.cam.projectionMatrix)
     // about four metres across, however far away that is, but never a pinprick or the whole picture
-    const r = Math.min(0.62, Math.max(0.16, 2.9 / (Math.max(1, depth) * Math.tan((this.cam.fov * Math.PI) / 360))))
+    const r = clamp(2.9 / (Math.max(1, depth) * Math.tan((this.cam.fov * Math.PI) / 360)), 0.16, 0.62)
     u.set(P.x * 0.5 + 0.5, P.y * 0.5 + 0.5, r * open, depth - 1.1)
     surfaceUniforms.uFeet.value = target.y - 0.9
   }
@@ -156,7 +156,7 @@ export class Rig {
     if (this.idle > 0.7 && Math.hypot(vel.x, vel.z) > 5) {
       const want = Math.atan2(vel.x, -vel.z)
       let turn = want - this.yaw
-      turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+      turn = wrap(turn)
       // on foot, coming back towards the camera is a way of looking at them, not a request to turn round
       this.yaw += this.walking ? Math.sin(turn) * Math.max(0, 0.45 + Math.cos(turn)) * (1 - Math.exp(-1.5 * dt)) : turn * (1 - Math.exp(-2.4 * dt))
       if (!this.walking) this.pitch = damp(this.pitch, clamp(-0.22 + (vel.y / Math.max(speed, 1)) * 0.22, -0.7, 0.1), 1.8, dt)
@@ -166,7 +166,7 @@ export class Rig {
     // indoors: stand in the street and look in through the window, like the neighbours do
     let across = false
     if (inside && this.idle > 0.4) {
-      const side = Math.atan2(-inside.out.x, inside.out.z) - this.yaw, turn = Math.atan2(Math.sin(side), Math.cos(side))
+      const turn = wrap(Math.atan2(-inside.out.x, inside.out.z) - this.yaw)
       // from the other side of the building: be there, not on the way there through the neighbours
       across = Math.abs(turn) > 2
       this.yaw += across ? turn : turn * (1 - Math.exp(-6 * dt))
@@ -247,7 +247,7 @@ export class Rig {
   private onset(): THREE.Vector3 {
     const p = this.cam.position, out = reach(p.x, p.z), most = 0.965 * taper(p.y)
     if (out > most) p.set((p.x / out) * most, p.y, STUDIO.z + ((p.z - STUDIO.z) / out) * most)
-    p.y = Math.min(STUDIO.top - 4, Math.max(0.4, p.y))
+    p.y = clamp(p.y, 0.4, STUDIO.top - 4)
     return p
   }
   private walled(p: THREE.Vector3): boolean {

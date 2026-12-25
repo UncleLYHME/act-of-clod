@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { flaunt, gait, standing, strideOf } from '../actor/gait.ts'
 import { POSES, type PoseName } from '../actor/pose.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
-import { clamp, damp } from '../core/math.ts'
+import { clamp, damp, wrap } from '../core/math.ts'
 import { FEET, GRAVITY, RAPIER, type Physics, type Zone } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { PersonId } from '../rules/people.ts'
@@ -172,7 +172,7 @@ export class Walker {
     vel.addScaledVector(V, d > most ? most / d : 1)
     if (far > 0.15 && !busy) {
       const turn = Math.atan2(wish.x, wish.z) - this.yaw
-      this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-(this.grounded ? 15 : 6) * h))
+      this.yaw += wrap(turn) * (1 - Math.exp(-(this.grounded ? 15 : 6) * h))
     }
     if (this.early > 0 && this.late > 0 && !busy) {
       vel.y = JUMP * this.spring

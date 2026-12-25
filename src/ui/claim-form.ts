@@ -1,4 +1,4 @@
-import { money } from '../core/math.ts'
+import { clamp, money } from '../core/math.ts'
 import type { Claim, Part, Verdict } from '../rules/claim.ts'
 import { h, svg } from './dom.ts'
 
@@ -41,7 +41,7 @@ function diagram(hurt: ReadonlyMap<Part, number>): SVGElement {
 /** Progress as a strip. The number is in the text next to it. */
 export function bar(share: number): HTMLElement {
   const i = h('i')
-  i.style.transform = `scaleX(${Math.min(1, Math.max(0, share))})`
+  i.style.transform = `scaleX(${clamp(share)})`
   return h('div', { class: 'bar' }, i)
 }
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rng } from '../core/math.ts'
+import { clamp, damp, type Rng } from '../core/math.ts'
 import { prototype } from '../gfx/batch.ts'
 import { glass, LOOK, pane } from '../gfx/surface.ts'
 import { RAPIER } from '../physics/physics.ts'
@@ -81,7 +81,7 @@ export class Glaziers {
     for (let i = 1; i < trail.length; i++) {
       const a = trail[i - 1], b = trail[i]
       if (!a || !b || (s > b.s && i < trail.length - 1)) continue
-      const k = Math.max(0, Math.min(1, (s - a.s) / Math.max(0.001, b.s - a.s)))
+      const k = clamp((s - a.s) / Math.max(0.001, b.s - a.s))
       return [a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k]
     }
     return [trail[0]?.x ?? 0, trail[0]?.z ?? 0]
@@ -162,7 +162,7 @@ export class Glaziers {
       actor.at.x = x
       actor.at.z = z
       const y = groundAt(x, z) + FEET + 0.01
-      actor.at.y = h ? actor.at.y + (y - actor.at.y) * (1 - Math.exp(-14 * h)) : y
+      actor.at.y = h ? damp(actor.at.y, y, 14, h) : y
       actor.turn(lead ? ahead + Math.PI : ahead, h ? 10 : 1e6, h || 1)
       actor.do(act)
       actor.paces(lead ? -d : d)

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp } from '../core/math.ts'
 import { cracks } from '../gfx/surface.ts'
 import type { Shape, Strike, Thing } from '../physics/thing.ts'
 import { crashDamage, Structure } from '../rules/structure.ts'
@@ -102,7 +103,7 @@ export class Building {
   /** Cell nearest to a point in the world, among those still standing. */
   private nearest(p: THREE.Vector3): number {
     const { cols } = this.structure.grid, l = this.local(p)
-    const c = Math.min(cols - 1, Math.max(0, Math.floor(((l.x + this.spec.w / 2) / this.spec.w) * cols)))
+    const c = clamp(Math.floor(((l.x + this.spec.w / 2) / this.spec.w) * cols), 0, cols - 1)
     let f = 0
     while (f < this.structure.standing - 1 && l.y > (this.bays[f * cols]?.y1 ?? 0)) f++
     return this.structure.index({ c, r: l.z > -ROOM ? 0 : 1, f })
@@ -251,11 +252,7 @@ export class Building {
       this.vacate(i)
       for (const c of this.shell.contents) if (c.cell === i) c.thing.body.wakeUp()
       // the floor of the lost storey stays on as the roof of the one below
-      if (f === 0) {
-        this.core.colliders[i]?.setEnabled(false)
-        const id = this.shell.slabs[i]
-        if (id !== undefined) s.masonry.show(id, false)
-      }
+      if (f === 0) this.unroof(i)
       if (cell.r === 0) this.dust(b, r.range(-ROOM, 0))
       for (const w of this.shell.walls) if (w.cell === i) {
         if (w.up && w.kind !== 'inner') s.rubble.toss(w.thing.home.p, 1, { speed: 4, spread: 1.2, color })

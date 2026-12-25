@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { wrap } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
 import { RESIDENTS } from '../physics/physics.ts'
@@ -110,7 +111,7 @@ export class Actor {
     this.t += d * turnover(wide, this.who.look.tall)
   }
   turn(to: number, rate: number, dt: number): void {
-    const off = Math.atan2(Math.sin(to - this.yaw), Math.cos(to - this.yaw))
+    const off = wrap(to - this.yaw)
     this.yaw += off * (1 - Math.exp(-rate * dt))
   }
 

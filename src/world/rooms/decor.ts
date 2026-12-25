@@ -1,4 +1,4 @@
-import type { Rng } from '../../core/math.ts'
+import { clamp, type Rng } from '../../core/math.ts'
 import type { Batch } from '../../gfx/batch.ts'
 import { LOOK, PATTERN, type Look } from '../../gfx/surface.ts'
 import { bead, BRIGHT, bright, CREAM, GOLD, INK, LEAF, RED, STEEL, WOOD } from './item.ts'
@@ -148,4 +148,4 @@ export function decorate(key: StyleKey, n: number, r: Rng): Decor {
   }
 }
 /** No two tins of paint are the same, whatever it says on the lid. */
-const shade = (c: number, r: Rng): number => [16, 8, 0].reduce((out, k) => out | (Math.max(0, Math.min(255, ((c >> k) & 255) + r.int(-13, 13))) << k), 0)
+const shade = (c: number, r: Rng): number => [16, 8, 0].reduce((out, k) => out | (clamp(((c >> k) & 255) + r.int(-13, 13), 0, 255) << k), 0)

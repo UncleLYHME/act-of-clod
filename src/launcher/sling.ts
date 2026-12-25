@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { clamp, damp } from '../core/math.ts'
+import { clamp, damp, wrap } from '../core/math.ts'
 import { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 
@@ -111,7 +111,7 @@ export class Sling {
 
   turn(dx: number, dy: number): void {
     // all the way round: there is a town behind you as well
-    this.yaw = Math.atan2(Math.sin(this.yaw + dx), Math.cos(this.yaw + dx))
+    this.yaw = wrap(this.yaw + dx)
     this.pitch = clamp(this.pitch - dy, PITCH[0], PITCH[1])
   }
 

@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three'
-import { clamp, money } from '../core/math.ts'
+import { clamp, damp, money } from '../core/math.ts'
 import { CHAIN_WINDOW, chainMultiplier, type Claim, type Line } from '../rules/claim.ts'
 import { h, within } from './dom.ts'
 import type { Hint } from './hints.ts'
@@ -199,7 +199,7 @@ export class Hud {
   update(dt: number, claim: Claim | null, nerve: number, pull: number | null): void {
     if (claim) {
       const gap = claim.total - this.shown
-      this.shown = gap < 1 ? claim.total : this.shown + gap * (1 - Math.exp(-11 * dt))
+      this.shown = gap < 1 ? claim.total : damp(this.shown, claim.total, 11, dt)
       this.total.textContent = money(this.shown)
       const on = claim.chain > 1
       this.chain.classList.toggle('on', on)

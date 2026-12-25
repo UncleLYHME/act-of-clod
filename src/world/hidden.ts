@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp } from '../core/math.ts'
 import { prototype } from '../gfx/batch.ts'
 import { sign } from '../gfx/signs.ts'
 import { LOOK } from '../gfx/surface.ts'
@@ -83,7 +84,7 @@ export function loo(s: Site, x: number, z: number): Thing {
       s.events.watch(() => new THREE.Vector3().copy(me.body.translation() as THREE.Vector3), 3.6)
       for (let i = 0; i < 26; i++) s.later(0.5 + i * 0.075, () => {
         const v = me.body.linvel(), p = new THREE.Vector3().copy(me.body.translation() as THREE.Vector3)
-        me.body.setLinvel({ x: v.x * 0.9, y: Math.min(24, Math.max(4, v.y + 3)), z: v.z * 0.9 }, true)
+        me.body.setLinvel({ x: v.x * 0.9, y: clamp(v.y + 3, 4, 24), z: v.z * 0.9 }, true)
         me.body.setAngvel({ x: 0, y: 5, z: 0 }, true)
         p.y -= 1.2
         s.particles.burst('star', p, { n: 6, speed: 4, size: 0.2, life: 0.6, color: [0xf2a03a, 0xe8602a, 0xffe9b0], push: { x: 0, y: -8, z: 0 } })

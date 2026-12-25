@@ -1,3 +1,4 @@
+import { clamp } from './math.ts'
 import type { Quality } from '../gfx/tier.ts'
 import { isMode, type ModeId } from '../game/modes.ts'
 import { isTime, isWeather, type TimeId, type WeatherId } from '../rules/conditions.ts'
@@ -51,7 +52,7 @@ const newcomer = (): Person => ({ ...emptyWallet(), wear: {} })
 const fresh = (): Save => ({ lifetime: 0, flings: 0, best: {}, clauses: [], outfit: 'gary', hired: ['gary'], people: { gary: newcomer(), nana: newcomer(), dusty: newcomer(), unit: newcomer() }, secrets: [], dares: [], daresDone: 0, read: '', setup: { mode: 'single', time: 'day', weather: 'clear' }, settings: { volume: 0.8, music: 0.35, sensitivity: 1, invert: false, rumble: true, quality: 'high' } })
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
-const num = (v: unknown, or: number, lo = 0, hi = Number.MAX_SAFE_INTEGER): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or)
+const num = (v: unknown, or: number, lo = 0, hi = Number.MAX_SAFE_INTEGER): number => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : or)
 
 function parsePerson(id: PersonId, v: unknown): Person {
   const p = newcomer()

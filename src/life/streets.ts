@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rng } from '../core/math.ts'
+import { clamp, type Rng, wrap } from '../core/math.ts'
 import type { Site } from '../world/context.ts'
 import { Actor } from './actor.ts'
 import type { Act } from './acts.ts'
@@ -251,8 +251,8 @@ export class Streets {
     const { actor, mind } = c, d = actor.at.distanceTo(you)
     if (d < 5.5 && you.y < 5 && mind.kind !== 'flee' && mind.kind !== 'puff' && mind.kind !== 'cross') return this.run(c, you)
     if (d > 26) return void (actor.eyes.turn *= 0.97)
-    const off = Math.atan2(you.x - actor.at.x, you.z - actor.at.z) - actor.yaw, turn = Math.atan2(Math.sin(off), Math.cos(off))
-    actor.eyes.turn += (Math.max(-1.2, Math.min(1.2, turn)) - actor.eyes.turn) * 0.05
+    const off = wrap(Math.atan2(you.x - actor.at.x, you.z - actor.at.z) - actor.yaw)
+    actor.eyes.turn += (clamp(off, -1.2, 1.2) - actor.eyes.turn) * 0.05
     if (c.nosy && c.think < 0 && !onRoad(actor.at.x, actor.at.z) && (mind.kind === 'walk' || mind.kind === 'idle')) {
       c.think = 3
       c.mind = { kind: 'watch', at: () => this.site.events.claimant(), act: this.site.rng.pick(['point', 'film', 'gawp', 'gawp', 'hail', 'point']), left: 1.5 + this.site.rng() * 2.5 }

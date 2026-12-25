@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp } from '../core/math.ts'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { Soft } from './soft.ts'
 import { hurry, peep, surfaceUniforms } from './surface.ts'
@@ -144,7 +145,7 @@ export class Post {
   /** Fewer pixels, or more, within reason. Returns how many times as many there are now. */
   sharpen(k: number): number {
     const [most, least] = this.range, floor = Math.min(1, least / most)
-    const next = Math.min(1, Math.max(floor, this.sharp * k)), by = next / this.sharp
+    const next = clamp(this.sharp * k, floor), by = next / this.sharp
     if (Math.abs(by - 1) < 0.01) return 1
     this.sharp = next
     this.resize()

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { damp } from '../core/math.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Site } from '../world/context.ts'
 import type { Actor } from './actor.ts'
@@ -49,7 +50,7 @@ export class Walker {
     this.round -= h
     if (this.round > 0) way += this.side * 1.05
     actor.turn(way, 9, h)
-    this.speed += (v - this.speed) * (1 - Math.exp(-7 * h))
+    this.speed = damp(this.speed, v, 7, h)
     // nobody walks sideways: slow down to turn
     const off = Math.cos(way - actor.yaw), d = Math.min(far, Math.max(0, off) * this.speed * h)
     const stop = this.round > 0 && this.look > EVERY * 0.9 && this.blocked(actor.yaw)
@@ -71,7 +72,7 @@ export class Walker {
   private settle(h: number): void {
     const { actor } = this
     // a kerb is one step
-    actor.at.y += (groundAt(actor.at.x, actor.at.z) + FEET + 0.01 - actor.at.y) * (1 - Math.exp(-14 * h))
+    actor.at.y = damp(actor.at.y, groundAt(actor.at.x, actor.at.z) + FEET + 0.01, 14, h)
     actor.place(h)
   }
 }

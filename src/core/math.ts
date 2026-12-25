@@ -1,4 +1,6 @@
 export const TAU = Math.PI * 2
+/** The same angle, but between half a turn left and half a turn right. */
+export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a))
 export const clamp = (x: number, lo = 0, hi = 1): number => Math.min(hi, Math.max(lo, x))
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 /** Frame-rate independent approach to a target. */

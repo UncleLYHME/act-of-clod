@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rng } from '../../core/math.ts'
+import { clamp, type Rng } from '../../core/math.ts'
 import { prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Thing } from '../../physics/thing.ts'
@@ -131,7 +131,7 @@ export class DuckCrossing implements Happening {
     const d = this.ducks[i], s = this.s - i * 0.72
     if (!d || d.state !== 'home') return false
     const x = this.way * (-6.4 + s), waddle = Math.sin(this.s * 9 + i * 1.7)
-    V.set(Math.max(-6.4, Math.min(6.4, x)), groundAt(x, this.z) + 0.49 + Math.abs(waddle) * 0.04, this.z + Math.sin(s * 0.8) * 0.25)
+    V.set(clamp(x, -6.4, 6.4), groundAt(x, this.z) + 0.49 + Math.abs(waddle) * 0.04, this.z + Math.sin(s * 0.8) * 0.25)
     d.before.set(this.way * 0.9, 0, 0)
     d.body.setNextKinematicTranslation(V)
     d.body.setNextKinematicRotation(Q.setFromAxisAngle(UP, (this.way * Math.PI) / 2 + waddle * 0.2))

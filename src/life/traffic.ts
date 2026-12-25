@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rng } from '../core/math.ts'
+import { damp, type Rng } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
 import { combustible } from '../world/bangs.ts'
 import type { Site } from '../world/context.ts'
@@ -122,7 +122,7 @@ export class Traffic {
       let want = this.pulled > 0 ? 2.5 : d.pace
       if (this.held(d, h)) want = 0
       const side = this.pulled > 0 ? (Math.abs(car.at.x) < 5 ? 0.28 : 0.6) : 0
-      car.swerve += (side - car.swerve) * (1 - Math.exp(-3 * h * Math.min(1, car.v / 2)))
+      car.swerve = damp(car.swerve, side, 3 * Math.min(1, car.v / 2), h)
       if ((d.back -= h) > 0) {
         car.reverse(h)
         continue

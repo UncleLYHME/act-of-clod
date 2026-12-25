@@ -6,7 +6,7 @@ import { STUNTS } from '../actor/pose.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
 import type { Sound } from '../audio/sound.ts'
 import type { Controls } from '../core/input.ts'
-import { clamp } from '../core/math.ts'
+import { clamp, damp } from '../core/math.ts'
 import type { Particles } from '../gfx/particles.ts'
 import { GRAVITY, type Limb, type Owner, type Physics } from '../physics/physics.ts'
 import { Lit } from './lit.ts'
@@ -155,7 +155,7 @@ export class Fling implements Shaken {
     this.claim.tick(game)
     this.slowLeft -= dt
     this.slowRest -= dt
-    this.slow += ((this.slowLeft > 0 ? 0.22 : 1) - this.slow) * (1 - Math.exp(-(this.slowLeft > 0 ? 30 : 7) * dt))
+    this.slow = this.slowLeft > 0 ? damp(this.slow, 0.22, 30, dt) : damp(this.slow, 1, 7, dt)
     if (this.stop > 0) {
       this.stop -= dt
       this.slow = 0.03

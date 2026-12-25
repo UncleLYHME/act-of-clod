@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rng } from '../../core/math.ts'
+import { damp, type Rng, wrap } from '../../core/math.ts'
 import { prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Thing } from '../../physics/thing.ts'
@@ -87,13 +87,13 @@ export class RogueRobot implements Happening {
     else {
       const c = streets.map.corner(next), dx = c.x - at.x, dz = c.z - at.z, far = Math.hypot(dx, dz), v = 1.9 + Math.sin(this.t * 0.7) * 0.8, was = Math.floor(this.paces / 0.9)
       const off = Math.atan2(dx, dz) - this.yaw
-      this.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-4 * h))
+      this.yaw += wrap(off) * (1 - Math.exp(-4 * h))
       if (far < 0.3) this.route.shift()
       else at.addScaledVector(V.set(dx / far, 0, dz / far), Math.min(far, v * h))
       this.paces += v * h
       if (Math.floor(this.paces / 0.9) !== was) site.sound.play('thud', { k: 0.5, at })
       thing.before.set((dx / Math.max(far, 0.01)) * v, 0, (dz / Math.max(far, 0.01)) * v)
-      at.y += (groundAt(at.x, at.z) + TALL - at.y) * (1 - Math.exp(-10 * h))
+      at.y = damp(at.y, groundAt(at.x, at.z) + TALL, 10, h)
     }
     thing.body.setNextKinematicTranslation(at)
     thing.body.setNextKinematicRotation(Q.setFromAxisAngle(UP, this.yaw))

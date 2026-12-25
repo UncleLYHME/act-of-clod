@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp } from '../core/math.ts'
 import { glass, pane } from '../gfx/surface.ts'
 import { perform, type Act } from '../life/acts.ts'
 import type { Figure } from '../life/crowd.ts'
@@ -144,7 +145,7 @@ export class Cabins {
     const at = V.copy(s.at).applyMatrix4(M).clone()
     let broke = false
     for (const w of rig.windows) if (w.broken < 1) {
-      const { pane } = w, p = N.copy(at).applyMatrix4(w.back), x = Math.max(-pane.w / 2, Math.min(pane.w / 2, p.x)), y = Math.max(-pane.h / 2, Math.min(pane.h / 2, p.y))
+      const { pane } = w, p = N.copy(at).applyMatrix4(w.back), x = clamp(p.x, -pane.w / 2, pane.w / 2), y = clamp(p.y, -pane.h / 2, pane.h / 2)
       if (Math.hypot(p.x - x, p.y - y, p.z) > reach) continue
       broke = true
       if (!pane.screen) {
@@ -227,7 +228,7 @@ export class Cabins {
         let turn = 0
         if (you && V.copy(you).sub(fig.p).lengthSq() < 15 ** 2) {
           V.applyQuaternion(Q.copy(rig.q).invert())
-          turn = Math.max(-1.3, Math.min(1.3, Math.atan2(V.x, V.z)))
+          turn = clamp(Math.atan2(V.x, V.z), -1.3, 1.3)
         }
         r.turn += (turn - r.turn) * Math.min(1, dt * 8)
         perform(fig.limbs, r.fright > 0 ? 'duck' : r.act, r.t, who.gait, 'none', 11, dt, { turn: r.turn, nod: 0 })

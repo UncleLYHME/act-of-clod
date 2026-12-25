@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp } from '../core/math.ts'
 import { prototype, Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
@@ -120,7 +121,7 @@ export class Hoist {
       if (on === 0) this.slack += 7 * h
       else if (job.kind === 'up') this.slack -= pull * 0.42 * on * h
       else if (job.kind === 'down') this.slack += pull * 0.8 * h
-      this.slack = Math.min(HOOK - LOW - KNOT, Math.max(HOOK - HIGH - KNOT, this.slack))
+      this.slack = clamp(this.slack, HOOK - HIGH - KNOT, HOOK - LOW - KNOT)
       if (job.kind === 'up' && y > HIGH - 0.25) {
         this.job = { kind: 'top', left: rng.range(3, 6) }
         this.say(TOP)

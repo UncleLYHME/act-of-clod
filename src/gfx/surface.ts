@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { makeRng } from '../core/math.ts'
+import { clamp, damp, makeRng } from '../core/math.ts'
 
 /** Surface patterns drawn in the shader, in the local space of the mesh. */
 export const PATTERN = { none: 0, brick: 1, plaster: 2, paving: 3, asphalt: 4, towers: 5, wood: 6, grass: 7, tiles: 8, water: 9, cobbles: 10, stripes: 11, checks: 12, dots: 13, diamonds: 14, waves: 15, panels: 16, squares: 17, zigzag: 18, stars: 19, bricks: 20 } as const
@@ -29,7 +29,7 @@ export const LOOK = {
 /** Colours for a mesh, from red, green and blue per corner. Half the size of what came in. */
 export function tints(rgb: Float32Array): THREE.BufferAttribute {
   const out = new Uint16Array((rgb.length / 3) * 4).fill(65535)
-  for (let i = 0, k = 0; i < rgb.length; i += 3, k += 4) for (let j = 0; j < 3; j++) out[k + j] = Math.round(Math.min(1, Math.max(0, rgb[i + j] ?? 0)) * 65535)
+  for (let i = 0, k = 0; i < rgb.length; i += 3, k += 4) for (let j = 0; j < 3; j++) out[k + j] = Math.round(clamp(rgb[i + j] ?? 0) * 65535)
   return new THREE.BufferAttribute(out, 4, true)
 }
 /** The same for looks, four numbers per corner. */
@@ -57,7 +57,7 @@ export const cracks = {
   },
   /** Cracks run outwards for a moment instead of appearing whole. */
   grow(dt: number): void {
-    surfaceUniforms.uCracks.value.forEach((v, i) => { v.w += ((this.size[i] ?? 0) - v.w) * (1 - Math.exp(-9 * dt)) })
+    surfaceUniforms.uCracks.value.forEach((v, i) => { v.w = damp(v.w, this.size[i] ?? 0, 9, dt) })
   },
   clear(): void {
     this.size.fill(0)

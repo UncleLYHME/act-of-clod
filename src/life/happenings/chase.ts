@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rng } from '../../core/math.ts'
+import { damp, type Rng } from '../../core/math.ts'
 import { prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { ThingSpec } from '../../physics/thing.ts'
@@ -193,7 +193,7 @@ export class Chase implements Happening {
       return true
     }
     const wobble = Math.sin(this.t * 1.7 + (c === this.van ? 0 : 1)) * 0.3, side = clear(0) ? wobble : clear(lane) ? lane : wobble
-    c.swerve += (side - c.swerve) * (1 - Math.exp(-4.5 * h))
+    c.swerve = damp(c.swerve, side, 4.5, h)
   }
 
   /** Whoever stopped to let them past has stopped in the way. */

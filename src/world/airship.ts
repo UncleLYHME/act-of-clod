@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp, damp, wrap } from '../core/math.ts'
 import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { RAPIER } from '../physics/physics.ts'
@@ -92,13 +93,13 @@ export class Airship {
         if (at.y > 32) this.wander()
       }
     }
-    const off = Math.atan2(to.x - at.x, to.z - at.z) - this.yaw, turn = Math.max(-0.32, Math.min(0.32, Math.atan2(Math.sin(off), Math.cos(off)) * 0.6)), up = open(at, 2) && open(to) ? to.y : Math.max(to.y, CRUISE), climb = Math.max(-1.1, Math.min(1.8, (up - at.y) * 0.45))
+    const turn = clamp(wrap(Math.atan2(to.x - at.x, to.z - at.z) - this.yaw) * 0.6, -0.32, 0.32), up = open(at, 2) && open(to) ? to.y : Math.max(to.y, CRUISE), climb = Math.max(-1.1, Math.min(1.8, (up - at.y) * 0.45))
     // straight up first, if there are roofs in between
     const want = at.y < CRUISE - 1.5 && !open(to) && at.z < -42 ? 0.15 : this.want
-    this.v += (want - this.v) * (1 - Math.exp(-0.5 * h))
+    this.v = damp(this.v, want, 0.5, h)
     this.yaw += turn * h
-    this.roll += (-turn * 0.5 - this.roll) * (1 - Math.exp(-1.2 * h))
-    this.pitch += (-climb * 0.16 - this.pitch) * (1 - Math.exp(-1.2 * h))
+    this.roll = damp(this.roll, -turn * 0.5, 1.2, h)
+    this.pitch = damp(this.pitch, -climb * 0.16, 1.2, h)
     thing.before.set(Math.sin(this.yaw) * this.v, climb, Math.cos(this.yaw) * this.v)
     at.addScaledVector(thing.before, h)
     thing.body.setNextKinematicTranslation(V.copy(at).setY(at.y + Math.sin(this.t * 0.6) * 0.4))

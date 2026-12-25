@@ -1,3 +1,4 @@
+import { clamp, lerp } from '../core/math.ts'
 import type { PersonId } from '../rules/people.ts'
 import type { Pose } from './pose.ts'
 
@@ -38,8 +39,7 @@ const MANNERS: Record<PersonId, Manner> = {
 }
 /** Hip to knee, knee to sole, and how far the hips are under the middle of the pelvis. */
 const THIGH = 0.36, SHIN = 0.48, HIP = 0.08
-const mix = (a: number, b: number, k: number): number => a + (b - a) * k
-const mix3 = (a: Triple, b: Triple, k: number): Triple => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]
+const mix3 = (a: Triple, b: Triple, k: number): Triple => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]
 
 /** Metres covered by one full turn of `phase`: feet that slide look like skating. */
 export function strideOf(who: PersonId, pace: number): number {
@@ -49,7 +49,7 @@ const reach = (m: Manner, pace: number): number => m.legs * (pace < 1 ? 0.55 + 0
 
 /** Somebody on their own two feet. The same angles the ragdoll uses, so they can fall over half way through a step. */
 export function gait(who: PersonId, s: Step): Pose {
-  const m = MANNERS[who], go = Math.min(1, s.pace * 2), rush = Math.max(0, Math.min(1, s.pace - 1))
+  const m = MANNERS[who], go = Math.min(1, s.pace * 2), rush = clamp(s.pace - 1)
   if (s.rise !== null) return aloft(m, s, s.rise)
   const leg = (at: number, sore: number): { thigh: number; knee: number } => {
     const swing = Math.sin(at), lift = Math.max(0, Math.cos(at))
@@ -58,13 +58,13 @@ export function gait(who: PersonId, s: Step): Pose {
   const l = leg(s.phase, s.limp[0]), r = leg(s.phase + Math.PI, s.limp[1])
   const swing = Math.sin(s.phase) * m.arms * go, breath = Math.sin(s.t * 1.9) * (1 - go), glance = Math.sin(s.t * 0.55) * Math.sin(s.t * 0.23) * (1 - go)
   // the arm goes with the other leg
-  let left: Triple = [swing, 0, 0.12 + breath * 0.03], right: Triple = [-swing, 0, 0.12 + breath * 0.03], bendL = m.elbow * mix(0.35, 1, go), bendR = bendL
+  let left: Triple = [swing, 0, 0.12 + breath * 0.03], right: Triple = [-swing, 0, 0.12 + breath * 0.03], bendL = m.elbow * lerp(0.35, 1, go), bendR = bendL
   const wild = Math.sin(s.phase * 2)
   switch (m.flat) {
     case 'flail':
       left = mix3(left, [-2.75 + wild * 0.35, 0, 0.45 + swing * 0.7], rush)
       right = mix3(right, [-2.75 - wild * 0.35, 0, 0.45 - swing * 0.7], rush)
-      bendL = bendR = mix(bendL, -0.35, rush)
+      bendL = bendR = lerp(bendL, -0.35, rush)
       break
     case 'handbag':
       // one arm never lets go of it
@@ -73,7 +73,7 @@ export function gait(who: PersonId, s: Step): Pose {
       bendR = -1.75
       break
     case 'hero':
-      bendL = bendR = mix(bendL, -1.6, rush)
+      bendL = bendR = lerp(bendL, -1.6, rush)
       break
     case 'zombie':
       left = mix3(left, [-1.55 + swing * 0.12, 0, 0.05], rush)
@@ -91,7 +91,7 @@ export function gait(who: PersonId, s: Step): Pose {
 
 /** Up: knees and hope. Down: windmills. */
 function aloft(m: Manner, s: Step, rise: number): Pose {
-  const down = Math.max(0, Math.min(1, -rise / 7)), up = 1 - down, spin = s.t * 17
+  const down = clamp(-rise / 7), up = 1 - down, spin = s.t * 17
   const wheel = (at: number): Triple => mix3([-2.2, 0, 0.5], [-1.9 + Math.sin(at) * 1.1, 0, 0.75 + Math.cos(at) * 0.45], down)
   return {
     waist: [0.12 * up - 0.12 * down, 0, 0], neck: [-0.15, 0, 0], arm: wheel(spin), elbow: m.elbow * 0.4,

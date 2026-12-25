@@ -1,3 +1,4 @@
+import { clamp } from '../core/math.ts'
 import { PAD } from '../core/input.ts'
 
 type Way = 'up' | 'down' | 'left' | 'right'
@@ -115,7 +116,7 @@ export class Navigator {
       return true
     }
     if (e instanceof HTMLSelectElement) {
-      e.selectedIndex = Math.min(e.length - 1, Math.max(0, e.selectedIndex + step))
+      e.selectedIndex = clamp(e.selectedIndex + step, 0, e.length - 1)
       e.dispatchEvent(new Event('change'))
       return true
     }

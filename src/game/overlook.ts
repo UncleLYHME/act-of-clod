@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { wrap } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
 import { reach } from '../world/edge.ts'
 
@@ -30,7 +31,7 @@ export function overlook(physics: Physics, see: readonly THREE.Vector3[], o: { s
     P.multiplyScalar(d).add(centre)
     // stay under the painted sky and inside the painted walls
     if (P.y < 4 || P.y > 58 || reach(P.x, P.z) > (P.y > 38 ? 0.72 : 0.88)) continue
-    const turn = Math.abs(Math.atan2(Math.sin(o.yaw + a), Math.cos(o.yaw + a)))
+    const turn = Math.abs(wrap(o.yaw + a))
     const views = see.map((p) => clear(physics, p, P))
     const score = (views[0] ?? 0) * 4 + (views[1] ?? 1) * 2.4 + (views[0] === 1 ? 2 : 0) + (views[1] === 1 ? 1 : 0) + front * 1.3 - turn * 0.35 - Math.abs(lift - 0.5) * 0.8 + (d === far ? 0.4 : 0) - P.distanceTo(o.from) * 0.006
     if (score > top) {

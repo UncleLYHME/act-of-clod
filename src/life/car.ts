@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp, damp, wrap } from '../core/math.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Collider } from '@dimforge/rapier3d-compat'
 import type { Thing } from '../physics/thing.ts'
@@ -63,9 +64,7 @@ export class Car implements Vehicle {
     this.swerve = this.pitch = this.roll = 0
     const p = road.at(s)
     this.yaw = p.yaw
-    this.spot.x = p.x
-    this.spot.z = p.z
-    this.spot.yaw = p.yaw
+    this.move(p.x, p.z)
     if (this.thing.state === 'loose') this.thing.reset()
     this.thing.appear(P.set(p.x, this.thing.home.p.y, p.z))
     this.thing.body.setRotation(Q.setFromAxisAngle(DIR.set(0, 1, 0), p.yaw), true)
@@ -107,10 +106,10 @@ export class Car implements Vehicle {
     // slow enough to stop in what is left
     const room = careful ? Math.sqrt(Math.max(0, 2 * 9 * (this.gap - 1.4))) : 99, bend = Math.abs(turnOf(road, this.s + 1, this.s + 4)), aim = Math.min(want, room, careful ? 12 / (1 + bend * 2.6) : want / (1 + bend * 0.5))
     const was = this.v
-    this.v += Math.max(-13 * h, Math.min(5.5 * h, aim - this.v))
+    this.v += clamp(aim - this.v, -13 * h, 5.5 * h)
     if (this.gap < 1.4 && careful) this.v = Math.min(this.v, 0.4)
     const next = this.s + this.v * h, p = road.at(next), side = this.swerve, x = p.x + Math.cos(p.yaw) * side, z = p.z - Math.sin(p.yaw) * side
-    const turn = Math.atan2(Math.sin(p.yaw - this.yaw), Math.cos(p.yaw - this.yaw)), yaw = this.yaw + turn * (1 - Math.exp(-12 * h))
+    const turn = wrap(p.yaw - this.yaw), yaw = this.yaw + turn * (1 - Math.exp(-12 * h))
     // two cars never share a place, whoever is driving
     if (this.stuck(x, z, yaw)) return this.halt()
     this.gap -= Math.abs(this.v) * h
@@ -119,8 +118,8 @@ export class Car implements Vehicle {
     this.move(x, z)
     // on its toes under the brakes, and leaning out of corners
     const push = (this.v - was) / h
-    this.pitch += (Math.max(-0.1, Math.min(0.07, -push * 0.012)) - this.pitch) * (1 - Math.exp(-9 * h))
-    this.roll += (Math.max(-0.13, Math.min(0.13, turn * this.v * 0.09)) - this.roll) * (1 - Math.exp(-7 * h))
+    this.pitch = damp(this.pitch, clamp(-push * 0.012, -0.1, 0.07), 9, h)
+    this.roll = damp(this.roll, clamp(turn * this.v * 0.09, -0.13, 0.13), 7, h)
     thing.before.set(Math.sin(this.yaw) * this.v, 0, Math.cos(this.yaw) * this.v)
     P.set(x, thing.home.p.y + Math.sin(this.s * 1.9) * 0.012 * Math.min(1, this.v), z)
     thing.body.setNextKinematicTranslation(P)
@@ -164,5 +163,5 @@ export class Car implements Vehicle {
 }
 const turnOf = (road: Road, a: number, b: number): number => {
   const d = road.at(b).yaw - road.at(a).yaw
-  return Math.atan2(Math.sin(d), Math.cos(d))
+  return wrap(d)
 }

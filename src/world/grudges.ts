@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp } from '../core/math.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { RAPIER } from '../physics/physics.ts'
@@ -116,7 +117,7 @@ export class Grudges {
         this.site.events.shout(g.goose ? 'HONK!' : this.site.rng.pick(SLAPS), P.clone().setY(P.y + 1.5))
         this.site.events.slap(g.goose ? 'Pecked by the host' : 'Slapped by a motorist', D.clone().setY(0).normalize(), g.goose)
       }
-      const run = flat > 0.9 && !tired ? Math.min(15, Math.max(g.goose ? 7.5 : 5.6, flat * 0.7)) : 0
+      const run = flat > 0.9 && !tired ? clamp(flat * 0.7, g.goose ? 7.5 : 5.6, 15) : 0
       if (run) D.setY(0).normalize()
       // walls stop them; furniture and cars do not
       if (run && this.blocked(P, D)) {

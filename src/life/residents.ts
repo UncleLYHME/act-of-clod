@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rng } from '../core/math.ts'
+import { damp, type Rng } from '../core/math.ts'
 import type { Mood } from '../gfx/lights.ts'
 import type { TimeId } from '../rules/conditions.ts'
 import type { Site } from '../world/context.ts'
@@ -391,7 +391,7 @@ export class Residents {
     const to = suite.spot(stop.x, stop.z), dx = to.x - actor.at.x, dz = to.z - actor.at.z, far = Math.hypot(dx, dz), v = p.pace === 'sneak' ? 0.8 : actor.who.gait.walk, d = Math.min(far, v * dt)
     actor.lying = false
     actor.do(p.pace)
-    actor.at.y += (to.y - actor.at.y) * (1 - Math.exp(-10 * dt))
+    actor.at.y = damp(actor.at.y, to.y, 10, dt)
     actor.turn(Math.atan2(dx, dz), 9, dt)
     if (far > 0.001) actor.at.addScaledVector(V.set(dx / far, 0, dz / far), d)
     actor.paces(d)
