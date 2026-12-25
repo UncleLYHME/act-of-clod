@@ -76,6 +76,8 @@ export function shopPage(save: Save, act: ShopActions, start: Tab = 'people', ju
   const done = (ok: boolean, o: Ware, short: number): void => {
     act.sound(!ok ? 'denied' : o.price === null ? 'pick' : 'cash')
     if (ok) act.changed()
+    // somebody else is in the chair, and in a shop of their own
+    if (sitter(save) !== me) return
     if (o.price !== null) {
       said.textContent = ok ? 'Sold. No receipts, no refunds.' : `${money(short)} short. Go and hit something.`
       busy = 2.5
