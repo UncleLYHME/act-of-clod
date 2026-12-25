@@ -246,8 +246,11 @@ export default [
     // a second game in a frame that does not get all its files: the loading screen has to say which kind of trouble it is, and only then
     js: `(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms)), page = await (await fetch('?manual&q=low')).text()
-      const start = async (html, before, check) => {
+      const start = async (html, before, check, tried = true) => {
         const frame = document.body.appendChild(document.createElement('iframe')), w = frame.contentWindow
+        // as if it had just tried again, or it would do so in the middle of these
+        if (tried) sessionStorage.setItem('broke', 'yes')
+        else sessionStorage.removeItem('broke')
         try {
           w.document.open()
           w.history.replaceState(null, '', '?manual&q=low')
@@ -295,6 +298,20 @@ export default [
       await start(page.replace('</head>', '<style>:root { --shout: initial !important }</style></head>'), () => {}, fails(/^The download broke off/))
       await start(page, wasm((w) => new w.TypeError('cut off')), fails(/^Gravity did not arrive/))
       await start(page, wasm((w) => new w.WebAssembly.CompileError('barred')), fails(/browser extension/))
+      // the first time it tries again by itself, and everything is there. Not if that would only lead to the browser's own error page
+      const until = async (what, f) => { for (let i = 0; !f(); i++) { if (i > 600) throw new Error('waited too long for ' + what); await wait(100) } }
+      const lost = page.replace('</head>', '<style>:root { --shout: initial !important }</style></head>')
+      for (const [html, before] of [[lost, () => {}], [page, wasm((w) => new w.TypeError('cut off'))]]) await start(html, before, async (w) => {
+        await until('the second try', () => w.document.documentElement?.dataset.ready)
+        if (sessionStorage.getItem('broke')) throw new Error('would not try again the next time')
+      }, false)
+      let asked = 0
+      await start(lost, (w) => { const real = w.fetch.bind(w); w.fetch = (url, o) => o?.method === 'HEAD' ? (asked++, Promise.reject(new w.TypeError('offline'))) : real(url, o) }, async (w, failed) => {
+        await until('the words', () => w.broke && asked)
+        await wait(500)
+        if (!/^The download broke off/.test(failed())) throw new Error('went away without a connection: ' + failed())
+      }, false)
+      sessionStorage.removeItem('broke')
     })()`,
   },
   {

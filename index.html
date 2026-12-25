@@ -14,7 +14,21 @@
           box.classList.add('failed')
           box.setAttribute('role', 'alert')
           text.textContent = text.dataset[why]
+          if (why === 'broke') again()
         }
+        /* Most broken downloads arrive the second time, and what did arrive is still in the cache. Once, until the game has started: `boot` takes the note away. And only if the site answers: without a connection the browser's own error page would take the place of this one. */
+        const again = () => {
+          try {
+            if (sessionStorage.getItem('broke')) return
+            fetch(document.baseURI, { method: 'HEAD', cache: 'no-store' }).then((r) => {
+              if (!r.ok) return
+              sessionStorage.setItem('broke', 'yes')
+              location.reload()
+            }).catch(() => undefined)
+          } catch { /* nowhere to write down that it happened, so the player has to do it */ }
+        }
+        // the game says so itself when its styles or its physics did not arrive
+        addEventListener('broke', again)
         addEventListener('error', ({ target: t, error: e, filename: f }) => {
           if (t.type === 'module' && own(t.src)) say('broke')
           // it did arrive, and an old browser cannot read it

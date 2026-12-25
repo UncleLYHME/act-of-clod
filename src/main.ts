@@ -48,7 +48,10 @@ const fonts = (): Promise<unknown> => {
 
 /** Anything but a browser that cannot run it means that the file did not get here. */
 const physics = (): Promise<void> => RAPIER.init().catch((e: unknown) => {
-  if (typeof WebAssembly === 'object' && !(e instanceof WebAssembly.CompileError)) loading.fail('Gravity did not arrive: reload the page to order it again.')
+  if (typeof WebAssembly === 'object' && !(e instanceof WebAssembly.CompileError)) {
+    loading.fail('Gravity did not arrive: reload the page to order it again.')
+    dispatchEvent(new Event('broke'))
+  }
   throw e
 })
 
@@ -56,6 +59,7 @@ async function boot(): Promise<void> {
   // the first thing in style.css, which would have been here before this
   if (!getComputedStyle(document.documentElement).getPropertyValue('--shout')) {
     loading.fail()
+    dispatchEvent(new Event('broke'))
     throw new Error('The stylesheet did not arrive')
   }
   const params = new URLSearchParams(location.search), save = loadSave()
@@ -364,6 +368,8 @@ async function boot(): Promise<void> {
   ready = true
   menus.openStore(save)
   document.documentElement.dataset.ready = 'true'
+  // it all arrived, so the page may try again the next time it does not
+  try { sessionStorage.removeItem('broke') } catch { /* then there never was a note */ }
   if (waiting) {
     // another tab may have picked something else since
     game.setting(waiting)
