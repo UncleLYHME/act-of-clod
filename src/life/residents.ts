@@ -37,9 +37,10 @@ interface Resident {
   scare: number
   scared: Act
   prop: Prop
-  /** When they last did anything, and whether they were near enough to be seen at it. */
+  /** When they last did anything, whether they were near enough to be seen at it (-1 is out of the picture), and when they last struck a pose. */
   last: number
-  near: number
+  near: -1 | 0 | 1 | 2
+  posed: number
   told: boolean
   /** What they will do with the rest of the day, in a while: get up, or go to bed. */
   plan: { left: number; stops: Stop[]; mood: Mood } | null
@@ -60,6 +61,10 @@ const RISING: readonly [Act, ...Act[]] = ['stretch', 'stretch', 'scratch', 'drin
 const HANDS: Partial<Record<Act, Prop>> = { call: 'phone', text: 'phone', film: 'phone', drink: 'mug', read: 'paper', sweep: 'broom', paint: 'brush' }
 const V = new THREE.Vector3()
 const CLOSE = 20, NEAR = 40
+/** Metres from the player within which everybody is where they should be, seen or not. Nobody flies this far while the rest wait for their turn. */
+const REACH = 15
+/** Seconds between turns for whoever cannot be seen. Torches can be, from right across town. */
+const UNSEEN = 0.5, TORCH = 0.1
 
 /** Everybody who lives or works here. Dealt out again every time the town is put back, so no two evenings are the same. */
 export class Residents {
@@ -70,6 +75,7 @@ export class Residents {
   private readonly floors = new Map<Suite, Floor>()
   private readonly lights: Switchboard
   private readonly site: Site
+  private readonly crowd: Crowd
   private readonly surprises: { suite: Suite; t: number; lit: boolean }[] = []
   /** Rooms that are dark because whoever lives there is still in bed next door. */
   private readonly dawn: { suite: Suite; left: number }[] = []
@@ -79,6 +85,7 @@ export class Residents {
 
   constructor(site: Site, crowd: Crowd, suites: readonly Suite[], lights: Switchboard, most: number) {
     this.site = site
+    this.crowd = crowd
     this.suites = suites
     this.lights = lights
     for (const s of suites) this.floors.set(s, new Floor(s))
@@ -204,7 +211,7 @@ export class Residents {
     if (!stops.length) this.wander(s, r, stops, 2)
     const i = r.int(0, Math.max(0, stops.length - 1)), stop = stops[i], who = somebody(r, { wear: 'home', ...order }), spot = stop ?? { x: 0, z: s.deep / 2, yaw: s.yaw }
     actor.cast(who, s.spot(spot.x, spot.z), spot.yaw, name)
-    const p: Resident = { actor, suite: s, stops, i, wait: stop ? r.range(...stop.secs) * r() : 1e9, walking: false, pace, scare: 0, scared: 'cower', prop: pace === 'sneak' ? 'sack' : 'none', last: this.t - r() * 0.2, near: 0, told: false, plan: null }
+    const p: Resident = { actor, suite: s, stops, i, wait: stop ? r.range(...stop.secs) * r() : 1e9, walking: false, pace, scare: 0, scared: 'cower', prop: pace === 'sneak' ? 'sack' : 'none', last: this.t - r() * UNSEEN, near: -1, posed: this.t - 1, told: false, plan: null }
     if (stop) this.settle(p, stop, 1e3)
     this.people.push(p)
     s.people.push(actor.thing)
@@ -313,25 +320,35 @@ export class Residents {
     }
   }
 
-  /** Once a frame. Whoever is too far away to see gets fewer frames, not less time. */
-  update(dt: number, eye: THREE.Vector3): void {
-    const you = this.site.events.claimant(), frame = this.frame++, now = this.t += dt
+  /** Once a frame. Whoever is too far away to see gets fewer frames, not less time, and whoever is not in the picture only gets to where they are going. */
+  update(dt: number, camera: THREE.PerspectiveCamera): void {
+    const you = this.site.events.claimant(), frame = this.frame++, now = this.t += dt, eye = camera.position
     this.waited += dt
     if (frame % 8 === 0) {
       this.life(this.waited)
       this.waited = 0
     }
+    this.crowd.look(camera)
     for (let k = 0; k < this.people.length; k++) {
       const p = this.people[k]
-      // everybody in reach of the eye gets every frame, across the street every other one, and the rest take turns
-      if (!p || (p.near < 2 && (frame + k) % (p.near ? 2 : 6)) || !p.actor.shown) continue
-      const { actor } = p, d = actor.at.distanceToSquared(eye)
-      p.near = d < CLOSE ** 2 || actor.thing.state === 'loose' ? 2 : d < NEAR ** 2 ? 1 : 0
-      const h = Math.min(0.2, now - p.last)
+      if (!p?.actor.shown) continue
+      const { actor } = p, seen = this.crowd.sees(actor.fig.p)
+      if (!seen) {
+        p.near = -1
+        if (now - p.last < (p.pace === 'sneak' ? TORCH : UNSEEN) && !(you && actor.at.distanceToSquared(you) < REACH ** 2)) continue
+      // everybody in reach of the eye gets every frame, across the street every other one, and the rest take turns. Whoever has just come into view goes first
+      } else if ((p.near === 0 || p.near === 1) && (frame + k) % (p.near ? 2 : 6)) continue
+      const h = Math.min(UNSEEN + 0.1, now - p.last)
       p.last = now
       if (actor.up) this.live(p, h, you)
       else actor.fig.shade = 1
-      if (d < 80 ** 2) actor.animate(h)
+      // or that step may just have taken them into it
+      if (!seen && !this.crowd.sees(actor.fig.p)) continue
+      const d = actor.at.distanceToSquared(eye)
+      p.near = d < CLOSE ** 2 || actor.thing.state === 'loose' ? 2 : d < NEAR ** 2 ? 1 : 0
+      // all the time they were out of the picture in one go, so that they are found in the middle of it
+      actor.animate(now - p.posed)
+      p.posed = now
     }
   }
 

@@ -96,6 +96,7 @@ export class Crowd {
   fine = 16
   /** The rows of whoever is close, to go in behind everybody who is not. */
   private readonly close: Float32Array<ArrayBuffer>
+  private readonly eye = new THREE.Vector3()
 
   constructor(scene: THREE.Scene, most: number, o: { shadow: boolean; far: number }) {
     this.far = o.far
@@ -141,18 +142,27 @@ export class Crowd {
     return f
   }
 
+  /** From here, for `sees`. */
+  look(camera: THREE.PerspectiveCamera): void {
+    this.eye.copy(camera.position)
+    FRUSTUM.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, M.copy(camera.matrixWorld).invert()))
+  }
+  /** Whether somebody at `p` would be drawn. */
+  sees(p: THREE.Vector3): boolean {
+    if (p.distanceToSquared(this.eye) > this.far ** 2) return false
+    SPHERE.center.copy(p)
+    return FRUSTUM.intersectsSphere(SPHERE)
+  }
+
   /** Once a frame: whoever could be seen goes to the graphics card, and nobody else. */
   draw(camera: THREE.PerspectiveCamera): void {
-    const { body, plain, worn, close } = this, eye = camera.position
-    FRUSTUM.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, M.copy(camera.matrixWorld).invert()))
+    const { body, plain, worn, close, eye } = this
+    this.look(camera)
     body.count = plain.count = 0
     for (const l of worn.values()) l.count = 0
     for (const f of this.figures) {
-      if (!f.shown) continue
+      if (!f.shown || !this.sees(f.p)) continue
       const far = f.p.distanceToSquared(eye)
-      if (far > this.far ** 2) continue
-      SPHERE.center.copy(f.p)
-      if (!FRUSTUM.intersectsSphere(SPHERE)) continue
       const { limbs: l, look: k } = f
       Q.copy(f.q)
       if (l.lean || l.roll || l.spin) Q.multiply(T.setFromEuler(E.set(l.lean, l.spin, l.roll, 'YXZ')))

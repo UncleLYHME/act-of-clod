@@ -95,7 +95,7 @@ export class Life {
   /** Once a frame, in game time. */
   draw(dt: number, camera: THREE.PerspectiveCamera): void {
     this.lights.update(dt, camera.position)
-    this.residents.update(dt, camera.position)
+    this.residents.update(dt, camera)
     this.indoors.draw(camera)
     this.streets.eye.copy(camera.position)
     this.streets.animate(dt)

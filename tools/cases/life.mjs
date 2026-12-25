@@ -23,6 +23,12 @@ export default [
       if (!p) throw new Error('nobody at a window')
       const { actor, suite } = p, s = p.stops[p.i], out = [Math.sin(suite.yaw), Math.cos(suite.yaw)], side = [out[1], -out[0]], real = actor.do.bind(actor), log = []
       p.wait = 1e9
+      // outside, looking in
+      const eye = camera.clone(false)
+      eye.clearViewOffset()
+      eye.position.set(actor.at.x + out[0] * 5, actor.at.y + 1, actor.at.z + out[1] * 5)
+      eye.lookAt(actor.at)
+      eye.updateMatrixWorld()
       let jumps = 0
       actor.do = (act, from) => { if (act !== actor.act) jumps++; real(act, from) }
       const pass = (far, off, seconds) => {
@@ -30,7 +36,7 @@ export default [
         jumps = 0
         // straight to the people, or the sling would have to throw somebody at exactly this window
         residents.site.events.claimant = () => you
-        for (let i = 0; i < seconds * 60; i++) residents.update(1 / 60, actor.at)
+        for (let i = 0; i < seconds * 60; i++) residents.update(1 / 60, eye)
         const to = Math.atan2(you.x - actor.at.x, you.z - actor.at.z), miss = Math.abs(Math.atan2(Math.sin(to - actor.yaw), Math.cos(to - actor.yaw)))
         log.push({ far, act: actor.act, jumps, miss: +miss.toFixed(2) })
         return log.at(-1)
@@ -70,6 +76,47 @@ export default [
       const b = evening()
       if (a.first === b.first || JSON.stringify(a.moods) === JSON.stringify(b.moods)) throw new Error('same evening twice')
       return { ...a.acts, acts: Object.keys(a.acts.acts).length, moods: a.moods, moved }
+    })()`,
+  },
+  {
+    name: 'life-unseen',
+    // whoever is out of the picture carries on, and is in the right place, in the middle of something, the moment anybody looks or drops in
+    js: `(() => {
+      ${SETUP}
+      const need = (ok, what) => { if (!ok) throw new Error(what) }, body = (p) => p.actor.thing.body.translation(), odd = (p) => Math.abs(p.actor.fig.limbs.armL) > 9
+      const look = (y) => { camera.position.set(0, 9, -10); camera.lookAt(0, y, -60); camera.updateMatrixWorld() }
+      look(900)
+      life.draw(1 / 30, camera)
+      const { people } = residents, were = people.map((p) => p.actor.at.clone())
+      for (const p of people) p.actor.fig.limbs.armL = 99
+      for (let i = 0; i < 400; i++) life.draw(1 / 30, camera)
+      const moved = people.filter((p, i) => were[i] && p.actor.at.distanceTo(were[i]) > 0.5).length, posed = people.filter((p) => !odd(p)).length
+      need(moved > 60, 'only ' + moved + ' of them went anywhere')
+      need(posed < 20, posed + ' of them posed for nobody')
+      need(people.every((p) => p.actor.at.distanceTo(body(p)) < 0.01), 'left their bodies behind')
+      look(6)
+      life.draw(1 / 60, camera)
+      const seen = people.filter((p) => life.indoors.sees(p.actor.fig.p))
+      need(seen.length > 4 && !seen.some(odd), seen.filter(odd).length + ' of ' + seen.length + ' caught out')
+      // a step that takes somebody into the picture, and they are drawn at the end of it
+      const { live } = residents, q = people.find((o) => !life.indoors.sees(o.actor.fig.p) && o.actor.up), home = q.actor.at.clone()
+      q.actor.fig.limbs.armL = 99
+      q.last = -9
+      residents.live = (o) => { if (o === q) { o.actor.at.set(0, 7, -40); o.actor.place() } }
+      try { life.draw(1 / 60, camera) } finally { residents.live = live }
+      need(life.indoors.sees(q.actor.fig.p) && !odd(q), 'walked in without a pose')
+      q.actor.at.copy(home)
+      q.actor.place()
+      // through the wall, to somebody nobody has looked at yet
+      aloft(); step(5, 1 / 60, false)
+      const p = people.find((q) => !life.indoors.sees(q.actor.fig.p) && q.actor.up && q.stops.length > 1 && q.suite.at.y > 4)
+      bot.last.teleport(p.suite.at.clone(), new THREE.Vector3(0, 0, 0)); step(2, 1 / 60, false)
+      need(p.scare > 0, 'did not notice somebody coming through the wall')
+      need(!p.actor.up || p.actor.at.distanceTo(body(p)) < 0.01, 'not where they look')
+      const money = bot.last.claim.total
+      if (p.actor.up) hit(p.actor.thing)
+      need(p.actor.thing.state === 'loose' && bot.last.claim.total > money, 'went straight through them')
+      return { moved, posed, seen: seen.length }
     })()`,
   },
   {
