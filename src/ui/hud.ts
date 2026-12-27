@@ -47,6 +47,8 @@ export class Hud {
   private readonly told = new Set<string>()
   private dareText = ''
   private readonly toastBox = h('div', { class: 'toast', role: 'status' })
+  /** The current animation, or its elapsed time while the HUD is hidden. */
+  private readonly captions = new Map<HTMLElement, Animation | number>()
   private readonly live = h('div', { class: 'live', role: 'status' }, h('b', {}, 'Live'), h('span'))
   private liveLeft = 0
   private readonly bubbles: { el: HTMLElement; at: Vector3; life: number }[] = []
@@ -62,15 +64,45 @@ export class Hud {
     const jobs = h('div', { class: 'right' }, this.tally, this.list)
     // on an upright screen the news goes under the dares, however many lines they take
     new ResizeObserver(() => this.live.style.setProperty('--under', `${jobs.offsetTop + jobs.offsetHeight + 8}px`)).observe(jobs)
-    // or it plays again whenever the rest of this comes back
-    for (const e of [this.toastBox, this.note]) e.addEventListener('animationend', () => e.classList.remove('on'))
     this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox, this.directory.node)), jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
     this.root.prepend(this.directory.marker)
     parent.append(this.root)
   }
 
+  private caption(e: HTMLElement, elapsed = 0): void {
+    if (this.root.hidden) {
+      this.captions.set(e, elapsed)
+      return
+    }
+    replay(e, 'on')
+    const [a] = e.getAnimations()
+    if (!a) {
+      this.captions.delete(e)
+      e.classList.remove('on')
+      return
+    }
+    if (elapsed) a.currentTime = elapsed
+    this.captions.set(e, a)
+    // A replacement can arrive before animationend is delivered. Only
+    // the animation that owns the message may clear its space for news.
+    const clear = (): void => {
+      if (this.captions.get(e) !== a) return
+      this.captions.delete(e)
+      e.classList.remove('on')
+    }
+    void a.finished.then(clear, clear)
+  }
+
   show(on: boolean): void {
+    if (this.root.hidden === !on) return
+    if (!on) for (const [e, a] of this.captions) {
+      if (typeof a === 'number') continue
+      if (a.playState === 'finished') this.captions.delete(e)
+      else this.captions.set(e, Number(a.currentTime))
+      e.classList.remove('on')
+    }
     this.root.hidden = !on
+    if (on) for (const [e, elapsed] of this.captions) if (typeof elapsed === 'number') this.caption(e, elapsed)
   }
   begin(tally: string): void {
     this.directory.reset()
@@ -84,6 +116,7 @@ export class Hud {
     this.chain.classList.remove('on')
     this.strip.replaceChildren()
     this.told.clear()
+    this.captions.clear()
     this.toastBox.classList.remove('on')
     this.note.classList.remove('on')
     for (const b of [...this.bubbles.splice(0), ...this.pops.splice(0)]) b.el.remove()
@@ -183,7 +216,7 @@ export class Hud {
 
   say(text: string): void {
     this.note.textContent = text
-    replay(this.note, 'on')
+    this.caption(this.note)
   }
 
   /** Local news. It is mostly local. Waits its turn if something was just found: `follow` puts it up. */
@@ -196,7 +229,7 @@ export class Hud {
   /** Something hidden turned up. */
   toast(title: string, note: string): void {
     this.toastBox.replaceChildren(h('small', {}, 'Found'), h('strong', {}, title), h('span', {}, note))
-    replay(this.toastBox, 'on')
+    this.caption(this.toastBox)
     // news that has been up for long enough to read does not come back afterwards
     if (this.liveLeft < 2) this.liveLeft = 0
   }

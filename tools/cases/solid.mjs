@@ -115,4 +115,37 @@ const sides = {
     return { seen, shared }
   })()`,
 }
-export default [...[0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)]), sides]
+const alley = {
+  name: 'back-out-of-alley',
+  // A thin scenery panel and the outer wall leave less space than a
+  // third-person camera needs. Back out the way we came in, in the rain.
+  js: `(() => {
+    const { game, camera, input, step, THREE } = clod
+    game.setting({ mode: 'roam', time: 'day', weather: 'rain' })
+    game.play('roam')
+    const advance = n => step(n, 1 / 60, false)
+    advance(4)
+    game.stroll(new THREE.Vector3(-70.863, .91, 12.681), -1.26, false, () => {})
+    advance(9)
+    input.press('KeyW')
+    advance(136)
+    input.release('KeyW')
+    const at = game.walker.pos, start = at.x, lens = camera.position, dir = new THREE.Vector3()
+    let largest = 0
+    input.press('KeyS')
+    for (let n = 0; n < 198; n++) {
+      if (n === 143) input.release('KeyS')
+      const before = lens.clone()
+      advance(1)
+      largest = Math.max(largest, before.distanceTo(lens))
+      const where = game.ragdoll.position(dir).sub(lens), gap = where.length()
+      const ray = { origin: lens, dir: where.normalize(), pointAt: () => lens }
+      const hit = game.physics.world.castRay(ray, gap, true, undefined, 0x00010001)
+      if (hit && hit.collider.parent()?.isFixed()) throw Error('scenery between camera and player on frame ' + n)
+      if (Math.abs(game.rig.heading + 1.26) > .05) throw Error('reversed controls on frame ' + n)
+    }
+    if (!game.state.fling?.foot || at.x - start < 4 || largest > .4) throw Error('could not back out smoothly, travel ' + (at.x - start) + ', jump ' + largest)
+    return { travel: +(at.x - start).toFixed(2), largest: +largest.toFixed(3) }
+  })()`,
+}
+export default [...[0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)]), sides, alley]

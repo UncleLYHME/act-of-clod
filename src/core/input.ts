@@ -39,6 +39,14 @@ export const PAD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8
 export const currentPad = (): Gamepad | null => navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard') ?? navigator.getGamepads?.().find((p) => p?.connected) ?? null
 export const isPlayStation = (): boolean => /054c|playstation|dualsense|dualshock/i.test(currentPad()?.id ?? '')
 
+/** WebKit can warp an offscreen pointer back to the edge every frame
+ * under pointer lock. A real turn may arrive in that very same event. */
+function lockedDelta(at: number, delta: number, size: number): number {
+  if (at < 0 && at + delta >= 0) return at + delta
+  if (at >= size && at + delta <= size - 1) return at + delta - (size - 1)
+  return delta
+}
+
 /** Mouse, keyboard, controller and fingers folded into one packet per frame. */
 export class Input {
   sensitivity = 1
@@ -91,15 +99,19 @@ export class Input {
     for (const kind of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel'] as const) addEventListener(kind, (e) => {
       if (e.pointerType === 'touch') return
       this.clicks = e.buttons
-      if (kind === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) this.moved = performance.now()
     }, true)
     addEventListener('contextmenu', (e) => e.preventDefault())
     addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return
-      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3) this.use('keys')
-      if (!this.wantLock || (!this.locked && e.buttons === 0)) return
-      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 500) return
-      this.look(e.movementX, e.movementY)
+      const locked = this.locked
+      const dx = locked ? lockedDelta(e.clientX, e.movementX, innerWidth) : e.movementX
+      const dy = locked ? lockedDelta(e.clientY, e.movementY, innerHeight) : e.movementY
+      const distance = Math.abs(dx) + Math.abs(dy)
+      if (!distance) return
+      if (distance > 2) this.moved = performance.now()
+      if (distance > 3) this.use('keys')
+      if (!this.wantLock || (!locked && e.buttons === 0) || distance > 500) return
+      this.look(dx, dy)
     })
   }
 

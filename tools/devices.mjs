@@ -43,6 +43,49 @@ async function bindings(page) {
   }
 }
 
+// A small WebKit window can capture the mouse while it is still outside.
+// It sends the same correction every frame, even with the mouse at rest.
+async function pointerLock(page) {
+  const [drift, aim, adjusted, across, combined, drag] = await page.evaluate(() => {
+    const { input } = clod
+    input.read(1 / 60)
+    const move = (clientX, clientY, movementX, movementY, buttons = 0) => {
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX, clientY, movementX, movementY, buttons }))
+    }
+    const read = () => {
+      const c = input.read(1 / 60)
+      return [c.lookX, c.lookY]
+    }
+    const x = innerWidth + 100, y = innerHeight + 69
+    let locked = true
+    Object.defineProperty(input, 'locked', { configurable: true, get: () => locked })
+    try {
+      for (let n = 0; n < 6; n++) {
+        move(40, y, 0, -70)
+        move(x, y, -101, -70)
+        move(-17, 30, 17, 0)
+      }
+      const still = read()
+      move(200, 100, -101, -70)
+      const aim = read()
+      move(x, y, 17, -13)
+      const adjusted = read()
+      move(40, y, -101, -70)
+      const across = read()
+      move(x, y, -143, -83)
+      const combined = read()
+      locked = false
+      move(x, y, -101, -70, 1)
+      return [still, aim, adjusted, across, combined, read()]
+    } finally { delete input.locked }
+  })
+  need(drift.every(n => n === 0), 'no turn from an offscreen lock correction, got ' + drift)
+  need(aim.every(n => n < 0) && adjusted[0] > 0 && adjusted[1] < 0, 'genuine mouse motion under pointer lock')
+  need(across[0] === aim[0] && across[1] === 0, 'a horizontal turn with no vertical drift, got ' + across)
+  need(Math.abs(combined[0] / aim[0] - 42 / 101) < .001 && combined[1] === adjusted[1], 'only motion beyond the correction, got ' + combined)
+  need(String(aim) === String(drag), 'a drag without pointer lock to keep turning')
+}
+
 const runs = {
   async keys(browser) {
     const t = await start(browser, { viewport: { width: 1280, height: 720 } }), { page, step, shot } = t
@@ -99,6 +142,7 @@ const runs = {
     await page.keyboard.down('k'); await step(10); await page.keyboard.up('k')
     need(Math.abs(await pitch() - aim) < 0.001, 'K to aim lower')
     await bindings(page)
+    await pointerLock(page)
     need((await hit('p')).title === 'On hold', 'P to pause on the sling')
     await step(200)
     await shot('keys-hold-sling')

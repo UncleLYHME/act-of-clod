@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import * as THREE from 'three'
 import { Rig } from '../src/game/camera.ts'
 import { surfaceUniforms } from '../src/gfx/surface.ts'
-import { Physics, RAPIER } from '../src/physics/physics.ts'
+import { Physics, RAPIER, UNDERFOOT } from '../src/physics/physics.ts'
+import { Thing } from '../src/physics/thing.ts'
+import { carSpec, vanSpec } from '../src/world/vehicles.ts'
 
 await RAPIER.init()
 // it asks how wide the picture is before it picks a spot
@@ -22,7 +24,7 @@ function scene(...boxes: readonly (readonly [readonly [number, number, number], 
       world.intersectionsWithPoint(cam.position, () => !(buried = true))
       return { buried, far: cam.position.distanceTo(at) }
     },
-    cam, rig,
+    cam, rig, physics,
   }
 }
 
@@ -142,4 +144,92 @@ test('entering at walking speed keeps the doorway in view during a single smooth
     }
     assert.equal(last, 0)
   }
+})
+
+test('backing into thin scenery keeps the lens on the same side and the controls facing forward', () => {
+  for (const hz of [30, 60, 120]) {
+    const { cam, rig } = scene([[5, 4, .08], [0, 4, 0]])
+    const at = new THREE.Vector3(0, .88, -.42), vel = new THREE.Vector3()
+    rig.onFoot(at, 0)
+    assert.ok(cam.position.z < -.08, 'started on the far side of the panel')
+    const frame = (vz: number): void => {
+      const before = cam.position.clone()
+      vel.z = vz
+      at.addScaledVector(vel, 1 / hz)
+      rig.follow(at, vel, { x: 0, y: 0 }, 1 / hz, null, null, { at, slope: null })
+      assert.ok(cam.position.z < -.08, 'crossed the panel while moving')
+      assert.ok(cam.position.distanceTo(before) * hz < 12, 'camera snapped past the player')
+      assert.ok(Math.abs(rig.heading) < .01 && cam.getWorldDirection(new THREE.Vector3()).z < -.85)
+    }
+    for (let i = 0; i < hz; i++) frame(0)
+    assert.equal(rig.reveal, 0)
+    assert.ok(Math.abs(cam.position.y - 1.56) < .03)
+    for (let i = 0; i < 2 * hz; i++) frame(-3.7)
+    assert.equal(rig.reveal, 1)
+    assert.ok(at.distanceTo(cam.position) > 4)
+    for (let i = 0; i < 2 * hz; i++) frame(3.7)
+    assert.equal(rig.reveal, 0)
+  }
+})
+
+test('turning past the launcher closes the boom once without passing through either pencil', () => {
+  for (const hz of [30, 60, 120]) {
+    const { cam, rig, physics } = scene(), { world } = physics
+    const at = new THREE.Vector3(0, .9, 0), still = new THREE.Vector3()
+    for (const x of [-1.15, -4.25]) world.createCollider(RAPIER.ColliderDesc.cylinder(1.9, .24)
+      .setCollisionGroups(UNDERFOOT).setTranslation(x, 1.95, 0), world.createRigidBody(RAPIER.RigidBodyDesc.fixed()))
+    world.step()
+    rig.onFoot(at, 0)
+    let close = false, cuts = 0
+    for (let n = 0; n < 3 * hz; n++) {
+      const last = cam.position.clone()
+      rig.follow(at, still, { x: Math.PI * 2 / (3 * hz), y: 0 }, 1 / hz, null, null, { at, slope: null })
+      assert.ok(cam.position.distanceTo(last) * hz < 20, 'abrupt zoom on frame ' + n + ' at ' + hz)
+      if ((rig.reveal < .5) !== close) {
+        close = !close
+        cuts++
+      }
+      if (Math.abs(rig.yaw - Math.PI / 2) < .1) assert.equal(rig.reveal, 0)
+    }
+    assert.equal(cuts, 2)
+    assert.equal(rig.reveal, 1)
+  }
+})
+
+test('a parked car raises the view above its roof without hiding the player or changing where forward is', () => {
+  for (const van of [false, true]) {
+    const { cam, rig, physics } = scene()
+    const spec = van ? vanSpec([0, 0, 2.35], Math.PI / 2, { name: 'Van', color: 0xffffff, band: 0, value: 0 })
+      : carSpec([0, 0, 2.35], Math.PI / 2, 0xffffff)
+    physics.add(new Thing(physics, spec))
+    physics.world.step()
+    const at = new THREE.Vector3(0, .88, 0), still = new THREE.Vector3(), chest = at.clone().setY(1.25)
+    rig.onFoot(at, -.9)
+    const pan = (x: number) => rig.follow(at, still, { x, y: 0 }, 1 / 60, null, null, { at, slope: null })
+    for (let i = 0; i < 36; i++) pan(.025)
+    for (let i = 0; i < 90; i++) {
+      pan(0)
+      const ray = new RAPIER.Ray(chest, cam.position.clone().sub(chest))
+      assert.equal(physics.world.castRay(ray, 1, true), null, 'a vehicle blocked the player')
+      assert.equal(rig.reveal, 1)
+      assert.ok(Math.abs(rig.heading) < .01)
+    }
+    for (let i = 0; i < 72; i++) pan(.025)
+    for (let i = 0; i < 90; i++) pan(0)
+    assert.ok(cam.position.y < 1.8 && cam.position.distanceTo(at) > 4)
+  }
+})
+
+test('the street camera respects intact display windows and ignores invisible triggers', () => {
+  const { cam, rig, physics } = scene(), at = new THREE.Vector3(0, .9, 0)
+  physics.addZone({ name: 'Trigger', onEnter: () => {} }, [0, 1, .8], [2, 2, .15])
+  const pane = new Thing(physics, { name: 'Display', value: 10, cover: 'glass', nature: 'glass', at: [0, 1.5, 3.5], shapes: [{ kind: 'box', half: [2, 1.4, .04] }] })
+  physics.add(pane)
+  physics.world.step()
+  rig.onFoot(at, 0)
+  assert.ok(cam.position.z > 2.5 && cam.position.z < 3.45)
+  pane.body.setEnabled(false)
+  physics.world.step()
+  for (let i = 0; i < 90; i++) rig.follow(at, new THREE.Vector3(), { x: 0, y: 0 }, 1 / 60, null, null, { at, slope: null })
+  assert.ok(cam.position.z > 4)
 })

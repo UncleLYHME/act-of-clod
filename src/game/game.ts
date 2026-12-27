@@ -660,9 +660,12 @@ export class Game {
       case 'aim': this.rig.aim(this.sling.pouch, this.sling.direction(W), this.sling.pull, dt); break
       case 'flight': {
         const foot = this.state.fling.foot
-        const room = foot && !foot.drive.car && (this.guide.inside || this.guide.tower) ? { at: this.walker.pos, slope: this.guide.slope(this.rig.yaw), panorama: foot.panorama } : undefined
+        const walk = foot && !foot.drive.car ? {
+          at: this.walker.pos, panorama: foot.panorama,
+          slope: this.guide.inside || this.guide.tower ? this.guide.slope(this.rig.yaw) : null,
+        } : undefined
         if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && !this.state.fling.strolling && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
-        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY, rear: c.grab }, dt, foot ? null : this.town.outlook(at), foot?.drive.car ? this.walker.yaw : null, room)
+        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY, rear: c.grab }, dt, foot ? null : this.town.outlook(at), foot?.drive.car ? this.walker.yaw : null, walk)
         break
       }
       case 'claim':
