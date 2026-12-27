@@ -172,6 +172,59 @@ export default [
     })()`,
   },
   {
+    name: 'foot-pavement',
+    // A runner heading down the kerb used to knock over a new player
+    // before they had pressed a key, or get stuck against the parked car.
+    js: `(() => { ${NEED}
+      let closest = 9, gap = 9
+      for (const hz of [30, 60]) for (const x of [5.55, 5.93, 7.84]) for (const dir of [-1, 1]) {
+        const streets = game.town.life.streets
+        for (const p of streets.people) Object.assign(p.feet, { speed: 4, round: .5, stuck: 1 })
+        game.play('roam')
+        const f = game.state.fling
+        const [c, other] = streets.people.filter(p => p.actor.up)
+        need(!c.feet.speed && !c.feet.round && !c.feet.stuck, 'inherited a turn from the last start')
+        step(3, 1 / hz, false)
+        const slow = x === 5.55 && other
+        for (const p of streets.people) if (p !== c && p !== slow) p.actor.leave()
+        // The runner's way round the player is already in use.
+        if (slow) {
+          const lane = d => streets.map.nearest(7.06, w.pos.z + dir * d)
+          Object.assign(slow, { jog: false, pace: 1, aside: 0, think: 6, from: lane(-1.9), route: [lane(6)] })
+          slow.actor.who.gait.walk = 1.5
+          slow.actor.at.set(6.5, 1, w.pos.z - dir * 1.9)
+          slow.actor.yaw = dir > 0 ? 0 : Math.PI
+          slow.actor.place()
+          Object.assign(slow.feet, { speed: 1.5, look: .06, round: 0, side: 0, stuck: 0 })
+        }
+        const { actor, feet } = c, diagonal = x > 7, z = w.pos.z - dir * (diagonal ? 1.1 : 3.55)
+        c.jog = true
+        c.think = 6
+        c.aside = diagonal ? 0 : (x - 5.55) * dir
+        c.from = streets.map.nearest(5.55, z)
+        // Include the intermediate pavement corners. A detour shouldn't
+        // end with a U-turn for the point under the player's feet.
+        c.route = (diagonal ? [5.5] : [-1.5, 0, 5.5]).map(d => streets.map.nearest(5.55, w.pos.z + dir * d))
+        actor.who.gait.run = 6
+        actor.at.set(x, 1.01, z)
+        actor.yaw = diagonal ? Math.atan2(w.pos.x - x, w.pos.z - z) : dir > 0 ? 0 : Math.PI
+        actor.place()
+        Object.assign(feet, { speed: 4.24, look: .06, round: 0, side: 0, stuck: 0 })
+        for (let j = 0; j < hz * 5 && (actor.at.z - w.pos.z) * dir < 2.6; j++) {
+          step(1, 1 / hz, false)
+          closest = Math.min(closest, Math.hypot(actor.at.x - w.pos.x, actor.at.z - w.pos.z))
+          if (slow) gap = Math.min(gap, actor.at.distanceTo(slow.actor.at))
+          need(f.foot && actor.up, 'knocked down at the start')
+          need(actor.at.x > 5.2 && f.foot.drive.nearby, 'blocked the hatchback')
+        }
+        need((actor.at.z - w.pos.z) * dir >= 2.6 && f.foot.drive.nearby && c.route.length === 1, 'stuck at the kerb')
+      }
+      need(closest > .7, 'brushed the player: ' + closest)
+      need(gap > .55 && gap < 2, 'runner cut through a slower pedestrian: ' + gap)
+      return { closest, gap }
+    })()`,
+  },
+  {
     name: 'foot-oncoming',
     js: `(() => { ${NEED}
       put(0, 1, 20)

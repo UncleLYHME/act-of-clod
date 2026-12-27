@@ -91,6 +91,7 @@ export class Streets {
       const x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, jog = r.chance(day.joggers), work = !jog && r.chance(day.commuters)
       if (unseen && Math.hypot(x - this.eye.x, z - this.eye.z) < 38) continue
       if (!unseen && Math.hypot(x - STREET_START.x, z - STREET_START.z) < 1.9) continue
+      c.feet.reset()
       Object.assign(c, { mind: { kind: 'walk' }, from, route: [], nosy: r.chance(0.65), think: r() * 2, aside: r.range(-0.2, 0.2), jog, pace: jog ? 1 : day.hurry * r.range(0.92, 1.1) } satisfies Partial<Citizen>)
       const order: Order = jog ? { garment: 'bib', shorts: true, prop: 'none', hat: r.pick(['headphones', 'cap', 'none'] as const), fit: 0.9 } : work ? { ...this.order, wear: 'office', prop: this.order.rain ? 'umbrella' : r.pick(['case', 'case', 'phone', 'mug'] as const) } : this.order
       c.actor.cast(somebody(r, order), V.set(x, groundAt(x, z) + FEET, z), Math.atan2(b.x - a.x, b.z - a.z), jog ? 'Jogger, smug' : work ? 'Commuter, late' : r.pick(NAMES))
@@ -139,7 +140,11 @@ export class Streets {
       const { actor } = c
       if (actor.thing.state === 'loose') this.fallen(c)
       else if (actor.up) {
-        if (walking && c.mind.kind !== 'flee' && c.feet.giveWay(visitor.pos, visitor.vel, h)) continue
+        if (walking && c.mind.kind !== 'flee' && c.feet.giveWay(visitor.pos, visitor.vel, h)) {
+          const next = c.route[0]
+          if (next !== undefined && c.feet.passed(this.map.corner(next))) c.from = c.route.shift() ?? c.from
+          continue
+        }
         this.live(c, h, you)
       }
     }

@@ -16,6 +16,11 @@ export class Doors {
   private glass?: THREE.InstancedMesh
   private dirty = true
 
+  /** The threshold stays put when its door swings away. */
+  entranceAt(at: THREE.Vector3): Thing | undefined {
+    return this.leaves.find(t => t.home.p.distanceToSquared(at) < 3 ** 2)
+  }
+
   /** One transparent draw for both sides of every exterior door. */
   glaze(scene: THREE.Scene, leaves: Thing[]): void {
     this.leaves.push(...leaves)

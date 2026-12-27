@@ -60,7 +60,7 @@ export class Town {
 
   constructor(s: Site) {
     this.site = s
-    this.grudges = new Grudges(s)
+    this.grudges = new Grudges(s, this.doors)
     this.fuses = new Fuses(s)
   }
 

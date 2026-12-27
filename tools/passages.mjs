@@ -60,6 +60,51 @@ try {
   await page.waitForFunction('document.documentElement.dataset.ready')
   assert.equal(await page.evaluate(() => clod.game.guide.count), 24)
   assert.equal(await page.evaluate(() => clod.game.guide.inspections.count), 48)
-  assert.deepEqual(errors, [])
   console.log(`${2 * streets.length} walks, all three doors opened without being broken or billed`)
+
+  // A chase can end in the doorway while the visitor is upstairs. Keep
+  // both bodies solid and use the same walking controls to get past.
+  for (const [kind, back, entering, smashed = false] of [
+    ['motorist', true, false], ['motorist', false, true], ['goose', true, true], ['goose', false, false],
+    ['motorist', true, false, true], ['goose', false, false, true],
+  ]) {
+    const result = await page.evaluate(({ kind, back, entering, smashed }) => {
+      const { game, step, input, THREE } = clod, run = n => step(n, 1 / 60, false)
+      game.town.life.wild = false
+      game.toMenu()
+      game.play('single')
+      run(3)
+      const { buildings, grudges } = game.town
+      const block = buildings.find(b => b.spec.name === (back ? 'Flatpack Court' : '2 Excess Avenue'))
+      const door = block.shell.doors.find(d => d.outside && (d.thing.name === 'Back door') === back).thing
+      const forward = new THREE.Vector3(0, 0, entering ? -1 : 1).applyQuaternion(door.home.q)
+      const at = z => door.home.p.clone().setY(.8).addScaledVector(forward, z)
+      game.stroll(at(-2.5), Math.atan2(forward.x, -forward.z), false, () => {})
+      run(4)
+      const f = game.state.fling, p = game.walker.pos
+      if (smashed) game.town.doors.splinter(door, forward, game.particles, game.sound)
+      grudges.provoke(at(.44), kind)
+      const other = grudges.pool.find(g => g.active && g.goose === (kind === 'goose'))
+      if (entering) other.left = 0
+      else other.time = 14
+      run(5)
+      let gap = Infinity, overlap = 0
+      const beyond = () => p.clone().sub(door.home.p).dot(forward)
+      input.press('KeyW')
+      try {
+        for (let n = 0; n < 120 && f.foot && beyond() < 1.2; n++) {
+          run(1)
+          const q = other.thing.body.translation()
+          gap = Math.min(gap, Math.hypot(p.x - q.x, p.z - q.z))
+          const hit = !smashed && door.colliders[0].contactCollider(other.thing.colliders[0], .1)
+          if (hit) overlap = Math.max(overlap, -hit.distance)
+        }
+      } finally { input.release('KeyW') }
+      return { kind, back, entering, smashed, gap, overlap, beyond: beyond(), standing: !!f.foot && other.thing.state === 'home',
+        open: smashed ? door.state === 'gone' : door.stirred && door.state === 'home' && !f.claim.touched.has(door.id) }
+    }, { kind, back, entering, smashed })
+    assert.ok(result.beyond >= 1.2 && result.standing && result.open && result.gap > .7 && !result.overlap, JSON.stringify(result))
+    console.log('Clear passage', result)
+  }
+  assert.deepEqual(errors, [])
 } finally { await browser.close() }

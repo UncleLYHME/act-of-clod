@@ -1,10 +1,11 @@
 import * as THREE from 'three'
-import { clamp, damp } from '../core/math.ts'
+import { clamp, damp, wrap } from '../core/math.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
-import { RAPIER } from '../physics/physics.ts'
+import { FEET, RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
+import type { Doors } from './doors.ts'
 import { Actor } from '../life/actor.ts'
 import { somebody, type Character } from '../life/looks.ts'
 import { groundAt } from '../life/pavement.ts'
@@ -22,6 +23,8 @@ interface Grudge {
   /** Seconds spent lying down. */
   down: number
   active: boolean
+  /** Chosen once at the end of a chase. Null once settled. */
+  aside?: THREE.Vector3 | null
 }
 
 const OPENERS = ['Oi!', 'My no claims bonus!', 'It was parked!', 'Do you have insurance?!', 'I just washed that!', 'Right. Come here.', 'That was a rental!'] as const
@@ -32,6 +35,7 @@ const AGAIN = ['And another thing!', 'I am not finished!', 'You missed!', 'I do 
 /** From the soles up to the middle, with room for a shoe. */
 const WAIST = 0.86
 const P = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
+const SHOULDER = new RAPIER.Ball(.3), UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }
 
 function goose(b: Batch): void {
   b.ball(0.34, 0, 0, -0.05, 0xf5f2ea, LOOK.matte, { s: [0.85, 0.8, 1.3] })
@@ -49,9 +53,11 @@ function goose(b: Batch): void {
 /** People who saw what you did to their car, and one goose. They get out, they run over, they slap. */
 export class Grudges {
   private readonly site: Site
+  private readonly doors: Doors
   private readonly pool: Grudge[] = []
 
-  constructor(site: Site) {
+  constructor(site: Site, doors: Doors) {
+    this.doors = doors
     this.site = site
     for (let i = 0; i < 5; i++) {
       const isGoose = i === 4, actor = isGoose ? null : new Actor(site, site.crowd, { indoors: false, value: 800, grip: 40, mass: 28 })
@@ -80,6 +86,7 @@ export class Grudges {
     g.time = 0
     g.rest = 0.6
     g.down = 0
+    g.aside = undefined
     this.site.sound.play(g.goose ? 'honk' : 'oi', { at })
     this.site.events.shout(g.goose ? 'HONK.' : this.site.rng.pick(OPENERS), at.clone().setY(at.y + 1.6))
   }
@@ -127,24 +134,65 @@ export class Grudges {
         else D.set(Math.sign(D.x) || 1, 0, 0)
         if (this.blocked(P, D)) D.set(0, 0, 0)
       }
-      g.phase += h * (run ? 13 : 5)
-      t.before.copy(D).multiplyScalar(run)
-      P.addScaledVector(D, run * h)
+      const pace = tired ? this.giveWay(g, h) : run
+      const leaving = tired && pace > 0
+      g.phase += h * (pace ? 13 : 5)
+      t.before.copy(D).multiplyScalar(pace)
+      P.addScaledVector(D, pace * h)
       if (g.actor) {
-        const { actor } = g, fists = run ? 'chase' as const : tired ? 'sulk' as const : 'argue' as const
+        const { actor } = g
         actor.at.copy(P).setY(damp(P.y, groundAt(P.x, P.z) + WAIST, 14, h))
         if (you && !tired) actor.yaw = Math.atan2(you.x - P.x, you.z - P.z)
-        actor.do(g.rest > 0.7 && !tired ? 'box' : fists)
-        actor.paces(run * h)
+        if (leaving) actor.turn(Math.atan2(D.x, D.z), 16, h)
+        if (tired) actor.do(leaving ? 'walk' : 'sulk')
+        else actor.do(g.rest > 0.7 ? 'box' : run ? 'chase' : 'argue')
+        actor.paces(pace * h)
         actor.place(h)
         continue
       }
-      P.y = groundAt(P.x, P.z) + WAIST + Math.abs(Math.sin(g.phase)) * (tired ? 0 : run ? 0.24 : 0.12) - (g.goose ? 0.3 : 0)
+      const hop = leaving ? .075 : tired ? 0 : run ? .24 : .12
+      P.y = groundAt(P.x, P.z) + WAIST + Math.abs(Math.sin(g.phase)) * hop - .3
       t.body.setNextKinematicTranslation(P)
-      const face = you && !tired ? Math.atan2(you.x - P.x, you.z - P.z) : t.yaw
-      t.yaw = face
-      t.body.setNextKinematicRotation(Q.setFromAxisAngle(UP, face + Math.sin(g.phase) * (tired ? 0 : 0.35)))
+      if (you && !tired) t.yaw = Math.atan2(you.x - P.x, you.z - P.z)
+      if (leaving) t.yaw += damp(0, wrap(Math.atan2(D.x, D.z) - t.yaw), 16, h)
+      t.body.setNextKinematicRotation(Q.setFromAxisAngle(UP, t.yaw + Math.sin(g.phase) * (tired ? 0 : 0.35)))
     }
+  }
+
+  /** A chase can end right in a doorway while the visitor is upstairs.
+   * Step out of the lane before they come back, clear of the swing. */
+  private clearOfDoor(g: Grudge): THREE.Vector3 | null {
+    const door = this.doors.entranceAt(P)
+    const shape = door?.spec.shapes[0]
+    if (!door || shape?.kind !== 'box') return null
+    const { p, q } = door.home, half = shape.half[0]
+    const { x, z } = D.copy(P).sub(p).applyQuaternion(Q.copy(q).invert())
+    if (Math.abs(x) > half + .35 || Math.abs(z) > half * 2 + .45) return null
+    // Prefer the handle side. A mirror or a clothes rail might leave
+    // only a short step, or enough room only on the far side of the hinge.
+    let best = Math.abs(x), target: THREE.Vector3 | null = null
+    for (const side of [1, -1]) for (const depth of [.8, 1.5, .4]) {
+      const across = side * (half + .45) - x, along = (z < 0 ? -1 : 1) * Math.max(depth, Math.abs(z)) - z
+      D.set(across, 0, along).applyQuaternion(q)
+      const hit = this.site.physics.world.castShape(P, UPRIGHT, D, SHOULDER, 0, 1, false, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, undefined, g.thing.body)
+      const k = hit ? Math.max(0, hit.time_of_impact - .02) : 1
+      const clear = Math.abs(x + k * across)
+      if (clear <= best) continue
+      target = P.clone().addScaledVector(D, k)
+      if (!hit) return target
+      best = clear
+    }
+    return target
+  }
+
+  private giveWay(g: Grudge, h: number): number {
+    if (g.aside === undefined) g.aside = this.clearOfDoor(g)
+    if (!g.aside) return 0
+    D.copy(g.aside).sub(P).setY(0)
+    const far = D.length()
+    if (far < .01) { g.aside = null; return 0 }
+    D.divideScalar(far)
+    return Math.min(3, far / h)
   }
 
   private blocked(p: THREE.Vector3, d: THREE.Vector3): boolean {
