@@ -33,6 +33,14 @@ export const TIERS: Record<Quality, Tier> = {
   low: { pixels: [1.35, 0.75], dots: 1.2, smoothing: [2, 2], shade: { strength: 1.6, taps: 8, share: 4 }, glow: 0.24, shadow: { size: 2048, every: 3 }, fussy: false, shiny: false, nosy: 42, sharp: 70, fine: 24, mess: 0.5 },
 }
 
+/** While drawing fewer pixels, keep nearby details and use simpler distant
+ * silhouettes. Keep the lighting and shader sample counts already in use. */
+export const SCALED: Record<Quality, Tier> = {
+  high: { ...TIERS.high, shade: { ...TIERS.high.shade, share: 3 }, smoothing: [2, 2], shadow: TIERS.mid.shadow, fussy: false, nosy: 48, sharp: 110, fine: 26 },
+  mid: { ...TIERS.mid, shade: { ...TIERS.mid.shade, share: 3 }, smoothing: [2, 2], shadow: TIERS.low.shadow, nosy: 44, sharp: 90, fine: 24 },
+  low: TIERS.low,
+}
+
 /** Settled before anything is built, and then for good: shapes are only worked out once.
  * `coarse` leaves out the edges and curves that nobody can see on a phone. `keep` holds on to every corner, for tests that look along a ray. */
 export const build = { coarse: false, keep: false }

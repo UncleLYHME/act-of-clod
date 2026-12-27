@@ -21,7 +21,7 @@ import { Game } from './game/game.ts'
 import { Hold } from './game/hold.ts'
 import { Photos } from './game/photos.ts'
 import { Post } from './gfx/post.ts'
-import { build, TIERS, type Quality } from './gfx/tier.ts'
+import { build, type Quality } from './gfx/tier.ts'
 import { cracks, surfaceUniforms } from './gfx/surface.ts'
 import { RAPIER } from './physics/physics.ts'
 import { Hud } from './ui/hud.ts'
@@ -151,12 +151,14 @@ async function boot(): Promise<void> {
   })
   const nav = new Navigator(menus.root, () => menus.goBack())
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let pace: Pace | undefined
   const tune = (s: Settings, graphics = false): void => {
     // A slow stretch can lower detail for this tab. Picking a preset again,
     // or switching adaptation off, restores the requested picture immediately.
     const enabled = s.adaptive ?? true
-    if (s.quality !== asked || (graphics && post.quality !== s.quality) || (!forced && adaptive && !enabled)) {
+    if (s.quality !== asked || graphics || (!forced && adaptive && !enabled)) {
       setQuality(asked = s.quality)
+      pace?.reset()
     }
     adaptive = enabled
     game.rig.calm = game.climate.calm = s.calm ?? reduced.matches
@@ -180,7 +182,7 @@ async function boot(): Promise<void> {
     else input.unlock()
   }
   const post = new Post(renderer, game.scene, camera, quality, () => game.doll.opacity)
-  let setQuality = (q: Quality, shiny?: boolean): void => post.setQuality(q, shiny)
+  let setQuality = (q: Quality, automatic = false): void => post.setQuality(q, automatic)
   sound.setVolume(save.settings.volume, save.settings.music)
   tune(save.settings)
   addEventListener('resize', () => {
@@ -222,12 +224,16 @@ async function boot(): Promise<void> {
   sound.setVolume(save.settings.volume, save.settings.music)
   tune(save.settings)
   if (manual || blank) menus.main(save)
-  setQuality = (q, shiny) => {
-    post.setQuality(q, shiny)
-    game.sky.setShadows(TIERS[q].shadow.size)
+  const distances = (): void => {
+    const detail = post.detail
+    game.sky.setShadows(detail.shadow.size)
+    game.town.see(detail)
+    if (game.pool) game.pool.fine = detail.fine
+  }
+  setQuality = (q, automatic) => {
+    post.setQuality(q, automatic)
+    distances()
     game.sky.shine(post.shiny)
-    game.town.see(TIERS[q])
-    if (game.pool) game.pool.fine = TIERS[q].fine
   }
   setQuality(post.quality)
 
@@ -308,7 +314,11 @@ async function boot(): Promise<void> {
     u.rush.value = game.rig.calm ? 0 : u.rush.value + (clamp((speed - 20) / 26) - u.rush.value) * Math.min(1, dt * 6)
   }
 
-  const pace = new Pace((k) => post.sharpen(k), (severe) => {
+  pace = new Pace((k) => {
+    const before = post.detail, change = post.sharpen(k)
+    if (before !== post.detail) distances()
+    return change
+  }, (severe) => {
     if (post.quality === 'low') {
       if (!severe) return false
       if (post.shiny) {
@@ -319,7 +329,7 @@ async function boot(): Promise<void> {
       return false
     }
     // Keep the current lighting while reducing distant detail. Rebuilding every material mid-turn can stall a frame.
-    setQuality(post.quality === 'high' ? 'mid' : 'low', post.shiny)
+    setQuality(post.quality === 'high' ? 'mid' : 'low', true)
     return true
   })
   const meter = params.has('fps') ? ui.appendChild(Object.assign(document.createElement('output'), { className: 'fps' })) : null
@@ -396,15 +406,19 @@ async function boot(): Promise<void> {
     renderer.setAnimationLoop((now) => {
       // Firefox still gives a hidden tab a frame now and then, and one is enough to bring the rain back
       if (document.hidden) return
-      const real = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, beat.steady(real))
+      const real = Math.max(0, (now - last) / 1000), changed = was !== playing()
+      // The menu and putting the town back can take several simulation
+      // steps. None of that time was spent playing the new round.
+      const dt = Math.min(changed && !was ? 1 / 60 : 0.05, beat.steady(real))
       last = now
-      if (was !== playing()) {
+      if (changed) {
         was = !was
         arrears.forget()
       }
       arrears.add(dt)
       // before drawing: a canvas that changes size goes blank
-      watch(real)
+      if (changed) pace.skip()
+      else watch(real)
       const early = (): boolean => !post.blank && now - drawn < breather(was, document.hasFocus(), menus.covered), busy = input.fiddling() || now - input.touched < 100
       // nobody is shown what the town does in between, so it is worked out in time for the picture. Except for a key or a button: that may be up again by then
       if (early() && !busy) return

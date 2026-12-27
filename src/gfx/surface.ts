@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { clamp, damp, makeRng } from '../core/math.ts'
+import { HOLLOWS, RIPPLES } from './rain.ts'
 
 /** Surface patterns drawn in the shader, in the local space of the mesh. */
-export const PATTERN = { none: 0, brick: 1, plaster: 2, paving: 3, asphalt: 4, towers: 5, wood: 6, grass: 7, tiles: 8, setts: 9, cobbles: 10, stripes: 11, checks: 12, dots: 13, diamonds: 14, waves: 15, panels: 16, squares: 17, zigzag: 18, stars: 19, bricks: 20 } as const
+export const PATTERN = { none: 0, brick: 1, plaster: 2, paving: 3, asphalt: 4, towers: 5, wood: 6, grass: 7, tiles: 8, setts: 9, cobbles: 10, stripes: 11, checks: 12, dots: 13, diamonds: 14, waves: 15, panels: 16, squares: 17, zigzag: 18, stars: 19, bricks: 20, tyre: 21 } as const
 
 /** [roughness, metalness, glow, pattern] */
 export type Look = readonly [number, number, number, number]
@@ -14,6 +15,7 @@ export const LOOK = {
   gloss: [0.2, 0, 0, 0],
   metal: [0.34, 0.6, 0, 0],
   rubber: [0.95, 0, 0, 0],
+  tyre: [0.86, 0, 0, PATTERN.tyre],
   lamp: [0.5, 0, 1.5, 0],
   glow: [0.6, 0, 0.45, 0],
   brick: [0.9, 0, 0, PATTERN.brick],
@@ -176,8 +178,22 @@ const COLOUR = /* glsl */ `
     float tone = fract(sin(dot(vec2(floor(a), ring), vec2(12.98, 78.2))) * 4375.5), fade = 1. - smoothstep(25., 75., far);
     c *= mix(1., .82 + tone * .32, fade); c *= 1. - joint * .4 * fade;
   } else if (pat == ${PATTERN.asphalt}) {
-    c *= 1. + (g2.b - .5) * .35 * near; float crack = 1. - smoothstep(.0, .018, abs(g1.g - .5)); c *= 1. - crack * .3 * near;
-    c = mix(c, c * .75, smoothstep(.62, .68, g1.a) * .7);
+    // Vary the spacing and direction of the aggregate. A regular tile
+    // turns into a grid at the grazing angle of the chase camera.
+    vec2 stone = mat2(3.37, 1.65, -1.65, 3.37) * q + .91 * g1.ba + .25 * g2.rg;
+    vec4 grit = texture2D(uGrain, stone);
+    c *= 1. + ((g2.b - .5) * .25 + (grit.a - grit.g) * .41) * near;
+    c *= 1. - smoothstep(.62, .72, g1.a) * .14;
+    if (vWY < .04 && an.y > .6) {
+      // Longitudinal wear follows the lanes. Repairs end in short
+      // fractures, with a filtered edge even at a shallow camera angle.
+      vec3 road = lane(q);
+      c *= 1. - rut(road, g1.r) * .095 * near;
+      float fault = abs(road.x + 1.1 + (g1.g - .5) * 1.24 + (g2.b - .5) * .172);
+      float fuzz = .007 + fwidth(fault) * .7;
+      float line = 1. - smoothstep(.012, .012 + fuzz, fault);
+      c *= 1. - line * smoothstep(.46, .63, g1.a) * .56 * min(1., .017 / fuzz) * near;
+    }
   } else if (pat == ${PATTERN.towers}) {
     // These walls carry an exact bay count rather than a world-space
     // projection. Filter the fine bars away before they can shimmer.
@@ -215,6 +231,21 @@ const COLOUR = /* glsl */ `
     c *= .8 + g2.r * .42; c = mix(c, c * vec3(1.18, 1.05, .6), smoothstep(.55, .7, g1.b) * .6);
   } else if (pat == ${PATTERN.tiles}) {
     vec2 b = vec2(q.x / .5, length(vLP.xz) * 1.7 + vLP.y * 2.6); b.x += mod(floor(b.y), 2.) * .5; float s = fract(b.y); c *= mix(1., .72 + .4 * s, near);
+  } else if (pat == ${PATTERN.tyre}) {
+    // Axle is local X. Continuous rain channels with offset shoulder
+    // blocks. Fade the smaller cuts before they can strobe while rolling.
+    float x = abs(vLP.x), side = smoothstep(.101, .119, x);
+    float px = max(.0001, fwidth(vLP.x));
+    float grooves = min(abs(x - .022), abs(x - .064));
+    float channel = 1. - smoothstep(.003 - px, .006 + px, grooves);
+    float block = atan(vLP.y, vLP.z) * (36. / 6.2831853) + .4 * step(0., vLP.x) + x * 5.;
+    float w = min(.5, fwidth(block));
+    float siping = (1. - smoothstep(.025 - w, .084 + w, abs(fract(block) - .5))) * smoothstep(.028, .078, x);
+    float edge = abs(length(vLP.yz) - .256);
+    float ridge = (1. - smoothstep(.002, .007, edge)) * side;
+    c *= 1. + (1. - smoothstep(4., 12., far)) * (.35 * ridge - .68 * max(channel, siping * (1. - side)));
+    c *= 1. - .16 * uWet;
+    localRough -= .34 * uWet;
   } else if (pat >= ${PATTERN.stripes}) {
     // wallpaper: one shape, in a lighter or darker shade of whatever the wall is
     float s = 0., sh = .66, w = fwidth(q.x) + fwidth(q.y) + .004;
@@ -234,14 +265,21 @@ const COLOUR = /* glsl */ `
   // Indoor metal and wood stay dry too, even with the lights off.
   float open = float(room == 0) * step(finish.z, .05) * smoothstep(.55, .85, vWN.y);
   if (uWet > 0. && open > 0.) {
-    float pool = smoothstep(.5, .56, g1.a + (g2.r - .5) * .08);
+    bool street = pat == ${PATTERN.asphalt} && vWY < .04;
+    float pool = street ? standingWater(q, g1, g2) : smoothstep(.5, .56, g1.a + (g2.r - .5) * .08);
     c *= 1. - uWet * open * (.29 + .19 * pool);
-    localRough -= uWet * open * (.34 + .6 * pool);
+    localRough -= uWet * open * (.34 + (street ? .47 : .6) * pool);
     if (pat == ${PATTERN.asphalt} || pat == ${PATTERN.paving} || pat == ${PATTERN.cobbles} || pat == ${PATTERN.setts}) {
       // A cool, broken reflection of the sky remains between the pools of lamplight.
       float glance = 1. - clamp((cameraPosition.y - vLP.y) / max(.1,far),0.,1.);
       float shade = smoothstep(1.6,2.5,uLit);
-      c += uWet * open * (.09 + .76 * pool) * (.15 + glance * glance) * mix(vec3(.06,.094,.13), vec3(.052,.12,.25), shade);
+      float shine = .09 + (street ? .52 : .76) * pool;
+      if (street && uWet > .8 && far < 19.) {
+        float ring = drops(q, uTime) * (1. - smoothstep(10., 19., far)) * pool;
+        shine += ring * 1.8;
+        localRough += ring * .2;
+      }
+      c += uWet * open * shine * (.15 + glance * glance) * mix(vec3(.06,.094,.13), vec3(.052,.12,.25), shade);
     }
   }
   if (uSnow > 0.) { float lie = uSnow * open * smoothstep(.3, .46, g1.r + (g2.g - .5) * .16); c = mix(c, vec3(.86, .9, .97) * (.94 + g2.r * .1), lie * .95); }
@@ -397,7 +435,7 @@ export function surface(cracked = false): THREE.MeshStandardMaterial {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = vec4(aLook.xyz * .001, aLook.w); vLP = position; vLN = normal;')
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec4 vLook; varying vec3 vLP, vLN;\n// worked out per dot: whatever is handed over from the corners is paid for by every corner in town\n#define vWN inverseTransformDirection(normalize(vNormal), viewMatrix)\n#define vWY (cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition))\nuniform float uFeet; uniform vec4 uPeep; uniform vec2 uFrame;\n${cracked ? `#define CLOD_CRACKS\nuniform int uCrackCount; uniform vec4 uCracks[${CRACKS}]; uniform highp sampler2D uRooms;` : ''}\nuniform float uTime, uLit, uWet, uSnow; uniform sampler2D uGrain; float glassy = 0., localRough = 0., localGlow = 0., roomLamp = 1.; vec3 roomLight = vec3(1.);`)
-      .replace('#include <lights_physical_pars_fragment>', BRISK)
+      .replace('#include <lights_physical_pars_fragment>', BRISK + HOLLOWS + (cracked ? RIPPLES : ''))
       .replace('#include <lights_fragment_end>', SHINE)
       .replace('#include <opaque_fragment>', PANE)
       .replace('#include <color_fragment>', `#include <color_fragment>\nvec3 finish = vLook.xyz;\n${COLOUR}`)

@@ -3,11 +3,12 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { breathe } from '../core/breathe.ts'
 import { clamp } from '../core/math.ts'
 import { LAYER } from './layers.ts'
+import { REFLECTIONS } from './rain.ts'
 import { busy, kind, Rehearsal } from './rehearsal.ts'
 import { SIGHT } from './sight.ts'
 import { FLAT, Soft } from './soft.ts'
 import { hurry, peep, surfaceUniforms } from './surface.ts'
-import { TIERS, type Quality } from './tier.ts'
+import { SCALED, TIERS, type Quality, type Tier } from './tier.ts'
 
 const FINISH = {
   uniforms: {
@@ -15,13 +16,17 @@ const FINISH = {
     ink: { value: new THREE.Color(0x1b1d3a) }, rush: { value: 0 }, punch: { value: 0 },
     tBody: { value: null as THREE.Texture | null }, tBodyZ: { value: null as THREE.Texture | null }, tStreetZ: { value: null as THREE.Texture | null }, reveal: { value: 0 },
     tSoft: { value: null as THREE.Texture | null }, tGlow: { value: null as THREE.Texture | null }, grid: { value: new THREE.Vector2() }, glow: { value: 0 }, shade: { value: 0 },
+    worldFromClip: { value: new THREE.Matrix4() }, streetUp: { value: new THREE.Vector4() }, streetEye: { value: new THREE.Vector3() },
+    roadGrain: { value: null as THREE.Texture | null }, reflecting: { value: 0 },
   },
   vertexShader: FLAT,
   fragmentShader: /* glsl */ `
     varying vec2 vUv; uniform sampler2D tDiffuse, tInk, tSoft, tGlow; uniform vec2 stride, grid; uniform float rush, punch, glow, shade; uniform vec3 ink;
     uniform sampler2D tBody; uniform highp sampler2D tBodyZ, tStreetZ; uniform float reveal;
+    ${REFLECTIONS}
     void main() {
       vec2 mid = vUv - .5; float r = length(mid); vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (reflecting > .5) c = wetRoad(c);
       if (rush > .01) { for (int i = 1; i < 9; i++) c += texture2D(tDiffuse, .5 + mid * (1. - rush * .0036 * float(i) * smoothstep(.18, .62, r))).rgb; c /= 9.; }
       // half a dot over, because it was blurred half a dot the other way
       if (shade > 0.) c *= mix(vec3(.2, .13, .3), vec3(1.), pow(texture2D(tSoft, vUv + grid * .5).r, shade));
@@ -95,6 +100,7 @@ export class Post {
   private readonly last: FullScreenQuad
   /** Share of the most pixels that this setting allows. */
   private sharp = 1
+  private reduced = false
   /** Things left out because the machine cannot keep up even with the fewest pixels. */
   private bare = 0
   private frame = 0
@@ -118,12 +124,18 @@ export class Post {
     this.setQuality(quality)
   }
 
-  setQuality(q: Quality, shiny = TIERS[q].shiny): void {
-    const other = shiny !== this.shiny
+  get detail(): Tier {
+    return (this.reduced || this.sharp < 0.99 ? SCALED : TIERS)[this.quality]
+  }
+  setQuality(q: Quality, automatic = false): void {
+    const shiny = automatic ? this.shiny : TIERS[q].shiny
+    const other = shiny !== this.shiny, pixels = this.pixels
     this.quality = q
+    this.reduced = automatic
     this.shiny = shiny
     this.changes++
-    this.sharp = 1
+    const [most, least] = this.range
+    this.sharp = automatic ? clamp(pixels / most, least / most) : 1
     this.bare = 0
     hurry(!shiny)
     // Whatever was rehearsed is still good while the lighting stays the same.
@@ -132,7 +144,7 @@ export class Post {
     this.resize()
   }
   private dress(): void {
-    const { shade, glow } = TIERS[this.quality], corners = this.bare < 2
+    const { shade, glow } = this.detail, corners = this.bare < 2
     this.uniforms.shade.value = corners ? shade.strength : 0
     this.uniforms.glow.value = this.bare < 3 ? glow : 0
     this.soft.set(shade.share, corners ? shade.taps : 0, this.uniforms.glow.value > 0)
@@ -170,12 +182,18 @@ export class Post {
     await begin(new THREE.Mesh(sheet, this.last.material), null)
     for (const m of this.soft.materials) await begin(new THREE.Mesh(sheet, m), plain)
     for (const o of kinds.values()) await begin(o, plain, scene)
-    const needed = new Set(renderer.info.programs)
+    const ordinary = [...renderer.info.programs ?? []], needed = new Set(ordinary)
     // nobody has to wait for the holes
     peep(true)
     for (const o of kinds.values()) await begin(o, plain, scene)
     peep(false)
     while (busy(renderer, needed)) await new Promise((next) => setTimeout(next, 10))
+    // Three looks up uniforms on first use. Resolve the street materials
+    // here so looking down from the roof does not defer that to the first drive.
+    for (const program of ordinary) {
+      if (renderer.info.programs?.includes(program)) program.getUniforms()
+      await breathe()
+    }
     // drawing nothing with it is the only way to have three send it off
     const stage = new THREE.Scene(), dot = new THREE.WebGLRenderTarget(1, 1), paint = new THREE.MeshBasicMaterial()
     for (const [a, index] of heavy) {
@@ -205,10 +223,11 @@ export class Post {
   private changes = 0
 
   resize(): void {
-    const w = innerWidth, h = innerHeight, tier = TIERS[this.quality]
+    const w = innerWidth, h = innerHeight, tier = this.detail
     const ratio = this.range[0] * this.sharp
-    this.renderer.setPixelRatio(ratio)
-    this.renderer.setSize(w, h)
+    // CSS sizes the stage. Asking separately for a ratio and a size
+    // would allocate the canvas twice on each change of resolution.
+    this.renderer.setDrawingBufferSize(w, h, ratio)
     const across = Math.floor(w * ratio), down = Math.floor(h * ratio), samples = this.bare ? 0 : across * down > MANY ? tier.smoothing[1] : tier.smoothing[0]
     if (this.plain.samples !== samples) {
       this.plain.samples = samples
@@ -226,7 +245,12 @@ export class Post {
   /** Dots for every dot of the page, at best and at worst. A page can be wider than the screen it is on, and then most of them would be thrown away again. */
   private get range(): readonly [most: number, least: number] {
     const { pixels, dots } = TIERS[this.quality], real = Math.min(1, Math.max(screen.width, screen.height) / Math.max(innerWidth, innerHeight) || 1)
-    return [Math.min(devicePixelRatio * real, pixels[0] * real, Math.sqrt((dots * 1e6) / (innerWidth * innerHeight))), pixels[1] * real]
+    const area = innerWidth * innerHeight
+    const most = Math.min(devicePixelRatio * real, pixels[0] * real, Math.sqrt((dots * 1e6) / area))
+    // At 1080p and 1x the old minimum was already the maximum. Keep
+    // smaller windows crisp, and give large ones room for a trial.
+    const least = Math.max(0.76 * Math.min(real, most), Math.sqrt(1.2e6 / area))
+    return [most, Math.min(pixels[1] * real, least)]
   }
   /** Fewer pixels, or more, within reason. Returns how many times as many there are now. */
   sharpen(k: number): number {
@@ -234,6 +258,7 @@ export class Post {
     const next = clamp(this.sharp * k, floor), by = next / this.sharp
     if (Math.abs(by - 1) < 0.01) return 1
     this.sharp = next
+    this.dress()
     this.resize()
     return by
   }
@@ -250,7 +275,16 @@ export class Post {
     const { renderer, camera, scene } = this
     // the sun is in no hurry, unless somebody can see where it has not been. Whoever else asks for a new map gets it for the sun and the camera of now
     camera.updateMatrixWorld()
-    if (this.frame % TIERS[this.quality].shadow.every === 0 || renderer.shadowMap.needsUpdate || SIGHT.lost(camera)) {
+    const u = this.uniforms
+    u.reflecting.value = surfaceUniforms.uWet.value > .8 && this.quality !== 'low' && !this.bare && camera.position.y > .14 ? 1 : 0
+    if (u.reflecting.value) {
+      u.roadGrain.value = surfaceUniforms.uGrain.value
+      u.streetEye.value.copy(camera.position)
+      u.worldFromClip.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+      u.streetUp.value.set(0, camera.position.y * 2 - .04, 0, 0).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix)
+      u.streetUp.value.z -= camera.projectionMatrix.elements[14]
+    }
+    if (this.frame % this.detail.shadow.every === 0 || renderer.shadowMap.needsUpdate || SIGHT.lost(camera)) {
       // A cut already paid for a fresh map. Count from here even when it came early.
       this.frame = 0
       SIGHT.take(camera)

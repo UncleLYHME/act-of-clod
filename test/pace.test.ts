@@ -3,10 +3,10 @@ import { test } from 'node:test'
 import { Arrears, breather, Beat, Pace } from '../src/core/pace.ts'
 
 /** A pretend machine: some work that is always there, and some for every pixel. */
-function machine(base: number, perPixel: number, cap = 60) {
+function machine(base: number, perPixel: number, cap = 60, floor = 0.5) {
   let sharp = 1, simpler = 0, changes = 0
   const pace = new Pace((k) => {
-    const next = Math.min(1, Math.max(0.5, sharp * k))
+    const next = Math.min(1, Math.max(floor, sharp * k))
     const by = next / sharp
     if (by === 1) return 1
     sharp = next
@@ -33,6 +33,52 @@ test('a fast machine is left alone', () => {
   const m = machine(0.004, 0.006)
   m.run(120)
   assert.deepEqual({ ...m.now, rate: Math.round(m.now.rate) }, { sharp: 1, simpler: 0, changes: 0, rate: 60 })
+})
+
+test('the first heavy view can try a smaller picture before the first full sample', () => {
+  const slow = machine(0.005, 0.021)
+  for (let n = 0; n < 23; n++) slow.pace.frame(1 / 30)
+  assert.equal(slow.now.changes, 0)
+  slow.pace.frame(1 / 30)
+  assert.ok(slow.now.sharp < 1)
+  assert.equal(slow.now.simpler, 0)
+  const stalled = machine(0.004, 0.006)
+  for (let n = 0; n < 24; n++) stalled.pace.frame(n < 6 ? 0.14 : 1 / 60)
+  assert.equal(stalled.now.changes, 0)
+  const fixed = machine(0.004, 0.006, 30, 0.76)
+  fixed.run(3)
+  assert.ok(fixed.now.sharp > 0.99, 'return the pixels when lowering resolution does not help')
+})
+
+test('the first reduction can help even when the new frame is still slower than 30 Hz', () => {
+  const slow = machine(.01, .05, 60, .76)
+  for (let n = 0; n < 24; n++) slow.pace.frame(.06)
+  assert.equal(slow.now.sharp, .76)
+  for (let n = 0; n < 48; n++) slow.pace.frame(.04)
+  assert.equal(slow.now.simpler, 1)
+  assert.equal(slow.now.sharp, .76, 'keep the improvement from 60 ms to 40 ms')
+})
+
+test('isolated hitches during the first probe do not blur a 30 Hz screen', () => {
+  for (const floor of [.5, .76]) for (const hitches of [[.1], [.3], [1 / 15, 1 / 15]]) {
+    const fixed = machine(.004, .006, 30, floor)
+    for (let n = 0; n < 24; n++) fixed.pace.frame(hitches[n - 9] ?? 1 / 30)
+    assert.ok(fixed.now.sharp < 1)
+    fixed.run(6)
+    assert.ok(fixed.now.sharp > .99, `left at ${fixed.now.sharp} after ${hitches} s`)
+  }
+})
+
+test('a mixture of slow and fast refreshes must actually improve to keep the reduction', () => {
+  for (const floor of [.5, .76]) {
+    const fixed = machine(.004, .006, 60, floor)
+    for (let n = 0; n < 240; n++) fixed.pace.frame(n % 4 === 3 ? 1 / 60 : 1 / 30)
+    assert.ok(fixed.now.sharp > .99, `unchanged cadence left at ${fixed.now.sharp}`)
+  }
+  const quicker = machine(.004, .006, 60, .76)
+  for (let n = 0; n < 24; n++) quicker.pace.frame(n < 13 ? 1 / 30 : 1 / 20)
+  for (let n = 0; n < 48; n++) quicker.pace.frame(1 / 30)
+  assert.equal(quicker.now.sharp, .76)
 })
 
 test('a machine short of pixels gets to 60, and stays there without fidgeting', () => {
