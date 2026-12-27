@@ -139,6 +139,15 @@ export default [
         if (!b.collapse) throw new Error(name + ' did not notice')
         seen[name] = +(n / 60).toFixed(1)
       }
+      // Restart while the hotel is still collapsing. The next throw should
+      // get the same physics as a fresh town, even for a slow landing.
+      step(2, 1 / 60, false)
+      game.toMenu()
+      bot.fling({ pull: 0.3, pitch: 0.4 })
+      game.ragdoll.scale(0.1)
+      step(1, 1 / 60, false)
+      if (game.physics.world.numSolverIterations !== 6 || game.physics.world.timestep > 0.009)
+        throw new Error('the rebuilt street kept the collapse physics')
       return seen
     })()`,
   },
@@ -300,8 +309,7 @@ export default [
           if (button('Store').disabled) throw new Error('the store stayed shut')
         })
         await start(async ({ w, d, ready, button, town }) => {
-          const pick = [...d.querySelectorAll('.games .choice')].at(-1), mode = pick.dataset.choice
-          pick.click()
+          d.querySelector('.games [data-choice="roam"]').click()
           button('Start').click()
           if (ready()) throw new Error('too late to prove anything')
           if (d.querySelector('.menus .sheet') || d.querySelector('#loading.behind')) throw new Error('nothing says that they have to wait')
@@ -314,13 +322,15 @@ export default [
           const { game, save } = w.clod
           if (save.settings.volume !== 0.35 || game.sound.volume !== 0.35) throw new Error('missed what the other tab did to the sound')
           if (save.setup.time !== time || game.climate.night !== (time === 'night')) throw new Error('started with the setup of the other tab')
-          if (game.state.kind !== 'aim' || game.mode.id !== mode) throw new Error('wanted ' + mode + ', got ' + game.state.kind + ' ' + game.mode.id)
+          if (game.mode.id !== 'roam' || game.state.kind !== 'flight' || !game.state.fling.foot || game.state.fling.foot.drive.car)
+            throw new Error('wanted free roam on foot, got ' + game.state.kind + ' ' + game.mode.id)
         })
         // the same with a phone that is asked to turn, and a town that is finished before it does
         const upright = 'act-of-clod.upright', told = localStorage.getItem(upright)
         localStorage.removeItem(upright)
         try {
           await start(async ({ w, d, until, ready, button, town }) => {
+            d.querySelector('.games [data-choice="single"]').click()
             button('Night').click()
             w.dispatchEvent(new w.PointerEvent('pointerdown', { pointerType: 'touch' }))
             button('Start').click()
@@ -337,7 +347,7 @@ export default [
             localStorage.setItem(key, JSON.stringify(other))
             await until('the other tab', () => save.setup.time === 'night')
             d.querySelector('.turn .btn').click()
-            if (game.state.kind !== 'aim' || !game.climate.night || save.setup.time !== 'night') throw new Error('turned the phone and got ' + game.state.kind + ' by ' + save.setup.time)
+            if (game.mode.id !== 'single' || game.state.kind !== 'aim' || !game.climate.night || save.setup.time !== 'night') throw new Error('turned the phone and got ' + game.state.kind + ' by ' + save.setup.time)
           }, [390, 760])
         } finally {
           if (told === null) localStorage.removeItem(upright)

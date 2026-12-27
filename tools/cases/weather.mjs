@@ -4,19 +4,24 @@ export default [
     name: 'weather-slide',
     js: `(() => {
       const { game, step, THREE } = clod
-      // the same shove along the road, four kinds of day
+      // Start south of the crossing. Sliding into a tram or a van measures
+      // the traffic schedule instead of the grip of the road.
+      const start = 32
       const slide = (weather) => {
         if (game.state.kind !== 'menu') game.toMenu()
         game.setting({ mode: 'single', time: 'day', weather })
         bot.fling({ yaw: 0, pitch: 0.05 })
+        const { traffic } = game.town.life
+        traffic.most = 0
+        for (const d of traffic.drivers) d.car.leave()
         const { ragdoll } = game
         ragdoll.release()
-        ragdoll.move(new THREE.Vector3(0, 1.2, 2))
+        ragdoll.move(new THREE.Vector3(0, 1.2, start))
         ragdoll.launch(new THREE.Vector3(0, 0, -11))
         step(150, 1 / 60, false)
-        return Math.abs(bot.pos()[2] - 2)
+        return start - bot.pos()[2]
       }
-      // the middle one of three: now and then somebody is in the way
+      // A slightly different landing changes which limbs meet the asphalt.
       const usual = (weather) => [slide(weather), slide(weather), slide(weather)].sort((a, b) => a - b)[1]
       const far = { clear: usual('clear'), rain: usual('rain'), snow: usual('snow') }
       if (!(far.rain > far.clear + 1 && far.snow > far.rain)) throw new Error('not slippery: ' + JSON.stringify(far))

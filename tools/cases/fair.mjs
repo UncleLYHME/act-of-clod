@@ -352,12 +352,29 @@ export default [
       bot.fling({ pull: 0.2 }); game.retry()
       const before = bot.census(), hotel = game.town.buildings.find((b) => b.spec.name === 'Hotel Precarious'), n = hotel.structure.grid.cols * 2
       bot.fling({ pull: 0.3, pitch: 0.5 })
-      const run = (done) => { for (let i = 0; i < 1500 && !done(); i++) { if (game.state.kind !== 'flight') throw new Error('over too soon'); bot.last.settled = 0; bot.last.quiet = 0; bot.last.time = 5; step(1, 1 / 60, false) } need(done(), 'still up: ' + hotel.structure.standing) }
-      const spoil = (f) => { for (let i = f * n; i < (f + 1) * n; i++) hotel.structure.damage[i] = 1; hotel.touched = true }
-      spoil(1); run(() => hotel.structure.standing === 1 && !hotel.collapse?.coming)
+      const drop = (floor) => {
+        const { structure } = hotel
+        for (let i = floor * n; i < (floor + 1) * n; i++) structure.damage[i] = 1
+        hotel.touched = true
+        // A falling wall can set off the explosives and take out the remaining
+        // floors before we can inspect them. Only stage the first break here.
+        if (floor) structure.hurt = () => []
+        try {
+          for (let i = 0; i < 1500 && (structure.standing > floor || hotel.collapse?.coming); i++) {
+            need(game.state.kind === 'flight', 'over too soon')
+            bot.last.settled = bot.last.quiet = 0
+            bot.last.time = 5
+            step(1, 1 / 60, false)
+          }
+          need(structure.standing === floor && !hotel.collapse?.coming, 'expected ' + floor + ' storeys left, got ' + structure.standing)
+        } finally {
+          if (floor) delete structure.hurt
+        }
+      }
+      drop(1)
       const roof = hotel.core.colliders.slice(n, 2 * n).filter((c) => c.isEnabled()).length
       need(roof > 0, 'the ground floor has no roof')
-      spoil(0); run(() => hotel.structure.standing === 0 && !hotel.collapse?.coming)
+      drop(0)
       step(30, 1 / 60, false)
       const left = hotel.core.colliders.filter((c) => c.isEnabled()).length, walls = hotel.shell.walls.filter((w) => w.up).length
       need(!left && !walls, left + ' floors and ' + walls + ' walls in mid-air')
@@ -366,16 +383,16 @@ export default [
       need(bot.census() === before, 'reset: ' + before + ' became ' + bot.census())
       // and from the third storey, so that rooms come down in both goes
       bot.fling({ pull: 0.3, pitch: 0.5 })
-      spoil(2); run(() => hotel.structure.standing === 2 && !hotel.collapse?.coming)
-      spoil(0); run(() => hotel.structure.standing === 0 && !hotel.collapse?.coming)
+      drop(2)
+      drop(0)
       step(30, 1 / 60, false)
       need(!hotel.core.colliders.some((c) => c.isEnabled()), 'floors in mid-air')
       game.retry()
       // the top storey has nothing above it to fall, and is still the same building
       bot.fling({ pull: 0.3, pitch: 0.5 })
       const all = hotel.structure.grid.floors
-      spoil(all - 1); run(() => hotel.structure.standing === all - 1)
-      spoil(0); run(() => hotel.structure.standing === 0 && !hotel.collapse?.coming)
+      drop(all - 1)
+      drop(0)
       need(bot.last.felled === 1, 'top first: counted as ' + bot.last.felled)
       game.retry()
       need(bot.census() === before, 'second reset: ' + before + ' became ' + bot.census())

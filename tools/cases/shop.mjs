@@ -25,11 +25,24 @@ export default [
       bot.fling({ yaw: 0, pitch: 0.4 })
       for (const [q, go] of [['.note', () => hud.say('Timber!')], ['.toast', () => hud.toast('A gnome', 'It does not look grateful.')]]) {
         hud.begin(''); go()
-        const [a] = document.querySelector(q).getAnimations()
-        need(a, 'no ' + q); a.finish()
-        for (let n = 0; n < 200 && document.querySelector(q).classList.contains('on'); n++) await new Promise((d) => setTimeout(d, 20))
+        const caption = () => document.querySelector(q).getAnimations()[0]
+        const a = caption()
+        need(a, 'no ' + q)
+        a.currentTime = 725
+        hud.show(false); need(!playing(q), q + ' plays while hidden'); hud.show(true)
+        need(Math.abs(caption()?.currentTime - 725) < 1, q + ' restarted instead of resuming')
+        // Open the map on the last frame, before animationend is delivered.
+        caption().finish()
         hud.show(false); need(!playing(q), q + ' plays while hidden'); hud.show(true)
         need(!playing(q), q + ' played again after a pause')
+        // Replacing a message before the browser delivers the old finish
+        // event must leave the new message on screen.
+        go(); const old = caption(); old.finish(); go()
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        need(playing(q) && caption() !== old, q + ' replacement went missing')
+        const latest = caption()
+        latest.finish(); await latest.finished
+        need(!document.querySelector(q).classList.contains('on'), q + ' did not clear')
         // cut short by the end of a fling
         go(); hud.show(false); hud.begin(''); hud.show(true)
         need(!playing(q), q + ' came along to the next fling')
@@ -42,7 +55,13 @@ export default [
     // something found and something on the news share the top of the screen, so they take turns
     js: `(() => {
       const { game } = clod, { hud } = game, need = (ok, what) => { if (!ok) throw new Error(what) }, up = (q) => document.querySelector(q).classList.contains('on'), wait = (s) => { for (let n = Math.ceil(s * 60); n > 0; n--) hud.follow(1 / 60, () => null) }
-      const gone = async () => { const [a] = document.querySelector('.toast').getAnimations(); need(a, 'nothing to see of what was found'); a.finish(); for (let n = 0; n < 200 && up('.toast'); n++) await new Promise((d) => setTimeout(d, 20)); need(!up('.toast'), 'what was found stays for ever') }
+      const gone = async () => {
+        const [a] = document.querySelector('.toast').getAnimations()
+        need(a, 'nothing to see of what was found')
+        a.finish()
+        await a.finished
+        need(!up('.toast'), 'what was found stays for ever')
+      }
       const quiet = () => { hud.begin(''); wait(0.02); need(!up('.live') && !up('.toast'), 'not a clean start') }
       return (async () => {
         bot.fling({ yaw: 0, pitch: 0.4 })
@@ -71,24 +90,31 @@ export default [
       bot.me().cash = 200000
       game.toMenu()
       const click = (q) => { const e = document.querySelector(q); if (!e) throw new Error('no ' + q); e.click(); step(2, 1 / 60, false) }
-      const meshes = () => { let n = 0; game.doll.root.traverse((o) => { if (o.isMesh) n++ }); return n }
+      // A single armour mesh can replace a single tie. Check the layer
+      // actually worn on each body part, including visibility up to the root.
+      const layers = (part) => {
+        const worn = game.doll.layers[part]
+        let n = 0
+        game.doll.root.traverseVisible((o) => { if (worn.includes(o)) n++ })
+        return n
+      }
       game.menus.shop(save, 'hair')
-      const plain = meshes()
+      const shirt = layers('chest'), bare = layers('head')
       click('[data-tab=body]')
       click('[data-id=cardboard] button')
       if (bot.me().worn.body !== 'cardboard' || bot.me().cash >= 200000) throw new Error('not bought')
-      const dressed = meshes()
-      if (dressed === plain) throw new Error('nothing to see')
+      const dressed = layers('chest')
+      if (dressed <= shirt) throw new Error('no visible armour')
       const left = bot.me().cash
       click('[data-tab=hat]')
       // by looking at it, before anybody clicks
       document.querySelector('[data-id=crown]').dispatchEvent(new PointerEvent('pointerenter'))
-      if (meshes() <= dressed) throw new Error('cannot try the crown on')
+      if (layers('head') <= bare || layers('chest') !== dressed) throw new Error('cannot try the crown on over the armour')
       click('[data-id=crown] button')
       if (bot.me().cash !== left || bot.me().owned.includes('crown')) throw new Error('crown on credit')
       click('.shop-page footer button')
-      if (meshes() !== dressed) throw new Error('left wearing the crown')
-      const stored = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.includes('clod'))))
+      if (layers('head') !== bare || layers('chest') !== dressed) throw new Error('left with the wrong outfit')
+      const stored = JSON.parse(localStorage.getItem('act-of-clod.v1'))
       if (stored.people.gary.worn.body !== 'cardboard' || stored.people.gary.cash !== left) throw new Error('not stored')
       return { earned, left }
     })()`,
