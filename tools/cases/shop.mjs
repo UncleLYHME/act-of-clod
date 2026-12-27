@@ -38,9 +38,13 @@ export default [
         // Replacing a message before the browser delivers the old finish
         // event must leave the new message on screen.
         go(); const old = caption(); old.finish(); go()
-        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-        need(playing(q) && caption() !== old, q + ' replacement went missing')
         const latest = caption()
+        need(latest && latest !== old && latest.playState === 'running', q + ' replacement did not start')
+        // On a busy renderer two frames can outlast the whole caption.
+        // Let the old event arrive with the new animation held in place.
+        latest.pause()
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        need(caption() === latest, q + ' replacement went missing')
         latest.finish(); await latest.finished
         need(!document.querySelector(q).classList.contains('on'), q + ' did not clear')
         // cut short by the end of a fling
