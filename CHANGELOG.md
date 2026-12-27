@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-26
+
+- Free roam starts at street level. Walk through doors or run through them at speed. Follow the halls and stairs to all 924 rooms across 24 addresses.
+- The door next to the stairs opens into its room, so you can still get upstairs after arriving through a window.
+- Steer with a thumb without braking by accident. File a claim in a moving car and the driver stays in the seat.
+- Opening Settings during an indoor pause keeps the camera centred. Dust darkens at night and fades in fog.
+- People step aside at shop entrances. Walking across a floor seam no longer costs you a stride.
+- The receipt labels room visits and puts the stamp beside the final payout. Small payments no longer say “Denied”, and the receipt goes quiet when you start again.
+- Adaptive graphics trims distant detail during sustained slowdowns. It keeps the same lighting during the change to avoid a hitch mid-turn.
+- You can explore upstairs in peace. Loose objects and pianos dropped by the removal crew no longer start chain reactions on your claim.
+- Each floor has its own carpet and trim. Look for the hanging stair signs, pictures of the town and plants on the windowsills.
+- Pin a building or room on the map. A gold star marks your door and a green tick marks each visit. Collect inspection bonuses and race four timed routes.
+- Ring the clock tower bell to open a diving board. There's money in landing in the fountain.
+- Take a parked car or van for a spin. The wheels roll and steer, the engine changes gear and stopping takes longer in rain or snow.
+- Look around with IJKL on a keyboard. The touch stick shows where to start and how to run or accelerate.
+- Download and load a save in Settings. Choose whether to record replays and adjust graphics automatically.
+- An offline build packs the game into one browser page.
+- Walking, sprinting, jumping and landing have new timing and poses. The chase camera gives you more room to see the road.
+- Faulty bulbs dim gently. Calm camera keeps room lights steady and skips the swoop through a doorway. Closing the map or resuming play keeps the view you had.
+- Get out of a car beside a bin or a wall and land on the pavement, ready to hop back in.
+- Replay the hardest knock from the claim form. Long chains pay extra at 5, 12 and 25 events. The sling shows off its new springs and rockets as you rank up.
+- The plaza has a new savings bank. Its guarantee lasts until somebody hits it.
+- Softer shadows, new tree crowns, warmer windows, clearer crashes and fewer things covering the action.
+
 ## 2026-12-25
 
 - Trying again after a building came down takes less time, most of all on a phone and after several of them.

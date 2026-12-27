@@ -8,7 +8,7 @@
 
 You work for an insurance company with one business model. Two giant pencils and a lot of red tape fling you into a busy town, and everything you break on the way goes on the claim form. Spend the payout on a better fall.
 
-- **Everything breaks.** Every window, door, wall and sign. Every building has rooms to land in, no two of them alike, and nearly every building can come down.
+- **Everything breaks.** Smash windows, doors, walls and signs. Land in a tailor’s shop, a boxing gym or somebody’s kitchen. Nearly every building can come down.
 - **Nobody is waiting for you.** People cook, argue, commute and sleep. Police chases, robberies, a runaway cheese and a piano on a tired rope all happen with or without you. Joining in pays.
 - **It leaves a mark.** Injuries show, over whatever you are wearing, until you pay for a night in hospital.
 - **All of it is made in code.** Every model, texture and sound is built while the game loads.
@@ -16,18 +16,33 @@ You work for an insurance company with one business model. Two giant pencils and
 | | |
 |---|---|
 | ![Pulling back the sling](docs/aim.jpg) | ![The same town on a snowy night](docs/night.jpg) |
+| ![Free roam starts beside the purple hatchback](docs/walk.jpg) | ![The upstairs hall and staircase at Suits You](docs/stairs.jpg) |
 | ![The store, with four people to hire](docs/store.jpg) | ![The claim form after a good day](docs/claim.jpg) |
 
 ## Play
 
-- **One fling**: get thrown once, retry as often as you like.
-- **Five flings**: five goes at the same town. Nothing gets mended in between.
-- **Bowling**: ten protesters stand in the plaza. Three flings to knock them over.
-- **On foot**: in One fling, get off the sling and walk. Or walk it off after landing. Run, jump, barge through doors, throw yourself at things. The insurers pay a quarter.
+- **One fling** gives you one shot at a fresh town. Try again as often as you like.
+- **Five flings** gives you five goes at the same town. Nothing gets mended in between.
+- **Bowling** puts ten protesters in the plaza. You get three flings to knock them over.
+- **Free roam** starts you beside a parked hatchback. Take the wheel, explore 24 addresses on foot or race a route.
+
+Link 5, 12 or 25 different mishaps in a fling for a bonus at each milestone. On the claim form, **Replay** shows a short clip of your hardest knock. Watching it again costs nothing and pays exactly as much.
 
 Pick a time of day and the weather first. Rain and snow are slippery, fog hides the town, and a storm blows you about and strikes things with lightning. Both also decide who is out on the street.
 
 Three dares are always open, twenty-five clauses pay once, eighteen secrets are hidden round the town, and ranks never run out. Your progress is saved in your browser and goes nowhere else.
+
+## A first walk
+
+Pick **Play → Free roam → Start**. Turn right towards **Suits You**. The purple awning and number **18** mark the entrance. Walk up to the door to swing it open. Sprint through it to smash it to pieces. Follow the hall past the numbered rooms and look for the stairs. The brass stripe leads round the landing and up the second flight. Head back to ground level to leave through the yard.
+
+Press **M** outside to pin a building, or inside for the floor plan. Pick a floor and a room to get directions. Look for a gold star by the room number. After your visit a green tick appears there and on the plan. The insurers pay bonuses for finishing a floor, a whole building and, eventually, all 924 rooms. A smashed room still needs a visit. Restart Free roam to rebuild the town and keep your checklist.
+
+For a timed run, pick **Routes** on the street map. The first stop starts the clock. Beat your best time on four courses from Lunch rush to Corporate ladder.
+
+For a $4,000 high dive, climb the clock tower and walk into the red pull. When the rail drops, step onto the gold arrows and press **F** or tap **Dive**. Aim for the fountain.
+
+You can also walk straight off the sling in One fling or pick up where you landed after a claim. Damage on foot pays a quarter. Look for **Drive** beside a parked car or van.
 
 ## Controls
 
@@ -47,15 +62,25 @@ Pick up whatever you like. The hints on screen change to match, and menus work w
 | Finish now | Enter | X / Square | **Finish** |
 | Start again (Five flings and Bowling: end this fling) | R | Y / Triangle | From pause |
 | Get off the sling, or back on | E | X / Square | **Get off**, **Sling** |
-| On foot: walk | WASD | Left stick | Left thumb |
-| On foot: run | Hold Shift | Hold RT / R2 | Push further |
-| On foot: jump | Space | A / Cross | **Jump** |
-| On foot: throw yourself | F | RB / R1 | **Dive** |
+| Walk | WASD or arrows | Left stick | Left thumb |
+| Look around | Mouse or IJKL | Right stick | Drag |
+| Street map or floor plan | M | View / Share | Pause, then 6 |
+| Run | Hold Shift | Hold RT / R2 | Push further |
+| Jump | Space | A / Cross | **Jump** |
+| Dive | F | RB / R1 | **Dive** |
+| Enter or leave a parked vehicle | C or right button | B / Circle | **Drive** or **Exit** |
+| Drive and reverse | W and S | RT and LT / R2 and L2 | Left thumb |
+| Steer | A and D | Left stick | Left thumb |
+| Look back | Hold Shift | LB / L1 | **Rear** |
+| Sound the horn | F | RB / R1 | **Horn** |
+| Brake | Space | A / Cross | **Brake** |
 | Pause | Esc | Start / Options | Pause button |
 
-Pause and pick Controls to see your keyboard, controller or phone drawn out; press a button and it lights up and says what it does. While paused, 1 to 5 dial the options.
+Pause and pick Controls to see your keyboard, controller or phone drawn out. Press a button and it lights up and says what it does. While paused, dial the number shown on an option to pick it.
 
 Phones work either way up. On an iPhone, Share, then Add to Home Screen, gets rid of the address bar. Settings has look speed, upside-down look and controller rumble.
+
+Under **Settings → More**, turn on **Calm camera** for steady room lights, less shake and blur, and a direct cut to first person at doorways. You can also turn off replay recording, download a save or load a copy on another browser. If your browser blocks storage, download the save before closing the tab. Save files also let you move between the website and a local copy.
 
 ## People
 
@@ -88,13 +113,22 @@ docker build -t act-of-clod .
 docker run --rm -p 8080:80 act-of-clod        # http://localhost:8080
 ```
 
-If it runs slowly, pick **Fast** in Settings. Add `?fps` to the address to see frames a second.
+For a single offline page, run `pnpm offline` and open `shots/act-of-clod.html` in a browser with WebGL 2. All the game code, physics, fonts and notices travel with the file.
+
+If it runs slowly, pick **Fast** in Settings. **Adaptive graphics** can reduce detail during slow stretches without changing the quality you chose. Add `?fps` to the address to see frames a second.
 
 ## Work on it
 
 ```bash
 pnpm check      # types
 pnpm test       # scoring, shop, saves and rooms
+node tools/street-test.mjs       # walk through HQ and drive with the dev server running
+node tools/indoors.mjs --street  # go from Free roam through 2 Excess Avenue
+node tools/indoors.mjs           # check every room and staircase in a quiet town
+node tools/belfry.mjs            # climb, ring the bell, return, dive and reset
+node tools/routes.mjs            # finish the four timed routes
+node tools/adaptive.mjs          # check automatic detail changes and restoring the chosen setting
+node tools/offline-test.mjs      # play the single file with the network off
 pnpm e2e        # plays the real game in Chrome; needs `pnpm dev` running
 ```
 

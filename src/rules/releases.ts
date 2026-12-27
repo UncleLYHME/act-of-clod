@@ -11,6 +11,18 @@ export interface Release {
 /** What players are told about each version, newest first. The newest has to be the one in package.json; test/releases.test.ts checks. */
 export const RELEASES: readonly [Release, ...Release[]] = [
   {
+    version: '0.3', date: '2026-12-26', title: 'Mind the stairs',
+    notes: [
+      { kind: 'new', text: 'Pick Free roam to start beside a purple hatchback. Take the wheel or walk into the shop next door.' },
+      { kind: 'new', text: 'Follow the halls and stairs to 924 rooms. Pin a door on the floor plan and get paid to inspect the whole building.' },
+      { kind: 'new', text: 'Race four routes, ring the clock tower bell or try the high dive into the duck fountain.' },
+      { kind: 'new', text: 'Replay your hardest knock on the claim form. Take your save to another browser in Settings.' },
+      { kind: 'better', text: 'Wheels turn, brake lights work and wet roads take longer to stop on. Walking opens doors. Sprinting still sends the bill upstairs.' },
+      { kind: 'better', text: 'Calm camera steadies the lights and the view. Adaptive graphics takes some detail off the far end of the street when things slow down.' },
+      { kind: 'fixed', text: 'The stamp on the claim form now agrees with the money in your pocket.' },
+    ],
+  },
+  {
     version: '0.2', date: '2026-12-24', title: 'That sounded expensive',
     notes: [
       { kind: 'better', text: 'The sling creaks as you pull. Everyone has a fresh way of screaming on the way out.' },
