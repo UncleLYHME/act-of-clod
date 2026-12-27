@@ -119,6 +119,44 @@ export default [
       return { rows, parked: parked.length }
     })()`,
   },
+  ...[false, true].map(loose => ({
+    name: loose ? 'tidy-crossing-blast' : 'tidy-crossing',
+    // A pedestrian has kicked a cone into the road since they set out.
+    js: `(() => { ${NEED}
+      game.play('single'); traffic.most = 0; for (const d of traffic.drivers) d.car.leave()
+      run(5)
+      const ducks = director.all.find(e => e.id === 'ducks')
+      const cone = physics.things.find(t => t.name === 'Traffic cone' && t.home.p.z > 23 && t.home.p.z < 24)
+      need(ducks.begin({ pick: rows => rows[1], chance: () => true }), 'would not cross')
+      let closest = Infinity, together = Infinity, warden = Infinity, turn = 0, frames = 0
+      const headings = ducks.ducks.map(d => d.body.rotation())
+      while (ducks.step(1 / 60)) {
+        need(++frames < 1200, 'stuck in the road')
+        if (frames === 240) {
+          if (${loose}) cone.loosen()
+          cone.body.setTranslation({ x: 2, y: 0.33, z: 24.94 }, true)
+        }
+        step(1, 1 / 60, false)
+        const at = ducks.ducks.map(d => d.body.translation())
+        for (const [i, p] of at.entries()) {
+          const q = ducks.ducks[i].body.rotation(), prev = headings[i]
+          turn = Math.max(turn, 2 * Math.acos(Math.min(1, Math.abs(q.y * prev.y + q.w * prev.w))))
+          headings[i] = q
+          const guard = ducks.warden.actor.at
+          warden = Math.min(warden, Math.hypot(p.x - guard.x, p.z - guard.z))
+          for (const q of at.slice(i + 1)) together = Math.min(together, Math.hypot(q.x - p.x, q.z - p.z))
+          if (frames >= 240) closest = Math.min(closest, Math.hypot(p.x - 2, p.z - 24.94) - (i ? .215 : .4))
+        }
+      }
+      need(closest > .17, 'no clearance for the cone: ' + closest)
+      need(together > .43, 'ducklings on top of one another: ' + together)
+      need(warden > .72, 'through the warden: ' + warden)
+      need(turn < .25, 'snapped sideways: ' + turn)
+      need(ducks.ducks.every(d => d.state === 'home' && d.body.translation().x > 5), 'someone left behind')
+      ducks.end()
+      return { closest, together, warden, turn, frames }
+    })()`,
+  })),
   {
     name: 'tidy-tower',
     // first the hat, then the rest: both come down, and it is one tower on the claim

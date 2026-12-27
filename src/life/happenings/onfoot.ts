@@ -1,14 +1,13 @@
 import * as THREE from 'three'
-import { clamp, type Rng } from '../../core/math.ts'
+import type { Rng } from '../../core/math.ts'
 import { prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Thing } from '../../physics/thing.ts'
-import { groundAt } from '../pavement.ts'
 import type { Act } from '../acts.ts'
 import type { Hat } from '../body.ts'
 import { POLICE, ROBBERS, type Happening, type Player, type Stage } from './stage.ts'
 
-const V = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
+const V = new THREE.Vector3()
 
 /** Out of a shop with the takings, on foot, in broad daylight or otherwise. */
 export class Robbery implements Happening {
@@ -93,80 +92,6 @@ export class Robbery implements Happening {
   end(): void {
     for (const p of [this.thief, this.officer, this.keeper]) if (p) this.stage.dismiss(p)
     this.thief = this.officer = this.keeper = null
-  }
-}
-
-/** One duck, five ducklings, zero road sense. */
-export class DuckCrossing implements Happening {
-  readonly id = 'ducks'
-  readonly news = ['Ducks crossing. Everything has stopped', 'Family of ducks holding up traffic', 'Ducks have right of way. They checked'] as const
-  private readonly stage: Stage
-  private readonly ducks: Thing[] = []
-  private warden: Player | null = null
-  private s = 0
-  private z = 0
-  private way = 1
-  private talk = 0
-  constructor(stage: Stage) {
-    this.stage = stage
-    const { site } = stage
-    for (let i = 0; i < 6; i++) {
-      const k = i ? 0.42 : 1
-      // taller than they look, so that drivers notice
-      this.ducks.push(site.add({
-        name: i ? 'Duckling' : 'Mother duck', cover: 'street', value: i ? 220 : 700, nature: 'moved', offstage: true, at: [0, 0.5, -36 - i], mass: i ? 3 : 9, grip: 4, bounce: 0.6, shapes: [{ kind: 'post', r: 0.32 * k + 0.08, h: 0.96 }],
-        debris: { bit: 'paper', color: [0xf2cf3a, 0xf5f2ea], n: 10 }, onKnock: (t) => site.sound.play('quack', { at: t.body.translation() }),
-        object: prototype(i ? 'duckling' : 'mother', (b) => {
-          const c = i ? 0xf2cf3a : 0xf5f2ea
-          b.at(0, -0.49, 0, 0, () => {
-            b.ball(0.34 * k, 0, 0.36 * k + 0.05, 0, c, LOOK.matte, { s: [0.85, 0.8, 1.2] }).ball(0.21 * k, 0, 0.82 * k + 0.05, 0.24 * k, c, LOOK.matte).ball(0.12 * k, 0, 0.78 * k + 0.05, 0.46 * k, 0xe8702a, LOOK.gloss, { s: [1.1, 0.45, 1] })
-            for (const e of [-1, 1]) b.ball(0.04 * k, e * 0.1 * k, 0.88 * k + 0.05, 0.42 * k, 0x1d1b2b, LOOK.gloss).box(0.13 * k, 0.03, 0.2 * k, e * 0.13 * k, 0.02, 0.04, 0xe8702a, LOOK.matte, 0)
-            b.cyl(0.08 * k, 0.12 * k, 0.4 * k, 0, 0.6 * k + 0.05, 0.16 * k, c, LOOK.matte, 8)
-          })
-        }),
-      }))
-    }
-  }
-  private pose(i: number): boolean {
-    const d = this.ducks[i], s = this.s - i * 0.72
-    if (!d || d.state !== 'home') return false
-    const x = this.way * (-6.4 + s), waddle = Math.sin(this.s * 9 + i * 1.7)
-    V.set(clamp(x, -6.4, 6.4), groundAt(x, this.z) + 0.49 + Math.abs(waddle) * 0.04, this.z + Math.sin(s * 0.8) * 0.25)
-    d.before.set(this.way * 0.9, 0, 0)
-    d.body.setNextKinematicTranslation(V)
-    d.body.setNextKinematicRotation(Q.setFromAxisAngle(UP, (this.way * Math.PI) / 2 + waddle * 0.2))
-    return true
-  }
-  begin(r: Rng): boolean {
-    if (this.ducks.some((d) => d.state !== 'gone')) return false
-    // between the parked cars and past the manhole covers, not through them
-    this.z = r.pick([19.5, 24.9, 41.5])
-    this.way = r.chance(0.5) ? 1 : -1
-    this.s = 0
-    this.talk = 1
-    this.ducks.forEach((d, i) => d.appear(V.set(this.way * (-6.4 - i * 0.1), 0.63, this.z)))
-    const w = this.stage.hire(0, this.z + 1.5, 0, 'Traffic warden, for once', { hat: 'cap', garment: 'hivis', prop: 'mallet' })
-    if (w) w.actor.at.x = this.way * -1.2
-    this.warden = w
-    return true
-  }
-  step(h: number): boolean {
-    const { site, rng } = this.stage
-    this.s += h * 1.05
-    let left = 0
-    for (let i = 0; i < this.ducks.length; i++) if (this.pose(i)) left++
-    if (this.warden?.actor.up) this.warden.feet.wait('hail', h)
-    if ((this.talk -= h) < 0) {
-      this.talk = 1.2 + rng() * 2
-      const d = this.ducks[0]
-      if (d?.state === 'home') site.sound.play('quack', { at: d.body.translation() })
-    }
-    return left > 0 && this.s < 12.8 + this.ducks.length * 0.72
-  }
-  end(): void {
-    for (const d of this.ducks) if (d.state === 'home') d.remove()
-    if (this.warden) this.stage.dismiss(this.warden)
-    this.warden = null
   }
 }
 

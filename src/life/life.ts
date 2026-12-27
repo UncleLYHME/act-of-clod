@@ -6,6 +6,8 @@ import type { TimeId, WeatherId } from '../rules/conditions.ts'
 import type { Building } from '../world/building.ts'
 import type { Site } from '../world/context.ts'
 import { Crowd } from './crowd.ts'
+import { Appliances } from './appliances.ts'
+import { Fish } from './fish.ts'
 import { Glaziers } from './glaziers.ts'
 import { Notices } from './notices.ts'
 import { Hoist } from './hoist.ts'
@@ -32,6 +34,8 @@ export class Life {
   /** Off for tests that need the same town every time. */
   wild = true
   private readonly indoors: Crowd
+  private appliances!: Appliances
+  private fish!: Fish
   private readonly site: Site
   private time: TimeId = 'day'
   private weather: WeatherId = 'clear'
@@ -48,6 +52,8 @@ export class Life {
     this.streets.coming = (x, z) => this.traffic.coming(x, z)
     yield
     this.lights = new Switchboard(site, suites)
+    this.appliances = new Appliances(site, buildings)
+    this.fish = new Fish(site, suites)
     this.residents = new Residents(site, this.indoors, suites, this.lights, 620)
     yield
     this.hoist = new Hoist(site, this.streets)
@@ -60,6 +66,10 @@ export class Life {
 
   private get rng(): Rng {
     return makeRng(this.wild ? Math.floor(Math.random() * 2 ** 31) : 5)
+  }
+
+  get wipers(): number {
+    return this.lights.calm ? 0 : this.weather === 'storm' ? 1.38 : this.weather === 'rain' ? 0.9 : this.weather === 'snow' ? 0.61 : 0
   }
 
   /** What sort of evening it is decides who is in. */
@@ -101,6 +111,8 @@ export class Life {
   /** Once a frame, in game time. */
   draw(dt: number, camera: THREE.PerspectiveCamera): void {
     this.lights.update(dt, camera.position)
+    this.appliances.draw(dt, camera.position, this.lights, this.time, this.weather)
+    this.fish.draw(dt, camera.position, this.lights)
     this.residents.update(dt, camera)
     this.indoors.draw(camera)
     this.streets.eye.copy(camera.position)

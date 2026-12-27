@@ -95,6 +95,10 @@ export class Switchboard {
     return this.cut > 0
   }
 
+  powered(s: Suite): boolean {
+    return !s.lost && !this.dark && this.of(s).tripped <= 0
+  }
+
   /** The share of the light that gets as far as `at`. People are lit a bit further out than furniture: `spare`. */
   private fall(c: Circuit, at: THREE.Vector3, spare = 0): number {
     return POOLED.has(c.mood) ? 0.05 + 1.1 * (1 - Math.min(1, V.copy(at).distanceTo(c.source) / (c.reach + spare))) ** 2 : 1

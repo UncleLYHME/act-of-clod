@@ -21,6 +21,22 @@ const SLABS: readonly Slab[] = [
 /** Paving, or the kerb round it. The rest is road and grass. */
 export const paved = (x: number, z: number): boolean => SLABS.some(([, x0, x1, z0, z1]) => x > x0 - 0.12 && x < x1 + 0.12 && z > z0 - 0.12 && z < z1 + 0.12)
 
+/** Height under a shoe. Let the toe climb the bevel before the whole
+ * sole is over it, without moving the physical edge of the pavement. */
+export function footing(x: number, z: number): number {
+  const road = (Math.abs(x) < 5.2 && z > -42 && z < 48) || (z > -12.2 && z < -3.8 && Math.abs(x) < 75)
+  const base = road ? .02 : 0
+  if (z < -50 && x * x + (z + 62) ** 2 < 121) return .19
+  let edge = -.24
+  for (const [, x0, x1, z0, z1] of SLABS) {
+    if (x < x0 + edge || x > x1 - edge || z < z0 + edge || z > z1 - edge) continue
+    edge = Math.min(x - x0, x1 - x, z - z0, z1 - z)
+    if (edge >= -.04) return KERB
+  }
+  const t = (edge + .24) / .2
+  return base + (KERB - base) * t * t * (3 - 2 * t)
+}
+
 /** Roads, pavements, the plaza, and the rest of the world pretending to be further away. */
 export function ground(s: Site): void {
   const b = s.scenery

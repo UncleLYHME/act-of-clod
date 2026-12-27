@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
+import { clamp, makeRng, TAU } from '../src/core/math.ts'
+import { ON_FOOT, perform, type Act } from '../src/life/acts.ts'
+import { Figure } from '../src/life/crowd.ts'
+import { somebody, type Character } from '../src/life/looks.ts'
+import { plantFeet, strideLength } from '../src/life/stride.ts'
+
+// Apply the figure's actual scale, torso, knee and ankle transforms. Check
+// the bottom of the shoe ellipsoid rather than the position of its joint.
+function sole(fig: Figure, right: boolean) {
+  const { limbs: l, look: { wide, tall } } = fig
+  const leg = right ? l.legR : l.legL, knee = right ? l.kneeR : l.kneeL
+  const q = new Quaternion().setFromEuler(new Euler(l.lean, l.spin, l.roll, 'YXZ'))
+  const body = new Matrix4().compose(new Vector3(0, .85 * tall + l.up, 0), q, new Vector3(wide, tall, wide))
+  const level = leg - knee + Math.atan2(body.elements[9], body.elements[5])
+  const t = clamp((knee - 1.65) / .72)
+  const m = new Matrix4()
+  body.multiply(m.makeTranslation(right ? -.11 : .11, -.39, 0))
+    .multiply(m.makeRotationX(-leg)).multiply(m.makeTranslation(0, -.21, 0))
+    .multiply(m.makeRotationX(knee)).multiply(m.makeTranslation(0, -.19, 0))
+    .multiply(m.makeRotationX(level * fig.plant * (1 - .72 * t * t * (3 - 2 * t))))
+  const p = new Vector3(0, 0, .055).applyMatrix4(body), e = body.elements
+  return { y: p.y - Math.hypot(.088 * e[1], .06 * e[5], .15 * e[9]), z: p.z }
+}
+
+function cycle(who: Character, act: Act, direction = 1) {
+  const { gait, look } = who
+  const f = new Figure(look)
+  f.plant = 1
+  const length = strideLength(act, gait, look)
+  return Array.from({ length: 121 }, (_, n) => {
+    const t = direction * TAU * n / 120
+    perform(f.limbs, act, t, gait, 'none', 60, 1)
+    plantFeet(f, act, gait, t)
+    const shift = length * t / TAU
+    const left = sole(f, false), right = sole(f, true)
+    left.z += shift
+    right.z += shift
+    return { left, right, hip: f.limbs.up }
+  })
+}
+
+test('the leading glazier walks backwards through the same steps as the trailing glazier', () => {
+  const who = somebody(makeRng(20))
+  const ahead = cycle(who, 'carry')
+  const back = cycle(who, 'carry', -1).reverse()
+  for (const [n, frame] of ahead.entries()) {
+    for (const foot of ['left', 'right'] as const) {
+      assert.ok(Math.abs(frame[foot].y - back[n]![foot].y) < 1e-6, 'backwards stride lost its lift')
+      assert.ok(Math.abs(frame[foot].z - ahead[120]![foot].z - back[n]![foot].z + ahead[0]![foot].z) < 1e-6, 'foot jumped at the wrap')
+    }
+  }
+})
+
+for (const act of ON_FOOT) test(`pedestrians ${act} without sliding or sinking on level ground`, () => {
+  const rng = makeRng(42)
+  for (const build of [0, 1, 2, 3, 4, 5, 6, 7] as const) {
+    const frames = cycle(somebody(rng, { build }), act)
+    const walking = ['walk', 'sneak', 'carry'].includes(act)
+    let flying = 0
+    for (const side of ['left', 'right'] as const) {
+      let grounded = 0
+      for (let n = 1; n < frames.length; n++) {
+        const prev = frames[n - 1]!, next = frames[n]!
+        const a = prev[side], b = next[side]
+        assert.ok(b.y > -.004, `${build}: sole below floor at ${n}, ${b.y}`)
+        assert.ok(Math.abs(next.hip - prev.hip) < .013, `${build}: abrupt hip shift at ${n}`)
+        if (side === 'left' && Math.min(next.left.y, next.right.y) > .025) flying++
+        if (Math.max(a.y, b.y) > .003) continue
+        assert.ok(Math.abs(b.z - a.z) < .003, `${build}: planted shoe slipped at ${n}`)
+        grounded++
+      }
+      assert.ok(grounded > (walking ? 52 : 22), `${build}: weight never settled on ${side} foot`)
+    }
+    if (walking) assert.equal(flying, 0)
+    else assert.ok(flying >= 30 && flying <= 56, `${build}: implausible flight duration`)
+  }
+})
+
+test('a walker plants on both levels of the kerb and stops with both feet down', () => {
+  const { gait, look } = somebody(makeRng(23))
+  Object.assign(look, { wide: 1, tall: 1 })
+  Object.assign(gait, { stride: .61, lean: .06, waddle: .03 })
+  const f = new Figure(look)
+  f.plant = 1
+  // Stand astride the edge of the east pavement on the zebra crossing.
+  // The physical waist is still climbing when the leading foot lands.
+  const t = Math.PI * .5
+  for (const direction of [1, -1]) {
+    // Centre the two shoes, which extend .055 m past their ankles.
+    f.p.set(4.88 - direction * .055, .91, 31)
+    perform(f.limbs, 'walk', t, gait, 'none', 60, 1)
+    plantFeet(f, 'walk', gait, t, 0, 1, direction * Math.PI / 2)
+    for (const right of [false, true]) {
+      const { z, y } = sole(f, right)
+      const floor = direction * z > 0 ? .14 : .02
+      assert.ok(Math.abs(f.p.y - .86 + y - floor) < .003, 'missed the kerb')
+    }
+  }
+  f.p.set(6, 1, 31)
+  perform(f.limbs, 'carry', .12, gait, 'none', 60, 1)
+  plantFeet(f, 'carry', gait, .12, 0, 0, Math.PI / 2)
+  assert.ok(Math.abs(sole(f, false).y) < .001 && Math.abs(sole(f, true).y) < .001)
+  assert.ok(f.limbs.armR > 1, 'dropped the glass while waiting')
+})

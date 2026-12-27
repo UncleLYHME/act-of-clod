@@ -3,13 +3,14 @@ import { wrap } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
 import { RESIDENTS } from '../physics/physics.ts'
-import { ON_FOOT, perform, turnover, type Act } from './acts.ts'
+import { ON_FOOT, perform, type Act } from './acts.ts'
+import { plantFeet, running, strideLength } from './stride.ts'
 import type { Prop } from './body.ts'
 import type { Crowd, Figure } from './crowd.ts'
 import type { Character } from './looks.ts'
 import { somebody } from './looks.ts'
 
-const UP = new THREE.Vector3(0, 1, 0), BACK = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), Q = new THREE.Quaternion(), Y = new THREE.Vector3()
+const UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), BACK = new THREE.Quaternion(), Q = new THREE.Quaternion(), Y = new THREE.Vector3()
 /** From the middle of somebody to the floor. */
 export const FEET = 0.85
 /** Metres. */
@@ -23,14 +24,20 @@ export class Actor {
   who: Character
   act: Act = 'stand'
   yaw = 0
-  lying = false
+  private pitch = 0
+  private blink = 0
   /** Where the head is turned, on top of whatever they are doing. */
   readonly eyes = { turn: 0, nod: 0 }
+  /** A visitor is close enough to bump noses. Pull back inside the shoulders. */
+  brace = 0
   /** Hit by something, at this many metres a second. */
   onHit: ((speed: number) => void) | null = null
   /** Seconds since they were knocked over. */
   down = 0
   private t = 0
+  private run = 0
+  private stepping = false
+  private pace = 0
   private readonly eye: THREE.Vector3
   /** Physics steps or frames they have sat out, and the seconds that go with the frames. */
   private missed = Math.floor(Math.random() * 4)
@@ -38,7 +45,7 @@ export class Actor {
   private frames = this.missed
   private readonly indoors: boolean
   /** Where the body was last put. */
-  private readonly was = { x: NaN, y: 0, z: 0, yaw: 0, lying: false }
+  private readonly was = { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0 }
 
   constructor(site: Site, crowd: Crowd, o: { indoors: boolean; name?: string; value?: number; grip?: number; mass?: number }) {
     this.indoors = o.indoors
@@ -72,14 +79,19 @@ export class Actor {
     this.fig.prop = who.prop
     this.fig.shade = 1
     this.fig.glow = 0
+    this.fig.seated = false
     this.thing.name = name
     this.at.copy(at)
     this.yaw = yaw
-    this.lying = false
+    this.pitch = this.fig.blink = this.fig.plant = 0
+    this.blink = 0.3 + (this.thing.id * 1.372) % 4
     this.down = 0
     this.act = 'stand'
+    this.run = this.pace = 0
+    this.stepping = false
+    this.fig.face.react('stand', 0, 2)
     this.t = Math.random() * 9
-    this.eyes.turn = this.eyes.nod = 0
+    this.eyes.turn = this.eyes.nod = this.brace = 0
     this.onHit = null
     this.thing.appear(this.at)
     this.was.x = NaN
@@ -96,8 +108,10 @@ export class Actor {
 
   do(act: Act, from = Math.random() * 9): void {
     if (act === this.act) return
+    // A startled walker breaks into a run on the same foot.
+    if (!ON_FOOT.has(this.act)) this.run = running(act)
+    this.t = ON_FOOT.has(act) ? ON_FOOT.has(this.act) ? this.t : 0 : from
     this.act = act
-    this.t = ON_FOOT.has(act) ? 0 : from
   }
   /** Go `d` metres along the way they are facing. */
   stride(d: number): void {
@@ -107,12 +121,17 @@ export class Actor {
   }
   /** The legs have covered `d` metres. */
   paces(d: number): void {
-    const wide = this.act === 'walk' || this.act === 'carry' ? this.who.gait.stride : this.act === 'sneak' ? 0.75 : 1
-    this.t += d * turnover(wide, this.who.look.tall)
+    this.stepping = Math.abs(d) > .0001
+    this.t += d * 2 * Math.PI / strideLength(this.act, this.who.gait, this.who.look, this.run)
   }
   turn(to: number, rate: number, dt: number): void {
     const off = wrap(to - this.yaw)
     this.yaw += off * (1 - Math.exp(-rate * dt))
+  }
+
+  /** A third of a second from vertical to horizontal, in either direction. */
+  recline(lying: boolean, dt: number): void {
+    this.pitch = lying ? Math.max(-Math.PI / 2, this.pitch - dt * 4.8) : Math.min(0, this.pitch + dt * 4.8)
   }
 
   /** Put the body where they are. Not for anybody who has been knocked over. */
@@ -120,9 +139,9 @@ export class Actor {
     if (!this.up) return
     // telling a body to stay where it is costs as much as moving it, and most people are standing about
     const { at, was } = this
-    if (was.x === at.x && was.y === at.y && was.z === at.z && was.yaw === this.yaw && was.lying === this.lying) return
+    if (was.x === at.x && was.y === at.y && was.z === at.z && was.yaw === this.yaw && was.pitch === this.pitch) return
     Q.setFromAxisAngle(UP, this.yaw)
-    if (this.lying) Q.multiply(BACK)
+    if (this.pitch) Q.multiply(BACK.setFromAxisAngle(SIDE, this.pitch))
     const { body } = this.thing
     if (this.indoors || !h) {
       body.setTranslation(this.at, false)
@@ -136,7 +155,7 @@ export class Actor {
     was.y = at.y
     was.z = at.z
     was.yaw = this.yaw
-    was.lying = this.lying
+    was.pitch = this.pitch
     this.fig.p.copy(at)
     this.fig.q.copy(Q)
   }
@@ -160,14 +179,33 @@ export class Actor {
     if (!this.indoors && ++this.frames % 3 && this.far) return
     dt = this.owed
     this.owed = 0
+    this.blink -= dt
+    if (this.blink < -0.09) this.blink = 2.6 + (thing.id * 0.391 + this.t * 0.25) % 3
+    const asleep = thing.state === 'home' && this.act === 'sleep'
+    fig.blink = asleep ? Math.min(1, fig.blink + 4 * dt) : Math.max(0, fig.blink - 12 * dt, 1 - Math.abs(this.blink) * 11)
     if (thing.state === 'loose') {
+      fig.seated = false
+      fig.plant = Math.max(0, fig.plant - dt * 8)
       this.down += dt
       const fast = thing.moving && Y.copy(thing.body.linvel() as THREE.Vector3).lengthSq() > 7, upright = Y.copy(UP).applyQuaternion(fig.q).y > 0.8
       this.t += dt
-      perform(fig.limbs, fast ? 'fall' : upright ? 'scratch' : 'flat', this.t, who.gait, 'none', fast ? 14 : 6, dt)
+      const act = fast ? 'fall' : upright ? 'scratch' : 'flat'
+      fig.face.react(act, this.t, dt)
+      perform(fig.limbs, act, this.t, who.gait, 'none', fast ? 14 : 6, dt)
       return
     }
-    if (!ON_FOOT.has(this.act)) this.t += dt
-    perform(fig.limbs, this.act, this.t, who.gait, fig.prop, ON_FOOT.has(this.act) ? 16 : 9, dt, this.eyes)
+    const moving = ON_FOOT.has(this.act)
+    if (!moving) this.t += dt
+    fig.face.react(this.act, this.t, dt)
+    perform(fig.limbs, this.act, this.t, who.gait, fig.prop, moving ? 16 : 9, dt, this.eyes, fig.seated, this.brace)
+    fig.plant = moving ? Math.min(1, fig.plant + dt * 7) : Math.max(0, fig.plant - dt * 7)
+    if (moving && dt > 0) {
+      this.run = running(this.act) ? Math.min(1, this.run + dt * 5) : Math.max(0, this.run - dt * 5)
+      // Keep their hands on whatever they are carrying if they have to
+      // wait, but bring both feet back down.
+      this.pace = this.stepping ? Math.min(1, this.pace + dt * 8) : Math.max(0, this.pace - dt * 7)
+      const street = !this.indoors && !this.far && this.at.y > .72 && this.at.y < 1.15
+      plantFeet(fig, this.act, who.gait, this.t, this.run, this.pace, street ? this.yaw : undefined)
+    } else if (!moving) this.pace = 0
   }
 }

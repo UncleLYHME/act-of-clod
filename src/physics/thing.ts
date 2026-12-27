@@ -163,6 +163,14 @@ export class Thing implements Insured {
     return this.body.isDynamic() && !this.body.isSleeping()
   }
 
+  /** Loose furniture can slide away without taking a scoring hit. */
+  get displaced(): boolean {
+    if (this.state !== 'home' || this.knocked) return true
+    if (!this.stirred) return false
+    const p = this.body.translation(), q = this.body.rotation()
+    return this.home.p.distanceToSquared(P.set(p.x, p.y, p.z)) > 0.07 ** 2 || Math.abs(this.home.q.dot(Q.set(q.x, q.y, q.z, q.w))) < 0.998
+  }
+
   loosen(): void {
     if (this.state !== 'home' || this.spec.nature === 'fixed' || this.brittle) return
     this.state = 'loose'

@@ -1,30 +1,21 @@
 import * as THREE from 'three'
-import { damp, type Rng } from '../core/math.ts'
+import { clamp, damp, wrap, type Rng } from '../core/math.ts'
 import type { Mood } from '../gfx/lights.ts'
 import type { TimeId } from '../rules/conditions.ts'
 import type { Site } from '../world/context.ts'
-import { ITEMS } from '../world/rooms/items.ts'
+import { SOFTS } from '../world/rooms/items.ts'
 import type { Suite } from '../world/shell.ts'
 import { Actor } from './actor.ts'
 import type { Act } from './acts.ts'
 import type { Prop } from './body.ts'
 import type { Crowd } from './crowd.ts'
 import { Floor, type Spot } from './floor.ts'
-import { JOBS, SOFTS } from './jobs.ts'
+import { JOBS } from './jobs.ts'
+import { placeAt, type Stop } from './furniture.ts'
 import { somebody, type Order } from './looks.ts'
 import { rhythm, type Rhythm } from './rhythm.ts'
 import type { Switchboard } from './switchboard.ts'
 
-/** Somewhere they go, and what they do when they get there. */
-interface Stop extends Spot {
-  act: Act
-  /** Seconds, at least and at most. */
-  secs: readonly [number, number]
-  prop: Prop
-  /** Where the furniture wants them, if that is not where they would stand. */
-  on: { x: number; z: number; lift: number; lie: boolean } | null
-  window: boolean
-}
 interface Resident {
   actor: Actor
   suite: Suite
@@ -193,25 +184,8 @@ export class Residents {
     }
   }
 
-  /** A bed or chair supplies its own spot. Work done standing up also
-   * needs a patch of clear floor, facing the item from wherever it fits. */
   private at(s: Suite, g: Suite['goods'][number], secs: readonly [number, number]): Stop | null {
-    const job = JOBS[g.put.key], { put } = g, [hx, hy, hz] = ITEMS[put.key].half
-    if (!job) throw new Error(`Nobody knows what to do with a ${put.key}`)
-    const sin = Math.sin(put.turn), cos = Math.cos(put.turn), out = hz + 0.36, way = job.where === 'behind' ? -1 : 1
-    // furniture is measured back from the wall, but faces the other way
-    const stand = this.floor(s).keep({ x: put.x + sin * out * way, z: put.z - cos * out * way }), face = s.yaw + put.turn
-    const base = { x: stand?.x ?? put.x, z: stand?.z ?? put.z, act: job.act, secs, prop: job.prop ?? 'none' as const, window: false }
-    if (job.where !== 'on') {
-      if (!stand) return null
-      const dx = put.x - stand.x, dz = stand.z - put.z
-      const side = Math.abs(dx * cos - dz * sin) - hx, end = Math.abs(dx * sin + dz * cos) - hz
-      if (Math.hypot(Math.max(0, side), Math.max(0, end)) > 1.1) return null
-      return { ...base, yaw: s.yaw + Math.atan2(dx, dz), on: null }
-    }
-    if (job.lie) return { ...base, yaw: face, on: { x: put.x - sin * Math.max(0, hz - 0.98), z: put.z + cos * Math.max(0, hz - 0.98), lift: (put.key === 'bunk' ? 0.52 : hy > 0.7 ? 0.62 : hy * 1.45) + (job.lift ?? 0) - 0.7, lie: true } }
-    const across = job.side ? hx - 0.4 : 0
-    return { ...base, yaw: job.side ? face + Math.PI / 2 : face, on: { x: put.x - cos * across, z: put.z - sin * across, lift: job.lift ?? 0, lie: false } }
+    return placeAt(this.floor(s), s, g, secs)
   }
 
   private enter(s: Suite, r: Rng, stops: Stop[], order: Order, name: string, pace: Resident['pace'] = 'walk'): Resident | null {
@@ -282,7 +256,7 @@ export class Residents {
       case 'bounce': {
         const bed = s.goods.find((g) => g.put.key === 'bed' || g.put.key === 'sofa' || g.put.key === 'waterbed')
         if (!bed) return false
-        const p = this.enter(s, r, [{ x: bed.put.x, z: bed.put.z, yaw: s.yaw, act: 'jumps', secs: [1e9, 1e9], prop: 'none', on: { x: bed.put.x, z: bed.put.z, lift: 0.55, lie: false }, window: false }], { wear: 'bed' }, 'Grown adult jumping on the furniture')
+        const p = this.enter(s, r, [{ x: bed.put.x, z: bed.put.z, yaw: s.yaw, act: 'jumps', secs: [1e9, 1e9], prop: 'none', on: { support: bed.thing, x: bed.put.x, z: bed.put.z, lift: 0.55, lie: false }, window: false }], { wear: 'bed' }, 'Grown adult jumping on the furniture')
         this.lights.set(s, 'on')
         return p !== null
       }
@@ -397,9 +371,14 @@ export class Residents {
   /** `gaze` is what they would rather look at than what they came here for. */
   private settle(p: Resident, s: Stop, rate: number, dt = 1, gaze: { yaw: number; act: Act } | null = null): void {
     const { actor, suite } = p, k = 1 - Math.exp(-rate * dt)
-    actor.at.lerp(s.on ? V.copy(suite.spot(s.on.x, s.on.z)).setY(suite.spot(0, 0).y + s.on.lift) : V.copy(suite.spot(s.x, s.z)), k)
+    const to = s.on ?? s
+    const spot = suite.spot(to.x, to.z)
+    if (s.on) spot.y += s.on.lift
+    actor.at.lerp(spot, k)
     actor.turn(gaze?.yaw ?? s.yaw, gaze ? 5 : rate, dt)
-    actor.lying = s.on?.lie ?? false
+    actor.recline(s.on?.lie ?? false, dt)
+    actor.fig.seated = !!s.on?.seat
+    actor.eyes.turn = 0
     actor.do(gaze?.act ?? s.act)
     actor.hold(p.pace === 'sneak' ? 'sack' : s.prop)
     actor.place()
@@ -410,13 +389,42 @@ export class Residents {
     actor.fig.shade = 0.34 + 0.66 * Math.min(1, lit)
     actor.fig.glow = lit * 0.12
     if (!stop) return
+    if (stop.on?.support.displaced) {
+      stop.on = null
+      stop.act = 'stand'
+      stop.prop = 'none'
+      actor.fig.seated = false
+      actor.hold('none')
+      p.walking = true
+    }
     if (you) this.meet(p, stop, you)
+    actor.brace = actor.eyes.nod = 0
     p.scare -= dt
     if (p.scare > 0) {
-      actor.do(p.scared)
-      actor.lying = false
+      // A guest can keep someone startled for minutes. They still
+      // settle onto the floor if their furniture has been swept away.
+      const inBed = !p.walking && !!stop.on?.lie
+      if (p.walking) {
+        actor.fig.seated = false
+        actor.at.y = damp(actor.at.y, suite.spot(0, 0).y, 10, dt)
+      }
+      actor.recline(inBed, dt)
+      actor.do(inBed ? 'wake' : p.scared)
+      if (actor.fig.prop === 'paper') actor.hold('none')
       actor.eyes.turn = 0
-      if (you && p.scared !== 'cower') actor.turn(Math.atan2(you.x - actor.at.x, you.z - actor.at.z), 9, dt)
+      if (!inBed && you) {
+        const visitor = this.site.events.pedestrian()?.pos
+        if (visitor) actor.brace = clamp((1.85 - visitor.distanceTo(actor.at)) / 0.88)
+        if (p.scared !== 'cower') {
+          const to = visitor ?? you, dx = to.x - actor.at.x, dz = to.z - actor.at.z
+          const yaw = Math.atan2(dx, dz)
+          if (actor.fig.seated) actor.eyes.turn = clamp(wrap(yaw - actor.yaw), -1.1, 1.1)
+          else actor.turn(yaw, 9, dt)
+          // Meet the visitor's eyes, including when looking up from a low chair.
+          const height = actor.at.y + 0.61 + (actor.fig.seated ? 1.1 : 1.46) * (actor.fig.look.tall - 1)
+          actor.eyes.nod = clamp(Math.atan2(height - to.y - (visitor ? 0.68 : 0), Math.hypot(dx, dz)), -0.56, 0.37)
+        }
+      }
       actor.place()
       return
     }
@@ -429,7 +437,9 @@ export class Residents {
       return
     }
     const to = suite.spot(stop.x, stop.z), dx = to.x - actor.at.x, dz = to.z - actor.at.z, far = Math.hypot(dx, dz), v = p.pace === 'sneak' ? 0.8 : actor.who.gait.walk, d = Math.min(far, v * dt)
-    actor.lying = false
+    actor.recline(false, dt)
+    actor.fig.seated = false
+    actor.eyes.turn = 0
     actor.do(p.pace)
     actor.at.y = damp(actor.at.y, to.y, 10, dt)
     actor.turn(Math.atan2(dx, dz), 9, dt)

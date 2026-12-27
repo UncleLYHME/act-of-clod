@@ -12,6 +12,8 @@ export interface Job {
   name: string
   /** How far off the floor, for things you get on. */
   lift?: number
+  /** Cushion surface above the floor and its front edge in local +z. */
+  seat?: readonly [height: number, front: number]
   lie?: boolean
   /** Sat across it, rather than facing the way it does. */
   side?: boolean
@@ -23,18 +25,18 @@ const COOK: Order = { hat: 'chef', garment: 'apron' }, GYM: Order = { garment: '
 
 /** Not everything in a room is for something. What is not on this list is only there to be walked round. */
 export const JOBS: Partial<Record<ItemKey, Job>> = {
-  bed: { act: 'sleep', where: 'on', lift: 0, lie: true, name: 'Somebody asleep', order: BED, mood: 'off' },
-  waterbed: { act: 'sleep', where: 'on', lift: 0, lie: true, name: 'Somebody asleep, floating', order: BED, mood: 'off' },
-  fourposter: { act: 'sleep', where: 'on', lift: 0, lie: true, name: 'Somebody asleep, expensively', order: BED, mood: 'candle' },
-  bunk: { act: 'sleep', where: 'on', lift: 0, lie: true, name: 'Somebody on the bottom bunk', order: BED, mood: 'off' },
-  nappod: { act: 'sleep', where: 'on', lift: 0, lie: true, name: 'Somebody on a "conference call"', order: { wear: 'office' }, mood: 'off' },
-  coffin: { act: 'sleep', where: 'on', lift: -0.1, lie: true, name: 'Somebody trying it for size', mood: 'candle' },
-  sofa: { act: 'sit', where: 'on', lift: 0.07, name: 'Somebody on a sofa' },
-  armchair: { act: 'read', where: 'on', lift: 0.07, name: 'Somebody in an armchair', prop: 'paper', mood: 'lamp' },
-  throne: { act: 'slump', where: 'on', lift: 0.16, name: 'Somebody on a throne', order: { hat: 'crown', garment: 'gown' } },
-  loo: { act: 'read', where: 'on', lift: 0.07, name: 'Somebody on the loo', prop: 'paper' },
-  goldloo: { act: 'read', where: 'on', lift: 0.07, name: 'Somebody on the gold loo', prop: 'paper', order: { hat: 'top' } },
-  deckchair: { act: 'slump', where: 'on', lift: 0, name: 'Somebody on holiday', order: { hat: 'sun', shorts: true, garment: 'none' } },
+  bed: { act: 'sleep', where: 'on', lift: 0.55, lie: true, name: 'Somebody asleep', order: BED, mood: 'off' },
+  waterbed: { act: 'sleep', where: 'on', lift: 0.6, lie: true, name: 'Somebody asleep, floating', order: BED, mood: 'off' },
+  fourposter: { act: 'sleep', where: 'on', lift: 0.72, lie: true, name: 'Somebody asleep, expensively', order: BED, mood: 'candle' },
+  bunk: { act: 'sleep', where: 'on', lift: 0.57, lie: true, name: 'Somebody on the bottom bunk', order: BED, mood: 'off' },
+  nappod: { act: 'sleep', where: 'on', lift: 0.84, lie: true, name: 'Somebody on a "conference call"', order: { wear: 'office' }, mood: 'off' },
+  coffin: { act: 'sleep', where: 'on', lift: 0.53, lie: true, name: 'Somebody trying it for size', mood: 'candle' },
+  sofa: { act: 'sit', where: 'on', seat: [0.42, 0.4], name: 'Somebody on a sofa' },
+  armchair: { act: 'read', where: 'on', seat: [0.57, 0.36], name: 'Somebody in an armchair', prop: 'paper', mood: 'lamp' },
+  throne: { act: 'slump', where: 'on', seat: [0.55, 0.41], name: 'Somebody on a throne', order: { hat: 'crown', garment: 'gown' } },
+  loo: { act: 'read', where: 'on', seat: [0.47, 0.31], name: 'Somebody on the loo', prop: 'paper' },
+  goldloo: { act: 'read', where: 'on', seat: [0.51, 0.34], name: 'Somebody on the gold loo', prop: 'paper', order: { hat: 'top' } },
+  deckchair: { act: 'slump', where: 'on', seat: [0.37, 0.23], name: 'Somebody on holiday', order: { hat: 'sun', shorts: true, garment: 'none' } },
   bath: { act: 'bathe', where: 'on', lift: -0.22, side: true, name: 'Somebody in the bath', order: { hat: 'none', garment: 'none' } },
   hottub: { act: 'bathe', where: 'on', lift: -0.18, name: 'Somebody in the hot tub', order: { hat: 'party', garment: 'none' }, mood: 'party' },
   ballpit: { act: 'hail', where: 'on', lift: 0, name: 'Grown adult in a ball pit' },
@@ -117,5 +119,3 @@ export const JOBS: Partial<Record<ItemKey, Job>> = {
   shoes: { act: 'scratch', where: 'front', name: 'Difficult customer' },
   engine: { act: 'bang', where: 'front', name: 'Mechanic', prop: 'mallet', order: { garment: 'dungarees' } },
 }
-/** Things two people can be sat on, a telly apart. */
-export const SOFTS: ReadonlySet<ItemKey> = new Set<ItemKey>(['sofa', 'armchair', 'deckchair', 'throne'])

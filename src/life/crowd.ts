@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { surface, variant } from '../gfx/surface.ts'
 import { GARMENTS, HAIRS, HATS, PROPS, wardrobe, type Garment, type Hair, type Hat, type Prop } from './body.ts'
+import { Expression } from './expression.ts'
+import { underHat } from './haircut.ts'
 
 /** What does not change about somebody while they are out. */
 export interface Look {
@@ -40,19 +42,28 @@ export class Figure {
   look: Look
   prop: Prop = 'none'
   shown = false
+  seated = false
+  blink = 0
+  plant = 0
+  readonly face = new Expression()
   /** How well lit they are, and how much they glow with the wallpaper. */
   shade = 1
   glow = 0
 
   /** Where on the rail everything they wear hangs. Looked up again when they change. */
-  private worn = { look: null as Look | null, prop: 'none' as Prop, hat: 0, hand: 0, garment: 0, hair: 0 }
+  private worn = { seated: false, look: null as Look | null, prop: 'none' as Prop, hat: 0, hand: 0, garment: 0, hair: 0 }
 
   constructor(look: Look) {
     this.look = look
   }
   get wears(): Readonly<{ hat: number; hand: number; garment: number; hair: number }> {
     const { worn: w, look: k, prop } = this
-    if (w.look !== k || w.prop !== prop) this.worn = { look: k, prop, hat: HATS.indexOf(k.hat), hand: PROPS.indexOf(prop), garment: GARMENTS.indexOf(k.garment), hair: HAIRS.indexOf(k.cut) }
+    if (w.look !== k || w.prop !== prop || w.seated !== this.seated) {
+      const cloth = k.garment
+      const folded = this.seated && (cloth === 'coat' || cloth === 'dress' || cloth === 'gown')
+      this.worn = { seated: this.seated, look: k, prop, hat: HATS.indexOf(k.hat), hand: PROPS.indexOf(prop),
+        garment: GARMENTS.indexOf(folded ? 'lap' : cloth), hair: HAIRS.indexOf(underHat(k.cut, k.hat)) }
+    }
     return this.worn
   }
 }
@@ -63,15 +74,88 @@ vec2 clodSpin(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(v.x *
 bool clodWorn() { float slot = aBone.z; if (slot < .5) return true; float rail = floor(slot / 32.), n = slot - rail * 32.; vec4 w = iWorn; return abs((rail < .5 ? w.x : rail < 1.5 ? w.y : rail < 2.5 ? w.z : w.w) - n) < .5; }
 vec3 clodPose(vec3 p, bool aim) {
   float bone = aBone.x; float o = aim ? 0. : 1.;
-  if (bone < .5) { if (!aim) { float pie = iMade.w * smoothstep(-.5, -.2, p.y) * (1. - smoothstep(.02, .26, p.y)) * step(abs(p.x), .5); p.x *= 1. + pie * .42; p.z *= 1. + pie * (p.z > 0. ? 1.05 : .3); } return p; }
-  if (bone < 1.5) { vec3 c = vec3(0., .38, 0.) * o; p -= c; p.yz = clodSpin(p.yz, iBits.w); p.xz = clodSpin(p.xz, -iBits.z); return p + c; }
+  if (bone < .5) {
+    if (!aim && aBone.z != ${32 + PROPS.indexOf('paper')}.) {
+      float pie = iMade.w * smoothstep(-.59, -.105, p.y) * (1. - smoothstep(-.1, .32, p.y));
+      // The folded hem is around the knees, not around the waist.
+      if (aBone.z == ${64 + GARMENTS.indexOf('lap')}.) pie *= smoothstep(-.31, -.21, p.y);
+      p.x *= 1. + pie * .195;
+      p.z *= 1. + pie * (p.z > 0. ? .52 : .2);
+      if (aBone.z == ${64 + GARMENTS.indexOf('coat')}.) {
+        // The split tails move independently over the leading knee.
+        float flex = sin(p.x > 0. ? iLegs.x : iLegs.y);
+        float hem = smoothstep(.35, .51, -p.y);
+        float knee = smoothstep(.44, .98, flex) * smoothstep(.06, .21, p.z);
+        p.z += .109 * knee * smoothstep(.245, .372, -p.y) + hem * (.044 * min(0., flex) - .008);
+        p.y += hem * (.023 + .047 * max(0., flex) * smoothstep(-.19, .2, p.z));
+      } else if (aBone.z == ${64 + GARMENTS.indexOf('dress')}. || aBone.z == ${64 + GARMENTS.indexOf('gown')}.) {
+        float swing = smoothstep(.2, 1.19, max(abs(iLegs.x), abs(iLegs.y)));
+        float hem = smoothstep(.22, .55, -p.y);
+        float pitch = -instanceMatrix[2].y / max(.6, instanceMatrix[1].y);
+        p.z *= 1. + smoothstep(.215, .38, -p.y) * (.04 + .25 * swing);
+        p.y += hem * (.071 * swing + .77 * p.z * clamp(pitch, -.38, .38));
+      }
+    }
+    return p;
+  }
+  if (bone < 1.5 || (bone > 9.5 && bone < 13.5)) {
+    if (!aim && bone > 11.5) {
+      // Round lips and eyebrows follow the curve of the face.
+      vec3 face = fract(iWorn.xyz) * vec3(4., 8., 8.) - vec3(0., 1., 1.);
+      if (bone < 12.5) {
+        float edge = p.x / .062;
+        p.y = .446 + (p.y - .446) * (1. + 2.75 * face.x) + face.y * (.029 * edge * edge - .008);
+        p.x *= 1. + face.y * .28 - face.x * .22;
+      } else {
+        float side = (abs(p.x) - .082) / .055;
+        p.y += .008 * (1. - side * side) + .015 * face.z * (.48 - side);
+      }
+      vec2 d = (p.xy - vec2(0., .56)) / vec2(.2185, .244);
+      p.z += .219 * sqrt(max(.01, 1. - dot(d, d)));
+    } else if (!aim && bone > 9.5) {
+      // The fractional part of the clothing flags holds the blink.
+      float blink = fract(iMade.z) * 4.;
+      p.y = mix(p.y, .598 + (p.y - .61) * (bone > 10.5 ? .29 : .035), blink);
+      if (bone > 10.5) p.x += (p.x - sign(p.x) * .08) * blink * .89;
+    }
+    vec3 c = vec3(0., .38, 0.) * o; p -= c; p.yz = clodSpin(p.yz, iBits.w); p.xz = clodSpin(p.xz, -iBits.z); return p + c;
+  }
   bool arm = bone < 5.5, lower = arm ? bone > 3.5 : bone > 7.5, right = mod(bone, 2.) > .5; float e = right ? -1. : 1.;
   if (arm) {
+    // A balloon string and an umbrella stay upright when the elbow
+    // bends. Only their anchor follows the wrist through the two joints.
+    vec3 above = vec3(0.);
+    bool buoyant = aBone.z == ${32 + PROPS.indexOf('balloon')}.;
+    if (buoyant || aBone.z == ${32 + PROPS.indexOf('umbrella')}.) {
+      if (aim) return p;
+      above = p;
+      if (buoyant) {
+        vec3 up = vec3(instanceMatrix[0].y, instanceMatrix[1].y, instanceMatrix[2].y);
+        above += p.y * (up / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz),
+          dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)) - vec3(0., 1., 0.));
+      }
+      p = vec3(-.272, -.29, 0.);
+    }
     if (!aim) p.x += e * iMade.w * .045;
     if (lower) { vec3 c = vec3(e * .27, -.04, 0.) * o; p -= c; p.yz = clodSpin(p.yz, -(right ? iArms.w : iArms.z)); p += c; }
-    vec3 c = vec3(e * .215, .2, 0.) * o; p -= c; p.yz = clodSpin(p.yz, -(right ? iArms.y : iArms.x)); p.xy = clodSpin(p.xy, e * (right ? iBits.y : iBits.x)); return p + c;
+    vec3 c = vec3(e * .215, .2, 0.) * o; p -= c; p.yz = clodSpin(p.yz, -(right ? iArms.y : iArms.x)); p.xy = clodSpin(p.xy, e * (right ? iBits.y : iBits.x)); return p + c + above;
   }
-  if (lower) { vec3 c = vec3(e * .11, -.6, 0.) * o; p -= c; p.yz = clodSpin(p.yz, right ? iLegs.w : iLegs.z); p += c; }
+  // Unfold the lap and calf together, keeping both sides of the knee joined.
+  float sitting = step(128., iMade.z) * smoothstep(.48, 1.26, min(iLegs.x, iLegs.y));
+  if (lower) {
+    if (bone > 13.5 && fract(iWorn.w) > 0.) {
+      // Turn at the ankle to compensate for the shin angle and torso lean.
+      float level = (right ? iLegs.y - iLegs.w : iLegs.x - iLegs.z) + atan(instanceMatrix[2].y, instanceMatrix[1].y);
+      p.y += .79 * o;
+      float trail = smoothstep(1.65, 2.37, right ? iLegs.w : iLegs.z);
+      p.yz = clodSpin(p.yz, level * fract(iWorn.w) * 4. * (1. - .72 * trail));
+      p.y -= .79 * o;
+    }
+    if (!aim) p.y -= sitting * .165 * smoothstep(.607, .747, -p.y);
+    vec3 c = vec3(e * .11, -.6, 0.) * o;
+    p -= c; p.yz = clodSpin(p.yz, right ? iLegs.w : iLegs.z); p += c;
+  }
+  if (!aim) p.y -= sitting * .093 * (lower ? 1. : smoothstep(.41, .575, -p.y));
   vec3 c = vec3(e * .105, -.39, 0.) * o; p -= c; p.yz = clodSpin(p.yz, -(right ? iLegs.y : iLegs.x)); return p + c;
 }
 vec3 clodInk(float c) { return pow(vec3(floor(c / 65536.), mod(floor(c / 256.), 256.), mod(c, 256.)) / 255., vec3(2.2)); }
@@ -109,10 +193,11 @@ export class Crowd {
         .replace('#include <begin_vertex>', PLACE)
         // the wallpaper scale is for walls
         .replace('vLP = position;', 'vLP = position * (vCoat > .5 ? 3.4 : 1.);')
-        .replace('vLook = vec4(aLook.xyz * .001, aLook.w);', 'float vCoat = step(abs(aBone.y - 1.), .1); vLook = vec4(aLook.xyz * .001, aLook.w); vLook.z = max(vLook.z, iMade.y); if (vCoat > .5) vLook.w = iMade.z >= 4. ? floor(iMade.z / 4.) : 0.;')
+        .replace('vLook = vec4(aLook.xyz * .001, aLook.w);', 'float vCoat = step(abs(aBone.y - 1.), .1); vLook = vec4(aLook.xyz * .001, aLook.w); vLook.z = max(vLook.z, iMade.y); if (vCoat > .5) vLook.w = floor(mod(iMade.z, 128.) / 4.);')
         .replace('#include <color_vertex>', `
           float bare = mod(iMade.z, 4.), tone = aBone.y; bool shorts = mod(bare, 2.) > .5, arms = bare > 1.5;
           float ink = tone < 1.5 ? iPaint.x : tone < 2.5 ? iPaint.y : tone < 3.5 ? iPaint.z : tone < 4.5 ? iPaint.w : tone < 5.5 ? (shorts ? iPaint.z : iPaint.y) : (arms ? iPaint.z : iPaint.x);
+          if (tone > 6.5) ink = iPaint.x;
           vColor = vec4((tone < .5 ? color.rgb : clodInk(ink)) * iMade.x, 1.);`)
     }
     m.customProgramCacheKey = () => 'clod-crowd'
@@ -166,16 +251,26 @@ export class Crowd {
       const { limbs: l, look: k } = f
       Q.copy(f.q)
       if (l.lean || l.roll || l.spin) Q.multiply(T.setFromEuler(E.set(l.lean, l.spin, l.roll, 'YXZ')))
-      // taller people still stand on the floor
-      P.set(0, l.up + 0.85 * (k.tall - 1), 0).applyQuaternion(f.q).add(f.p)
+      // Seated people lean at the hips. A tall person's knees still
+      // clear the edge, and a short person's hips still meet the seat.
+      if (f.seated) {
+        const hip = 0.39 * k.tall
+        P.set(0, l.up + 0.49 * (k.tall - 1) + hip * (Math.cos(l.lean) - 1), hip * Math.sin(l.lean))
+      } else P.set(0, l.up + 0.85 * (k.tall - 1), 0)
+      P.applyQuaternion(f.q).add(f.p)
       M.compose(P, Q, S.set(k.wide, k.tall, k.wide)).toArray(ROW, 0)
       const { hat, hand: prop, garment, hair } = f.wears
       ROW[16] = k.coat; ROW[17] = k.legs; ROW[18] = k.skin; ROW[19] = k.hair
       ROW[20] = l.armL; ROW[21] = l.armR; ROW[22] = l.elbowL; ROW[23] = l.elbowR
       ROW[24] = l.legL; ROW[25] = l.legR; ROW[26] = l.kneeL; ROW[27] = l.kneeR
       ROW[28] = l.outL; ROW[29] = l.outR; ROW[30] = l.turn; ROW[31] = l.nod
-      ROW[32] = hat; ROW[33] = prop; ROW[34] = garment; ROW[35] = hair
-      ROW[36] = f.shade; ROW[37] = f.glow; ROW[38] = (k.shorts ? 1 : 0) + (k.sleeveless ? 2 : 0) + k.pattern * 4; ROW[39] = k.belly
+      // An eighth of a unit either side of .125 is spare in each
+      // wardrobe index. Keep the whole face within the same draw call.
+      ROW[32] = hat + 0.25 * f.face.open
+      ROW[33] = prop + 0.125 * (1 + f.face.smile)
+      ROW[34] = garment + 0.125 * (1 + f.face.brows)
+      ROW[35] = hair + 0.25 * f.plant
+      ROW[36] = f.shade; ROW[37] = f.glow; ROW[38] = (k.shorts ? 1 : 0) + (k.sleeveless ? 2 : 0) + k.pattern * 4 + (f.seated ? 128 : 0) + 0.25 * f.blink; ROW[39] = k.belly
       if (far < this.fine ** 2) {
         close.set(ROW, body.count * ROW.length)
         body.push()

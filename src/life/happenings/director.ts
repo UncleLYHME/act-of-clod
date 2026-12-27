@@ -1,7 +1,8 @@
 import type { Rng } from '../../core/math.ts'
 import { Chase } from './chase.ts'
 import { HouseFire, PowerCut, Quarrel } from './indoors.ts'
-import { DuckCrossing, FunRun, Robbery, RunawayCheese, StreetParty } from './onfoot.ts'
+import { DuckCrossing } from './ducks.ts'
+import { FunRun, Robbery, RunawayCheese, StreetParty } from './onfoot.ts'
 import { RogueRobot } from './robot.ts'
 import type { Happening, Stage } from './stage.ts'
 

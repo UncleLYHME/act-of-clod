@@ -50,7 +50,8 @@ export const ACTS = {
   slump: (l, t, g) => { seated(l, t, g); l.lean = -0.3; l.nod = 0.5 + sin(t * 1.5) * 0.06; l.armL = l.armR = 0.15; l.outL = 0.5; l.up = sin(t * 1.5) * 0.01 },
   cheer: (l, t, g) => { seated(l, t, g); const k = now(t, 6, 0.4); l.armL = l.armR = 0.5 + k * 2.2; l.elbowL = l.elbowR = 0.9 - k * 0.7; l.up = k * beat(t, 2.5) * 0.16; l.lean = -0.08 },
   read: (l, t) => { l.armL = l.armR = 0.85; l.elbowL = l.elbowR = 0.75; l.outL = l.outR = -0.04; l.nod = 0.2; l.turn = sin(t * 0.9) * 0.14 },
-  sleep: (l, t) => { l.outL = 0.3; l.armR = 0.7; l.elbowR = 1.3; l.up = 0; l.nod = 0.1 + sin(t * 1.4) * 0.03; l.legL = 0.12; l.kneeL = 0.25; l.roll = sin(t * 1.4) * 0.012 },
+  sleep: (l, t) => { l.outL = 0.3; l.armR = 0.25; l.elbowR = 0.36; l.up = 0.006 * sin(t * 1.4); l.nod = 0.1 + sin(t * 1.4) * 0.03; l.legL = 0.12; l.kneeL = 0.25; l.roll = sin(t * 1.4) * 0.012 },
+  wake: (l, t) => { l.armL = 0.74; l.armR = 1.24; l.elbowL = 0.5; l.elbowR = 0.78; l.nod = 0.63; l.turn = 0.38 * sin(3 * t); l.legL = 0.38; l.kneeL = 0.72 },
   type: (l, t) => { l.armL = l.armR = 0.72; l.elbowL = 0.85 + sin(t * 17) * 0.12; l.elbowR = 0.85 + sin(t * 21 + 1) * 0.12; l.outL = l.outR = 0.02; l.lean = 0.1; l.nod = 0.15 + now(t, 5, 0.3) * 0.12 },
   bang: (l, t) => { const a = beat(t, 1.1); l.armL = l.armR = 1.1 + a * 1.5; l.elbowL = l.elbowR = 0.7; l.lean = 0.18 - a * 0.25; l.nod = 0.1 },
   music: (l, t) => { l.armL = 0.8 + sin(t * 3) * 0.12; l.armR = 0.8 + sin(t * 3 + 2) * 0.12; l.elbowL = 0.7 + beat(t, 3) * 0.3; l.elbowR = 0.7 + beat(t + 0.17, 3) * 0.3; l.outL = 0.15 + sin(t * 1.3) * 0.2; l.outR = 0.15 - sin(t * 1.3) * 0.2; l.lean = 0.12 + sin(t * 3) * 0.09; l.nod = sin(t * 6) * 0.14; l.roll = sin(t * 1.5) * 0.07 },
@@ -91,19 +92,41 @@ export const ON_FOOT: ReadonlySet<Act> = new Set<Act>(['walk', 'run', 'flee', 's
 const BUSY_HANDS: ReadonlySet<Act> = new Set<Act>(['stand', 'walk', 'run', 'gawp', 'chat'])
 
 const WANT = still()
-/** How far round the legs go in one metre, for legs of 42 centimetres. */
-export const turnover = (stride: number, tall: number): number => PI / (2 * 0.42 * tall * sin(Math.min(1.2, stride)))
-
 /** Move `l` towards what `act` looks like at `t`. `rate` is how quickly: 60 is at once. */
-export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate: number, dt: number, look = { turn: 0, nod: 0 }): void {
+export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate: number, dt: number, look = { turn: 0, nod: 0 }, inChair = false, brace = 0): void {
   const w = WANT
   // field by field: this runs for everybody in town, every frame, and a loop over names is five times as slow
   w.armL = w.armR = w.elbowL = w.elbowR = w.legL = w.legR = w.kneeL = w.kneeR = w.turn = w.nod = w.up = w.lean = w.roll = w.spin = 0
   w.outL = w.outR = 0.12
   ACTS[act](WANT, t, g)
-  if (BUSY_HANDS.has(act)) hold(WANT, prop)
+  if (BUSY_HANDS.has(act) || prop === 'umbrella' || prop === 'case' || prop === 'bags' || prop === 'balloon') hold(WANT, prop)
+  if (inChair) {
+    // Reading and reacting use the same hands as when standing up.
+    w.lean = Math.min(0.21, max(-0.25, w.lean))
+    w.legL = 1.55 + w.lean
+    w.legR = 1.59 + w.lean
+    w.kneeL = 1.45 + sin(t * 1.7) * 0.06
+    w.kneeR = 1.39
+    if (act === 'cheer' || act === 'sit') w.nod = 0.278 - w.lean
+    w.up = act === 'cheer' ? w.up * 0.34 : 0
+  }
   WANT.turn += look.turn
   WANT.nod += look.nod
+  if (brace) {
+    // Duck between the hands. Leaning forward when somebody is already
+    // at arm's length puts a tall person's head inside their visitor.
+    const duck = act === 'cower'
+    w.lean += ((duck ? -0.035 : -0.11) - w.lean) * brace
+    w.nod += ((duck ? 0.14 : look.nod + 0.11) - w.nod) * brace
+    if (duck || act === 'argue') {
+      w.armL += (1.92 - w.armL) * brace
+      w.armR += (1.92 - w.armR) * brace
+      w.elbowL += (1.51 - w.elbowL) * brace
+      w.elbowR += (1.51 - w.elbowR) * brace
+      w.outL += (0.07 - w.outL) * brace
+      w.outR += (0.07 - w.outR) * brace
+    }
+  }
   const k = 1 - Math.exp(-rate * dt)
   l.armL += (w.armL - l.armL) * k; l.armR += (w.armR - l.armR) * k; l.elbowL += (w.elbowL - l.elbowL) * k; l.elbowR += (w.elbowR - l.elbowR) * k
   l.legL += (w.legL - l.legL) * k; l.legR += (w.legR - l.legR) * k; l.kneeL += (w.kneeL - l.kneeL) * k; l.kneeR += (w.kneeR - l.kneeR) * k
@@ -112,9 +135,9 @@ export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate
 }
 /** The right hand is spoken for. */
 function hold(l: Limbs, prop: Prop): void {
-  if (prop === 'umbrella') { l.armR = 0.85; l.elbowR = 1.5; l.outR = -0.1 }
+  if (prop === 'umbrella') { l.armR = 0.59; l.elbowR = 1.56; l.outR = 0.17 }
   else if (prop === 'mug') { l.armR = 0.35 + l.armR * 0.1; l.elbowR = 1.35; l.outR = 0.1 }
   else if (prop === 'phone') { l.armR = 0.75; l.elbowR = 1.35; l.outR = -0.05; l.nod += 0.3 }
-  else if (prop === 'case' || prop === 'bags' || prop === 'sack') { l.armR *= 0.25; l.elbowR = 0.05; l.outR = 0.16 }
-  else if (prop === 'balloon') { l.armR = 0.9; l.elbowR = 0.9 }
+  else if (prop === 'case' || prop === 'bags' || prop === 'sack') { l.armR = Math.min(0.37, l.armR * 0.25); l.elbowR = 0.05; l.outR = 0.23 }
+  else if (prop === 'balloon') { l.armR = 0.46; l.elbowR = 1.34; l.outR = 0.38 }
 }
