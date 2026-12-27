@@ -2,8 +2,32 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { gait, strideOf } from '../src/actor/gait.ts'
-import { stance } from '../src/actor/stance.ts'
+import { lowest, stance } from '../src/actor/stance.ts'
 import { PERSON_IDS } from '../src/rules/people.ts'
+
+test('a step away from a door follows the travel direction while facing the latch', () => {
+  const facing = new THREE.Quaternion()
+  for (const who of PERSON_IDS) for (const [x, z] of [[0, -1], [1, 0], [-1, 0], [.6, -.8]] as const) {
+    const pace = .62, stride = strideOf(who, pace, x)
+    let first = 0, last = 0
+    for (let frame = -60; frame <= 60; frame++) {
+      const phase = Math.PI * (1 + frame / 60)
+      const { pose, hips, ankles } = gait(who, { phase, pace, travel: { x, z }, rise: null, air: 0, t: 1, squat: 0, limp: [0, 0] })
+      const body = stance(new THREE.Vector3(0, hips, 0), facing, pose)
+      const foot = (part: 'shinR' | 'shinL') => {
+        const { p, q } = body.get(part)!
+        return new THREE.Vector3(0, -.2, 0).applyQuaternion(q).add(p)
+      }
+      const left = foot('shinL'), right = foot('shinR')
+      assert.ok(lowest(body, ankles) > -.004, who + ' put a foot through the floor')
+      assert.ok(left.x > .085 && right.x < -.085, who + ' crossed ankles')
+      const along = left.x * x + left.z * z + stride * frame / 120
+      if (frame === -8) first = along
+      if (frame === 8) last = along
+    }
+    assert.ok(Math.abs(last - first) < .01, who + ' skated past the handle')
+  }
+})
 
 test('the takeoff knee leads the jump and the case stays clear of the face', () => {
   for (const who of PERSON_IDS) for (const leftLead of [true, false]) {

@@ -3,6 +3,8 @@ import type { PersonId } from '../rules/people.ts'
 import type { Pose } from './pose.ts'
 
 export interface Step {
+  /** Travel in the actor's frame when facing a handle during a side step. */
+  travel?: { x: number; z: number }
   /** Where they are in the stride, in radians. Two steps to the turn. */
   phase: number
   /** 0 standing, 1 jogging, 2 running for it. */
@@ -52,8 +54,9 @@ const THIGH = 0.36, CALF = 0.41, REACH = THIGH + CALF - .001, HIP = 0.08, SOLE =
 const mix3 = (a: Triple, b: Triple, k: number): Triple => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]
 
 /** Metres covered by one cycle. At a sprint the feet spend less time on the road. */
-export function strideOf(who: PersonId, pace: number): number {
-  return (1.46 + MANNERS[who].legs * 0.75) * (0.64 + 0.36 * Math.min(1, pace) + 0.91 * clamp(pace - 1)) * clamp(pace * 2, 0.18, 1)
+export function strideOf(who: PersonId, pace: number, across = 0): number {
+  const stride = (1.46 + MANNERS[who].legs * 0.75) * (0.64 + 0.36 * Math.min(1, pace) + 0.91 * clamp(pace - 1)) * clamp(pace * 2, 0.18, 1)
+  return stride * (1 - .36 * Math.abs(across))
 }
 
 interface Foot { forward: number; lift: number; pitch: number }
@@ -75,13 +78,21 @@ function foot(phase: number, stride: number, support: number, rush: number, bend
 }
 
 /** Solve from shoe to hip, keeping the joint lengths fixed. */
-function leg(at: Foot, height: number): { thigh: number; knee: number; ankle: number } {
+function leg(at: Foot, height: number, across = 0, forward = 1): { thigh: number; knee: number; ankle: number; roll: number } {
+  // Lead sideways with the outside foot. The other comes up beside it
+  // without crossing at the ankle. Allow for the tilted edge of the sole.
+  const side = .14 * Math.abs(across) + clamp(at.forward, -.144, .144) * across
+  const x = at.forward * forward, drop = height - at.lift
+  const edge = .0825 * side / Math.max(.36, drop)
   // Extend the leading leg in the air. Pulling the whole pelvis down to meet
   // an outstretched foot makes the head dip twice in a single stride.
-  const x = at.forward, y = Math.min(height - at.lift, Math.sqrt(Math.max(0.01, REACH ** 2 - x ** 2)))
-  const knee = Math.acos(clamp((x * x + y * y - THIGH ** 2 - CALF ** 2) / (2 * THIGH * CALF), Math.cos(2.33), 0.999))
-  const thigh = -Math.atan2(x, y) - Math.atan2(CALF * Math.sin(knee), THIGH + CALF * Math.cos(knee))
-  return { thigh, knee, ankle: at.pitch - thigh - knee }
+  const y = Math.min(drop - edge, Math.sqrt(Math.max(0.01, REACH ** 2 - x ** 2 - side ** 2)))
+  const knee = Math.acos(clamp((x * x + y * y + side * side - THIGH ** 2 - CALF ** 2) / (2 * THIGH * CALF), Math.cos(2.33), 0.999))
+  const span = THIGH + CALF * Math.cos(knee)
+  const tilt = Math.asin(clamp(side / Math.max(.2, span), -.58, .58))
+  const thigh = -Math.atan2(x, y) - Math.atan2(CALF * Math.sin(knee), span * Math.cos(tilt))
+  const pitch = tilt ? Math.atan2(Math.sin(thigh), Math.cos(thigh) * Math.cos(tilt)) : thigh
+  return { thigh, knee, ankle: at.pitch - pitch - knee, roll: .03 + tilt }
 }
 
 const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)
@@ -114,7 +125,8 @@ export function getUp(to: Motion, progress: number): Motion & { roll: number } {
 /** Somebody on their own two feet. The same angles the ragdoll uses, so they can fall over half way through a step. */
 export function gait(who: PersonId, s: Step): Motion & { heel: number } {
   const m = MANNERS[who], go = Math.min(1, s.pace * 2), rush = clamp(s.pace - 1)
-  const stride = strideOf(who, s.pace) * clamp(s.pace / 0.09)
+  const across = s.travel?.x ?? 0, forward = s.travel?.z ?? 1
+  const stride = strideOf(who, s.pace, across) * clamp(s.pace / 0.09)
   const support = Math.min(lerp(.198, .094, rush), .337 / stride)
   const leftFoot = foot(s.phase, stride, support, rush, m.knees, go, s.limp[0])
   const rightFoot = foot(s.phase + Math.PI, stride, support, rush, m.knees, go, s.limp[1])
@@ -125,8 +137,8 @@ export function gait(who: PersonId, s: Step): Motion & { heel: number } {
   // until the ankle can reach the floor at this hip height. Odd = left.
   const reach = Math.sqrt(Math.max(0, REACH ** 2 - height ** 2))
   const heel = Math.floor(s.phase / Math.PI + (stride ? 2 * Math.min(support, reach / stride) : 0))
-  const l = leg(leftFoot, height), r = leg(rightFoot, height)
-  const swing = Math.sin(s.phase) * m.arms * go, breath = Math.sin(s.t * 1.9) * (1 - go), glance = Math.sin(s.t * 0.55) * Math.sin(s.t * 0.23) * (1 - go)
+  const l = leg(leftFoot, height, across * go, forward), r = leg(rightFoot, height, -across * go, forward)
+  const swing = Math.sin(s.phase) * m.arms * go * forward, breath = Math.sin(s.t * 1.9) * (1 - go), glance = Math.sin(s.t * 0.55) * Math.sin(s.t * 0.23) * (1 - go)
   // the arm goes with the other leg
   let left: Triple = [swing, 0, 0.12 + breath * 0.03], right: Triple = [-swing, 0, 0.12 + breath * 0.03], bendL = m.elbow * lerp(0.35, 1, go), bendR = bendL
   const wild = Math.sin(s.phase * 2)
@@ -155,7 +167,7 @@ export function gait(who: PersonId, s: Step): Motion & { heel: number } {
   const pose: Pose = {
     waist: [m.lean * go + rush * 0.22 + s.squat * 0.5 + breath * 0.015, Math.sin(s.phase) * 0.16 * go, Math.cos(s.phase) * m.waddle * go + hurt * 0.12 * go],
     neck: [-(m.lean * go + rush * 0.2) * 0.8 - s.squat * 0.3, glance * 0.7, -Math.cos(s.phase) * m.waddle * 0.6 * go],
-    arm: left, elbow: bendL, thigh: [l.thigh, 0, 0.03], knee: l.knee, right: { arm: right, elbow: bendR, thigh: [r.thigh, 0, 0.03], knee: r.knee },
+    arm: left, elbow: bendL, thigh: [l.thigh, 0, l.roll], knee: l.knee, right: { arm: right, elbow: bendR, thigh: [r.thigh, 0, r.roll], knee: r.knee },
   }
   const hips = HIP + height + SOLE
   if (s.rise === null || s.air <= 0) return { pose, hips, heel, ankles: [l.ankle, r.ankle] }

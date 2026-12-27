@@ -5,6 +5,7 @@ import { Steady } from '../physics/steady.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Part } from '../rules/claim.ts'
 import { BONES, JOINTS, POSES, target, type Pose, type PoseName } from './pose.ts'
+import { HAND_DROP, type Handover, type Reach } from './reach.ts'
 import { stance, type Rise, type Stance } from './stance.ts'
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Euler()
@@ -25,7 +26,7 @@ const middle = (p: Part): readonly [number, number, number] => BONES.find((b) =>
 
 /** Limbs only touch the world, never each other. */
 const GROUPS = (0x0002 << 16) | 0x0001
-export const HAND_DROP = 0.17
+export { HAND_DROP } from './reach.ts'
 
 interface Muscle {
   parent: Limb
@@ -102,13 +103,20 @@ export class Ragdoll {
     return new Map(this.all.map((l) => [l.part, { p: vec(l.body.translation(), new THREE.Vector3()), q: quat(l.body.rotation(), new THREE.Quaternion()) }]))
   }
 
+  reach?: Reach
+
   /** Put the doll somewhere in an exact pose and hold it there. Used in the sling and on foot. `rise.k` of the way there from some other stance. */
-  place(origin: THREE.Vector3, facing: THREE.Quaternion, pose: PoseName | Pose, rise?: Rise): void {
+  place(origin: THREE.Vector3, facing: THREE.Quaternion, pose: PoseName | Pose, rise?: Rise, reach?: Reach, pass?: Handover): void {
     const shape = typeof pose === 'string' ? POSES[pose] : pose
     if (!this.held) for (const l of this.all) l.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true)
     this.held = true
     if (typeof pose === 'string') this.pose = pose
-    for (const [part, t] of stance(origin, facing, shape, rise)) {
+    this.reach = reach
+    const body = stance(origin, facing, shape, rise)
+    reach?.solve(body)
+    reach?.other?.solve(body)
+    pass?.solve(body, reach)
+    for (const [part, t] of body) {
       const b = this.limbs[part].body
       b.setTranslation(t.p, true)
       b.setRotation(t.q, true)
@@ -116,6 +124,7 @@ export class Ragdoll {
   }
 
   launch(v: THREE.Vector3): void {
+    this.reach = undefined
     this.held = false
     this.tone = 1
     this.physics.steady?.forget()
