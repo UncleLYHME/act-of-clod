@@ -43,7 +43,7 @@ export class Life {
   /** Nobody lives here until this is done. */
   *moveIn(buildings: readonly Building[], tram: Thing, upset: (t: Thing) => void): Generator<void> {
     const { site } = this, suites = buildings.flatMap((b) => [...b.shell.rooms.values()])
-    this.streets = new Streets(site, 46)
+    this.streets = new Streets(site, 46, buildings)
     this.traffic = new Traffic(site, tram, upset)
     this.streets.coming = (x, z) => this.traffic.coming(x, z)
     yield

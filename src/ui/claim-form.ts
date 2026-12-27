@@ -1,8 +1,10 @@
+import type { Replay } from '../game/replay.ts'
 import { clamp, money } from '../core/math.ts'
 import type { Claim, Part, Verdict } from '../rules/claim.ts'
 import { h, svg } from './dom.ts'
 
 export interface FormData {
+  replay?: Replay
   claimant: string
   claim: Claim
   verdict: Verdict
@@ -48,7 +50,7 @@ export function bar(share: number): HTMLElement {
 const count = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`
 
 /** Form 27-B: the whole fling on one sheet of paper. */
-export function claimForm(d: FormData, buttons: readonly HTMLElement[]): HTMLElement {
+export function claimForm(d: FormData, buttons: readonly HTMLElement[], replay?: HTMLElement): HTMLElement {
   const { claim } = d
   const lines = [...claim.lines].sort((a, b) => b.amount - a.amount), room = Math.max(3, 6 - Math.min(5, d.extras.length)), top = lines.slice(0, room), rest = lines.slice(room)
   const rows = top.map((l) => h('tr', {}, h('td', {}, l.text), h('td', {}, l.chain > 1 && l.kind !== 'feat' ? `event ${l.chain}` : ''), h('td', {}, money(l.amount))))
@@ -59,7 +61,7 @@ export function claimForm(d: FormData, buttons: readonly HTMLElement[]): HTMLEle
   const list: (readonly [string, number])[] = more.length ? [...extras.slice(0, shown), [`and ${more.length} more bonuses`, more.reduce((a, [, n]) => a + n, 0)]] : extras
   for (const [text, amount] of list) rows.push(h('tr', { class: 'extra' }, h('td', {}, text), h('td'), h('td', {}, money(amount))))
   return h('section', { class: 'form', 'aria-label': 'Claim form' },
-    h('header', {}, h('div', {}, h('strong', {}, 'Clod Mutual'), h('span', {}, 'Form 27-B, Accidental Everything')), h('span', { class: 'round' }, d.round)),
+    h('header', {}, h('div', {}, h('strong', {}, 'Clod Mutual'), h('span', {}, 'Form 27-B, Accidental Everything')), replay ?? null, h('span', { class: 'round' }, d.round)),
     h('div', { class: 'form-body' },
       h('div', { class: 'items' },
         h('dl', {}, h('dt', {}, 'Claimant'), h('dd', {}, d.claimant), h('dt', {}, 'Longest chain'), h('dd', {}, count(claim.bestChain, 'event')), h('dt', {}, 'Worst knock'), h('dd', {}, `${Math.round(claim.hardest * 3.6)} km/h`)),
@@ -67,8 +69,11 @@ export function claimForm(d: FormData, buttons: readonly HTMLElement[]): HTMLEle
       ),
       h('aside', {}, diagram(claim.hurt), h('span', {}, `${claim.hurt.size} of 11 parts`), h('span', {}, d.condition), h('span', { class: 'cash' }, 'Wallet ', h('b', {}, money(d.cash)))),
     ),
-    h('div', { class: 'sum' }, h('div', {}, h('small', {}, 'Total payout'), h('output', {}, money(d.payout))), d.best === null ? '' : h('div', { class: 'best' }, d.record ? 'New personal worst' : `Best so far ${money(d.best)}`)),
-    h('div', { class: `stamp tier-${d.verdict.tier}` }, d.verdict.stamp),
+    h('div', { class: 'sum' },
+      h('div', {}, h('small', {}, 'Total payout'), h('output', {}, money(d.payout)),
+        d.best === null ? null : h('div', { class: 'best' }, d.record ? 'New personal worst' : `Best so far ${money(d.best)}`)),
+      h('div', { class: `stamp tier-${d.verdict.tier}` }, d.verdict.stamp),
+    ),
     h('p', { class: 'verdict' }, d.verdict.note),
     h('div', { class: 'rank' }, h('span', {}, d.rank), bar(d.toNext)),
     ...d.news.map((n) => h('p', { class: 'unlocked' }, n)),

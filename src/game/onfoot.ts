@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { Drive } from './drive.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Controls } from '../core/input.ts'
 import { clamp, steer } from '../core/math.ts'
@@ -11,9 +12,7 @@ import type { FlingWorld } from './fling.ts'
 import type { Encounters, Walker } from './walker.ts'
 
 /** Metres per second it takes to go through a door, to knock furniture about, to upset anything that is bolted down, and to notice a wall. */
-const DOOR = 1.1, CLUTTER = 4, BOLTS = 6, WALL = 7
-/** A push from standing still gets a door open as well. */
-const SHOVE = 4.5
+const DOOR = 5.3, CLUTTER = 4, BOLTS = 6, WALL = 7
 const THROW = { on: 9.5, up: 5.2 }
 const V = new THREE.Vector3()
 
@@ -32,14 +31,25 @@ export class OnFoot implements Encounters {
   private readonly w: FlingWorld
   private readonly gear: Gear
   private readonly then: Consequences
+  readonly drive: Drive
   private readonly me: Walker
   /** Seconds they go on looking sorry for themselves. */
   private sore = 0
+  private peal = 0
+  private queued = false
+  get highDive(): boolean {
+    const tower = this.w.town.tower
+    return tower.standing && tower.board.above(this.me.pos)
+  }
+  get panorama(): boolean {
+    return this.peal > 0 && this.w.town.tower.board.open && this.highDive
+  }
 
   constructor(w: FlingWorld, gear: Gear, wear: Wear, then: Consequences) {
     this.w = w
     this.gear = gear
     this.then = then
+    this.drive = new Drive(w)
     this.me = w.walker
     this.me.spring = gear.spring
     this.me.glide = clamp(gear.glide, -0.3, 0.8)
@@ -53,19 +63,37 @@ export class OnFoot implements Encounters {
   }
 
   control(c: Controls, heading: number, dt: number): void {
+    if (this.drive.control(c, dt)) return
     const stunt = STUNTS[c.stunt]
-    // a thumb that is all the way out means it
-    const run = c.grab || (c.device === 'touch' && Math.hypot(c.x, c.y) > 0.94)
+    const run = c.grab ? 1 : c.device === 'touch' ? c.sprint : 0
     this.me.want({ ...steer(c.x, c.y, heading), run, jump: c.flop, pose: stunt?.pose ?? null })
     this.sore -= dt
+    if (this.peal > 0) {
+      this.peal -= dt
+      if (c.lookX || c.lookY || c.flop || !this.highDive || (this.panorama && Math.hypot(c.x, c.y) > 0.2)) this.peal = 0
+    }
     this.w.doll.head.mood = this.sore > 0 ? 'hurt' : stunt ? 'smug' : !this.me.grounded && this.me.vel.y < -6 ? 'scream' : 'calm'
-    if (c.tantrum) this.dive()
+    if (c.tantrum || this.queued) {
+      const plunge = this.highDive
+      // A press during the short unlatched swing still counts. Walking
+      // away cancels it instead of sending you into the clockwork.
+      if (plunge && !this.w.town.tower.board.open) { this.queued = true; return }
+      this.queued = false
+      if (plunge || c.tantrum) this.dive(plunge)
+    }
   }
   /** Nobody is going to throw them, so they do it themselves. */
-  private dive(): void {
+  private dive(plunge: boolean): void {
     const { yaw, vel } = this.me, k = THROW.on * this.gear.boost
     this.w.sound.play('flop')
     this.w.sound.scream(1)
+    if (plunge) {
+      this.w.rig.yaw = Math.PI
+      this.w.rig.pitch = -0.48
+      this.w.sound.play('boing', { at: this.me.pos })
+      this.w.town.spout.salute(true)
+      return this.then.topple(this.w.town.tower.board.throw(this.me.pos), false)
+    }
     this.then.topple(V.set(Math.sin(yaw) * k + vel.x * 0.35, Math.max(0, vel.y) + THROW.up * this.gear.spring, Math.cos(yaw) * k + vel.z * 0.35).clone(), false)
   }
 
@@ -80,7 +108,23 @@ export class OnFoot implements Encounters {
       if (into > 0.2) this.then.push(t)
       return 1
     }
-    if (door) return into > DOOR ? this.hit(t, Math.max(into, SHOVE), 0.8) : 1
+    if (door) {
+      if (into > DOOR) {
+        const keep = this.hit(t, into, 0.8)
+        if (t.knocked) this.w.town.doors.splinter(t, this.me.vel, this.w.particles, this.w.sound)
+        return keep
+      }
+      if (into > 0.05 && this.w.town.doors.open(t, this.me.pos)) this.w.sound.play('door', { at: t.home.p })
+      return 1
+    }
+    if (t.spec.mark === 'bell' && !t.knocked && into > 0.45) {
+      const keep = this.hit(t, Math.max(2.6, into), 0.9)
+      if (t.knocked) {
+        this.w.rig.kick(0.55)
+        this.peal = 3.75
+      }
+      return keep
+    }
     return into > BOLTS ? this.hit(t, into, 0.55) : 1
   }
   private hit(t: Thing, speed: number, keep: number): number {
@@ -119,12 +163,13 @@ export class OnFoot implements Encounters {
       return clamp(fall * on.spec.spring * 1.12, 7.5, 15)
     }
     if (fall < 3) return 0
-    sound.play('step', { k: clamp(fall / 9, 0.4, 1), at: pos })
+    sound.play('step', { k: clamp(fall / 9, 0.4, 1), at: pos, step: this.surface })
     if (fall > 6) particles.burst('puff', V.copy(pos).setY(pos.y - 0.8).clone(), { n: 5, speed: 2, size: 0.13, life: 0.45, color: 0xf5e6cf })
     return 0
   }
   jumped(): void {
     this.w.sound.play('hop', { at: this.me.pos })
   }
-  foot = (hard: number): void => this.w.sound.play('step', { k: 0.18 + hard * 0.3, at: this.me.pos })
+  private get surface(): number { return this.me.onStairs ? 2 : this.w.town.indoors(this.me.pos) ? 1 : 0 }
+  foot = (hard: number): void => this.w.sound.play('step', { k: 0.18 + hard * 0.3, at: this.me.pos, step: this.surface })
 }

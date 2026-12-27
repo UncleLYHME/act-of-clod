@@ -1,0 +1,282 @@
+/* A pocket-sized copy of the field survey. */
+.stick.sprinting i { background: var(--marker); box-shadow: 0 0 0 3px var(--ink); }
+.stick:not([hidden]) + .rest { display: none; }
+.stick.rest {
+  --span: min(116px, 27cqw, 29cqh);
+  top: auto;
+  left: clamp(14px, 4cqw, 44px);
+  bottom: clamp(40px, 7cqh, 66px);
+  width: var(--span);
+  height: var(--span);
+  border-width: 3px;
+  background: rgb(28 36 68 / .52);
+  box-shadow: inset 0 0 0 1.5px #fff4d7ab;
+}
+.rest svg { width: 100%; fill: var(--paper); }
+.rest i { inset: 19%; border-width: 3px; display: grid; place-items: center; font: clamp(12px, 1.7cqh, 14px)/1 var(--shout); }
+.rest span {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 4px 8px;
+  white-space: nowrap;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 6px;
+  font: 900 12px/1.2 var(--say);
+}
+.rest:has(span[hidden]) { opacity: .58; }
+.games > div { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.street {
+  --map: clamp(128px, 19vh, 174px);
+  display: grid;
+  position: relative;
+  width: var(--map);
+  background: var(--ink);
+  border: 4px solid var(--ink);
+  box-shadow: 0 5px 0 #1c24444a;
+  border-radius: 15px;
+  font: 800 15px/1.3 var(--say);
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+.street canvas { display: block; width: 100%; border-radius: 10px; }
+.street > span { padding: 4px 0 1px; text-align: center; }
+.hud.roaming .tally { max-width: min(310px, 36cqw); text-align: right; overflow-wrap: anywhere; line-height: 1.25; white-space: pre-line; font-variant-numeric: tabular-nums; }
+.street.filed { border-color: var(--ok); background: var(--ok); }
+.street.filed > span { color: #fff; text-wrap: balance; }
+.dials, .pin { display: flex; align-items: center; gap: 8px; padding: 6px 10px; position: absolute; left: calc(100% + 10px); bottom: -4px; background: var(--ink); border-radius: 9px; white-space: nowrap; }
+.dials b { color: var(--ink); background: var(--marker); padding: 2px 7px; border-radius: 4px; font: 14px var(--shout); }
+.dials b.braking { background: var(--stamp); color: #fff; }
+.dials strong { min-width: 2ch; text-align: right; font: 26px/1.2 var(--shout); }
+.dials small { font-size: 13px; }
+.pin { bottom: auto; top: -4px; }
+.pin strong { color: var(--marker); font-weight: 900; }
+.pin svg { flex: none; width: 20px; height: 20px; fill: var(--marker); }
+/* Keep the middle of the road and the car's brake lamps clear. */
+.roaming .nerve, .roaming .strip, .roaming:not(.printed) .slip, .roaming .slip li:nth-child(n+3) { display: none; }
+.hud .claim-slip:has(.slip:empty), .hud.roaming:not(.printed) .claim-slip {
+  width: fit-content;
+  min-width: min(112px, var(--slip));
+  max-width: var(--slip);
+  padding-block: 10px 15px;
+}
+.slip:empty { margin: 0; }
+.roaming .total { font-size: clamp(21px, 4.2cqh, 34px); }
+.roaming .chain {
+  top: auto;
+  bottom: 4cqh;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 2px 10px;
+  white-space: nowrap;
+}
+.roaming .chain b { font-size: clamp(23px, 5cqh, 42px); -webkit-text-stroke-width: 6px; }
+.roaming .chain span { font-size: clamp(14px, 2.4cqh, 18px); }
+.roaming .chain div { grid-column: 1 / -1; width: 100%; height: 7px; margin: 0; }
+.roaming .keys div { transition: opacity .22s; }
+.roaming .keys .keep { order: 1; }
+.glance .keys div:not(.keep) { opacity: 0; }
+.door-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 40px;
+  padding-bottom: 8px;
+  font: 15px var(--shout);
+  color: var(--ink);
+  filter: drop-shadow(0 3px 0 #1c244480);
+}
+.door-pin::before { content: ''; position: absolute; z-index: -1; top: 0; width: 26px; height: 26px; background: var(--marker); border: 3px solid var(--ink); border-radius: 50% 50% 4px; transform: rotate(45deg); }
+@media (max-width: 900px) {
+  :root:not([data-device='touch']) .live { max-width: calc(100cqw - 400px); }
+  .roaming .chain span { display: none; }
+  .roaming .chain { grid-template-columns: 1fr; min-width: 78px; }
+}
+@media (max-width: 599px) and (orientation: portrait) {
+  .roaming .chain { top: 25cqh; bottom: auto; left: 74%; }
+  .hud.roaming .slip { display: none; }
+}
+@media (max-height: 450px) {
+  .roaming .keys div:not(.keep) { display: none; }
+  .roaming .chain { bottom: 14px; }
+}
+[data-device='touch'] .street {
+  --map: min(110px, 27cqw, 20cqh);
+  font-size: 12px;
+  .dials, .pin { gap: 5px; padding: 4px 6px; }
+  .dials strong { font-size: 18px; }
+  .dials b { font: 800 12px var(--say); padding: 1px 4px; }
+}
+@media (max-height: 620px), (max-width: 750px) {
+  .street { --map: 108px; font-size: 13px; }
+  .street .dials { gap: 5px; padding: 4px 7px; }
+  .dials strong { font-size: 19px; }
+}
+@media (max-height: 519px) and (min-width: 600px) {
+  .games > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .games .choice strong { font-size: 14px; }
+  [data-device='touch'] .street > span { display: none; }
+  [data-device='touch'] .street.filed > span { display: block; font-size: 12px; line-height: 1.1; }
+  [data-device='touch'] .hud:has(.street:not([hidden])) .slip { display: none; }
+}
+@media (max-width: 880px) and (min-height: 520px) {
+  .street .pin { display: grid; grid-template-columns: auto 1fr; gap: 1px 6px; }
+  .pin strong { grid-column: 1 / -1; grid-row: 1; max-width: 143px; white-space: normal; line-height: 1.15; }
+}
+@media (max-width: 580px) {
+  .games .choice strong { font-size: 15px; }
+  .games .choice span { font-size: 13px; }
+}
+@media (max-width: 580px) and (orientation: portrait) {
+  .street .dials, .street .pin { bottom: auto; left: -4px; top: calc(100% + 7px); }
+  .street .dials:not([hidden]) + .pin { top: calc(100% + 41px); }
+  .pin strong { max-width: 30cqw; }
+  :root:not([data-device='touch']) .street { margin-bottom: 80px; }
+}
+@media (max-height: 519px) and (orientation: landscape) {
+  [data-device='touch'] .street .dials { top: 31px; bottom: auto; }
+}
+
+/* The full street index, with every entry reachable on a keyboard or pad. */
+:is(.setup, .map) button:focus-visible, [data-device='pad'] :is(.setup, .map) button:focus {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--marker);
+  z-index: 1;
+}
+.sheet.map { display: grid; padding: 18px; background: rgb(20 25 46 / .45); }
+.atlas {
+  margin: auto;
+  width: min(780px, 100%);
+  padding: 18px 24px;
+  border: 4px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 9px 0 var(--ink);
+  background: var(--paper);
+}
+.atlas header, .atlas footer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.atlas header b { margin-left: auto; font: 18px var(--shout); color: var(--ok); }
+.atlas footer { margin-top: 14px; }
+.atlas footer span { margin-left: auto; }
+.atlas .byline { margin: 0 0 12px; }
+.fold { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; }
+.fold canvas {
+  display: block;
+  height: min(62cqh, 505px, 48cqw);
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.directory {
+  list-style: none;
+  padding: 3px 6px 8px;
+  margin: 0;
+  height: min(62cqh, 505px, 48cqw);
+  overflow-y: auto;
+  scrollbar-color: var(--ink) var(--paper-2);
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
+  /* A paper edge appears only where there are more entries, even with overlay scrollbars. */
+  background:
+    linear-gradient(var(--paper) 50%, transparent) top / 100% 28px local no-repeat,
+    linear-gradient(transparent, var(--paper) 50%) bottom / 100% 28px local no-repeat,
+    linear-gradient(#1c244437, transparent) top / 100% 14px no-repeat,
+    linear-gradient(transparent, #1c244437) bottom / 100% 14px no-repeat;
+}
+.directory button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  text-align: left;
+  width: 100%;
+  gap: 9px;
+  align-items: center;
+  border: none;
+  border-bottom: 1px dashed #24345c80;
+  background: none;
+  min-height: 44px;
+  padding: 6px;
+  font: 800 16px/1.2 var(--say);
+}
+@media (hover: hover) {
+  .directory button:hover:enabled:not([aria-disabled], [aria-pressed='true']) { background: #fff8e6; }
+  .atlas .routes-button:hover { background: #ffe481; }
+}
+.directory [aria-pressed='true'] { background: var(--marker); }
+.map .directory button:focus-visible, [data-device='pad'] .map .directory button:focus {
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--marker);
+}
+.on-route canvas, .directory button[aria-disabled], .directory button:disabled { cursor: default; }
+.directory button[aria-disabled]:not([aria-pressed='true']) { color: var(--carbon); font-weight: 600; }
+.atlas .routes-button { background: var(--marker); }
+.routes .stops { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.routes .choice { gap: 9px; grid-template-rows: auto 1fr auto; padding: 16px; }
+.routes .choice b { color: var(--ok); font-variant-numeric: tabular-nums; }
+.routes .choice:disabled { opacity: .65; cursor: default; }
+.directory button b { color: var(--paper); background: var(--ink); border-radius: 50%; min-width: 28px; text-align: center; line-height: 28px; }
+.directory .nearest { background: #ffdf7899; }
+.directory :is(.nearest, .nearby) b { background: var(--marker); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.directory small { white-space: nowrap; }
+.directory .checked b { background: var(--ok); }
+.directory .checked small { color: var(--ok); }
+.directory .checked small.tick { font-size: 21px; }
+.directory button[aria-pressed='true'] small { font-weight: 900; color: var(--ink); }
+.floor-plan header { flex-wrap: nowrap; margin-bottom: 6px; }
+.floor-plan h2 { margin: 0 auto 0 0; }
+.floor-plan header .btn { font-size: 16px; padding: 5px 12px; min-height: 40px; }
+.floor-plan .directory button b { padding-inline: 5px; min-width: 40px; border-radius: 5px; }
+.floor-plan .directory small { font-size: 15px; }
+.floor-plan .fold canvas, .floor-plan .directory { height: min(57cqh, 380px, 42cqw); }
+.floor-plan .directory .byline { padding: 18px 8px; }
+@media (max-height: 545px) {
+  .routes .choice { padding: 6px 9px; gap: 3px; }
+  .routes .choice strong { font-size: 15px; }
+  .routes .choice span, .routes .choice b { font-size: 13px; }
+  .routes .stops { gap: 5px; max-height: calc(100cqh - 153px); overflow-y: auto; }
+  .atlas footer span { display: none; }
+  .sheet.map { padding: 6px 10px 14px; }
+  .atlas { padding: 9px 16px; width: min(670px, 100%); }
+  .atlas h2 { font-size: 21px; }
+  .fold canvas, .directory { height: calc(100cqh - 152px); }
+  .floor-plan .fold canvas, .floor-plan .directory { height: calc(100cqh - 176px); }
+  .atlas .byline { font-size: 14px; margin-bottom: 6px; }
+  .atlas footer { margin-top: 6px; }
+  .atlas footer .btn { padding: 6px 12px; font-size: 15px; }
+}
+@media (max-width: 599px) and (orientation: portrait) {
+  .routes .stops { grid-template-columns: 1fr; max-height: calc(100cqh - 190px); overflow-y: auto; padding: 5px; }
+  .routes .choice { padding: 8px; gap: 3px; }
+  .routes .choice strong, .routes .choice b { font-size: 15px; }
+  .atlas { padding: 12px; }
+  .atlas h2 { font-size: 21px; }
+  .sheet.map { padding: 8px 10px 16px; }
+  .atlas .byline, .atlas footer { font-size: 13px; }
+  .fold { grid-template-columns: 1fr; gap: 5px; }
+  .fold canvas { height: min(41cqh, 90cqw); margin: auto; }
+  .directory { height: max(112px, calc(52cqh - 153px)); }
+  .directory button { font-size: 14px; }
+  .atlas footer { margin-top: 5px; }
+  .atlas footer .btn { padding: 6px 10px; font-size: 14px; }
+  .floor-plan header, .atlas footer { gap: 6px; }
+  .floor-plan header .btn { padding: 5px 9px; font-size: 14px; }
+  .floor-plan .fold canvas { height: min(36cqh, 77cqw); }
+  .floor-plan .directory { height: max(105px, calc(57cqh - 170px)); }
+  .atlas footer span { display: none; }
+  .atlas footer:has(.btn:nth-child(4):not([hidden])) .btn { font-size: 13px; padding: 6px; }
+}
+@media (max-height: 650px) {
+  .routes .stops { gap: 4px; }
+  .routes .choice { padding: 5px 8px; gap: 1px; }
+  .routes .choice strong { font-size: 15px; }
+  .routes .choice span, .routes .choice b { font-size: 13px; line-height: 1.16; }
+}
+.keypad:has(:nth-child(6)) .btn.key.main { grid-column: auto; min-height: 0; font-size: inherit; }
+@media (max-width: 800px) {
+  .keypad:has(:nth-child(6)) .btn.key.main { font-size: 14px; }
+}

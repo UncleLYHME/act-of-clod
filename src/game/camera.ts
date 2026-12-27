@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { clamp, damp, wrap } from '../core/math.ts'
 import { surfaceUniforms } from '../gfx/surface.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
+import { BASIN_Z } from '../world/basin.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
 import { GROUPS, clear, overlook } from './overlook.ts'
 
@@ -17,17 +18,27 @@ export class Rig {
   private readonly physics: Physics
   private readonly focus = new THREE.Vector3()
   private dist = 6
+  calm = false
   private shake = 0
   /** Hardest knock since somebody last asked, for whatever can rumble. */
   thump = 0
   private lens = 56
   private idle = 0
+  private rear = false
   /** Something big going on elsewhere, and the spot it is being filmed from. */
   private view: { at: () => THREE.Vector3; left: number; out: THREE.Vector3 | null; size: number; spot: THREE.Vector3 | null; age: number } | null = null
   /** How far open the peephole is, 0..1. See `surface.ts`. */
   private peep = 0
   private t = 0
   private cramped = 0
+  private indoors = false
+  private incline = 0
+  private readonly approach = new THREE.Vector3()
+  private threshold = 0
+  /** There is no room for the boom in a hallway. Keep looking the same way
+   * as the view moves forward to eye height. */
+  private eyes = false
+  reveal = 1
 
   constructor(cam: THREE.PerspectiveCamera, physics: Physics) {
     this.cam = cam
@@ -36,7 +47,7 @@ export class Rig {
 
   kick(amount: number): void {
     this.thump = Math.max(this.thump, amount)
-    this.shake = Math.min(1.2, Math.max(this.shake, amount))
+    if (!this.calm) this.shake = Math.min(1.2, Math.max(this.shake, amount))
   }
 
   /** Something bigger than the player is happening: cut to a crane shot with both of them in it. `size` is roughly how big, in metres. */
@@ -56,6 +67,7 @@ export class Rig {
   walking = false
   /** Which way is forwards in the picture, whoever is filming. */
   get heading(): number {
+    if (this.indoors) return this.yaw
     D.copy(this.focus).sub(this.cam.position)
     const seen = Math.atan2(D.x, -D.z)
     // a wall can have sent the camera round to another side of them than the one it was asked for
@@ -71,7 +83,26 @@ export class Rig {
     this.cam.position.add(D)
     this.view = null
   }
+  /** Face down the street before the very first movement input. */
+  onFoot(at: THREE.Vector3, yaw: number): void {
+    this.forget()
+    this.yaw = yaw
+    this.pitch = -0.125
+    this.walking = true
+    this.focus.copy(at)
+    this.behind(D)
+    this.dist = this.room(at, D, 4.6)
+    P.copy(at).addScaledVector(D, this.dist)
+    P.y += 0.25
+    this.cam.position.copy(P)
+    this.dodge(P, at)
+    this.finish(58, 0)
+  }
   forget(): void {
+    this.rear = false
+    this.eyes = this.indoors = false
+    this.incline = this.threshold = 0
+    this.reveal = 1
     this.view = null
     this.peep = 0
     this.hole(null, 0)
@@ -150,12 +181,76 @@ export class Rig {
     this.finish(56 + pull * 12, dt)
   }
 
-  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | null = null): void {
+  /** Look along the stairs when nobody is aiming the camera up or down.
+   * Use the capsule rather than the animated head so footsteps cannot rock the view. */
+  private walkInside(at: THREE.Vector3, slope: number, dt: number, panorama = false): void {
+    const cam = this.cam.position
+    this.view = null
+    this.hole(null, 0)
+    this.peep = 0
+    const want = this.idle > 0.32 && !this.calm ? slope * (slope > 0 ? 0.37 : 0.56) : 0
+    this.incline = damp(this.incline, want, 6, dt)
+    if (!this.calm && this.idle > 1.3) this.pitch = damp(this.pitch, -0.16, 2, dt)
+    const pitch = clamp(this.pitch + this.incline, -1.32, 0.87)
+    P.copy(at).y += 0.68
+    if (!this.indoors) {
+      this.approach.copy(cam).sub(P)
+      this.threshold = 0
+      this.indoors = true
+    }
+    if (this.threshold < 1) {
+      // Follow the moving eye line all the way through the doorway, without
+      // snapping the last metre when the actor leaves the frame.
+      // At walking speed the lens used to overtake the doorway at 20 m/s.
+      // Calm uses a single cut with the same heading and no zoom.
+      this.threshold = this.calm ? 1 : Math.min(1, this.threshold + dt / 0.68)
+      const t = this.threshold
+      this.approach.clampLength(0, 5)
+      cam.copy(P).addScaledVector(this.approach, 1 - t * t * (3 - 2 * t))
+      const free = clear(this.physics, P, cam)
+      if (free < 1) cam.lerp(P, 1 - Math.max(0, free - 0.09))
+      this.eyes = cam.distanceToSquared(P) < 0.9
+      this.reveal = THREE.MathUtils.smoothstep(cam.distanceTo(P), 0.98, 3.52)
+    } else {
+      cam.x = P.x
+      cam.z = P.z
+      cam.y = clamp(damp(cam.y, P.y, 45, dt), P.y - 0.075, P.y + 0.075)
+    }
+    this.dist = 0
+    // A cut to the fountain during the peal. Keep the actual input heading
+    // untouched, including when the player walks back down the stairs.
+    if (panorama && !this.calm) {
+      this.focus.set(0, 3.5, BASIN_Z)
+      this.finish(49, dt)
+      return
+    }
+    this.focus.set(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch)).add(cam)
+    this.finish(this.calm ? 58 : 74, dt)
+  }
+
+  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean }, dt: number, inside: { out: THREE.Vector3; depth: number } | null = null, driver: number | null = null, room?: { at: THREE.Vector3; slope: number; panorama?: boolean }): void {
     const speed = vel.length()
     this.idle = look.x || look.y ? 0 : this.idle + dt
     this.yaw += look.x
     this.pitch = clamp(this.pitch - look.y, -1.25, 0.6)
-    if (this.idle > 0.7 && Math.hypot(vel.x, vel.z) > 5) {
+    if (room) return this.walkInside(room.at, room.slope, dt, room.panorama)
+    const calmExit = this.indoors && this.calm
+    if (this.indoors) {
+      this.focus.copy(target)
+      this.indoors = false
+      this.incline = 0
+      this.threshold = this.eyes && this.walking && !calmExit ? 1 : 0
+    }
+    // Cut between two chase views. Orbiting through 180° takes eyes off the road.
+    const rear = driver !== null && !!look.rear, flip = rear !== this.rear
+    this.rear = rear
+    if (rear || flip) {
+      this.yaw = driver === null ? wrap(this.yaw + Math.PI) : (rear ? 0 : Math.PI) - driver
+      this.pitch = rear ? -0.24 : -0.31
+    } else if (driver !== null && this.idle > 0.28) {
+      this.yaw += wrap(Math.PI - driver - this.yaw) * (1 - Math.exp(-6 * dt))
+      this.pitch = damp(this.pitch, -0.31, 6, dt)
+    } else if (this.idle > 0.7 && Math.hypot(vel.x, vel.z) > 5) {
       const want = Math.atan2(vel.x, -vel.z)
       let turn = want - this.yaw
       turn = wrap(turn)
@@ -164,13 +259,14 @@ export class Rig {
       if (!this.walking) this.pitch = damp(this.pitch, clamp(-0.22 + (vel.y / Math.max(speed, 1)) * 0.22, -0.7, 0.1), 1.8, dt)
     }
     if (this.crane(target, dt)) return
-    T.copy(target).addScaledVector(vel, 0.05)
+    T.copy(target).addScaledVector(vel, this.walking || inside ? 0.05 : 0.08)
+    if (driver !== null) T.y += 0.68
     // indoors: stand in the street and look in through the window, like the neighbours do
-    let across = false
+    let across = flip || calmExit
     if (inside && this.idle > 0.4) {
       const turn = wrap(Math.atan2(-inside.out.x, inside.out.z) - this.yaw)
       // from the other side of the building: be there, not on the way there through the neighbours
-      across = Math.abs(turn) > 2
+      across ||= Math.abs(turn) > 2
       this.yaw += across ? turn : turn * (1 - Math.exp(-6 * dt))
       this.pitch = across ? -0.04 : damp(this.pitch, -0.04, 5, dt)
     }
@@ -178,16 +274,26 @@ export class Rig {
     this.behind(D)
     if (!inside && !this.walking && this.idle > 0.4) this.sidestep(dt)
     this.behind(D)
-    const want = 4.6 + clamp(speed / 40) * 2.6
+    const want = driver !== null ? 6.8 + clamp(speed / 22) * 1.8
+      : 4.6 + clamp(speed / 40) * 2.6 + (this.walking ? 0 : 1.8 * this.shake)
     const peek = inside && D.dot(inside.out) > 0.8
     // from outside the wall, as far back as the building across the way allows
-    const free = peek ? inside.depth + 0.6 + this.room(T.copy(this.focus).addScaledVector(D, inside.depth + 0.6), D, 4.6) : this.room(this.focus, D, want)
+    let free = peek ? inside.depth + 0.6 + this.room(T.copy(this.focus).addScaledVector(D, inside.depth + 0.6), D, 4.6) : this.room(this.focus, D, want)
+    // A bin or a parked van behind the player should lift the lens, not fill it with a shirt.
+    if (this.walking && !inside && free < 2.6) {
+      const raised = T.copy(D).setY(1.35).normalize()
+      const high = this.room(this.focus, raised, Math.min(want, 4.7))
+      if (high > free + 0.55) { D.copy(raised); free = high }
+    }
     this.dist = across ? free : free < this.dist ? damp(this.dist, free, 18, dt) : damp(this.dist, free, 3, dt)
     P.copy(this.focus).addScaledVector(D, this.dist)
     P.y = Math.max(P.y + 0.25, 0.45)
     this.cam.position.lerp(P, across ? 1 : 1 - Math.exp(-22 * dt))
     if (this.dodge(P.copy(this.focus).addScaledVector(D, Math.min(free, this.dist)), target)) this.dist = this.cam.position.distanceTo(this.focus)
-    this.finish(58 + clamp((speed - 12) / 32) * 20, dt)
+    this.eyes &&= this.walking && driver === null && this.cam.position.distanceToSquared(target) < 1.72
+    this.reveal = this.eyes || this.threshold > 0 ? THREE.MathUtils.smoothstep(this.cam.position.distanceTo(target), 1, 2.96) : 1
+    this.threshold = Math.max(0, this.threshold - dt / 0.46)
+    this.finish(this.calm ? 58 : 58 + clamp((speed - 12) / 32) * 20 + (this.walking ? 0 : 7 * this.shake), dt, this.threshold)
     this.peek(target, dt)
   }
 
@@ -277,12 +383,22 @@ export class Rig {
 
   /** Put this shot aside, whatever it was of. Call what comes back to return to it. */
   bookmark(): () => void {
-    const at = this.cam.position.clone(), look = this.focus.clone(), { yaw, pitch, dist, lens, view } = this
+    const { cam, yaw, pitch, dist, lens, view, share, idle, rear, cramped, peep, shake } = this
+    const { eyes, indoors, threshold, incline, reveal } = this
+    const at = cam.position.clone(), look = this.focus.clone(), q = cam.quaternion.clone(), fov = cam.fov
+    const hole = surfaceUniforms.uPeep.value.clone(), feet = surfaceUniforms.uFeet.value
     this.view = null
     return () => {
       this.cut(at, look)
-      Object.assign(this, { yaw, pitch, dist, lens, view })
-      this.aside(0)
+      Object.assign(this, { yaw, pitch, dist, lens, view, idle, rear, cramped, peep, shake, eyes, indoors, threshold, incline, reveal })
+      // Resume can draw once before simulating another frame. Restore the
+      // lens, rotation and cutaway now, including after a window resize.
+      cam.quaternion.copy(q)
+      cam.fov = fov
+      this.aside(share)
+      cam.updateMatrixWorld()
+      surfaceUniforms.uPeep.value.copy(hole)
+      surfaceUniforms.uFeet.value = feet
     }
   }
 
@@ -300,11 +416,17 @@ export class Rig {
     else this.cam.clearViewOffset()
   }
 
-  private finish(fov: number, dt: number): void {
+  private finish(fov: number, dt: number, leaving = 0): void {
     this.t += dt
     this.onset()
-    this.shake = damp(this.shake, 0, 5, dt)
-    this.cam.lookAt(this.focus)
+    this.shake = this.calm ? 0 : damp(this.shake, 0, 5, dt)
+    if (leaving > 0) {
+      // At eye level the pelvis is straight down. Keep looking ahead while
+      // the camera backs up far enough for the over-shoulder view.
+      this.behind(D)
+      T.copy(this.cam.position).addScaledVector(D, -2)
+      this.cam.lookAt(T.lerp(this.focus, 1 - leaving))
+    } else this.cam.lookAt(this.focus)
     const s = this.shake * this.shake * 0.09
     this.cam.rotateZ(Math.sin(this.t * 61) * s)
     this.cam.rotateX(Math.sin(this.t * 73 + 2) * s)

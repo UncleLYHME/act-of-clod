@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { clamp, type Rng, wrap } from '../core/math.ts'
 import type { Site } from '../world/context.ts'
+import type { Building } from '../world/building.ts'
+import { STREET_START } from '../world/ground.ts'
 import { Actor } from './actor.ts'
 import type { Act } from './acts.ts'
 import type { Prop } from './body.ts'
 import { FEET } from './actor.ts'
 import { somebody, type Order } from './looks.ts'
-import { groundAt, onRoad, Pavement } from './pavement.ts'
+import { Frontages, groundAt, onRoad, Pavement } from './pavement.ts'
 import { rhythm, type Rhythm } from './rhythm.ts'
 import { Walker } from './walker.ts'
 
@@ -38,8 +40,8 @@ interface Citizen {
   jog: boolean
 }
 const NAMES = ['Innocent bystander', 'Guilty bystander', 'Man looking at phone', 'Part-time witness', 'Somebody\'s uncle', 'Local critic', 'Dog walker, no dog', 'Expert witness', 'Lost tourist', 'Somebody\'s landlord', 'Off-duty clown', 'Person of interest', 'Third party', 'Fourth party'] as const
-const SHOCK = ['Watch it!', 'Not the face!', 'I have a dentist appointment!', 'RUN!', 'I only came out for milk!', 'Every single day!'] as const
-const AFTER = ['I am fine. I am fine.', 'Did you get the number plate?', 'My knees!', 'Who threw that?', 'I want a lawyer.'] as const
+const SHOCK = ['Watch it!', 'Not the face!', 'I have a dentist appointment!', 'RUN!', 'I only came out for milk!', 'Every single day!', 'My good trousers!', 'Put me down as a witness!', 'Is that covered?', 'I just paid that off!'] as const
+const AFTER = ['I am fine. I am fine.', 'Did you get the number plate?', 'My knees!', 'Who threw that?', 'I want a lawyer.', 'I give it a six.', 'Did my hair move?', 'Send me the replay!'] as const
 const IDLE: readonly [Act, ...Act[]] = ['text', 'text', 'call', 'stand', 'scratch', 'stretch', 'drink', 'lookout', 'film', 'read']
 const HANDS: Partial<Record<Act, Prop>> = { text: 'phone', call: 'phone', film: 'phone', drink: 'mug', read: 'paper' }
 const V = new THREE.Vector3()
@@ -52,11 +54,12 @@ export class Streets {
   coming: (x: number, z: number) => boolean = () => false
   private readonly site: Site
 
-  constructor(site: Site, n: number) {
+  constructor(site: Site, n: number, buildings: readonly Building[]) {
     this.site = site
+    const fronts = new Frontages(buildings)
     for (let i = 0; i < n; i++) {
       const actor = new Actor(site, site.crowd, { indoors: false })
-      this.people.push({ actor, feet: new Walker(site, actor), mind: { kind: 'walk' }, route: [], from: 0, nosy: true, think: 0, aside: 0, kerb: 0, pace: 1, jog: false })
+      this.people.push({ actor, feet: new Walker(site, actor, fronts), mind: { kind: 'walk' }, route: [], from: 0, nosy: true, think: 0, aside: 0, kerb: 0, pace: 1, jog: false })
     }
   }
 
@@ -87,6 +90,7 @@ export class Streets {
       const from = map.any(r), a = map.corner(from), b = map.corner(a.next[r.int(0, a.next.length - 1)] ?? from), k = r()
       const x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, jog = r.chance(day.joggers), work = !jog && r.chance(day.commuters)
       if (unseen && Math.hypot(x - this.eye.x, z - this.eye.z) < 38) continue
+      if (!unseen && Math.hypot(x - STREET_START.x, z - STREET_START.z) < 1.9) continue
       Object.assign(c, { mind: { kind: 'walk' }, from, route: [], nosy: r.chance(0.65), think: r() * 2, aside: r.range(-0.2, 0.2), jog, pace: jog ? 1 : day.hurry * r.range(0.92, 1.1) } satisfies Partial<Citizen>)
       const order: Order = jog ? { garment: 'bib', shorts: true, prop: 'none', hat: r.pick(['headphones', 'cap', 'none'] as const), fit: 0.9 } : work ? { ...this.order, wear: 'office', prop: this.order.rain ? 'umbrella' : r.pick(['case', 'case', 'phone', 'mug'] as const) } : this.order
       c.actor.cast(somebody(r, order), V.set(x, groundAt(x, z) + FEET, z), Math.atan2(b.x - a.x, b.z - a.z), jog ? 'Jogger, smug' : work ? 'Commuter, late' : r.pick(NAMES))
@@ -125,12 +129,19 @@ export class Streets {
   }
 
   step(h: number): void {
-    const you = this.site.events.claimant()
+    // People make room for an ordinary shopper. A shoulder charge or a
+    // runaway vehicle still causes a panic.
+    const visitor = this.site.events.pedestrian()
+    const walking = visitor && Math.hypot(visitor.vel.x, visitor.vel.z) < 5.3
+    const you = walking ? null : this.site.events.claimant()
     this.drift(h)
     for (const c of this.people) {
       const { actor } = c
       if (actor.thing.state === 'loose') this.fallen(c)
-      else if (actor.up) this.live(c, h, you)
+      else if (actor.up) {
+        if (walking && c.mind.kind !== 'flee' && c.feet.giveWay(visitor.pos, visitor.vel, h)) continue
+        this.live(c, h, you)
+      }
     }
   }
 

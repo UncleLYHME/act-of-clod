@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { Replay } from './replay.ts'
+import { Guide } from './guide.ts'
 import { Doll } from '../actor/doll.ts'
 import { outfitOf } from '../actor/outfits.ts'
 import { Ragdoll } from '../actor/ragdoll.ts'
@@ -9,6 +11,8 @@ import { clamp, damp, makeRng, money } from '../core/math.ts'
 import type { Report } from '../core/report.ts'
 import { sitter, refreshSave, storeSave, type Person, type Save, type Setup } from '../core/save.ts'
 import { fine } from '../gfx/batch.ts'
+import { Contact } from '../gfx/contact.ts'
+import { Seals } from '../gfx/seals.ts'
 import { Particles } from '../gfx/particles.ts'
 import { Sky } from '../gfx/sky.ts'
 import { Deck } from '../launcher/deck.ts'
@@ -32,6 +36,7 @@ import type { Menus } from '../ui/menus.ts'
 import type { Tab } from '../ui/shop.ts'
 import { Site } from '../world/context.ts'
 import { Climate } from '../world/climate.ts'
+import { STREET_START } from '../world/ground.ts'
 import { Town } from '../world/town.ts'
 import { Rig } from './camera.ts'
 import { Blame } from './blame.ts'
@@ -39,8 +44,10 @@ import { goodNews, settleFling, settleWalk, type Extras } from './books.ts'
 import { Fling, type Start } from './fling.ts'
 import { MODES, type Mode, type ModeId } from './modes.ts'
 import { Walker } from './walker.ts'
+import type { Drive } from './drive.ts'
+import { clear } from './overlook.ts'
 
-type State = { kind: 'menu' } | { kind: 'aim' } | { kind: 'flight'; fling: Fling } | { kind: 'claim'; next: () => void }
+type State = { kind: 'menu' } | { kind: 'aim' } | { kind: 'flight'; fling: Fling } | { kind: 'claim'; next: () => void; driver?: Drive }
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion()
 /** Slower than this, in metres a second, nobody will notice if physics takes bigger steps. */
@@ -53,13 +60,17 @@ const CLOSE = { y: 3.25, far: 1.9, turn: 0 }, WHOLE = { y: 2.8, far: 3.3, turn: 
 const SHOP_VIEWS: Record<Tab, typeof CLOSE> = { hair: CLOSE, eyes: { ...CLOSE, y: 3.15, far: 1.7 }, hat: { ...CLOSE, y: 3.35, far: 2.2 }, body: { ...CLOSE, y: 2.85, far: 2.3 }, feet: { y: 2.25, far: 2.4, turn: 0 }, back: { y: 2.9, far: 2.5, turn: 2.3 }, kit: WHOLE, people: WHOLE }
 
 export class Game {
+  readonly replay = new Replay()
   readonly scene = new THREE.Scene()
+  private readonly contact = new Contact(this.scene)
+  private seals?: Seals
   readonly physics = new Physics()
   /** For as long as the damage lasts, which can be several flings. */
   private readonly blame = new Blame()
   readonly particles: Particles
   readonly sky: Sky
   readonly town: Town
+  readonly guide: Guide
   readonly climate: Climate
   readonly sling: Sling
   readonly ragdoll: Ragdoll
@@ -91,7 +102,7 @@ export class Game {
   private loaded: ReadonlySet<string> = new Set()
   private readonly deck: Deck
   /** What happens when they have finished walking about. */
-  private after: () => void = () => {}
+  private after = { next: 'Back to the sling', again: (): void => {} }
 
   constructor(o: { renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera; hud: Hud; menus: Menus; sound: Sound; save: Save }) {
     this.camera = o.camera
@@ -118,12 +129,16 @@ export class Game {
         secret: (id, at, out) => this.found(id, at, out),
         watch: (at, seconds) => { if (this.state.kind === 'flight') this.rig.glance(at, seconds, null, 12) },
         claimant: () => (this.state.kind === 'flight' ? this.ragdoll.position(new THREE.Vector3()) : null),
+        pedestrian: () => {
+          const foot = this.state.kind === 'flight' && this.state.fling.foot
+          return foot && !foot.drive.car ? this.walker : null
+        },
         shout: (text, at) => { if (this.state.kind === 'flight') this.hud.shout(text, at) },
         news: (text) => {
           if (this.state.kind === 'flight' || this.state.kind === 'aim') this.hud.news(text)
           this.town.life.notices.news(text)
         },
-        attribute: () => (this.blame.aside ? (job) => this.blame.during(false, job) : null),
+        attribute: (source) => (this.blame.aside || (source && !this.blame.mine(source)) ? (job) => this.blame.during(false, job) : null),
         unprompted: (job) => this.blame.during(false, job),
         marked: (name) => this.state.kind === 'flight' && this.state.fling.marks.has(name),
         reward: (text, amount) => { if (this.state.kind === 'flight') this.state.fling.bonus(text, amount) },
@@ -136,14 +151,14 @@ export class Game {
     })
     this.physics.freed = (t) => this.blame.freed(t)
     this.town = new Town(site)
-    this.climate = new Climate(site, this.sky)
+    this.guide = new Guide(this.town, this.save)
+    this.climate = new Climate(site, this.sky, this.town.vehicles)
     this.sling = fine(() => new Sling(this.scene))
     this.ragdoll = new Ragdoll(this.physics)
     this.walker = new Walker(this.physics, this.ragdoll, () => this.save.outfit)
     this.deck = new Deck(this.physics)
     this.doll = fine(() => new Doll(outfitOf(o.save.outfit), sitter(o.save).worn))
     this.dressed = this.look(sitter(o.save).worn)
-    this.scene.add(this.doll.root)
     this.rig = new Rig(o.camera, this.physics)
     this.dots = dots()
     this.scene.add(this.dots)
@@ -152,6 +167,7 @@ export class Game {
   /** There is nothing to play with until this is done. */
   async build(report: Report): Promise<void> {
     await this.town.build((done, doing) => report(done * 0.94, doing))
+    this.guide.index()
     await report(0.94, 'Rounding down your chances')
     const { setup } = this.save
     await gradually(this.outside())
@@ -162,7 +178,12 @@ export class Game {
     this.sitDown()
     this.rig.aside(share)
     this.pool = new Pool(this.scene)
+    // The player can change render layers while passing through a doorway.
+    // Keep their clothes and body out of the town's merged batches.
+    this.doll.root.removeFromParent()
     await this.pool.collect(new Set(this.physics.things.flatMap(({ spec: { object: o, nature } }) => (o && nature !== 'moved' ? [o] : []))), (done) => report(0.95 + done * 0.05, 'Rounding down your chances'))
+    this.scene.add(this.doll.root)
+    this.seals = new Seals(this.scene, this.guide)
     this.built = true
     // they may have asked for other weather in the meantime
     if (this.save.setup !== setup) atOnce(this.outside())
@@ -274,6 +295,12 @@ export class Game {
     this.banked = 0
     this.mend()
     this.aim()
+    if (id === 'roam') {
+      this.deck.lay(this.sling.yaw)
+      const { x, z, heading } = STREET_START
+      this.stroll(new THREE.Vector3(x, 0.65, z), heading, false, () => this.play('single'))
+      this.town.life.director.settleIn()
+    }
   }
 
   private roundText(): string {
@@ -303,6 +330,7 @@ export class Game {
     }
     if (this.state.kind !== 'aim' && this.state.kind !== 'flight') return
     if (this.state.kind === 'flight' && (this.mode.keepsDamage || this.state.fling.strolling)) {
+      if (this.mode.id === 'roam') this.after = this.guide.restart(() => this.play('roam'))
       this.state.fling.finish()
       return
     }
@@ -324,10 +352,12 @@ export class Game {
   }
 
   private reload(): void {
+    this.replay.reset()
     this.rig.aside(0)
     this.rig.forget()
     this.doll.treat(this.me.wear)
     this.sound.who = this.save.outfit
+    this.sling.upgrade(rankOf(this.save.lifetime))
     this.sling.boost = this.perks.tape * this.gear.boost
     this.ragdoll.release()
     this.walker.stop()
@@ -353,7 +383,8 @@ export class Game {
     this.blame.clear()
   }
   private fly(start: Start, extras: ReadonlySet<Extra['id']>): void {
-    this.blame.next(this.physics.things, this.town.havoc)
+    this.replay.reset()
+    this.blame.next(this.physics.things, this.town.havoc, start.by === 'foot')
     this.state = { kind: 'flight', fling: new Fling({
       blame: this.blame,
       physics: this.physics, doll: this.doll, ragdoll: this.ragdoll, walker: this.walker, particles: this.particles, sound: this.sound, rig: this.rig, town: this.town,
@@ -383,15 +414,14 @@ export class Game {
   private stroll(near: THREE.Vector3, yaw: number, lying: boolean, after: () => void): void {
     // nowhere to stand is rare; there is always the roof
     const here = this.walker.find(near), at = here ?? new THREE.Vector3(REST.x + 2.7, ROOF + 0.2, REST.z)
-    this.after = after
+    this.after = { next: 'Back to the sling', again: after }
+    this.guide.refresh()
+    this.guide.pin(null)
     this.dots.visible = false
     this.sling.pull = 0
     this.loaded = new Set()
-    this.rig.forget()
-    this.rig.yaw = yaw
-    this.rig.pitch = -0.2
-    this.rig.walking = true
     this.fly({ by: 'foot', at, yaw: Math.PI - yaw, lying: lying && here !== null }, new Set())
+    this.rig.onFoot(this.walker.pos, yaw)
     this.hud.begin('On foot. The insurers pay a quarter.')
     this.hud.dares([])
     this.hud.show(true)
@@ -454,8 +484,8 @@ export class Game {
   private late = 1 / 60
   private announce(line: Line, at: THREE.Vector3): void {
     this.hud.line(line)
-    V.copy(at).project(this.camera)
-    if (V.z < 1) this.hud.pop(line, clamp((V.x * 0.5 + 0.5) * innerWidth, 90, innerWidth - 90), clamp((0.5 - V.y * 0.5) * innerHeight, 110, innerHeight - 90))
+    const point = at.clone().project(this.camera)
+    if (point.z < 1) this.hud.pop(line, clamp((point.x * 0.5 + 0.5) * innerWidth, 90, innerWidth - 90), clamp((0.5 - point.y * 0.5) * innerHeight, 110, innerHeight - 90))
     // one coin a frame: a bang in a full house pays for a hundred things at once
     if (line.amount <= 0 || this.paid) return
     this.paid = true
@@ -467,8 +497,8 @@ export class Game {
     this.deck.lay(null)
     const paid = settleWalk(this.save, fling, this.gear)
     // nothing broken, nothing to sign
-    if (!paid) return this.after()
-    this.file(fling, { ...paid, best: null, record: false, round: 'On foot, at a quarter', next: 'Back to the sling', again: this.after, over: true, walk: false })
+    if (!paid) return this.after.again()
+    this.file(fling, { ...paid, ...this.after, best: null, record: false, round: 'On foot · Quarter pay', over: true, walk: false })
   }
 
   private settle(fling: Fling): void {
@@ -489,21 +519,23 @@ export class Game {
 
   /** The paperwork, once the money has been moved. */
   private file(fling: Fling, o: { extras: Extras; payout: number; was: number; best: number | null; record: boolean; round: string; next: string; again: () => void; over: boolean; walk: boolean }): void {
-    const { payout, was, again } = o, rank = rankOf(this.save.lifetime), verdict = fling.claim.verdict()
+    const { payout, was, again } = o, rank = rankOf(this.save.lifetime), verdict = fling.claim.verdict(payout)
     this.perks = perksAt(rank)
     const news = goodNews(this.save, payout, was)
-    this.state = { kind: 'claim', next: again }
+    this.state = { kind: 'claim', next: again, driver: fling.foot?.drive.car ? fling.foot.drive : undefined }
     this.rig.aside(0.21)
     this.hud.show(false)
+    this.replay.finish()
     this.menus.form({
-      claimant: this.doll.outfit.name, claim: fling.claim, verdict, extras: o.extras, payout, best: o.best, record: o.record,
+      replay: this.replay, claimant: this.doll.outfit.name, claim: fling.claim, verdict, extras: o.extras, payout, best: o.best, record: o.record,
       round: o.round, news, rank: `Rank ${rank}, ${rankName(rank)}`, toNext: toNext(this.save.lifetime), condition: condition(this.me.wear), cash: this.me.cash,
     }, {
       next: o.next, onNext: again, onMenu: () => this.toMenu(), onSetup: o.over ? () => this.toMenu('setup') : null, onWalk: o.walk ? () => this.walkOff(again) : null,
     })
     this.sound.play('paper')
-    setTimeout(() => this.sound.play('stamp'), 650)
-    setTimeout(() => this.sound.play(verdict.tier === 0 ? 'denied' : verdict.tier > 1 ? 'fanfare' : 'typewriter'), 950)
+    const filed = this.state, onForm = () => this.state === filed && !this.replay.screen
+    setTimeout(() => { if (onForm()) this.sound.play('stamp') }, 650)
+    setTimeout(() => { if (onForm()) this.sound.play(verdict.tier === 0 ? 'denied' : verdict.tier > 1 ? 'fanfare' : 'typewriter') }, 950)
   }
 
   update(dt: number, c: Controls): void {
@@ -541,21 +573,43 @@ export class Game {
     })
     this.physics.sync()
     // before the camera looks for them
-    if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot)
-    this.town.draw(dt * slow, this.camera)
-    this.particles.update(dt * slow)
-
+    const driver = this.state.kind === 'claim' ? this.state.driver : fling?.foot?.drive
+    if (driver?.car) driver.draw(fling && !fling.done ? dt * slow : 0)
+    else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot)
+    const car = driver?.car
+    // Match the scale of the other occupants, about the seated pelvis.
+    const scale = car ? 0.72 : 1
+    this.doll.root.scale.setScalar(scale)
+    if (car) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)
+    else this.doll.root.position.setScalar(0)
     this.ragdoll.position(V)
     if (fling?.foot) W.copy(this.walker.vel)
     else this.ragdoll.velocity(W)
-    const speed = this.ragdoll.held ? 0 : W.length()
+    const speed = this.ragdoll.held && !fling?.foot ? 0 : W.length()
+    if (fling?.strolling && fling.foot) {
+      const stamp = this.guide.update(fling, this.walker)
+      if (stamp) this.hud.inspected(stamp)
+      if (this.guide.cue || stamp) this.sound.play(this.guide.cue ?? 'stamp')
+    }
     this.moveCamera(dt, c, V.clone(), W.clone())
+    // Culling, reflection patches and contact shadows use the camera we are about to draw.
+    this.town.draw(dt * slow, this.camera)
+    this.seals?.draw(fling?.strolling && fling.foot && !car ? this.guide : null)
+    this.contact.draw(this.physics, this.town, this.walker, this.ragdoll, !!car, this.camera.position)
+    this.guide.heading = this.rig.heading
+    // A dive through a doorway or off the bell tower starts at eye level, too.
+    this.doll.reveal(fling?.strolling && !this.rig.filming ? this.rig.reveal : 1)
+    this.particles.update(dt * slow, this.camera.position, V)
     this.sky.update(V)
-    this.climate.draw(dt, this.camera.position, this.town.indoors(V))
-    this.doll.update(this.ragdoll, dt * slow, this.state.kind === 'menu' ? Math.sin(this.t * 0.7) * 0.4 : 0, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0)
-    this.sound.update({ speed, pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
+    const indoors = fling?.strolling && fling.foot && !car ? !!(this.guide.inside || this.guide.tower) : this.town.indoors(V)
+    if (fling?.foot) this.walker.grip = indoors && !car ? 1 : this.ragdoll.grip
+    this.climate.draw(dt, this.camera.position, indoors)
+    const gaze = this.state.kind === 'menu' ? Math.sin(this.t * 0.7) * 0.4 : fling?.foot?.drive.car ? -c.x * 0.48 : 0
+    this.doll.update(this.ragdoll, dt * slow, gaze, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0, fling?.foot && !car ? this.walker.ankles : undefined)
+    this.sound.update({ speed, engine: car ? fling?.foot?.drive.revs : undefined, pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
     this.showHud(dt, fling, c.device)
-    this.hud.follow(dt, (p) => {
+    this.hud.follow(dt, (p, speech) => {
+      if (speech && fling?.foot && clear(this.physics, this.camera.position, p) < 0.97) return null
       V.copy(p).project(this.camera)
       return V.z < 1 ? { x: (V.x * 0.5 + 0.5) * innerWidth, y: (0.5 - V.y * 0.5) * innerHeight } : null
     })
@@ -601,9 +655,13 @@ export class Game {
         }
         this.rig.orbit(MENU_LOOK, 5.9, 0.35, -2.62 + Math.sin(this.t * 0.13) * 0.14, dt, 2.2, 46); break
       case 'aim': this.rig.aim(this.sling.pouch, this.sling.direction(W), this.sling.pull, dt); break
-      case 'flight':
+      case 'flight': {
+        const foot = this.state.fling.foot
+        const room = foot && !foot.drive.car && (this.guide.inside || this.guide.tower) ? { at: this.walker.pos, slope: this.guide.slope(this.rig.yaw), panorama: foot.panorama } : undefined
         if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && !this.state.fling.strolling && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
-        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY }, dt, this.state.fling.foot ? null : this.town.outlook(at)); break
+        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY, rear: c.grab }, dt, foot ? null : this.town.outlook(at), foot?.drive.car ? this.walker.yaw : null, room)
+        break
+      }
       case 'claim':
         if (this.town.outlook(at)) this.rig.follow(at, W.set(0, 0, 0), { x: 0, y: 0 }, dt, this.town.outlook(at))
         else this.rig.orbit(at, 5.4, 2.4, this.t * 0.16, dt, 2, 46)
@@ -617,20 +675,27 @@ export class Game {
     if (this.state.kind === 'aim') return this.charging ? { kind: 'pulling' } : { kind: 'aim', off: this.mayLeave }
     if (this.state.kind !== 'flight') return null
     const f = this.state.fling
-    if (f.foot) return { kind: 'foot' }
-    if (f.strolling) return { kind: f.settled > 0.2 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: 'Back to the sling' }
+    if (f.foot) return { kind: 'foot', car: f.foot.drive.car ? 'Exit' : f.foot.drive.nearby ? 'Drive' : null, inside: !!this.guide.inside, highDive: f.foot.highDive }
+    if (f.strolling) return { kind: f.settled > 0.2 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling' }
     return { kind: f.settled > 0.5 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.keepsDamage ? 'End fling' : 'Retry' }
   }
 
   private showHud(dt: number, fling: Fling | null, device: Device): void {
     const { moment } = this
-    if (moment) this.hud.hints(hints(device, moment))
+    if (moment) {
+      const flying = moment.kind === 'flight'
+      this.hud.root.classList.toggle('flying', flying)
+      this.hud.hints(this.save.settings.hints ? hints(device, moment) : [])
+    }
     if (this.state.kind === 'aim') {
       this.hud.update(dt, null, 100, this.sling.pull)
       this.hud.dares(this.save.dares.map((d) => ({ text: dareText(d), have: 0, need: d.n })))
     } else if (fling) {
-      this.hud.update(dt, fling.claim, fling.nerve, null)
-      if (fling.strolling) return
+      this.hud.update(dt, fling.claim, fling.nerve, null, !fling.strolling)
+      if (fling.strolling) {
+        this.hud.street(dt, this.guide, fling.foot?.drive, this.town.spout.highDive)
+        return
+      }
       const facts = fling.facts()
       this.hud.dares(this.save.dares.map((d) => ({ text: dareText(d), have: progress(d, facts), need: d.n })), () => this.sound.play('found'))
       if (this.mode.id === 'strike') this.hud.setTally(this.tally())

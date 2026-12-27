@@ -14,7 +14,7 @@ import { OnFoot } from './onfoot.ts'
 import { clear } from './overlook.ts'
 import type { Walker } from './walker.ts'
 import type { Thing } from '../physics/thing.ts'
-import { Claim, type Insured, type Line } from '../rules/claim.ts'
+import { CHAIN_AWARDS, Claim, type Insured, type Line } from '../rules/claim.ts'
 import type { FlingFacts } from '../rules/clauses.ts'
 import type { Perks } from '../rules/career.ts'
 import type { Gear } from '../rules/gear.ts'
@@ -92,6 +92,7 @@ export class Fling implements Shaken {
   private readonly start = new THREE.Vector3()
   readonly w: FlingWorld
   private bruised = false
+  private awarded = 0
   private slowLeft = 0
   private slowRest = 0
   private hurtLeft = 0
@@ -242,7 +243,11 @@ export class Fling implements Shaken {
   }
   /** If there is room to stand. If not, they stay where they are and it is tried again. */
   private getUp(): void {
-    const { ragdoll: r, walker, rig } = this.w, at = walker.find(r.position(new THREE.Vector3()))
+    const { ragdoll: r, walker, rig, town } = this.w, here = r.position(new THREE.Vector3())
+    // Finish the tumble before standing up. A car can still be sparking next to them.
+    if (this.blasts.some(b => here.distanceTo(b.at) < 5 + 11 * b.power)) return
+    if (town.vehicles.some(t => t.spec.burning?.() && here.distanceTo(t.body.translation() as THREE.Vector3) < 11)) return
+    const at = walker.find(here)
     this.quiet = 0
     if (at) this.up(at, Math.PI - rig.yaw, true)
     else r.shove(V.set((Math.random() - 0.5) * 4, 6, (Math.random() - 0.5) * 4), 1)
@@ -250,6 +255,7 @@ export class Fling implements Shaken {
   private topple(v: THREE.Vector3, bruised = true): void {
     if (!this.foot) return
     const { walker, ragdoll: r } = this.w
+    if (this.foot.drive.car) this.w.town.takeWheel(null)
     this.foot = null
     walker.stop()
     r.pose = bruised ? 'limp' : 'fly'
@@ -348,8 +354,9 @@ export class Fling implements Shaken {
     const room = this.w.town.visit(at)
     if (!room) return
     this.rooms++
-    if (this.slowRest <= 0) this.linger(0.4)
-    this.write(this.claim.knockOn({ id: room.id, name: room.name, cover: 'contents', value: room.room.value / 0.6 }, 10), room.at.clone(), 10)
+    if (!this.foot && this.slowRest <= 0) this.linger(0.4)
+    const visit = this.foot && !this.foot.drive.car ? `Visit · ${room.name}` : undefined
+    this.write(this.claim.knockOn({ id: room.id, name: room.name, cover: 'contents', value: room.room.value / 0.6 }, 10, visit), room.at.clone(), 10)
   }
 
   /** A building came down, and it was not an accident. Well, it was. */
@@ -378,7 +385,9 @@ export class Fling implements Shaken {
   step(h: number): void {
     const r = this.w.ragdoll
     if (this.foot) {
-      this.w.walker.step(h, this.foot)
+      if (this.done) return
+      if (this.foot.drive.car) this.foot.drive.step(h)
+      else this.w.walker.step(h, this.foot)
       return
     }
     r.flex(h)
@@ -442,7 +451,10 @@ export class Fling implements Shaken {
     if (this.done) return
     if (this.stunt >= 0) this.cashStunt()
     this.w.ragdoll.release()
-    this.w.walker.stop()
+    // The claim camera still sees the driver in the seat. Keep the limbs
+    // non-colliding until the next round takes the occupant out of the car.
+    if (this.foot?.drive.car) this.w.town.takeWheel(null)
+    else this.w.walker.stop()
     const d = this.distance()
     if (d > 20 && !this.strolling) this.claim.feat(`Unplanned travel, ${Math.round(d)} m`, Math.round(d) * 8)
     this.done = true
@@ -526,7 +538,7 @@ export class Fling implements Shaken {
         }
       }
       if (speed > 17 && this.slowRest <= 0) {
-        this.linger(0.55)
+        this.linger(clamp(speed / 48, 0.46, 0.82))
         this.stop = 0.07
       }
       if (speed > 12 && this.w.doll.carrying) {
@@ -553,6 +565,11 @@ export class Fling implements Shaken {
   /** One object hits another. Only counts if the player started it. */
   private knock(t: Thing, by: Thing, speed: number): void {
     if (speed < 2.5 || t.state === 'gone') return
+    // A walk can last for hours. A delivery van nudging a cart into the fuse
+    // boxes mustn't bring the hotel down on somebody exploring upstairs.
+    // Their own crashes and impacts on a car they're driving still count.
+    if (this.strolling && this.blame.aside && t !== this.foot?.drive.car && by !== this.foot?.drive.car
+      && (t.cover === 'hazard' || t.spec.touchy !== undefined || t.spec.burning || t.spec.nature === 'fixed' || t.spec.tally?.what === 'doors')) return
     if (t.spec.onStrike && speed > 4) {
       const keep = t.spec.onStrike(t, { at: new THREE.Vector3().copy((by.spec.nature === 'fixed' ? t : by).body.translation() as THREE.Vector3), v: by.before.clone(), speed, by })
       if (keep > 0) by.body.setLinvel(W.copy(by.before).multiplyScalar(keep), true)
@@ -613,6 +630,12 @@ export class Fling implements Shaken {
   }
 
   write(line: Line | null, at: THREE.Vector3, speed: number): void {
+    if (line?.linked && !this.strolling) {
+      for (const a of CHAIN_AWARDS) if (a.links > this.awarded && this.claim.bestChain >= a.links) {
+        this.awarded = a.links
+        this.pay(a.name, a.pay)
+      }
+    }
     if (line && line.amount >= 40 && speed > 1) this.w.announce(line, at)
   }
 

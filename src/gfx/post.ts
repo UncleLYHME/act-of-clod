@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { breathe } from '../core/breathe.ts'
 import { clamp } from '../core/math.ts'
+import { LAYER } from './layers.ts'
 import { busy, kind, Rehearsal } from './rehearsal.ts'
 import { SIGHT } from './sight.ts'
 import { FLAT, Soft } from './soft.ts'
@@ -12,24 +13,46 @@ const FINISH = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null }, tInk: { value: null as THREE.Texture | null }, stride: { value: new THREE.Vector2() },
     ink: { value: new THREE.Color(0x1b1d3a) }, rush: { value: 0 }, punch: { value: 0 },
+    tBody: { value: null as THREE.Texture | null }, tBodyZ: { value: null as THREE.Texture | null }, tStreetZ: { value: null as THREE.Texture | null }, reveal: { value: 0 },
     tSoft: { value: null as THREE.Texture | null }, tGlow: { value: null as THREE.Texture | null }, grid: { value: new THREE.Vector2() }, glow: { value: 0 }, shade: { value: 0 },
   },
   vertexShader: FLAT,
   fragmentShader: /* glsl */ `
     varying vec2 vUv; uniform sampler2D tDiffuse, tInk, tSoft, tGlow; uniform vec2 stride, grid; uniform float rush, punch, glow, shade; uniform vec3 ink;
+    uniform sampler2D tBody; uniform highp sampler2D tBodyZ, tStreetZ; uniform float reveal;
     void main() {
       vec2 mid = vUv - .5; float r = length(mid); vec3 c = texture2D(tDiffuse, vUv).rgb;
-      if (rush > .01) { for (int i = 1; i < 9; i++) c += texture2D(tDiffuse, .5 + mid * (1. - rush * .0055 * float(i) * smoothstep(.18, .62, r))).rgb; c /= 9.; }
+      if (rush > .01) { for (int i = 1; i < 9; i++) c += texture2D(tDiffuse, .5 + mid * (1. - rush * .0036 * float(i) * smoothstep(.18, .62, r))).rgb; c /= 9.; }
       // half a dot over, because it was blurred half a dot the other way
       if (shade > 0.) c *= mix(vec3(.2, .13, .3), vec3(1.), pow(texture2D(tSoft, vUv + grid * .5).r, shade));
       if (glow > 0.) c += texture2D(tGlow, vUv).rgb * glow;
       // twice between four dots each, or the pen would leave stairs
       float line = .5 * (texture2D(tInk, vUv + stride * .5).r + texture2D(tInk, vUv - stride * .5).r);
       c = mix(c, c * ink * 2.2, line);
+      if (reveal > 0.) {
+        // Only shade the closest piece of clothing. The frame of a doorway
+        // can still pass between the player and the lens.
+        float z = texture2D(tBodyZ, vUv).r;
+        if (z < texture2D(tStreetZ, vUv).r) {
+          vec3 body = texture2D(tBody, vUv).rgb;
+          float edge = 0.;
+          for (int i = 0; i < 2; i++) {
+            vec2 o = i == 0 ? vec2(stride.x, 0.) : vec2(0., stride.y);
+            float bend = abs(texture2D(tBodyZ, vUv + o).r + texture2D(tBodyZ, vUv - o).r - 2. * z);
+            edge = max(edge, smoothstep(.012, .05, bend / max(.0001, 1. - z)));
+          }
+          c = mix(c, mix(body, body * ink * 2.2, edge * .8), reveal);
+        }
+      }
       float l = dot(c, vec3(.2126, .7152, .0722));
-      c = mix(vec3(l), c, 1.12);
+      c = mix(vec3(l), c, 1.19);
       c = mix(c * vec3(1.04, 1.02, 1.1) + vec3(.008, .005, .012), c * vec3(1.035, 1., .95), smoothstep(.03, .5, l));
       c *= 1. - smoothstep(.42, .95, r) * .34; c += punch * vec3(.5, .42, .3) * (1. - r);
+      if (punch > .02 && r > .23) {
+        float spoke = floor(atan(mid.y, mid.x) * 48.);
+        float ray = fract(sin(spoke * 83.1) * 454.2);
+        c += vec3(1., .72, .26) * punch * step(.72, ray) * smoothstep(.28 + .16 * ray, .6, r);
+      }
       gl_FragColor = vec4(max(c, 0.), 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -60,10 +83,14 @@ const HEAVY = 200000
 export class Post {
   readonly uniforms = THREE.UniformsUtils.clone(FINISH.uniforms) as typeof FINISH.uniforms
   quality: Quality = 'high'
+  /** Automatic distance and shadow changes can keep the current lighting shaders. */
+  shiny = true
   private readonly renderer: THREE.WebGLRenderer
   private readonly camera: THREE.PerspectiveCamera
   private readonly scene: THREE.Scene
   private readonly plain = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(4, 4) })
+  private readonly body = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })
+  private readonly opacity: () => number
   private readonly soft = new Soft()
   private readonly last: FullScreenQuad
   /** Share of the most pixels that this setting allows. */
@@ -72,15 +99,17 @@ export class Post {
   private bare = 0
   private frame = 0
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, quality: Quality) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, quality: Quality, opacity: () => number) {
     this.renderer = renderer
     this.camera = camera
     this.scene = scene
+    this.opacity = opacity
     this.rehearsal = new Rehearsal(renderer, scene, camera)
     const last = new THREE.ShaderMaterial({ ...FINISH, uniforms: this.uniforms, depthTest: false, depthWrite: false })
     this.last = new FullScreenQuad(last)
     this.uniforms.tInk.value = this.soft.ink.texture
     this.uniforms.tDiffuse.value = this.plain.texture
+    this.uniforms.tStreetZ.value = this.plain.depthTexture
     this.uniforms.tSoft.value = this.soft.shade.texture
     this.uniforms.tGlow.value = this.soft.glow.texture
     renderer.shadowMap.autoUpdate = false
@@ -89,14 +118,15 @@ export class Post {
     this.setQuality(quality)
   }
 
-  setQuality(q: Quality): void {
-    const { shiny } = TIERS[q], other = shiny !== TIERS[this.quality].shiny
+  setQuality(q: Quality, shiny = TIERS[q].shiny): void {
+    const other = shiny !== this.shiny
     this.quality = q
+    this.shiny = shiny
     this.changes++
     this.sharp = 1
     this.bare = 0
     hurry(!shiny)
-    // Medium and Fast have the same shaders, and whatever was rehearsed for one is good for the other
+    // Whatever was rehearsed is still good while the lighting stays the same.
     if (this.warmed && other) this.rehearsal.start()
     this.dress()
     this.resize()
@@ -220,10 +250,13 @@ export class Post {
     const { renderer, camera, scene } = this
     // the sun is in no hurry, unless somebody can see where it has not been. Whoever else asks for a new map gets it for the sun and the camera of now
     camera.updateMatrixWorld()
-    if (this.frame++ % TIERS[this.quality].shadow.every === 0 || renderer.shadowMap.needsUpdate || SIGHT.lost(camera)) {
+    if (this.frame % TIERS[this.quality].shadow.every === 0 || renderer.shadowMap.needsUpdate || SIGHT.lost(camera)) {
+      // A cut already paid for a fresh map. Count from here even when it came early.
+      this.frame = 0
       SIGHT.take(camera)
       renderer.shadowMap.needsUpdate = true
     }
+    this.frame++
     renderer.getDrawingBufferSize(surfaceUniforms.uFrame.value)
     peep(surfaceUniforms.uPeep.value.z > 0)
     renderer.setRenderTarget(this.plain)
@@ -238,6 +271,24 @@ export class Post {
       if (extra) this.rehearsal.leave(drawn)
     }
     this.soft.draw(renderer, this.plain, camera, scene.fog instanceof THREE.Fog ? Math.min(110, scene.fog.far * 0.7) : 110)
+    // Only allocate and draw this extra layer for the few frames while
+    // changing perspective. The ink pass never sees a perforated outline.
+    const opacity = this.opacity()
+    this.uniforms.reveal.value = 0
+    if (opacity > 0 && opacity < 1) {
+      const mask = camera.layers.mask, auto = scene.matrixWorldAutoUpdate
+      this.body.setSize(this.plain.width, this.plain.height)
+      renderer.setRenderTarget(this.body)
+      camera.layers.set(LAYER.portrait)
+      scene.matrixWorldAutoUpdate = false
+      try { renderer.render(scene, camera) } finally {
+        scene.matrixWorldAutoUpdate = auto
+        camera.layers.mask = mask
+      }
+      this.uniforms.reveal.value = opacity
+      this.uniforms.tBody.value = this.body.texture
+      this.uniforms.tBodyZ.value = this.body.depthTexture
+    }
     renderer.setRenderTarget(null)
     this.last.render(renderer)
   }

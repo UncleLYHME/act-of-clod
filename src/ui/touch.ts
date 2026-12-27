@@ -1,9 +1,12 @@
 import type { Input } from '../core/input.ts'
-import { h, within } from './dom.ts'
+import { clamp } from '../core/math.ts'
+import { h, svg, within } from './dom.ts'
 import type { Moment } from './hints.ts'
 
 /** How far a thumb has to go for full steering, in pixels. */
 const THROW = 52
+/** Past the stick's rim, give the player another thumb-width to reach a sprint. */
+const EXTENSION = 20
 /** A finger is not a mouse: this many times more turn per pixel. */
 const SWIPE = 1.9
 
@@ -13,8 +16,16 @@ export class TouchPad {
   private readonly input: Input
   private readonly knob = h('i')
   private readonly ring = h('div', { class: 'stick', hidden: true }, this.knob)
-  private readonly buttons: Record<'pull' | 'cancel' | 'flop' | 'grab' | 'pose' | 'rage' | 'done' | 'pause', HTMLButtonElement>
+  private readonly action = h('i')
+  private readonly tip = h('span')
+  private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
+    svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
+  private readonly learned = new Set<'drive' | 'walk'>()
+  private readonly buttons: Record<'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'pose' | 'rage' | 'done' | 'pause', HTMLButtonElement>
   private pose = 0
+  private posing = false
+  private driving = false
+  private walking = false
   private shown = ''
 
   constructor(parent: HTMLElement, input: Input) {
@@ -32,12 +43,17 @@ export class TouchPad {
     const tap = (code: string) => (): void => { input.press(code); input.release(code) }, hold = (code: string): [() => void, () => void] => [() => input.press(code), () => input.release(code)]
     this.buttons = {
       // one thumb does it all: hold to pull, slide to aim, let go to fling
+      car: make('board', 'Drive', tap('KeyC')),
       pull: make('pull', 'Pull', ...hold('Pull'), true), cancel: make('cancel', 'Think again', tap('KeyC')),
-      flop: make('flop', 'Flop', tap('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
-      pose: make('pose', 'Pose', () => { this.pose = (this.pose + 1) % 4; input.press(`Digit${this.pose + 1}`) }, () => input.release(`Digit${this.pose + 1}`)),
+      flop: make('flop', 'Flop', ...hold('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
+      pose: make('pose', 'Pose', () => {
+        this.posing = !this.driving
+        if (this.posing) this.pose = (this.pose + 1) % 4
+        input.press(this.posing ? `Digit${this.pose + 1}` : 'Grab')
+      }, () => input.release(this.posing ? `Digit${this.pose + 1}` : 'Grab')),
     }
     this.buttons.pause.setAttribute('aria-label', 'Pause')
-    this.root.append(left, right, this.ring, ...Object.values(this.buttons))
+    this.root.append(left, right, this.ring, this.rest, ...Object.values(this.buttons))
     parent.append(this.root)
   }
 
@@ -51,21 +67,29 @@ export class TouchPad {
       x0 = e.clientX
       y0 = e.clientY
       this.ring.hidden = false
+      this.ring.classList.remove('sprinting')
       const at = within(this.root, x0, y0)
       this.ring.style.translate = `${at.x}px ${at.y}px`
       this.knob.style.translate = '0 0'
     })
     zone.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return
-      const dx = e.clientX - x0, dy = e.clientY - y0, k = Math.min(1, THROW / Math.max(1, Math.hypot(dx, dy)))
+      const dx = e.clientX - x0, dy = e.clientY - y0, reach = Math.hypot(dx, dy)
+      const k = Math.min(1, THROW / Math.max(1, reach))
       stick.x = (dx * k) / THROW
       stick.y = (-dy * k) / THROW
+      stick.sprint = clamp((reach - THROW) / EXTENSION)
+      if (reach >= THROW && !this.tip.hidden && (this.walking || this.driving)) {
+        this.learned.add(this.driving ? 'drive' : 'walk')
+        this.tip.hidden = true
+      }
+      this.ring.classList.toggle('sprinting', this.walking && stick.sprint > 0.32)
       this.knob.style.translate = `${dx * k}px ${dy * k}px`
     })
-    for (const kind of ['pointerup', 'pointercancel'] as const) zone.addEventListener(kind, (e) => {
+    for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(kind, (e) => {
       if (e.pointerId !== id) return
       id = -1
-      stick.x = stick.y = 0
+      stick.x = stick.y = stick.sprint = 0
       this.ring.hidden = true
     })
   }
@@ -78,12 +102,12 @@ export class TouchPad {
       this.input.look((e.clientX - was[0]) * SWIPE, (e.clientY - was[1]) * SWIPE)
       last.set(e.pointerId, [e.clientX, e.clientY])
     })
-    for (const kind of ['pointerup', 'pointercancel'] as const) zone.addEventListener(kind, (e) => last.delete(e.pointerId))
+    for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(kind, (e) => last.delete(e.pointerId))
   }
 
   /** Only what can be used right now. */
   show(m: Moment | null): void {
-    const moment = m?.kind ?? null, tantrum = m !== null && 'tantrum' in m && m.tantrum, off = m?.kind === 'aim' && m.off, walking = moment === 'foot', key = `${moment} ${tantrum} ${off}`
+    const moment = m?.kind ?? null, tantrum = m !== null && 'tantrum' in m && m.tantrum, off = m?.kind === 'aim' && m.off, walking = moment === 'foot', car = m?.kind === 'foot' ? m.car : null, driving = car === 'Exit', key = `${car} ${moment} ${tantrum} ${off}`
     if (key === this.shown) return
     this.shown = key
     const b = this.buttons, aiming = moment === 'aim' || moment === 'pulling', flying = moment === 'flight' || moment === 'down' || walking
@@ -91,13 +115,25 @@ export class TouchPad {
     b.pull.hidden = !aiming
     b.pull.textContent = moment === 'pulling' ? 'Let go' : 'Pull'
     b.cancel.hidden = moment !== 'pulling'
-    b.flop.hidden = b.pose.hidden = !flying
+    b.car.hidden = !car
+    b.car.textContent = car ?? 'Drive'
+    b.flop.hidden = !flying
+    this.driving = driving
+    this.walking = walking && !driving
+    // This is a suggestion, not a hit target. A thumb can start anywhere on the left.
+    this.rest.hidden = !walking
+    this.action.textContent = driving ? 'Steer' : 'Move'
+    this.tip.textContent = driving ? 'Drag up for gas' : 'Drag far to run'
+    this.tip.hidden = this.learned.has(driving ? 'drive' : 'walk')
+    this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
+    b.pose.hidden = !flying
+    b.pose.textContent = driving ? 'Rear' : 'Pose'
     // pushing the stick all the way is running
     b.grab.hidden = !flying || walking
     b.done.hidden = !flying && !off
     b.rage.hidden = !flying || !(tantrum || walking)
-    b.flop.textContent = walking ? 'Jump' : 'Flop'
-    b.rage.textContent = walking ? 'Dive' : 'Tantrum'
+    b.flop.textContent = driving ? 'Brake' : walking ? 'Jump' : 'Flop'
+    b.rage.textContent = driving ? 'Horn' : walking ? 'Dive' : 'Tantrum'
     b.done.textContent = off ? 'Get off' : walking ? 'Sling' : 'Finish'
     b.done.classList.toggle('ready', moment === 'down')
     if (moment === null) this.ring.hidden = true

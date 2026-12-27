@@ -40,3 +40,9 @@ export function within(box: HTMLElement, x: number, y: number): { x: number; y: 
   return { x: (x - f.left) / f.k, y: (y - f.top) / f.k }
 }
 const frames = new WeakMap<HTMLElement, { left: number; top: number; k: number; until: number }>()
+
+export const button = (text: string, act: () => void, o: { class?: string; key?: string; note?: string } = {}): HTMLButtonElement => {
+  const b = h('button', { class: `btn ${o.class ?? ''}`, type: 'button' }, text, o.key ? h('kbd', {}, o.key) : null, o.note ? h('em', {}, o.note) : null)
+  b.addEventListener('click', act)
+  return b
+}

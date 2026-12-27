@@ -2,6 +2,8 @@
 const WINDOW = 48
 /** Anything slower than this share of what the screen can do is late. */
 const LATE = 0.9, CRAWL = 1 / 33
+/** Three consecutive measurements below 48 fps, even with the cost of individual stalls capped. */
+const STRAIN = 1 / 48, SUSTAINED = 3
 /** Long enough that a wrong guess is not noticed twice. */
 const SULK = 24
 /** The same after a lower setting on a machine so slow that measuring takes ages. A 30 Hz screen is not that slow. */
@@ -71,6 +73,8 @@ export class Pace {
   private spent = 0
   /** Frames in this measurement that crawled. A few very long ones are something falling down, not a slow machine. */
   private crawled = 0
+  private capped = 0
+  private slowWindows = 0
   private calm = 0
   /** Measurements to sit out before trying anything else. */
   private rest = 0
@@ -80,10 +84,10 @@ export class Pace {
   private again = 75
   private trial: Trial = { kind: 'none' }
   private readonly pixels: (k: number) => number
-  private readonly simpler: () => boolean
+  private readonly simpler: (severe: boolean) => boolean
 
   /** `pixels` multiplies the resolution as far as it can, and says by how much it did. `simpler` is for when that is not enough, and says whether there was a lower setting. */
-  constructor(pixels: (k: number) => number, simpler: () => boolean) {
+  constructor(pixels: (k: number) => number, simpler: (severe: boolean) => boolean) {
     this.pixels = pixels
     this.simpler = simpler
   }
@@ -93,18 +97,26 @@ export class Pace {
     if (this.quick > 20) this.due = 1 / 120
     this.frames++
     this.spent += dt
+    this.capped += Math.min(dt, 1 / 30)
     if (dt > CRAWL) this.crawled++
     // a guess that was wrong should be over quickly
     if (this.frames < (this.trial.kind === 'more' ? WINDOW / 3 : WINDOW)) return
     const each = this.spent / this.frames
     const crawls = each > CRAWL && this.crawled * 2 > this.frames
+    // Allow a microsecond of rounding in the sum at exactly 48 Hz.
+    const strained = this.frames === WINDOW && this.capped > WINDOW * STRAIN + 1e-6
+    this.slowWindows = strained ? this.slowWindows + 1 : 0
     this.rate = 1 / each
-    this.skip()
+    this.clearSample()
     this.judge(each, crawls)
+  }
+  private clearSample(): void {
+    this.frames = this.spent = this.crawled = this.capped = 0
   }
   /** Something else was going on: do not count it. */
   skip(): void {
-    this.frames = this.spent = this.crawled = 0
+    this.clearSample()
+    this.slowWindows = 0
   }
 
   private judge(each: number, crawls: boolean): void {
@@ -139,8 +151,10 @@ export class Pace {
           this.again = Math.min(1200, this.again * 2)
         }
       }
-      this.rest = SULK
-      if (crawls && this.simpler() && each > DIRE) this.rest = HASTE
+      // With no resolution left to trade, a run of missed beats matters even if most frames hit 60.
+      if (crawls || this.slowWindows >= SUSTAINED) {
+        this.rest = this.simpler(crawls) && each > DIRE ? HASTE : SULK
+      } else if (trial.kind === 'less' && !helped) this.rest = this.slowWindows ? HASTE : SULK
       return
     }
     if (++this.calm < this.patience) return

@@ -1,0 +1,139 @@
+import { Vector3 } from 'three'
+import type { Drive } from '../game/drive.ts'
+import { roomName, type Guide } from '../game/guide.ts'
+import { h, svg, within } from './dom.ts'
+import { drawFloor, drawTower } from './floor-map.ts'
+import { bearing, drawMap } from './map.ts'
+
+const OUTSIDE = 'Nearby entrances and parked cars'
+function label(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text
+}
+
+/** The claim slip stays visible. The idle nerve bar gives way to a street directory. */
+export class Street {
+  readonly canvas = h('canvas', { width: 320, height: 320, 'aria-label': OUTSIDE })
+  private readonly number = h('strong')
+  private readonly gear = h('b')
+  private readonly speed = h('div', { class: 'dials' }, this.gear, this.number, h('small', {}, 'km/h'))
+  private readonly count = h('span', { role: 'status' })
+  private readonly pointer = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 1L22 22 12 18 2 22Z' }))
+  private readonly distance = h('span')
+  private readonly stop = h('strong')
+  private readonly aim = h('div', { class: 'pin' }, this.pointer, this.stop, this.distance)
+  readonly node = h('div', { class: 'street', hidden: true }, this.canvas, this.count, this.speed, this.aim)
+  readonly marker = h('div', { class: 'door-pin', hidden: true })
+  private readonly destination = new Vector3()
+  private driving = false
+  private moving = 0
+  private idle = 0
+  private stamp = 0
+  private receipt = ''
+  private rooms = ''
+  glance = false
+  private owed = 0
+
+  /** Fade the long control list once underway, keeping it out of stop-and-go traffic. */
+  private motion(dt: number, g: Guide): void {
+    if (this.node.hidden || !!g.gear !== this.driving) {
+      this.moving = this.idle = 0
+      this.glance = false
+      this.driving = !!g.gear
+    }
+    if (g.speed >= 3) {
+      this.idle = 0
+      if ((this.moving += dt) > 1.1) this.glance = true
+    } else if ((this.idle += dt) > 2.4) {
+      this.moving = 0
+      this.glance = false
+    }
+  }
+
+  /** Track the actual lintel. Hide at the threshold, leaving the crossing clear. */
+  point(root: HTMLElement, screen: (p: Vector3) => { x: number; y: number } | null): void {
+    const p = !this.node.hidden && !this.aim.hidden ? screen(this.destination) : null
+    if (!p || p.x < 32 || p.x > innerWidth - 32 || p.y < 72 || p.y > innerHeight * 0.69) {
+      this.marker.hidden = true
+      return
+    }
+    const at = within(root, p.x, p.y)
+    this.marker.hidden = false
+    this.marker.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`
+  }
+
+  file(receipt: string): void {
+    this.stamp = 3.2
+    this.receipt = receipt
+  }
+
+  reset(): void {
+    this.stamp = this.owed = 0
+    this.node.hidden = this.marker.hidden = true
+  }
+
+  show(dt: number, g: Guide, drive: Drive): string {
+    this.motion(dt, g)
+    this.stamp = Math.max(0, this.stamp - dt)
+    const inside = !drive.car && g.inside, tower = !drive.car && g.tower
+    if (this.node.hidden || !!this.rooms !== !!(inside || tower) || (this.owed -= dt) <= 0) {
+      if (tower) this.rooms = drawTower(this.canvas, g, tower)
+      else if (inside) this.rooms = drawFloor(this.canvas, g, inside)
+      else {
+        if (this.rooms) this.canvas.setAttribute('aria-label', OUTSIDE)
+        this.rooms = ''
+        drawMap(this.canvas, g, true)
+      }
+      this.owed = 1 / 24
+    }
+    this.node.hidden = false
+    this.node.classList.toggle('indoors', !!(inside || tower))
+    this.speed.hidden = !g.gear
+    this.aim.hidden = !g.target || !!inside || !!tower || g.metres(g.target) < 2
+    const done = g.count === g.addresses.length
+    this.node.classList.toggle('filed', this.stamp > 0 || done && !inside && !tower)
+    label(this.count, this.stamp ? this.receipt
+      : this.rooms || (done ? 'All visited!' : `${g.count}/${g.addresses.length} visited`))
+    if (g.gear) {
+      label(this.number, String(g.speed))
+      label(this.gear, g.gear)
+      this.gear.classList.toggle('braking', g.gear === 'Brake')
+    }
+    if (g.target && !this.aim.hidden) {
+      this.destination.copy(g.door(g.target))
+      this.destination.y += 1.4
+      label(this.marker, g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
+      this.pointer.style.transform = `rotate(${bearing(g)}deg)`
+      label(this.stop, g.target.name)
+      label(this.distance, `${g.metres(g.target)} m`)
+    }
+    if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
+    if (tower) {
+      if (tower.deck) {
+        const { board } = g.town.tower
+        if (board.above(g.at)) return 'Dive into the fountain!'
+        if (board.unlocked) return 'Dive from the gold arrows'
+        return g.downTower ? 'Exit below' : 'Walk into the red pull'
+      }
+      return `Clock tower · ${tower.stage}/6`
+    }
+    if (inside && g.here) {
+      if (g.target) return g.instruction
+      if (inside.suite) return inside.suite.name
+      if (inside.area === 'Office') return 'Boardroom · Regional head office'
+      return `${inside.area} · ${g.here.name}`
+    }
+    if (g.target) {
+      if (g.target === g.lookout) return 'Ring the bell'
+      if (g.room) return roomName(g.room)
+      if (this.aim.hidden) return g.target.name
+      if (g.metres(g.target) < 8) return drive.car ? 'Park and get out' : 'Walk through the door'
+    }
+    if (drive.car) return drive.car.name
+    if (drive.nearby) return `Drive · ${drive.nearby.name}`
+    if (g.at.y > 12) return 'On foot · Quarter pay'
+    if (g.at.z < -40 && Math.abs(g.at.x) <= 36) return 'Premium Plaza'
+    if (g.at.z > 64) return 'Backlash Lane'
+    if (Math.abs(g.at.x) < 10 && g.at.z > -40) return 'Excess Avenue'
+    return 'On foot · Quarter pay'
+  }
+}

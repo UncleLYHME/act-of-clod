@@ -1,15 +1,20 @@
 import type { Vector3 } from 'three'
 import { clamp, damp, money } from '../core/math.ts'
-import { CHAIN_WINDOW, chainMultiplier, type Claim, type Line } from '../rules/claim.ts'
+import { CHAIN_AWARDS, CHAIN_WINDOW, chainMultiplier, type Claim, type Line } from '../rules/claim.ts'
 import { h, replay, within } from './dom.ts'
 import type { Hint } from './hints.ts'
 import { icon } from './icons.ts'
+import { Street } from './street.ts'
+import type { Drive } from '../game/drive.ts'
+import type { Guide } from '../game/guide.ts'
+import type { Stamp } from '../game/inspections.ts'
 
 /** Lines on the slip and pictures under the chain, at most. */
-const ROWS = 6, LINKS = 18
+const ROWS = 4, LINKS = 9
 
 interface Pop {
   el: HTMLElement
+  amount: number
   life: number
   x: number
   y: number
@@ -29,6 +34,7 @@ export class Hud {
   /** Lines since the last frame. */
   private readonly fresh: Line[] = []
   private readonly nerve = h('i')
+  private readonly directory = new Street()
   private readonly nerveBox = h('div', { class: 'meter nerve' }, h('span', {}, 'Nerve'), h('div', {}, this.nerve))
   private readonly pull = h('i')
   private readonly pullBox = h('div', { class: 'meter pull' }, h('span', {}, 'Red tape'), h('div', {}, this.pull))
@@ -44,7 +50,11 @@ export class Hud {
   private readonly live = h('div', { class: 'live', role: 'status' }, h('b', {}, 'Live'), h('span'))
   private liveLeft = 0
   private readonly bubbles: { el: HTMLElement; at: Vector3; life: number }[] = []
+  private driving = false
+  private strongest = 0
+  private readonly impact = h('div', { class: 'impact' })
   private shown = 0
+  private paper = 0
   private keyText = ''
 
   constructor(parent: HTMLElement) {
@@ -54,7 +64,8 @@ export class Hud {
     new ResizeObserver(() => this.live.style.setProperty('--under', `${jobs.offsetTop + jobs.offsetHeight + 8}px`)).observe(jobs)
     // or it plays again whenever the rest of this comes back
     for (const e of [this.toastBox, this.note]) e.addEventListener('animationend', () => e.classList.remove('on'))
-    this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox)), jobs, this.chain, this.strip, this.keys, this.note, this.live, this.toastBox, this.grab)
+    this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox, this.directory.node)), jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
+    this.root.prepend(this.directory.marker)
     parent.append(this.root)
   }
 
@@ -62,9 +73,13 @@ export class Hud {
     this.root.hidden = !on
   }
   begin(tally: string): void {
+    this.directory.reset()
+    this.root.classList.remove('flying', 'roaming', 'glance', 'printed')
+    this.paper = 0
     this.slip.replaceChildren()
     this.fresh.length = 0
-    this.shown = 0
+    this.shown = this.strongest = 0
+    this.impact.classList.remove('on')
     this.total.textContent = '$0'
     this.chain.classList.remove('on')
     this.strip.replaceChildren()
@@ -80,6 +95,22 @@ export class Hud {
   setTally(text: string): void {
     if (this.tally.textContent !== text) this.tally.textContent = text
   }
+  inspected(stamp: Stamp): void {
+    this.directory.file(`✓ ${stamp.mark} +${money(stamp.fee)}`)
+  }
+
+  street(dt: number, guide: Guide, drive?: Drive, highDive = false): void {
+    this.driving = !!drive?.car
+    this.nerveBox.hidden = !!drive
+    if (!drive) this.directory.node.hidden = true
+    const where = drive ? this.directory.show(dt, guide, drive) : highDive ? 'High dive · Aim for the spray' : 'Free fall · Quarter pay'
+    const progress = drive ? guide.progress : ''
+    this.setTally(progress ? (guide.trial ? `${progress}\n${where}` : progress) : where)
+    this.root.classList.toggle('roaming', !!drive)
+    this.root.classList.toggle('glance', !!drive && this.directory.glance)
+    this.paper = this.fresh.length ? 4.5 : Math.max(0, this.paper - dt)
+    this.root.classList.toggle('printed', this.paper > 0)
+  }
 
   line(l: Line): void {
     this.fresh.push(l)
@@ -88,7 +119,10 @@ export class Hud {
   private write(): void {
     const { fresh, slip, strip } = this
     if (!fresh.length) return
-    for (const l of fresh.slice(-ROWS)) slip.prepend(h('li', { class: l.kind }, h('span', {}, l.text), h('b', {}, money(l.amount))))
+    for (const l of fresh.slice(-ROWS)) {
+      const text = l.kind === 'knockon' ? l.text.replace(/, consequential$/, '') : l.text
+      slip.prepend(h('li', { class: l.kind }, h('span', {}, text), h('b', {}, money(l.amount))))
+    }
     while (slip.children.length > ROWS) slip.lastElementChild?.remove()
     let links = fresh.filter((l) => l.linked && l.cover)
     const first = links.findLastIndex((l) => l.chain <= 1)
@@ -103,17 +137,48 @@ export class Hud {
 
   /** Amount floating up from where it was earned. */
   pop(l: Line, x: number, y: number): void {
+    const roaming = this.root.classList.contains('roaming')
+    const pocket = roaming && (innerWidth < 780 || innerHeight < 540)
+    if (pocket) {
+      // Leave the map, directions and touch controls readable. Show the
+      // largest payment in a burst and keep the individual lines on the bill.
+      if (this.pops.some(p => p.life > 0.6 && p.amount > l.amount)) return
+      for (const p of this.pops) p.el.remove()
+      this.pops.length = 0
+    }
     // in a landslide only the boulders get a caption
-    if (this.pops.length > 5 && l.amount < 400) return
-    if (this.pops.length > 9) this.pops.shift()?.el.remove()
+    if (this.pops.length >= 2 && l.amount < 1800) return
+    if (this.pops.length >= 3) this.pops.shift()?.el.remove()
     const size = clamp(l.amount / 4000)
     const el = h('div', { class: `pop${l.kind === 'feat' ? ' feat' : ''}` }, `+${money(l.amount)}`)
-    el.style.fontSize = `${20 + size * 34}px`
+    el.style.fontSize = `${16 + size * (pocket ? 6 : 20)}px`
     this.root.append(el)
+    // Keep the crash itself clear. The receipt has every line.
+    if (pocket) {
+      const tall = innerHeight > innerWidth
+      x = innerWidth * (tall ? 0.7 : 0.32)
+      y = innerHeight * (tall ? 0.6 : 0.72)
+    } else if (Math.abs(x - innerWidth / 2) < innerWidth * 0.19) x = innerWidth * (x < innerWidth / 2 ? 0.28 : 0.72)
     const at = within(this.root, x, y)
-    x = at.x
-    y = at.y
-    this.pops.push({ el, life: 1.1 + size * 0.5, x: x + (Math.random() - 0.5) * 60, y: y - 30 - this.pops.filter((p) => p.life > 0.75).length * 34 })
+    const life = 1.1 + size * 0.5
+    x = pocket ? at.x : at.x + (Math.random() - 0.5) * 60
+    y = at.y - 30
+    if (roaming && !pocket) {
+      // Reserve the full rise above a payment. The room name, route timer
+      // and printed claim can all arrive in the same frame as the money.
+      const edge = within(this.root, innerWidth, innerHeight)
+      const right = x > edge.x / 2
+      x = clamp(x, 94, edge.x - 94)
+      const low = Math.max((right ? 124 : 172) + 55 * life, edge.y * 0.36)
+      const high = Math.max(low, edge.y - 224)
+      y = clamp(y, low, high)
+      const near = this.pops.filter(p => Math.abs(p.x - x) < 176 && p.life > 0.14)
+      if (near.some(p => Math.abs(p.y - y) < 48)) {
+        const above = Math.min(...near.map(p => p.y)) - 48
+        y = above >= low ? above : Math.max(...near.map(p => p.y)) + 48
+      }
+    } else y -= this.pops.filter(p => p.life > 0.75).length * 34
+    this.pops.push({ el, amount: l.amount, life, x, y })
   }
 
   say(text: string): void {
@@ -153,30 +218,49 @@ export class Hud {
 
   /** Speech bubble that stays with whoever said it. */
   shout(text: string, at: Vector3): void {
-    if (this.bubbles.length > 3) this.bubbles.shift()?.el.remove()
+    if (this.bubbles.length >= 2) this.bubbles.shift()?.el.remove()
     const el = h('div', { class: 'bubble' }, text)
     this.root.append(el)
     this.bubbles.push({ el, at, life: Math.max(1.7, 1 + text.length * 0.055) })
   }
-  follow(dt: number, screen: (p: Vector3) => { x: number; y: number } | null): void {
+  follow(dt: number, screen: (p: Vector3, speech?: boolean) => { x: number; y: number } | null): void {
     this.write()
+    this.directory.point(this.root, screen)
     // one at a time: they share the top of the screen, and small ones have no room for both
     const found = this.toastBox.classList.contains('on')
     if (!found) this.liveLeft = Math.max(0, this.liveLeft - dt)
     this.live.classList.toggle('on', !found && this.liveLeft > 0)
+    if (!this.bubbles.length) return
+    // Keep the receipt, map and the road clear. Measure with the actual UI zoom
+    // and safe areas. A hidden caption keeps its size for the next frame.
+    const busy = [...this.root.querySelectorAll('.claim-slip, .right, .meters, .pin, .dials, .toast.on, .live.on, .door-pin, .chain.on, .pop')]
+      .map(e => e.getBoundingClientRect()).filter(r => r.width)
+    if (this.driving && !this.directory.node.hidden) busy.push(new DOMRect(innerWidth * 0.22, innerHeight * 0.18, innerWidth * 0.56, innerHeight * 0.74))
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i]
       if (!b) continue
       b.life -= dt
-      const p = screen(b.at)
       if (b.life <= 0) {
         b.el.remove()
         this.bubbles.splice(i, 1)
-      } else if (p) {
-        const at = within(this.root, clamp(p.x, 120, innerWidth - 120), clamp(p.y, 90, innerHeight - 120))
-        b.el.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`
+        continue
       }
-      b.el.hidden = !p
+      const p = screen(b.at, true)
+      if (!p || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight || (this.pops.length > 1 && i !== this.bubbles.length - 1)) {
+        b.el.style.visibility = 'hidden'
+        continue
+      }
+      const { width, height } = b.el.getBoundingClientRect(), margin = width / 2 + 8
+      const x = clamp(p.x, margin, innerWidth - margin), y = clamp(p.y, height + 10, innerHeight - 92)
+      const r = new DOMRect(x - margin, y - height - 5, width + 16, height + 18)
+      if (busy.some(q => r.left < q.right && r.right > q.left && r.bottom > q.top && r.top < q.bottom)) {
+        b.el.style.visibility = 'hidden'
+        continue
+      }
+      busy.push(r)
+      const at = within(this.root, x, y)
+      b.el.style.visibility = ''
+      b.el.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`
     }
   }
 
@@ -189,11 +273,16 @@ export class Hud {
     const text = list.map((k) => k.join()).join()
     if (text === this.keyText) return
     this.keyText = text
-    this.keys.replaceChildren(...list.map(([k, v]) => h('div', {}, h('kbd', {}, k), v)))
+    this.keys.replaceChildren(...list.map(([k, v, keep]) => h('div', { class: keep ? 'keep' : undefined }, h('kbd', {}, k), v)))
   }
 
-  update(dt: number, claim: Claim | null, nerve: number, pull: number | null): void {
+  update(dt: number, claim: Claim | null, nerve: number, pull: number | null, awards = true): void {
     if (claim) {
+      if (claim.hardest > Math.max(17, this.strongest * 1.2)) {
+        this.strongest = claim.hardest
+        this.impact.textContent = claim.hardest > 36 ? 'KRAK!' : 'WHUMP!'
+        replay(this.impact, 'on')
+      }
       const gap = claim.total - this.shown
       this.shown = gap < 1 ? claim.total : damp(this.shown, claim.total, 11, dt)
       this.total.textContent = money(this.shown)
@@ -202,7 +291,8 @@ export class Hud {
       this.strip.classList.toggle('over', claim.chain === 0)
       if (on) {
         this.chainCount.textContent = `×${chainMultiplier(claim.chain).toFixed(2).replace(/\.?0+$/, '')}`
-        this.chainName.textContent = `${claim.chain} linked events`
+        const next = !awards ? undefined : CHAIN_AWARDS.find(a => a.links > claim.bestChain)
+        this.chainName.textContent = next ? `${claim.chain} linked · ${next.links} for ${money(next.pay)}` : `${claim.chain} linked events`
         this.chainBar.style.transform = `scaleX(${clamp(claim.chainLeft / CHAIN_WINDOW)})`
       }
     }

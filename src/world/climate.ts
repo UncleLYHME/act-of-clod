@@ -7,6 +7,8 @@ import { WEATHER, type TimeId, type Weather, type WeatherId } from '../rules/con
 import type { Site } from './context.ts'
 import { reach } from './edge.ts'
 import { KERB } from './ground.ts'
+import type { Thing } from '../physics/thing.ts'
+import { Glints } from './glints.ts'
 
 /** Drops live in a box this big that goes wherever the camera goes. */
 const BOX = new THREE.Vector3(46, 32, 46)
@@ -61,16 +63,21 @@ export class Climate {
   private readonly rain = new THREE.LineSegments(cloud(1500, 2), falling(false, { fall: 27, size: 0.85, color: 0xdceaf5, opacity: 0.42 }))
   private readonly snow = new THREE.Points(cloud(2600, 1), falling(true, { fall: 2.6, size: 0.075, color: 0xffffff, opacity: 0.95 }))
   private readonly bolts = [bolt(3), bolt(4), bolt(9)] as const
+  private readonly glints: Glints
+  private readonly cars: readonly Thing[]
   private readonly pools: THREE.InstancedMesh
   private weather: Weather = WEATHER.clear
   private night = false
   private wait = 0
   private left = STRIKES
+  calm = false
   private flash = 0
   private shelter = 0
   private readonly rng = makeRng(Date.now() & 0xffff)
 
-  constructor(site: Site, sky: Sky) {
+  constructor(site: Site, sky: Sky, cars: readonly Thing[]) {
+    this.glints = new Glints(site.scene)
+    this.cars = cars
     this.site = site
     this.sky = sky
     for (const m of [this.rain, this.snow]) {
@@ -80,7 +87,7 @@ export class Climate {
     const pool = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       vertexShader: 'varying vec2 at; void main(){ at = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
-      fragmentShader: 'varying vec2 at; void main(){ float k = max(0., 1. - length(at) * 2.); gl_FragColor = vec4(vec3(1., .66, .3) * k * k * .62, 1.); }',
+      fragmentShader: 'varying vec2 at; void main(){ float k = max(0., 1. - length(at) * 2.); gl_FragColor = vec4(vec3(1., .66, .3) * k * k * .29, 1.); }',
     })
     this.pools = new THREE.InstancedMesh(new THREE.CircleGeometry(6.2, 28).rotateX(-Math.PI / 2), pool, 64)
     this.pools.frustumCulled = false
@@ -155,9 +162,10 @@ export class Climate {
     }
     if (this.flash > 0) {
       this.flash = Math.max(0, this.flash - dt * 3.4)
-      this.sky.dim(1 + this.flash * 5 * (this.flash > 0.55 && this.flash < 0.7 ? 0.2 : 1))
+      this.sky.dim(this.calm ? 1 : 1 + this.flash * 5 * (this.flash > 0.55 && this.flash < 0.7 ? 0.2 : 1))
       if (this.flash < 0.45) for (const b of this.bolts) b.visible = false
     }
+    this.glints.draw(eye, this.site.lamps, this.cars, this.night, this.rain.visible)
     if (!this.night) return
     this.site.lamps.forEach((l, i) => {
       const p = l.home.p

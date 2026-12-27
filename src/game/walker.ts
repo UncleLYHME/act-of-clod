@@ -1,6 +1,6 @@
 import type { Collider, KinematicCharacterController, RigidBody } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
-import { flaunt, gait, standing, strideOf } from '../actor/gait.ts'
+import { flaunt, gait, strideOf } from '../actor/gait.ts'
 import { POSES, type PoseName } from '../actor/pose.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
 import { clamp, damp, wrap } from '../core/math.ts'
@@ -11,7 +11,8 @@ import { clear } from './overlook.ts'
 
 /** Metres from sole to scalp, and half as wide as a door allows. */
 const TALL = 1.72, WIDE = 0.29, HALF = TALL / 2 - WIDE
-const JOG = 5, RUN = 8.8, JUMP = 6.7
+const SLOPE = 0.95, SUPPORT = Math.cos(SLOPE)
+const JOG = 3.7, RUN = 8.8, JUMP = 7.2
 /** Metres per second downwards after which it is no longer a jump. Four metres, about. */
 const TOO_FAST = 10.5
 /** How fast something has to come at them to knock them over. */
@@ -26,7 +27,8 @@ export interface Wish {
   /** Which way, in the world. Longer than 1 is no faster. */
   x: number
   z: number
-  run: boolean
+  /** Fraction of the way from a jog to a flat-out sprint. */
+  run: number
   jump: boolean
   /** Showing off. */
   pose: PoseName | null
@@ -65,21 +67,30 @@ export class Walker {
   private readonly legs: KinematicCharacterController
   private readonly shape = new RAPIER.Capsule(HALF, WIDE)
   private readonly wide = new RAPIER.Capsule(HALF, WIDE + 0.1)
-  private readonly near = new RAPIER.Capsule(HALF, WIDE + 0.35)
+  private readonly near = new RAPIER.Capsule(HALF, 0.9)
   private readonly met = new Map<Thing, number>()
   private readonly inside = new Set<Zone>()
   private readonly touching = new Set<Thing>()
   private readonly coming: { t: Thing; c: Collider }[] = []
+  private readonly leaving = new Set<number>()
+  private readonly obstacle = (c: Collider): boolean => !this.leaving.has(c.handle)
   /** What is going past close enough to touch, and which way it faces them. */
   private readonly beside: { t: Thing; c: Collider; n: THREE.Vector3 }[] = []
-  private wish: Wish = { x: 0, z: 0, run: false, jump: false, pose: null }
+  private wish: Wish = { x: 0, z: 0, run: 0, jump: false, pose: null }
   private floor: Thing | null = null
+  private readonly normal = new THREE.Vector3(0, 1, 0)
+  get onStairs(): boolean { return this.floor?.spec.stairs === true && this.floor.state === 'home' }
   private late = 0
   private early = 0
   private t = 0
   private phase = 0
+  private lean = 0
   private pace = 0
   private squat = 0
+  private impact = 0
+  private air = 0
+  private readonly landing = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+  ankles: [number, number] = [0, 0]
   private rising = 1
   private stun = 0
   private lying: ReturnType<Ragdoll['stance']> | null = null
@@ -95,14 +106,14 @@ export class Walker {
     this.body.setEnabled(false)
     this.legs = physics.world.createCharacterController(0.02)
     this.legs.enableAutostep(0.45, 0.18, true)
-    this.legs.setMaxSlopeClimbAngle(0.95)
+    this.legs.setMaxSlopeClimbAngle(SLOPE)
     this.legs.setMinSlopeSlideAngle(1.05)
     this.legs.setApplyImpulsesToDynamicBodies(true)
     this.legs.setCharacterMass(75)
   }
 
   /** The nearest place to `near` where there is room to stand up. Where the soles go, or null. */
-  find(near: THREE.Vector3): THREE.Vector3 | null {
+  find(near: THREE.Vector3, maxFloor = Infinity): THREE.Vector3 | null {
     const { world } = this.physics, { QueryFilterFlags: F } = RAPIER
     // loose things get out of the way if they have to
     for (const flags of [F.EXCLUDE_SENSORS, F.EXCLUDE_SENSORS | F.EXCLUDE_DYNAMIC]) for (const far of [0, 0.45, 0.9, 1.5, 2.3, 3.2]) for (let i = 0; i < (far ? 8 : 1); i++) for (const lift of [0.95, 1.7]) {
@@ -112,7 +123,14 @@ export class Walker {
       // not on the other side of a wall
       if (clear(this.physics, V.copy(near).setY(near.y + 0.25), P) < 1) continue
       const hit = world.castShape(P, UPRIGHT, V.set(0, -1, 0), this.shape, 0.02, 3, true, flags, FEET)
-      if (hit) return new THREE.Vector3(P.x, P.y - hit.time_of_impact - TALL / 2, P.z)
+      // A bin or door grazing the capsule can register at time zero on
+      // the way down. Only stand on a face the legs could actually climb.
+      if (!hit || hit.normal1.y < SUPPORT) continue
+      const y = P.y - hit.time_of_impact - TALL / 2
+      if (y > maxFloor) continue
+      const floor = this.physics.ownerOf(hit.collider)
+      if (floor?.kind === 'thing' && floor.thing.spec.cover === 'people') continue
+      return new THREE.Vector3(P.x, y, P.z)
     }
     return null
   }
@@ -123,8 +141,10 @@ export class Walker {
     this.vel.set(0, 0, 0)
     this.yaw = yaw
     this.floor = null
+    this.normal.copy(UP)
     this.grounded = true
-    this.late = this.early = this.squat = this.stun = this.pace = this.jammed = 0
+    this.lean = this.late = this.early = this.squat = this.stun = this.pace = this.jammed = 0
+    this.phase = this.impact = this.air = 0
     this.met.clear()
     this.inside.clear()
     this.rising = lying ? 0 : 1
@@ -135,6 +155,12 @@ export class Walker {
     this.on = true
     this.draw(0)
   }
+  board(): void {
+    this.body.setEnabled(false)
+    this.early = 0
+    this.wish = { x: 0, z: 0, run: 0, jump: false, pose: null }
+  }
+
   stop(): void {
     if (!this.on) return
     this.on = false
@@ -166,11 +192,16 @@ export class Walker {
     this.dodge(h, meet)
     if (!this.on) return
     // a step towards the speed they would like
-    const far = Math.hypot(wish.x, wish.z), top = (wish.run ? RUN : JOG) * (1 - Math.max(...this.limp) * 0.25), k = busy ? 0 : (Math.min(1, far) * top) / Math.max(far, 1e-6)
+    const far = Math.hypot(wish.x, wish.z), top = (JOG + (RUN - JOG) * wish.run) * (1 - Math.max(...this.limp) * 0.25)
+    const k = busy ? 0 : (Math.min(1, far) * top) / Math.max(far, 1e-6)
     V.set(wish.x * k - vel.x, 0, wish.z * k - vel.z)
-    const d = V.length(), most = (this.grounded ? 46 * this.grip ** 2 : 15) * (this.stun > 0 ? 0.25 : 1) * h
+    // A walker can plant a foot to brake even on ice. A sprint still takes
+    // about two metres to stop in snow and a short shuffle in the dry.
+    const d = V.length(), most = (this.grounded ? (far < 0.1 ? 55 : 38) * Math.sqrt(this.grip) : far < 0.1 ? 3 : 18) * (this.stun > 0 ? 0.25 : 1) * h
     vel.addScaledVector(V, d > most ? most / d : 1)
-    if (far > 0.15 && !busy) {
+    const turning = far > 0.15 && !busy
+    this.lean = damp(this.lean, turning ? clamp(wrap(Math.atan2(wish.x, wish.z) - this.yaw), -1, 1) : 0, 9, h)
+    if (turning) {
       const turn = Math.atan2(wish.x, wish.z) - this.yaw
       this.yaw += wrap(turn) * (1 - Math.exp(-(this.grounded ? 15 : 6) * h))
     }
@@ -188,15 +219,30 @@ export class Walker {
     // whatever they are standing on takes them with it
     const lift = this.floor && this.floor.state === 'home' && this.floor.spec.nature === 'moved' ? this.floor.before : null
     V.copy(vel).multiplyScalar(h)
+    if (this.grounded && this.onStairs && this.normal.y < 0.995) {
+      // Ask the controller to follow the rake. Projecting a horizontal stride
+      // and gravity onto a steep ramp otherwise leaves barely a third of a step.
+      const { x, y, z } = this.normal, rise = -(V.x * x + V.z * z) / y
+      const flat = Math.hypot(V.x, V.z)
+      if (flat > 1e-5) {
+        const scale = flat / Math.hypot(flat, rise)
+        V.multiplyScalar(scale)
+        if (rise > 0) V.y = rise * scale - h * 0.2
+      }
+    }
     if (lift) V.addScaledVector(lift, h)
     W.copy(V)
-    legs.computeColliderMovement(this.capsule, V, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET)
+    const obstacle = this.leaving.size ? this.obstacle : undefined
+    legs.computeColliderMovement(this.capsule, V, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, obstacle)
     let m = legs.computedMovement()
     const grounded = legs.computedGrounded()
-    // now and then it is asked to slide over a floor and does not budge, with nothing in the way but the floor
-    if (this.grounded && Math.hypot(V.x, V.z) > 1e-4 && Math.hypot(m.x, m.z) < 1e-5 && !this.walled()) {
+    // At a slab seam the floor alone can swallow almost a whole stride.
+    // Retry just above the floor, still testing the way ahead for obstacles.
+    const stride = V.x * V.x + V.z * V.z
+    const stalled = this.normal.y > 0.995 && m.x * V.x + m.z * V.z < 0.45 * stride
+    if (this.grounded && stride > 1e-8 && (stalled || Math.hypot(m.x, m.z) < 1e-5) && !this.walled()) {
       const { y } = m
-      legs.computeColliderMovement(this.capsule, V.setY(0.004), RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET)
+      legs.computeColliderMovement(this.capsule, V.setY(0.004), RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, obstacle)
       m = legs.computedMovement()
       m.y += y - 0.004
     }
@@ -208,6 +254,9 @@ export class Walker {
     this.shrug(m, h)
     const was = this.grounded, fall = -vel.y
     this.grounded = (grounded || legs.computedGrounded()) && vel.y <= 0
+    // Rapier adds a tiny downhill separation at every contact, even at rest.
+    // Keep the feet planted on a solid stair. A shove or a lost floor still wins.
+    if (was && this.grounded && this.onStairs && !vel.x && !vel.z && Math.hypot(m.x, m.y, m.z) < 0.001) m.x = m.y = m.z = 0
     this.jammed = far > 0.3 && !busy && Math.hypot(m.x, m.z) < 1e-4 && this.pressed() ? this.jammed + h : 0
     pos.x += m.x
     pos.y += m.y
@@ -219,7 +268,10 @@ export class Walker {
       const c = legs.computedCollision(i), o = c?.collider ? this.physics.ownerOf(c.collider) : undefined
       if (!c || o?.kind !== 'thing') continue
       if (Math.abs(c.normal1.y) > 0.6) {
-        if (c.normal1.y > 0) this.floor = o.thing
+        if (c.normal1.y > 0) {
+          this.floor = o.thing
+          this.normal.set(c.normal1.x, c.normal1.y, c.normal1.z)
+        }
         continue
       }
       const into = Math.abs(vel.x * c.normal1.x + vel.z * c.normal1.z)
@@ -247,7 +299,7 @@ export class Walker {
       if (back > 0) {
         vel.y = back
         this.grounded = false
-      } else if (fall > 3) this.squat = clamp((fall - 2) / 7)
+      } else if (fall > 3) this.impact = clamp((fall - 2) / 6)
     }
     if (!this.grounded && vel.y < -TOO_FAST) return meet.fell()
     if (this.jammed > 0.6) this.budge()
@@ -279,15 +331,52 @@ export class Walker {
     if (to) this.pos.copy(to).setY(to.y + TALL / 2 + 0.02)
   }
 
+  /** Check where the feet would cross the door plane. Measuring towards
+   * the knob would smash doors just for sprinting along a narrow hallway. */
+  private crossing(door: Thing): number {
+    const shape = door.spec.shapes[0]
+    if (shape?.kind !== 'box' || door.stirred) return 0
+    Q.copy(door.home.q).invert()
+    const p = P.copy(this.pos).sub(door.home.p).applyQuaternion(Q)
+    const v = V.copy(this.vel).applyQuaternion(Q)
+    const into = -Math.sign(p.z) * v.z
+    // Reach ahead while walking. On a charge, wait for the shoulder to land.
+    if (into <= 0.15 || Math.abs(p.z) > (this.wish.run > 0.3 ? 0.48 : 0.94)) return 0
+    return Math.abs(p.x - v.x * p.z / v.z) < shape.half[0] ? into : 0
+  }
+
   /** Whatever is coming at them fast enough and is about to arrive. Passing by is not arriving. */
   private dodge(h: number, meet: Encounters): void {
     const { coming, beside, physics, pos } = this
     coming.length = beside.length = 0
+    this.leaving.clear()
+    let door: Thing | undefined, approach = 0
     physics.world.intersectionsWithShape(pos, UPRIGHT, this.near, (c) => {
       const o = physics.ownerOf(c), t = o?.kind === 'thing' ? o.thing : null
-      if (t && t.state !== 'gone' && !t.brittle && t !== this.floor && t.before.lengthSq() > 0.04) coming.push({ t, c })
+      if (t?.spec.tally?.what === 'doors' && t.state === 'home') {
+        const into = this.crossing(t)
+        if (into > approach) { door = t; approach = into }
+      }
+      if (t && t.state !== 'gone' && !t.brittle && t !== this.floor && t.before.lengthSq() > 0.04) {
+        // The controller treats a skimming kinematic body as a moving floor.
+        // Drop contact only when the two people are already separating.
+        if (t.cover === 'people' && t.spec.nature === 'moved' && t.state === 'home') {
+          const p = t.body.translation(), x = p.x - pos.x, z = p.z - pos.z
+          const away = x * t.before.x + z * t.before.z
+          if (away > 0 && away > x * this.vel.x + z * this.vel.z) {
+            this.leaving.add(c.handle)
+            return true
+          }
+        }
+        coming.push({ t, c })
+      }
       return true
     }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, this.capsule)
+    // Reach over the sill. Only change colliders after Rapier has finished the query.
+    if (door && this.fresh(door)) {
+      meet.bump(door, approach)
+      if (!this.on) return
+    }
     for (const { t, c } of coming) {
       const hit = c.contactShape(this.shape, pos, UPRIGHT, 0.5)
       if (!hit) continue
@@ -347,17 +436,28 @@ export class Walker {
   draw(dt: number, foot: (hard: number) => void = () => {}): void {
     if (!this.on) return
     const who = this.who(), v = Math.hypot(this.vel.x, this.vel.z), pace = v <= JOG ? v / JOG : 1 + (v - JOG) / (RUN - JOG), before = Math.floor(this.phase / Math.PI)
-    this.pace = damp(this.pace, pace, 14, dt)
-    this.squat = damp(this.squat, 0, 7, dt)
-    if (this.grounded) {
+    this.pace = damp(this.pace, Math.min(2, pace), 14, dt)
+    this.squat = damp(this.squat, this.impact, this.squat < this.impact ? 21 : 10, dt)
+    this.impact = damp(this.impact, 0, 8, dt)
+    const airborne = !this.grounded && this.late <= 0
+    this.air = airborne ? Math.min(1, this.air + dt * 9) : 0
+    if (airborne && this.vel.y < 0) {
+      this.landing.origin = this.pos
+      const floor = this.physics.world.castRay(this.landing, 2, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, undefined, this.body)
+      if (floor) this.air = Math.min(this.air, clamp((floor.timeOfImpact - TALL / 2 - 0.02) / 0.86))
+    }
+    if (this.air < 1) {
       this.phase += ((v * dt) / strideOf(who, this.pace)) * Math.PI * 2
-      if (Math.floor(this.phase / Math.PI) !== before && v > 0.5) foot(clamp(v / RUN))
+      if (this.grounded && Math.floor(this.phase / Math.PI) !== before && v > 0.5) foot(clamp(v / RUN))
     }
     // half a foot of nothing is a kerb, not a jump
-    const pose = gait(who, { phase: this.phase, pace: this.pace, rise: this.grounded || this.late > 0 ? null : this.vel.y, t: this.t, squat: this.squat, limp: this.limp })
+    const { pose, hips, ankles } = gait(who, { phase: this.phase, pace: this.pace, rise: airborne ? this.vel.y : null, air: this.air, t: this.t, squat: this.squat, limp: this.limp })
+    this.ankles = ankles
+    pose.waist = [pose.waist[0], pose.waist[1], pose.waist[2] - this.lean * clamp(v / RUN) * 0.42]
+    pose.neck = [pose.neck[0], pose.neck[1] + this.lean * 0.36, pose.neck[2]]
     const shown = this.wish.pose && this.grounded && v < 0.6 ? flaunt(pose, POSES[this.wish.pose]) : pose
     P.copy(this.pos)
-    P.y += standing(shown) - TALL / 2 - 0.02
+    P.y += hips - TALL / 2 - 0.02
     const k = this.rising
     if (k >= 1) this.lying = null
     this.ragdoll.place(P, Q.setFromAxisAngle(UP, this.yaw), shown, this.lying ? { from: this.lying, k: k * k * (3 - 2 * k) } : undefined)

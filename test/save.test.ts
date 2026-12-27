@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { firstVisit, loadSave, mergeSave, parseSave, refreshSave, storeSave } from '../src/core/save.ts'
+import { backup, canSave, previousSave, readBackup, replacedSave, replaceSave, firstVisit, loadSave, mergeSave, parseSave, refreshSave, storeSave } from '../src/core/save.ts'
 
 test('a damaged save never stops the game from starting', () => {
   const fresh = parseSave(null)
@@ -20,6 +20,22 @@ test('good values survive, nonsense is clamped or dropped', () => {
 test('the Play screen remembers what was picked, and ignores weather that does not exist', () => {
   assert.deepEqual(parseSave(JSON.stringify({ setup: { mode: 'annual', time: 'night', weather: 'storm' } })).setup, { mode: 'annual', time: 'night', weather: 'storm' })
   assert.deepEqual(parseSave(JSON.stringify({ setup: { mode: 'toString', time: 'teatime', weather: 4 } })).setup, { mode: 'single', time: 'day', weather: 'clear' })
+})
+
+test('older save files still load, and each route keeps the fastest time across tabs', () => {
+  const old = parseSave(null)
+  assert.equal(Object.hasOwn(old, 'times'), false)
+  assert.deepEqual(readBackup(backup(old)), old)
+  const a = parseSave('{"times":{"lunch":2322,"bank":4256}}')
+  const b = parseSave('{"times":{"lunch":2201,"bank":4400,"hotel":3240}}')
+  mergeSave(a, old, b)
+  assert.deepEqual(a.times, { lunch: 2201, bank: 4256, hotel: 3240 })
+  assert.deepEqual(readBackup(backup(a)), a)
+  for (const times of [{ office: 0 }, { lunch: -1 }, { bank: 33.4 }, { extra: 42 }, { bank: '42' }]) {
+    const raw = { ...a, times }
+    assert.equal(readBackup(JSON.stringify({ game: 'Act of Clod', version: 1, career: raw })), null)
+    assert.deepEqual(parseSave(JSON.stringify(raw)).times, {})
+  }
 })
 
 test('two tabs do not wipe out each other\'s progress', () => {
@@ -81,4 +97,104 @@ test('only somebody who has never been here is new', () => {
   d.text = JSON.stringify({ settings: { quality: 'high' } })
   loadSave()
   assert.equal(firstVisit(), false)
+})
+
+test('free roam remembers visits, including ones made from another tab', () => {
+  const fresh = parseSave(null)
+  const a = parseSave(JSON.stringify({ setup: { mode: 'roam' }, visits: ['The Old Bank', 42, 'The Old Bank', ''] }))
+  assert.equal(a.setup.mode, 'roam')
+  assert.deepEqual(a.visits, ['The Old Bank'])
+  const b = parseSave(JSON.stringify({ visits: ['Plaza East', 'The Old Bank'] }))
+  mergeSave(a, fresh, b)
+  assert.deepEqual(a.visits.sort(), ['Plaza East', 'The Old Bank'])
+  assert.equal(a.setup.mode, 'roam')
+  assert.deepEqual(fresh.visits, [])
+})
+
+test('career backups round trip and malformed files never become empty careers', () => {
+  const s = parseSave(JSON.stringify({ visits: ['HQ'], lifetime: 1050, flings: 9, settings: { hints: false, calm: true, replay: false } }))
+  const text = backup(s)
+  assert.deepEqual(readBackup(text), s)
+  for (const raw of ['null', '{}', '[1,2]', text.slice(0, -1), JSON.stringify({ game: 'Act of Clod', version: 1, career: {} }),
+    JSON.stringify({ game: 'Act of Clod', version: 2, career: s }), JSON.stringify({ ...s })]) assert.equal(readBackup(raw), null)
+  assert.deepEqual([s.settings.calm, s.settings.hints, s.settings.replay], [true, false, false])
+})
+
+test('a v1 import must account for every wallet, count and setting before offering replacement', () => {
+  const s = parseSave(null)
+  s.hired.push('unit', 'nana')
+  s.people.unit.wear.head = 2.19
+  const exported = JSON.parse(backup(s))
+  assert.deepEqual(readBackup(backup(s))?.hired, ['gary', 'nana', 'unit'])
+  for (const changes of [
+    { lifetime: -1 }, { flings: 1.5 }, { best: { annual: -50 } }, { visits: undefined },
+    { dares: [{ what: 'air', n: 0 }] }, { settings: { ...s.settings, music: 6 } }, { setup: {} },
+    { people: { ...s.people, unit: undefined } }, { people: { ...s.people, nana: {} } },
+    { people: { ...s.people, dusty: { ...s.people.dusty, cash: 0.5 } } },
+    { people: { ...s.people, gary: { ...s.people.gary, owned: ['missing'] } } },
+  ]) {
+    assert.equal(readBackup(JSON.stringify({ ...exported, career: { ...s, ...changes } })), null)
+  }
+})
+
+test('an old tab can export its remaining work but cannot merge it into a replacement career', () => {
+  const d = disk(JSON.stringify({ visits: ['The Old Bank'], lifetime: 2150 })), old = loadSave()
+  const other = parseSave(JSON.stringify({ visits: ['Clod Mutual HQ'], lifetime: 350 }))
+  const replacement = JSON.stringify({ ...other, generation: 1 })
+  d.text = replacement
+  old.lifetime += 100
+  storeSave(old)
+  assert.equal(replacedSave(), true)
+  assert.equal(d.text, replacement)
+  assert.equal(readBackup(backup(old))?.lifetime, 2250)
+  assert.deepEqual(old.visits, ['The Old Bank'])
+  const next = loadSave()
+  assert.deepEqual(next, other)
+  assert.equal(replacedSave(), false)
+  storeSave(next)
+  assert.equal(JSON.parse(d.text).generation, 1)
+  assert.equal('generation' in JSON.parse(backup(next)).career, false)
+})
+
+test('the previous career survives an import, a full disk, and other tabs changing the preview', () => {
+  const key = 'act-of-clod.v1'
+  const data = new Map([[key, JSON.stringify({ lifetime: 1200 })]])
+  let full = false
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, value: string) => {
+      if (full && k === key) throw new Error('full')
+      data.set(k, value)
+    },
+  } })
+  const old = loadSave(), next = parseSave(JSON.stringify({ lifetime: 8000, visits: ['Old Bank'] }))
+  const preview = backup(old)
+  data.set(key, JSON.stringify({ lifetime: 1500 }))
+  assert.equal(replaceSave(old, next, preview), 'changed')
+  refreshSave(old)
+  assert.equal(replaceSave(old, next, preview), 'changed')
+  assert.equal(replaceSave(old, next, backup(old)), 'ok')
+  assert.deepEqual(loadSave(), next)
+  assert.deepEqual(previousSave(), old)
+  full = true
+  assert.equal(replaceSave(next, old, backup(next)), 'full')
+  assert.deepEqual(previousSave(), old)
+  assert.deepEqual(loadSave(), next)
+  storeSave(next)
+  assert.equal(canSave(), false)
+  full = false
+  storeSave(next)
+  assert.equal(canSave(), true)
+  assert.equal(replaceSave(next, old, backup(next)), 'ok')
+  assert.deepEqual(loadSave(), old)
+  assert.deepEqual(previousSave(), next)
+})
+
+test('graphics preferences survive a backup, including careers that predate the adaptive switch', () => {
+  const old = parseSave('{"settings":{"quality":"mid"}}')
+  assert.equal(old.settings.adaptive, undefined)
+  assert.deepEqual(readBackup(backup(old)), old)
+  old.settings.adaptive = false
+  assert.deepEqual(readBackup(backup(old)), old)
+  assert.equal(readBackup(backup(old).replace('"adaptive":false', '"adaptive":1')), null)
 })

@@ -56,9 +56,11 @@ export class Sling {
   private readonly seat: THREE.Mesh
   /** Pencils and planks, on a turntable. */
   private readonly table: THREE.Mesh
+  private readonly upgrades: THREE.Mesh[] = []
   private ripple = 0
   private phase = 0
   private snapping = false
+  private released = 0
   private readonly speed = new THREE.Vector3()
   /** Out of the way when somebody wants to see the back of the claimant. */
   set shown(on: boolean) {
@@ -74,6 +76,24 @@ export class Sling {
     frame.position.set(REST.x, 0, REST.z)
     scene.add(frame, new Batch().cyl(3.5, 3.6, 0.12, 0, ROOF + 0.05, REST.z, 0x7f8a99, LOOK.metal, 40).mesh())
     this.table = frame
+    // Both attachments turn with the pencils. Leave the opening and the aiming arc alone.
+    const springs = new Batch(), jets = new Batch()
+    for (const side of [-1, 1]) {
+      const x = FORK_X * side, z = FORK_Z - REST.z
+      for (let j = 0; j < 10; j++) springs.ring(0.28, 0.047, x, ROOF + 1.12 + j * 0.18, z, 0xffbe36, LOOK.metal, { rx: Math.PI / 2, rz: side * 0.12 }, 16)
+      jets.cyl(0.32, 0.32, 1.7, x, ROOF + 2.25, z, 0x238994, LOOK.gloss, 12)
+      jets.cyl(0.02, 0.34, 0.83, x, ROOF + 3.6, z, 0xe34632, LOOK.gloss, 12)
+      jets.cyl(0.22, 0.43, 0.54, x, ROOF + 1.17, z, 0x354461, LOOK.metal, 12)
+      jets.box(0.42, 0.6, 0.1, x + side * 0.37, ROOF + 1.78, z, 0xe34632, LOOK.gloss, 0.05, { rz: side * 0.36 })
+      for (const e of [-1, 1]) jets.ring(0.15, 0.035, x, ROOF + 2.52, z + e * 0.31, 0xffd566, LOOK.metal)
+    }
+    this.upgrades.push(springs.mesh(), jets.mesh())
+    frame.add(...this.upgrades)
+    this.upgrade(1)
+  }
+
+  upgrade(rank: number): void {
+    this.upgrades.forEach((m, i) => { m.visible = i === 0 ? rank >= 2 && rank < 6 : rank >= 6 })
   }
 
   private frame(): THREE.Mesh {
@@ -123,6 +143,7 @@ export class Sling {
 
   release(): void {
     this.snapping = true
+    this.released = 0
     this.ripple = 0.5
     this.direction(D)
     this.speed.copy(D).multiplyScalar(26 * (0.3 + this.pull))
@@ -145,6 +166,10 @@ export class Sling {
       this.speed.addScaledVector(N, dt)
       this.pouch.addScaledVector(this.speed, dt)
     }
+    if (this.snapping) this.released += dt
+    const clear = this.table.visible && (!this.snapping || this.released > 0.48)
+    this.seat.visible = clear
+    for (const tape of this.tapes) tape.mesh.visible = clear
     this.seat.position.copy(this.pouch)
     this.seat.rotation.set(-this.pitch * 0.55, -this.yaw, 0, 'YXZ')
     this.table.rotation.y = -this.yaw

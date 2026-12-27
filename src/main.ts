@@ -7,6 +7,7 @@ import './ui/hold.css'
 import './ui/shop.css'
 import './ui/settings.css'
 import './ui/fit.css'
+import './ui/street.css'
 import * as THREE from 'three'
 import { hurry } from './core/breathe.ts'
 import { clamp } from './core/math.ts'
@@ -14,7 +15,8 @@ import { Sound } from './audio/sound.ts'
 import { outfitOf } from './actor/outfits.ts'
 import { currentPad, Input, type Device } from './core/input.ts'
 import { Arrears, Beat, breather, Pace } from './core/pace.ts'
-import { loadSave, firstVisit, refreshSave, storeSave, type Settings, type Setup } from './core/save.ts'
+import { storageWarning } from './ui/preferences.ts'
+import { loadSave, firstVisit, storeSave, type Settings, type Setup } from './core/save.ts'
 import { Game } from './game/game.ts'
 import { Hold } from './game/hold.ts'
 import { Photos } from './game/photos.ts'
@@ -72,10 +74,11 @@ async function boot(): Promise<void> {
   await loading.report(0.03, 'Switching the gravity on')
   await Promise.all([physics(), fonts()])
   const canvas = need('stage', HTMLCanvasElement), ui = need('ui', HTMLDivElement)
+  storageWarning(ui)
   const forced = params.get('q'), manual = params.has('manual')
   // nothing with a battery wants to start on High, but whoever has chosen it may have it
   if (firstVisit() && matchMedia('(pointer: coarse)').matches) save.settings.quality = 'low'
-  let asked = save.settings.quality
+  let asked = save.settings.quality, adaptive = save.settings.adaptive ?? true
   const quality: Quality = forced === 'low' || forced === 'mid' || forced === 'high' ? forced : save.settings.quality
 
   // phones never get the fine edges: nobody could see them, and they are three quarters of the work
@@ -136,11 +139,9 @@ async function boot(): Promise<void> {
     aside: (on) => game.rig.aside(on ? -0.17 : 0),
     browse: (department) => game.browse(department),
     tryOn: (w) => game.tryOn(w),
-    settings: (s) => {
+    settings: (s, graphics) => {
       sound.setVolume(s.volume, s.music)
-      tune(s)
-      // whatever else is changed, `?q` stays as it was asked for
-      if (s.quality !== asked) setQuality(asked = s.quality)
+      tune(s, graphics)
       storeSave(save)
     },
     sound: (k, step) => sound.play(k, { step }),
@@ -149,7 +150,19 @@ async function boot(): Promise<void> {
     buzz: () => input.rumble(0.9),
   })
   const nav = new Navigator(menus.root, () => menus.goBack())
-  const tune = (s: Settings): void => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const tune = (s: Settings, graphics = false): void => {
+    // A slow stretch can lower detail for this tab. Picking a preset again,
+    // or switching adaptation off, restores the requested picture immediately.
+    const enabled = s.adaptive ?? true
+    if (s.quality !== asked || (graphics && post.quality !== s.quality) || (!forced && adaptive && !enabled)) {
+      setQuality(asked = s.quality)
+    }
+    adaptive = enabled
+    game.rig.calm = game.climate.calm = s.calm ?? reduced.matches
+    if (game.town.life?.lights) game.town.life.lights.calm = game.rig.calm
+    document.documentElement.classList.toggle('calm', game.rig.calm)
+    if (!s.replay && game.state.kind === 'flight') game.replay.reset()
     input.sensitivity = s.sensitivity
     input.invert = s.invert
     input.rumbles = s.rumble
@@ -166,16 +179,19 @@ async function boot(): Promise<void> {
     if (game.wantsMouse) input.lock()
     else input.unlock()
   }
-  const post = new Post(renderer, game.scene, camera, quality)
-  let setQuality = (q: Quality): void => post.setQuality(q)
+  const post = new Post(renderer, game.scene, camera, quality, () => game.doll.opacity)
+  let setQuality = (q: Quality, shiny?: boolean): void => post.setQuality(q, shiny)
   sound.setVolume(save.settings.volume, save.settings.music)
   tune(save.settings)
   addEventListener('resize', () => {
     post.resize()
     game.rig.reframe()
+    if (game.replay.show()) post.blank = false
+    else if (ready && !blank) post.render(0, true)
   })
   // the same game in another tab
-  addEventListener('storage', () => refreshSave(save))
+  addEventListener('storage', () => { game.guide.refresh(); tune(save.settings) })
+  reduced.addEventListener('change', () => tune(save.settings))
   addEventListener('pointerdown', () => sound.wake())
   addEventListener('keydown', (e) => {
     sound.wake()
@@ -206,10 +222,10 @@ async function boot(): Promise<void> {
   sound.setVolume(save.settings.volume, save.settings.music)
   tune(save.settings)
   if (manual || blank) menus.main(save)
-  setQuality = (q) => {
-    post.setQuality(q)
+  setQuality = (q, shiny) => {
+    post.setQuality(q, shiny)
     game.sky.setShadows(TIERS[q].shadow.size)
-    game.sky.shine(TIERS[q].shiny)
+    game.sky.shine(post.shiny)
     game.town.see(TIERS[q])
     if (game.pool) game.pool.fine = TIERS[q].fine
   }
@@ -224,7 +240,7 @@ async function boot(): Promise<void> {
     input.wantLock = true
     input.lock()
   }
-  const pause = (): void => {
+  const pause = (map = false): void => {
     if (paused || !game.wantsMouse) return
     paused = true
     game.letGo()
@@ -232,10 +248,16 @@ async function boot(): Promise<void> {
     // Safari passes on the Esc that let go of the mouse as well, and that would carry on again in the next frame
     input.flush()
     input.unlock()
-    menus.pause(save, hold.start(), { resume, restart: () => { resume(); game.retry() }, menu: () => { paused = false; hold.stop(); game.toMenu() } })
+    const limbo = hold.start(map), guide = game.state.kind === 'flight' && game.state.fling.foot ? game.guide : undefined
+    if (map && guide) return menus.map(guide, resume)
+    menus.pause(save, limbo, { guide, resume, restart: () => { resume(); game.retry() }, menu: () => { paused = false; hold.stop(); game.toMenu() } })
   }
   // tests go from the menu to a fling faster than the browser lets go of the mouse
-  document.addEventListener('pointerlockchange', () => { if (!manual && !input.locked && game.wantsMouse && input.wantLock && input.device === 'keys') pause() })
+  document.addEventListener('pointerlockchange', () => {
+    // A pending request can finish after pausing or switching to touch.
+    if (input.locked && (!input.wantLock || input.device === 'touch')) input.unlock()
+    else if (!manual && !input.locked && game.wantsMouse && input.wantLock && input.device === 'keys') pause()
+  })
   addEventListener('gamepaddisconnected', () => { if (input.device === 'pad') pause() })
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return
@@ -245,6 +267,12 @@ async function boot(): Promise<void> {
   })
 
   const playing = (): boolean => game.wantsMouse && !paused
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const drawGame = (dt: number, since: number, calm = false): void => {
+    if (game.replay.show()) { post.blank = false; return }
+    post.render(dt, calm)
+    if (!paused && !blank && save.settings.replay && game.state.kind === 'flight') game.replay.capture(gl, game.state.fling, since, post.quality)
+  }
   const sim = (dt: number): void => {
     const before = playing()
     // Start on a page further in only goes back to the phone
@@ -252,8 +280,12 @@ async function boot(): Promise<void> {
     nav.update(dt, currentPad())
     menus.tick(dt, input)
     grip()
-    const c = input.read(dt)
-    if (c.pause) {
+    const c = input.read(dt, game.state.kind === 'flight' && !!game.state.fling.foot?.drive.car)
+    if (game.replay.screen) return
+    if (c.map && game.state.kind === 'flight' && game.state.fling.foot) {
+      if (!paused) pause(true)
+      else if (menus.root.querySelector('.map')) resume()
+    } else if (c.pause) {
       if (!paused) pause()
       else if (holding) resume()
     }
@@ -267,29 +299,34 @@ async function boot(): Promise<void> {
     hud.needsClick(input.wantLock && input.canLock && !input.locked && !manual && input.device === 'keys')
     game.update(dt, c)
     if (game.rig.thump > 0.15) input.rumble(Math.min(1, game.rig.thump))
+    post.uniforms.punch.value = game.rig.calm ? 0 : Math.max(post.uniforms.punch.value * Math.exp(-12 * dt), clamp(game.rig.thump - 0.48) * 0.5)
     game.rig.thump = 0
     surfaceUniforms.uTime.value += dt
     cracks.grow(dt)
     const speed = game.state.kind === 'flight' ? game.ragdoll.velocity(new THREE.Vector3()).length() : 0
     const u = post.uniforms
-    u.rush.value += (clamp((speed - 20) / 26) - u.rush.value) * Math.min(1, dt * 6)
+    u.rush.value = game.rig.calm ? 0 : u.rush.value + (clamp((speed - 20) / 26) - u.rush.value) * Math.min(1, dt * 6)
   }
 
-  const pace = new Pace((k) => post.sharpen(k), () => {
+  const pace = new Pace((k) => post.sharpen(k), (severe) => {
     if (post.quality === 'low') {
+      if (!severe) return false
+      if (post.shiny) {
+        setQuality('low')
+        return true
+      }
       post.strip()
       return false
     }
-    asked = save.settings.quality = post.quality === 'high' ? 'mid' : 'low'
-    setQuality(save.settings.quality)
-    storeSave(save)
+    // Keep the current lighting while reducing distant detail. Rebuilding every material mid-turn can stall a frame.
+    setQuality(post.quality === 'high' ? 'mid' : 'low', post.shiny)
     return true
   })
   const meter = params.has('fps') ? ui.appendChild(Object.assign(document.createElement('output'), { className: 'fps' })) : null
   /** `dt` is how long the last frame really took. */
   const watch = (dt: number): void => {
     // half a second is somebody switching tabs, not a slow machine
-    if (forced || paused || !game.wantsMouse || document.hidden || dt > 0.5) pace.skip()
+    if (forced || !adaptive || paused || !game.wantsMouse || document.hidden || dt > 0.5) pace.skip()
     else pace.frame(dt)
   }
   let smooth = 1 / 60
@@ -330,9 +367,11 @@ async function boot(): Promise<void> {
   if (renderer.getContext().isContextLost()) return lost()
 
   /** Drive the game by hand: used by the screenshot and test tools with ?manual. */
+  let sinceDraw = 0
   const step = (n = 1, dt = 1 / 60, draw = true): void => {
     for (let i = 0; i < n; i++) sim(dt)
-    if (draw) post.render(dt)
+    sinceDraw += dt * n
+    if (draw) { drawGame(dt, sinceDraw); sinceDraw = 0 }
   }
   // only what the tools use, one property at a time: passing THREE itself, or destructuring it, puts all of three.js in the script
   const classes = {
@@ -377,7 +416,7 @@ async function boot(): Promise<void> {
       if (was !== playing() || early()) return
       count(Math.max(0, (now - drawn) / 1000))
       drawn = now
-      post.render(dt, (!game.wantsMouse || paused) && now - input.touched > 300)
+      drawGame(dt, dt, (!game.wantsMouse || paused) && now - input.touched > 300)
     })
   }
   ready = true

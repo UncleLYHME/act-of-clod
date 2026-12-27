@@ -8,6 +8,8 @@ export interface Controls {
   /** Steering, camera relative: x right, y forward. */
   x: number
   y: number
+  /** How far past the walking ring a thumb has travelled, from 0 to 1. */
+  sprint: number
   /** Look movement since the last frame, in radians. */
   lookX: number
   lookY: number
@@ -23,6 +25,7 @@ export interface Controls {
   file: boolean
   cancel: boolean
   pause: boolean
+  map: boolean
   /** Index of the stunt pose being held, or -1. */
   stunt: number
 }
@@ -31,7 +34,7 @@ const dead = (v: number): number => (Math.abs(v) < 0.16 ? 0 : v)
 /** Slow near the middle of the stick, for people who are trying to aim. */
 const ease = (v: number): number => dead(v) * (0.35 + 0.65 * Math.abs(v))
 /** Standard gamepad layout. */
-export const PAD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, start: 9, up: 12, down: 13, left: 14, right: 15 } as const
+export const PAD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const
 
 export const currentPad = (): Gamepad | null => navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard') ?? navigator.getGamepads?.().find((p) => p?.connected) ?? null
 export const isPlayStation = (): boolean => /054c|playstation|dualsense|dualshock/i.test(currentPad()?.id ?? '')
@@ -49,7 +52,7 @@ export class Input {
   /** Told whenever somebody picks up something else. */
   onDevice: (d: Device) => void = () => {}
   /** On-screen stick, -1 to 1. */
-  readonly stick = { x: 0, y: 0 }
+  readonly stick = { x: 0, y: 0, sprint: 0 }
   private readonly keys = new Set<string>()
   private readonly tapped = new Set<string>()
   private readonly pads = new Set<number>()
@@ -103,6 +106,12 @@ export class Input {
   private use(d: Device): void {
     if (this.device === d) return
     this.device = d
+    // On a hybrid screen, pointer lock can redirect taps to the last mouse
+    // position. Release it before showing any of the thumb controls.
+    if (d === 'touch') {
+      this.button = false
+      this.unlock()
+    }
     this.onDevice(d)
   }
 
@@ -161,7 +170,7 @@ export class Input {
   flush(): void {
     this.keys.clear()
     this.tapped.clear()
-    this.stick.x = this.stick.y = 0
+    this.stick.x = this.stick.y = this.stick.sprint = 0
     this.button = false
     this.dx = this.dy = 0
     currentPad()?.buttons.forEach((b, i) => { if (b.pressed) this.stale.add(i) })
@@ -174,26 +183,32 @@ export class Input {
     else if (this.device === 'touch' && k > 0.35) navigator.vibrate?.(Math.round(12 + k * 40))
   }
 
-  read(dt: number): Controls {
+  read(dt: number, driving = false): Controls {
     const k = this.keys, hit = (...c: string[]): boolean => c.some((x) => this.tapped.has(x)), held = (...c: string[]): boolean => c.some((x) => k.has(x))
     const turn = 0.0022 * this.sensitivity
+    // Independent aim and movement for keyboards and browsers without pointer lock.
+    const look = (positive: string, negative: string) =>
+      (Number(k.has(positive) || hit(positive)) - Number(k.has(negative) || hit(negative))) * dt * this.sensitivity
     const c: Controls = {
       device: this.device,
+      sprint: this.stick.sprint,
       x: clamp((held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0) + this.stick.x, -1, 1),
       y: clamp((held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0) + this.stick.y, -1, 1),
-      lookX: this.dx * turn, lookY: this.dy * turn,
-      pull: this.button || held('Space', 'Pull'), grab: this.button || held('ShiftLeft', 'ShiftRight', 'Grab'),
+      lookX: this.dx * turn + look('KeyL', 'KeyJ') * Math.PI * 0.75,
+      lookY: this.dy * turn + look('KeyK', 'KeyI') * Math.PI * 0.5,
+      pull: this.button || held('Space', 'Pull'), grab: (!driving && this.button) || held('ShiftLeft', 'ShiftRight', 'Grab'),
       flop: hit('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter', 'KeyE'), cancel: hit('RightMouse', 'KeyC'), pause: hit('Escape', 'KeyP'),
       stunt: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex((d) => k.has(d)),
+      map: hit('KeyM'),
     }
     this.tapped.clear()
     this.dx = this.dy = 0
-    this.gamepad(c, dt)
+    this.gamepad(c, dt, driving)
     if (this.invert) c.lookY = -c.lookY
     return c
   }
 
-  private gamepad(c: Controls, dt: number): void {
+  private gamepad(c: Controls, dt: number, driving: boolean): void {
     const pad = currentPad()
     if (!pad) return
     pad.buttons.forEach((b, i) => { if (!b.pressed) this.stale.delete(i) })
@@ -214,14 +229,25 @@ export class Input {
     c.y = clamp(c.y - dead(axis(1)), -1, 1)
     c.lookX += ease(axis(2)) * 2.6 * this.sensitivity * dt
     c.lookY += ease(axis(3)) * 2 * this.sensitivity * dt
-    c.pull ||= down(PAD.rt) || down(PAD.a)
-    c.grab ||= down(PAD.rt) || down(PAD.lt)
+    const right = tap(PAD.rb), left = tap(PAD.lb)
+    if (driving) {
+      const trigger = (i: number): number => this.stale.has(i) ? 0 : (pad.buttons[i]?.value ?? 0)
+      const throttle = trigger(PAD.rt) - trigger(PAD.lt)
+      if (Math.abs(throttle) > 0.06) c.y = throttle
+      c.pull ||= down(PAD.a)
+      c.grab ||= down(PAD.lb)
+      c.tantrum ||= right
+    } else {
+      c.pull ||= down(PAD.rt) || down(PAD.a)
+      c.grab ||= down(PAD.rt) || down(PAD.lt)
+      c.tantrum ||= right || left
+    }
     c.flop = tap(PAD.a) || c.flop
-    c.tantrum = tap(PAD.rb) || tap(PAD.lb) || c.tantrum
     c.cancel = tap(PAD.b) || c.cancel
     c.retry = tap(PAD.y) || c.retry
     c.file = tap(PAD.x) || c.file
     c.pause = tap(PAD.start) || c.pause
+    c.map = tap(PAD.view) || c.map
     for (const [i, b] of [PAD.up, PAD.right, PAD.down, PAD.left].entries()) if (down(b)) c.stunt = i
   }
 }

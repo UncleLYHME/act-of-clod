@@ -96,11 +96,50 @@ test('a pause does not use up the shot it interrupts', () => {
   cam.position.set(0, 5, 10)
   rig.glance(() => tower, 5.5, new THREE.Vector3(0, 0, 1), 30)
   for (let i = 0; i < 90; i++) film(who, still)
-  const was = cam.position.clone(), back = rig.bookmark()
+  const was = cam.position.clone(), lens = cam.fov, direction = cam.quaternion.clone(), back = rig.bookmark()
   // somebody indoors is filmed the usual way while they wait
   for (let i = 0; i < 360; i++) film(who, still, { out: new THREE.Vector3(0, 0, 1), depth: 3 })
   assert.ok(cam.position.distanceTo(was) > 5, 'a pause is not the moment to look at something else')
   back()
+  assert.deepEqual(cam.position, was)
+  assert.ok(cam.quaternion.equals(direction))
+  assert.equal(cam.fov, lens)
   for (let i = 0; i < 60; i++) film(who, still)
   assert.ok(cam.position.distanceTo(was) < 3, `${cam.position.distanceTo(was).toFixed(1)} m from where it was`)
+})
+
+test('calm camera changes to eye level in one frame and holds the chosen look angle', () => {
+  for (const hz of [30, 60, 120]) {
+    const { cam, rig } = scene(), at = new THREE.Vector3(0, 1, 0), still = new THREE.Vector3()
+    rig.calm = true
+    rig.onFoot(at, 0.6)
+    rig.pitch = -0.34
+    const eye = at.clone().setY(at.y + 0.68)
+    for (let i = 0; i < hz * 2.5; i++) {
+      rig.follow(at, still, { x: 0, y: 0 }, 1 / hz, null, null, { at, slope: 1, panorama: true })
+      assert.ok(cam.position.distanceTo(eye) < 0.0001, 'unexpected travel on frame ' + i)
+      assert.ok(Math.abs(cam.getWorldDirection(new THREE.Vector3()).y - Math.sin(-0.34)) < 0.0001)
+      assert.equal(rig.reveal, 0)
+      assert.equal(rig.heading, 0.6)
+    }
+    rig.follow(at, still, { x: 0, y: 0 }, 1 / hz)
+    assert.ok(cam.position.distanceTo(at) > 4 && rig.reveal === 1, 'still inside after exit')
+  }
+})
+
+test('entering at walking speed keeps the doorway in view during a single smooth approach', () => {
+  for (const hz of [30, 60, 120]) {
+    const { cam, rig } = scene(), at = new THREE.Vector3(0, 1, 0), vel = new THREE.Vector3(0, 0, -3.7)
+    rig.onFoot(at, 0)
+    let last = 1
+    for (let i = 0; i < hz; i++) {
+      const from = cam.position.clone()
+      at.addScaledVector(vel, 1 / hz)
+      rig.follow(at, vel, { x: 0, y: 0 }, 1 / hz, null, null, { at, slope: 0 })
+      assert.ok(from.distanceTo(cam.position) * hz < 16, 'camera raced through the door at ' + hz + ' Hz')
+      assert.ok(rig.reveal <= last && cam.position.z >= at.z - 0.0001)
+      last = rig.reveal
+    }
+    assert.equal(last, 0)
+  }
 })

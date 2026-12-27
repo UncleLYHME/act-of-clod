@@ -2,9 +2,15 @@ import type { Settings } from '../core/save.ts'
 import { h, replay, svg } from './dom.ts'
 import type { LivePage } from './hold.ts'
 
+export function toggle(label: string, get: boolean, change: (on: boolean) => void, pic?: SVGElement): HTMLElement {
+  const i = h('input', { type: 'checkbox', role: 'switch', checked: get, 'aria-label': label })
+  i.addEventListener('change', () => change(i.checked))
+  return h('label', { class: 'lever' }, pic, h('span', {}, label), i)
+}
+
 export interface SettingsActions {
   /** Something was changed: use it from now on. */
-  change(): void
+  change(graphics?: boolean): void
   /** So that people can hear how loud it is. */
   try(what: 'loud' | 'click'): void
   buzz(): void
@@ -23,7 +29,7 @@ function television(q: Settings['quality']): SVGElement {
 }
 
 /** An old radio with everything on it. Each control shows what it does while it is being moved. */
-export function settingsPage(s: Settings, act: SettingsActions, done: HTMLElement, controls: HTMLElement): LivePage {
+export function settingsPage(s: Settings, act: SettingsActions, done: HTMLElement, controls: HTMLElement, more: HTMLElement): LivePage {
   let t = 0, tune = 0, loud = 0
   const says = h('output', { class: 'reading', 'aria-live': 'polite' }, 'On the air'), needle = h('i', { class: 'needle' }), box = h('section', { class: 'radio', 'aria-label': 'Settings' })
   const cone = svg('g', { class: 'cone' }, svg('circle', { cx: 32, cy: 32, r: 21, fill: '#5b6796', stroke: INK, 'stroke-width': 4 }), svg('circle', { cx: 32, cy: 32, r: 9, fill: INK }))
@@ -46,15 +52,12 @@ export function settingsPage(s: Settings, act: SettingsActions, done: HTMLElemen
     fill()
     return h('label', { class: 'fader' }, pic, h('span', {}, label), i)
   }
-  const lever = (label: string, pic: SVGElement, get: boolean, set: (on: boolean) => string): HTMLElement => {
-    const i = h('input', { type: 'checkbox', role: 'switch', checked: get, 'aria-label': label })
-    i.addEventListener('change', () => {
-      show(set(i.checked), i.checked ? 0.9 : 0.1)
+  const lever = (label: string, pic: SVGElement, get: boolean, set: (on: boolean) => string): HTMLElement =>
+    toggle(label, get, on => {
+      show(set(on), on ? 0.9 : 0.1)
       act.try('click')
       act.change()
-    })
-    return h('label', { class: 'lever' }, pic, h('span', {}, label), i)
-  }
+    }, pic)
   const percent = (v: number): string => `${Math.round(v * 100)}%`
   const names = { low: 'Fast', mid: 'Medium', high: 'Best' } as const, blurb = { low: 'Fast. Hides it well.', mid: 'Medium. Like the steak.', high: 'Best. Every bruise in detail.' }
   const sets = (['low', 'mid', 'high'] as const).map((q) => {
@@ -64,7 +67,7 @@ export function settingsPage(s: Settings, act: SettingsActions, done: HTMLElemen
       for (const [i, x] of sets.entries()) x.setAttribute('aria-pressed', String((['low', 'mid', 'high'] as const)[i] === q))
       show(blurb[q], { low: 0.15, mid: 0.5, high: 0.95 }[q])
       act.try('click')
-      act.change()
+      act.change(true)
     })
     return b
   })
@@ -82,7 +85,7 @@ export function settingsPage(s: Settings, act: SettingsActions, done: HTMLElemen
         lever('Look upside down', picture('upside', flip), s.invert, (on) => { s.invert = on; flip.classList.toggle('over', on); return on ? 'Up is down' : 'Up is up' }),
         lever('Vibration', picture('vibration', shaker), s.rumble, (on) => { s.rumble = on; shaker.classList.toggle('on', on); if (on) { again(); queueMicrotask(act.buzz) } return on ? 'Brrrrrr' : 'Perfectly still' })),
       h('div', { class: 'sets', role: 'group', 'aria-label': 'Graphics' }, h('span', {}, 'Graphics'), h('div', {}, ...sets)),
-      h('footer', { class: 'row' }, done, controls)))
+      h('footer', { class: 'row' }, done, controls, more)))
   let at = 0.5
   return {
     node: box,

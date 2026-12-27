@@ -1,0 +1,287 @@
+import * as THREE from 'three'
+import { clamp } from '../core/math.ts'
+import { refreshSave, sitter, storeSave, type Save } from '../core/save.ts'
+import { fieldNumber } from '../world/plans.ts'
+import { stopwatch, type Route } from '../rules/routes.ts'
+import { Inspections, type Stamp } from './inspections.ts'
+import { closed, courses, Trial, type Course } from './trial.ts'
+import { boardroomAbove, FLIGHT, HALL_END, levelOf } from '../world/interiors.ts'
+import { RUN, TOWER_X, TOWER_Z, WELL, WIDE } from '../world/belfry.ts'
+import type { Ascent } from '../world/tower.ts'
+import type { Building } from '../world/building.ts'
+import type { Suite } from '../world/shell.ts'
+import type { Town } from '../world/town.ts'
+import type { Fling } from './fling.ts'
+import type { Walker } from './walker.ts'
+
+export interface Address {
+  building: Building
+  name: string
+  front: THREE.Vector3
+  rear: THREE.Vector3
+  visited: boolean
+  floors: Storey[]
+}
+interface Landmark { name: string; building: null; front: THREE.Vector3 }
+export type Destination = Address | Landmark
+export interface Storey { building: Building; level: number; y: number; rooms: Suite[] }
+export type Inside = NonNullable<ReturnType<Building['locate']>> & { building: Building }
+export const floorName = (n: number): string => n ? `Floor ${n}` : 'Ground'
+export const roomName = (room: Suite): string => room.through ? room.front ? 'Street entrance' : 'Yard exit' : `Room ${room.number}`
+export const floorOf = (room: Suite): number => Math.floor(room.number / 100)
+
+/** The office has a boardroom between its lower and upper storeys. */
+function floors(town: Town, name: string): Storey[] {
+  const result: Storey[] = []
+  for (const building of town.buildings) {
+    if (building.spec.name !== name) continue
+    const all = [...building.shell.rooms.values()].sort((a, b) => a.number - b.number)
+    for (let f = 0; f < building.structure.grid.floors; f++) {
+      const level = levelOf(building.spec, f)
+      result.push({ building, level, y: building.shell.bay(f * building.structure.grid.cols * 2).y0, rooms: all.filter(r => floorOf(r) === level) })
+    }
+    if (boardroomAbove(building.spec)) result.push({ building, level: 2, y: building.spec.h, rooms: [] })
+  }
+  return result.sort((a, b) => a.level - b.level)
+}
+
+/** A short walk still pays something, even before the whole town has been inspected. */
+export function inspectionPay(n: number, total: number): number {
+  return n === total ? 5000 : n % 6 === 0 ? 1000 : 250
+}
+
+const dist = (a: THREE.Vector3, b: THREE.Vector3): number => Math.hypot(a.x - b.x, a.z - b.z)
+
+/** Field notes for the person who got off the sling. Addresses come from the actual doors. */
+export class Guide {
+  readonly addresses: Address[] = []
+  readonly inspections = new Inspections()
+  readonly town: Town
+  readonly at = new THREE.Vector3()
+  heading = 0
+  speed = 0
+  gear = ''
+  here: Address | null = null
+  inside: Inside | null = null
+  flight: number | null = null
+  tower: Ascent | null = null
+  readonly lookout: Landmark = { name: 'Clock tower', building: null, front: new THREE.Vector3(TOWER_X, 1.54, TOWER_Z + WIDE / 2) }
+  target: Destination | null = null
+  room: Suite | null = null
+  courses: Course[] = []
+  trial: Trial | null = null
+  private result = ''
+  private until = 0
+  cue: 'found' | 'stamp' | 'denied' | null = null
+  private entrance: THREE.Vector3 | null = null
+  count = 0
+  private readonly save: Save
+
+  constructor(town: Town, save: Save) {
+    this.town = town
+    this.save = save
+  }
+
+  index(): void {
+    for (const building of this.town.buildings) {
+      if (building.spec.base) continue
+      const gates = building.shell.doors.filter(d => d.outside)
+      const front = gates[0]?.thing.home.p, rear = gates[1]?.thing.home.p
+      if (!front || !rear) continue
+      this.addresses.push({ building, name: building.spec.shop?.name ?? building.spec.name, front, rear, visited: false, floors: floors(this.town, building.spec.name) })
+    }
+    this.addresses.sort((a, b) => fieldNumber(a.building.spec) - fieldNumber(b.building.spec))
+    this.inspections.indexTown(this.addresses)
+    this.courses = courses(this.addresses)
+    this.refresh()
+  }
+
+  pin(address: Destination | null, room: Suite | null = null): void {
+    this.trial = null
+    this.result = ''
+    this.target = address
+    this.room = room
+    this.entrance = null
+  }
+
+  start(course: Course): void {
+    const first = course.stops[0]
+    if (!first || course.stops.some(closed)) return
+    this.pin(first.address, first.room)
+    this.trial = new Trial(course)
+  }
+
+  /** Restore the pin after the town is rebuilt. A race needs a fresh start
+   * at its first checkpoint, even if the old course was nearly finished. */
+  restart(begin: () => void): { next: string; again: () => void } {
+    const { target, room, trial } = this
+    return { next: 'Restart free roam', again: () => {
+      begin()
+      if (trial) this.start(trial.course)
+      else this.pin(target, room)
+    } }
+  }
+  best(route: Route): number | undefined { return this.save.times?.[route.id] }
+  get progress(): string { return this.trial?.progress ?? this.result }
+
+  private arrive(fling: Fling): void {
+    const trial = this.trial
+    if (!trial) { this.pin(null); this.cue = 'stamp'; return }
+    const next = trial.arrive(fling.time)
+    if (next) {
+      this.target = next.address
+      this.room = next.room
+      this.entrance = null
+      this.cue = 'stamp'
+      return
+    }
+    this.pin(null)
+    const { route } = trial.course
+    this.refresh()
+    const best = this.best(route), improved = !best || trial.elapsed < best
+    if (improved) {
+      const times = this.save.times ??= {}
+      times[route.id] = trial.elapsed
+      if (!best) this.pay(fling, route.name, route.fee)
+      storeSave(this.save)
+    }
+    this.result = `${improved ? 'New best' : 'Finished'} · ${stopwatch(trial.elapsed)}`
+    this.until = fling.time + 6
+    this.cue = 'found'
+  }
+  private pay(fling: Fling, label: string, amount: number): void {
+    const paid = fling.find(label, amount)
+    sitter(this.save).cash += paid
+    this.save.lifetime += paid
+  }
+
+  /** Follow the landing to a room, or back down to the street for the next address. */
+  get goalFloor(): number {
+    return this.here === this.target && this.room ? floorOf(this.room) : 0
+  }
+
+  /** A standing visitor's centre crosses the next floor before their feet do.
+   * Match the tread underfoot to the two floors connected by this flight. */
+  private staircase(): number | null {
+    if (!this.here || this.inside?.area !== 'Stairs') return null
+    const { building } = this.inside, w = building.shell.well
+    if (!w) return null
+    const p = building.local(this.at), along = clamp((-p.z - HALL_END) / w.run) / 2
+    const progress = p.x < w.x ? along : 1 - along
+    let lower = 0, distance = Infinity
+    for (const f of this.here.floors) {
+      const above = this.here.floors[f.level + 1]
+      if (!above) continue
+      const error = Math.abs(p.y - 1.03 - f.y - (above.y - f.y) * progress)
+      if (error < distance) { lower = f.level; distance = error }
+    }
+    return lower
+  }
+
+  get downTower(): boolean {
+    return this.town.tower.bell.knocked || (!!this.target && this.target !== this.lookout)
+  }
+
+  get instruction(): string {
+    if (!this.target || !this.inside) return ''
+    const go = this.goalFloor, delta = this.flight === null ? go - this.inside.level : go > this.flight ? 1 : -1
+    const end = this.here === this.target && this.room ? roomName(this.room) : 'Exit'
+    return delta ? `${delta > 0 ? 'Up' : 'Down'} to ${floorName(go)} · ${end}` : end
+  }
+
+  refresh(): void {
+    refreshSave(this.save)
+    this.inspections.recall(this.save)
+    this.count = 0
+    for (const a of this.addresses) {
+      a.visited = this.save.visits.includes(a.building.spec.name)
+      if (a.visited) this.count++
+    }
+  }
+
+  door(a: Destination): THREE.Vector3 {
+    if (!a.building) return a.front
+    if (a === this.target && this.room?.through) return this.room.front ? a.front : a.rear
+    const difference = dist(this.at, a.front) - dist(this.at, a.rear)
+    // Keep a pin on the same door while passing the middle of a shop.
+    if (a === this.target && Math.abs(difference) < 1.8 && (this.entrance === a.front || this.entrance === a.rear)) return this.entrance
+    return difference <= 0 ? a.front : a.rear
+  }
+  metres(a: Destination): number {
+    return Math.round(dist(this.at, this.door(a)))
+  }
+
+  /** Which way this half of the staircase slopes, along the line of sight. */
+  slope(yaw: number): number {
+    if (this.tower) {
+      const { side, depth, deck } = this.tower
+      if (deck || Math.abs(side) < WELL || (this.tower.stage === 0 && side > 0)) return 0
+      return -Math.sign(side) * Math.cos(yaw) * clamp((RUN + 0.53 - Math.abs(depth)) / 0.64)
+    }
+    const b = this.inside?.building, w = b?.shell.well
+    if (!b || !w) return 0
+    const p = b.local(this.at)
+    const across = p.x - w.x, depth = -p.z - HALL_END
+    if (Math.abs(across) > FLIGHT || depth < -0.9 || depth > w.run + 0.75) return 0
+    // The bottom and top landings only have one open flight.
+    if (depth < 0 && this.inside && (across > 0 ? !this.inside.level : this.inside.level + 1 >= (this.here?.floors.length ?? 0))) return 0
+    const lift = Math.min(1, (depth + 0.9) / 0.85, (w.run + 0.75 - depth) / 0.75)
+    return -Math.sign(across) * Math.cos(yaw + b.spec.ry) * lift
+  }
+
+  /** A stamp is paid and saved on entry, like finding a gnome. Filing later cannot pay it twice. */
+  update(fling: Fling, walker: Walker): Stamp | null {
+    this.cue = null
+    this.trial?.tick(fling.time)
+    if (this.result && fling.time > this.until) this.result = ''
+    this.at.copy(walker.pos)
+    const drive = fling.foot?.drive
+    this.speed = Math.round(Math.hypot(walker.vel.x, walker.vel.z) * 3.6)
+    this.gear = drive?.car ? drive.gear : ''
+    this.inside = null
+    for (const building of this.town.buildings) {
+      const at = building.locate(this.at)
+      if (at) { this.inside = { ...at, building }; break }
+    }
+    this.entrance = this.target ? this.door(this.target) : null
+    this.here = this.inside ? this.addresses.find(a => a.building.spec.name === this.inside?.building.spec.name) ?? null : null
+    this.flight = this.staircase()
+    this.tower = this.inside ? null : this.town.tower.locate(this.at)
+    const race = this.trial
+    const shut = this.target?.building ? !this.target.building.structure.standing : !this.town.tower.standing
+    if (this.target && (shut || this.room?.lost ||
+        race?.course.stops.some((s, i) => i >= race.index && closed(s)))) {
+      this.pin(null)
+      this.result = race ? 'Route closed · Stop demolished' : 'Destination demolished'
+      this.until = fling.time + 5
+      this.cue = 'denied'
+    }
+    if (this.target === this.lookout && this.tower?.deck && this.town.tower.bell.knocked) this.arrive(fling)
+    const a = this.here
+    if (!a || !fling.foot || drive?.car || fling.done) return null
+    const room = this.inside?.suite
+    if (room && !room.lost) this.town.life.lights.startle(room)
+    if (a === this.target && (this.room ? room === this.room : this.inside?.level === 0)) this.arrive(fling)
+    const ground = this.inside?.level === 0
+    if ((!ground || a.visited) && (!room || room.lost || this.inspections.has(room))) return null
+    this.refresh()
+    let stamp: Stamp | null = null
+    if (ground && !a.visited) {
+      this.save.visits.push(a.building.spec.name)
+      a.visited = true
+      const fee = inspectionPay(++this.count, this.addresses.length)
+      this.pay(fling, `Inspection, ${a.name}`, fee)
+      stamp = { mark: `${this.count}/${this.addresses.length}`, fee }
+    }
+    if (room && !room.lost && !this.inspections.has(room)) {
+      const award = this.inspections.enter(room, this.save)
+      if (award) {
+        this.pay(fling, award.name, award.fee)
+        stamp = award
+        this.cue = 'found'
+      }
+    }
+    storeSave(this.save)
+    return stamp
+  }
+}

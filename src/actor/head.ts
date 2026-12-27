@@ -142,9 +142,9 @@ export class Head {
     const shut = this.blink < 0 && m === 'calm' ? 1.5 : 0
     const lid = m === 'scream' ? -0.75 : m === 'hurt' ? 1.35 : m === 'out' ? 0.5 : m === 'smug' ? 0.3 : -0.25
     this.lidAngle = damp(this.lidAngle, Math.max(lid, shut), 22, dt)
-    this.open = damp(this.open, m === 'scream' ? 1.15 : m === 'hurt' ? 0.5 : m === 'out' ? 0.42 : 0.16, 16, dt)
+    this.open = damp(this.open, m === 'scream' ? 1.32 : m === 'hurt' ? 0.5 : m === 'out' ? 0.42 : 0.16, 16, dt)
     this.wide = damp(this.wide, m === 'hurt' ? 1.35 : m === 'scream' ? 0.9 : m === 'smug' ? 1.25 : 0.8, 16, dt)
-    this.browLift = damp(this.browLift, m === 'scream' ? 0.045 : m === 'hurt' ? -0.03 : 0, 14, dt)
+    this.browLift = damp(this.browLift, m === 'scream' ? 0.064 : m === 'hurt' ? -0.03 : 0, 14, dt)
     this.gaze.x = damp(this.gaze.x, lookX, 10, dt)
     this.gaze.y = damp(this.gaze.y, lookY, 10, dt)
     this.pupils.forEach((p, i) => {
@@ -153,7 +153,7 @@ export class Head {
     })
     for (const l of this.lids) l.rotation.x = this.lidAngle - 0.45
     this.brows.forEach((b, i) => {
-      b.position.y = 0.148 + this.browLift
+      b.position.y = 0.148 + this.browLift + (m === 'smug' && i ? 0.046 : 0)
       b.rotation.z = (i ? 1 : -1) * (m === 'hurt' ? 0.4 : m === 'scream' ? -0.35 : m === 'smug' && i ? -0.25 : 0.05)
     })
     this.mouth.scale.set(this.wide, this.open * (m === 'scream' ? 1 + Math.sin(performance.now() * 0.03) * 0.06 : 1), 1)

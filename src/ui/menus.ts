@@ -1,6 +1,8 @@
 import { money } from '../core/math.ts'
 import { sitter, type Save, type Settings, type Setup } from '../core/save.ts'
 import type { ModeId } from '../game/modes.ts'
+import type { Guide } from '../game/guide.ts'
+import { mapPage, revealPin } from './map.ts'
 import type { Photos } from '../game/photos.ts'
 import { rankName, rankOf, toNext, UNLOCKS } from '../rules/career.ts'
 import { CLAUSES } from '../rules/clauses.ts'
@@ -11,11 +13,13 @@ import { REDEAL, type Worn } from '../rules/shop.ts'
 import { bar, claimForm, type FormData } from './claim-form.ts'
 import type { Device, Input } from '../core/input.ts'
 import { controlsPage } from './controls.ts'
-import { h } from './dom.ts'
+import { button, h } from './dom.ts'
+import { preferences } from './preferences.ts'
 import { holdPage, type Limbo, type LivePage } from './hold.ts'
 import { newsPage } from './news.ts'
 import { version, versionButton } from './version.ts'
 import { RELEASES, unread } from '../rules/releases.ts'
+import { screening } from './screening.ts'
 import { settingsPage } from './settings.ts'
 import { setupPage } from './setup.ts'
 import { shopPage, type Tab } from './shop.ts'
@@ -26,7 +30,7 @@ export interface MenuActions {
   seat(id: PersonId): void
   /** False when they cost more than there is. */
   hire(id: PersonId): boolean
-  settings(s: Settings): void
+  settings(s: Settings, graphics?: boolean): void
   discharge(): void
   redeal(): void
   /** Into the shop, or out of it. */
@@ -40,12 +44,6 @@ export interface MenuActions {
   photos(): Photos
   /** Shake whatever is being held, if it can. */
   buzz(): void
-}
-
-const button = (text: string, act: () => void, o: { class?: string; key?: string; note?: string } = {}): HTMLButtonElement => {
-  const b = h('button', { class: `btn ${o.class ?? ''}`, type: 'button' }, text, o.key ? h('kbd', {}, o.key) : null, o.note ? h('em', {}, o.note) : null)
-  b.addEventListener('click', act)
-  return b
 }
 
 /** Share of the screen behind a page from which the town may take its time. On an upright phone the Play page hides three quarters, but whoever is in the chair looks out over the top. */
@@ -64,6 +62,10 @@ export class Menus {
   constructor(parent: HTMLElement, act: MenuActions) {
     this.act = act
     parent.append(this.root)
+    addEventListener('resize', () => {
+      const list = this.root.querySelector<HTMLOListElement>('.map .directory')
+      if (list) revealPin(list)
+    })
     addEventListener('keydown', (e) => { if (!e.repeat && /^\d$/.test(e.key)) this.root.querySelector<HTMLElement>(`[data-digit='${e.key}']`)?.click() })
   }
 
@@ -115,7 +117,7 @@ export class Menus {
       h('nav', { class: 'doors', 'aria-label': 'Main menu' },
         this.focused(button('Play', () => { this.act.sound('pick'); this.setup(save) }, { class: 'main' })),
         this.store(save),
-        button('Settings', () => this.settings(save, () => this.main(save)))),
+        button('Settings', () => this.settings(save, () => this.main(save), true))),
       versionButton(unread(save.read, save.flings), () => this.news(save)))
   }
 
@@ -182,12 +184,27 @@ export class Menus {
   }
 
   form(d: FormData, o: { next: string; onNext: () => void; onSetup: (() => void) | null; onWalk: (() => void) | null; onMenu: () => void }): void {
-    this.open('claim', claimForm(d, [this.focused(button(o.next, o.onNext, { class: 'main', key: 'R' })), ...(o.onWalk ? [button('Walk it off', o.onWalk)] : []), ...(o.onSetup ? [button('Change game', o.onSetup)] : []), button('Menu', o.onMenu, { class: 'quiet' })]))
+    const film = d.replay
+    const watch = film && film.frames.length >= 3 ? button('Replay', () => {
+      const back = this.back(this.focused(button('Back to claim', () => this.form(d, o), { class: 'main' })))
+      const player = screening(film, back)
+      this.open('screening', player.node)
+      film.show()
+      this.live = player
+    }, { class: 'watch' }) : undefined
+    this.open('claim', claimForm(d, [this.focused(button(o.next, o.onNext, { class: 'main', key: 'R' })), ...(o.onWalk ? [button('Walk it off', o.onWalk)] : []), ...(o.onSetup ? [button('Change game', o.onSetup)] : []), button('Menu', o.onMenu, { class: 'quiet' })], watch))
   }
 
-  pause(save: Save, limbo: Limbo, o: { resume: () => void; restart: () => void; menu: () => void }): void {
+  map(guide: Guide, resume: () => void, back = resume): void {
+    guide.refresh()
+    const leave = this.back(this.focused(button('Back', back, { class: 'main' })))
+    this.open('map', mapPage(guide, leave, () => { this.act.sound('stamp'); resume() }))
+  }
+
+  pause(save: Save, limbo: Limbo, o: { resume: () => void; restart: () => void; menu: () => void; guide?: Guide }): void {
     const again = (): void => this.pause(save, limbo, o)
-    const page = holdPage(limbo, { ...o, controls: () => this.controls(again), settings: () => this.settings(save, again), dial: (n) => this.act.sound('dial', n - 1), talk: () => this.act.sound('adviser') }, (b) => this.back(this.focused(b)))
+    const guide = o.guide
+    const page = holdPage(limbo, { ...o, map: guide ? () => this.map(guide, o.resume, again) : undefined, controls: () => this.controls(again), settings: () => this.settings(save, again), dial: (n) => this.act.sound('dial', n - 1), talk: () => this.act.sound('adviser') }, (b) => this.back(this.focused(b)))
     this.open('hold', page.node, version())
     this.live = page
   }
@@ -198,10 +215,16 @@ export class Menus {
     this.live = page
   }
 
-  private settings(save: Save, back: () => void): void {
-    this.act.aside(true)
-    const page = settingsPage(save.settings, { change: () => this.act.settings(save.settings), try: (what) => this.act.sound(what === 'loud' ? 'boing' : 'pick'), buzz: () => this.act.buzz() },
-      this.back(this.focused(button('Done', back, { class: 'main' }))), button('Controls', () => this.controls(() => this.settings(save, back))))
+  private settings(save: Save, back: () => void, title = false): void {
+    // The pause screen already owns the framing, including a still shot indoors.
+    if (title) this.act.aside(true)
+    const again = (): void => this.settings(save, back, title)
+    const more = (): void => {
+      const leave = this.back(this.focused(button('Back', again, { class: 'main' })))
+      this.open('panel preferences', ...preferences(save, title && this.stocked, () => this.act.settings(save.settings), leave))
+    }
+    const page = settingsPage(save.settings, { change: graphics => this.act.settings(save.settings, graphics), try: (what) => this.act.sound(what === 'loud' ? 'boing' : 'pick'), buzz: () => this.act.buzz() },
+      this.back(this.focused(button('Done', back, { class: 'main' }))), button('Controls', () => this.controls(again)), button('More', more))
     this.open('tuning', page.node)
     this.live = page
   }

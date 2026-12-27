@@ -1,0 +1,187 @@
+import * as THREE from 'three'
+import type { Controls } from '../core/input.ts'
+import { clamp, damp } from '../core/math.ts'
+import { RAPIER } from '../physics/physics.ts'
+import type { Thing } from '../physics/thing.ts'
+import { paved } from '../world/ground.ts'
+import type { FlingWorld } from './fling.ts'
+import { clear } from './overlook.ts'
+
+const p = new THREE.Vector3(), q = new THREE.Quaternion(), forward = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0)
+
+/** The parked cars keep their ordinary dynamic bodies, including during crashes. */
+export class Drive {
+  car: Thing | null = null
+  nearby: Thing | null = null
+  private steer = 0
+  private angle = 0
+  private gas = 0
+  private brake = false
+  private grounded = false
+  private slip = 0
+  private skid = 0
+  private spray = 0
+  private horn = 0
+  private quiet = 0
+  private last = 0
+  private ratio = 0
+  revs = 0
+  private readonly ray = new RAPIER.Ray(p, down)
+  private readonly world: FlingWorld
+
+  constructor(world: FlingWorld) { this.world = world }
+
+  get gear(): string {
+    const { vel, yaw } = this.world.walker
+    const v = vel.x * Math.sin(yaw) + vel.z * Math.cos(yaw)
+    if (this.brake || v * this.gas < -0.6) return 'Brake'
+    if (Math.abs(v) < 0.25 && !this.gas) return 'N'
+    return v < -0.25 || this.gas < 0 ? 'R' : 'D'
+  }
+
+  control(c: Controls, dt: number): boolean {
+    const { walker, town, physics, blame, sound } = this.world
+    if (!this.car) {
+      this.nearby = null
+      let best = 2.55
+      if (walker.grounded) for (const t of town.parked) {
+        if (t.state !== 'home' || t.body.linvel().y > 1) continue
+        p.copy(t.body.translation() as THREE.Vector3)
+        const d = p.distanceTo(walker.pos)
+        if (d >= best || Math.abs(p.y - walker.pos.y) > 1 || clear(physics, walker.pos, p) < 1) continue
+        if (forward.set(0, 1, 0).applyQuaternion(t.body.rotation() as THREE.Quaternion).y < 0.75 || t.before.lengthSq() > 4) continue
+        this.nearby = t
+        best = d
+      }
+      if (!c.cancel || !this.nearby) return false
+      this.car = this.nearby
+      this.steer = this.revs = this.last = this.ratio = this.skid = this.spray = this.slip = 0
+      walker.board()
+      town.takeWheel(this.car)
+      blame.on(this.car, true)
+      sound.play('door', { at: walker.pos })
+    } else if (c.cancel && this.exit()) return false
+    this.horn -= dt
+    if (c.tantrum && this.horn <= 0) {
+      this.horn = 0.55
+      sound.play('horn', { at: walker.pos })
+      town.life.streets.scare(walker.pos, 8)
+    }
+    // A sideways drag rarely follows a perfectly horizontal line.
+    this.gas = Math.abs(c.y) <= 0.08 ? 0 : c.y
+    this.steer = damp(this.steer, -c.x, c.x ? 11 : 15, dt)
+    this.brake = c.pull || c.flop
+    const speed = walker.vel.length()
+    const yaw = walker.yaw, forwardSpeed = walker.vel.x * Math.sin(yaw) + walker.vel.z * Math.cos(yaw)
+    this.angle = this.steer * (0.57 / Math.sqrt(1 + (speed / 6.85) ** 2))
+    this.car.spec.axles?.input(this.angle, this.brake || this.gas * forwardSpeed < -0.6, !this.brake && this.gas < 0 && forwardSpeed < 0.6)
+    this.world.doll.head.mood = this.brake && walker.vel.lengthSq() > 64 ? 'scream' : 'smug'
+    return true
+  }
+
+  private exit(): boolean {
+    const { walker, physics, sound } = this.world, car = this.car
+    if (!car) return false
+    const centre = new THREE.Vector3().copy(car.body.translation() as THREE.Vector3)
+    // Prefer the pavement. Stay horizontal even when the car has rolled.
+    const doors = ([[1.65, 0], [-1.65, 0], [0, -2.7], [0, 2.7]] as const)
+      .map(([x, z]) => new THREE.Vector3(x, 0, z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, walker.yaw).add(centre))
+    doors.sort((a, b) => Number(paved(b.x, b.z)) - Number(paved(a.x, a.z)))
+    for (const door of doors) {
+      if (clear(physics, centre, door) < 1) continue
+      // Step down beside the car, never onto its roof or a bin by the door.
+      const at = walker.find(door, centre.y)
+      if (!at || at.distanceTo(door) > 1.5 || clear(physics, centre, p.copy(at).setY(at.y + 0.9)) < 1) continue
+      walker.start(at, walker.yaw, false)
+      sound.play('door', { at })
+      this.world.town.takeWheel(null)
+      this.car = this.nearby = null
+      return true
+    }
+    return false
+  }
+
+  step(h: number): void {
+    const { car } = this
+    if (!car) return
+    const body = car.body
+    q.copy(body.rotation() as THREE.Quaternion)
+    if (car.state !== 'home' || forward.set(0, 1, 0).applyQuaternion(q).y < 0.45) {
+      this.exit()
+      return
+    }
+    // Test below both axles. A single ray through the centre lets a car steer
+    // while balanced on a bollard or in mid-air halfway over a kerb.
+    this.grounded = false
+    const centre = body.translation() as THREE.Vector3, van = !!car.spec.axles?.truck
+    const base = car.spec.axles?.base ?? 2.2
+    for (let i = 0; i < 2; i++) {
+      p.set(0, 0, (i - 0.5) * base).applyQuaternion(q).add(centre)
+      const floor = this.world.physics.world.castRayAndGetNormal(this.ray, van ? 0.94 : 0.8, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, body)
+      if (floor && floor.normal.y > 0.4) { this.grounded = true; break }
+    }
+    if (!this.grounded) return
+    forward.set(0, 0, 1).applyQuaternion(q).setY(0).normalize()
+    const v = body.linvel(), speed = v.x * forward.x + v.z * forward.z
+    const target = this.brake ? 0 : this.gas * (this.gas < 0 ? 7 : van ? 18 : 22)
+    const grip = Math.sqrt(this.world.walker.grip), stop = this.brake || speed * target < 0
+    const thrust = (van ? 8.6 : 10.8) * (0.69 + 0.31 * grip) * (1 - 0.28 * clamp(Math.abs(speed) / 22))
+    const coast = 1.6, pedal = this.brake ? 1 : Math.abs(this.gas)
+    const rate = coast + ((stop ? 7 + 15 * grip : thrust) - coast) * pedal
+    const next = speed + clamp(target - speed, -rate * h, rate * h)
+    const yaw = next * Math.tan(this.angle) / base
+    // Turn about the rear axle at parking speeds. The tyres can only pull the
+    // velocity into line so quickly, especially on ice.
+    const lateral = v.x * forward.z - v.z * forward.x
+    const slide = damp(lateral, yaw * base * 0.5, 2.5 + 15.5 * this.world.walker.grip, h)
+    this.slip = Math.max(Math.abs(lateral - yaw * base * 0.5), stop ? Math.abs(speed) * 0.32 * pedal : 0)
+    body.setLinvel({ x: forward.x * next + forward.z * slide, y: v.y, z: forward.z * next - forward.x * slide }, true)
+    const spin = body.angvel()
+    body.setAngvel({ x: spin.x, y: damp(spin.y, yaw, 18 + grip * 10, h), z: spin.z }, true)
+  }
+
+  /** Read the tyres once per frame, after contacts and before the camera moves. */
+  private feedback(dt: number, speed: number): void {
+    const { walker, sound, rig, particles } = this.world
+    this.quiet -= dt
+    this.skid -= dt
+    this.spray -= dt
+    const lost = this.last - speed - 22 * dt
+    this.last = speed
+    if (lost > 2.4 && this.quiet <= 0) {
+      this.quiet = 0.26
+      sound.play('crunch', { at: walker.pos, k: clamp(lost / 12, 0.3, 1) })
+      rig.kick(clamp(lost / 20, 0.12, 0.72))
+    }
+    // Three short gears, with a gap between the up and down shifts.
+    if (this.ratio < 2 && speed > 7.8 + this.ratio * 6.7) this.ratio++
+    if (this.ratio && speed < 5.6 + (this.ratio - 1) * 6.7) this.ratio--
+    this.revs = damp(this.revs, clamp(speed / (10 + this.ratio * 7) + (this.brake ? 0 : Math.abs(this.gas) * 0.16)), 13, dt)
+    if (!this.grounded || speed < 2.4) return
+    const snow = walker.grip < 0.2, wet = walker.grip < 0.8 && !snow, sliding = this.slip > 2.6
+    if (sliding && this.skid <= 0) {
+      this.skid = 1.05
+      sound.play('skid', { at: walker.pos, k: clamp(this.slip / 6, 0.36, 1) })
+    }
+    if (this.spray > 0 || !(sliding || ((wet || snow) && speed > 5))) return
+    this.spray = 0.046
+    const van = this.car?.spec.axles?.truck
+    for (let side = -1; side <= 1; side += 2) {
+      p.set(side * (van ? 0.9 : 0.81), van ? -0.72 : -0.6, van ? -1.33 : -1.17).applyQuaternion(q).add(walker.pos)
+      particles.burst('puff', p, { n: sliding ? 2 : 1, speed: 0.82, life: wet ? 0.24 : 0.4, size: 0.082 + clamp(speed / 20) * 0.08,
+        color: wet ? 0xb4cbe2 : snow ? 0xf1f7ff : 0x817f83, push: { x: walker.vel.x * 0.17, y: wet ? 1.36 : 0.8, z: walker.vel.z * 0.17 } })
+    }
+  }
+
+  draw(dt: number): void {
+    const { car } = this, { walker, ragdoll } = this.world
+    if (!car) return
+    q.copy(car.body.rotation() as THREE.Quaternion)
+    walker.pos.copy(car.body.translation() as THREE.Vector3)
+    walker.vel.copy(car.body.linvel() as THREE.Vector3)
+    walker.yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x ** 2 + q.y ** 2))
+    if (dt > 0) this.feedback(dt, Math.hypot(walker.vel.x, walker.vel.z))
+    const seat = car.spec.cabin?.seats[0]
+    if (seat) ragdoll.place(p.set(...seat.at).addScaledVector(down, 0.15).applyQuaternion(q).add(walker.pos), q, 'sit')
+  }
+}

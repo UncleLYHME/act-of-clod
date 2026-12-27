@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { Batch } from '../gfx/batch.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
+import { LAYER } from '../gfx/layers.ts'
 import { PARTS, type Part } from '../rules/claim.ts'
 import { stageOf, type Stage, type Wear } from '../rules/wear.ts'
 import { bandage, practise, type Patient } from './bandages.ts'
@@ -111,11 +112,13 @@ const legRings = (o: Outfit): RingSpec[] => {
 /** What the ragdoll looks like. Reads the bodies, never writes to them. */
 export class Doll {
   readonly root = new THREE.Group()
+  opacity = 1
   readonly head: Head
   readonly outfit: Outfit
   private readonly parts: [Part, THREE.Object3D][] = []
   private readonly limbs: { limb: NoodleLimb; upper: Part; lower: Part; from: number; mid: number; to: number }[] = []
   private readonly bag: THREE.Mesh
+  private readonly feet = { shinL: new THREE.Group(), shinR: new THREE.Group() }
   private readonly wounds = new Map<Part, { stage: Stage; group: THREE.Group }>()
   private readonly tie: { p: THREE.Vector3; old: THREE.Vector3; mesh: THREE.Mesh | null }[] = []
 
@@ -152,9 +155,17 @@ export class Doll {
     hang('foreR', mitt(o, -1), -HAND_DROP)
     this.bag = briefcase()
     hang('foreR', this.bag, -HAND_DROP - 0.02)
-    hang('shinL', shoe(o), -0.2)
-    hang('shinR', shoe(o), -0.2)
+    for (const part of ['shinL', 'shinR'] as const) {
+      const ankle = this.feet[part]
+      ankle.add(shoe(o))
+      hang(part, ankle, -0.2)
+    }
     for (const { part, slot, mesh } of accessories(worn, o)) {
+      if (slot === 'feet' && (part === 'shinL' || part === 'shinR')) {
+        mesh.position.y += 0.2
+        this.feet[part].add(mesh)
+        continue
+      }
       const g = new THREE.Group()
       g.add(mesh)
       if (slot === 'hat' || slot === 'body') this.layers[part]?.push(mesh)
@@ -182,6 +193,14 @@ export class Doll {
     }
   }
 
+  /** On a threshold, fade the whole silhouette together, including any bandages. */
+  reveal(amount: number): void {
+    const next = amount > 0 && amount < 1 ? LAYER.portrait : LAYER.shown
+    if (!this.root.layers.isEnabled(next)) this.root.traverse(o => o.layers.set(next))
+    this.opacity = amount
+    this.root.visible = amount > 0
+  }
+
   /** First aid. A part only ever gets worse here; `treat` puts on what was there this morning. */
   patch(p: Part, stage: Stage = 1): boolean {
     const w = this.wounds.get(p)
@@ -202,7 +221,10 @@ export class Doll {
     }
     if (stage === 0) return
     const m = bandage(p, stage, this.patient(p))
-    if (m) w.group.add(m)
+    if (m) {
+      m.layers.mask = this.root.layers.mask
+      w.group.add(m)
+    }
   }
   private patient(p: Part): Patient {
     const on = this.layers[p]
@@ -218,8 +240,10 @@ export class Doll {
     return this.bag.visible
   }
 
-  update(r: Ragdoll, dt: number, lookX = 0, lookY = 0): void {
+  update(r: Ragdoll, dt: number, lookX = 0, lookY = 0, ankles?: readonly [number, number]): void {
     this.fitting.next()
+    this.feet.shinL.rotation.x = ankles?.[0] ?? 0
+    this.feet.shinR.rotation.x = ankles?.[1] ?? 0
     for (const [part, obj] of this.parts) {
       const b = r.limbs[part].body
       obj.position.copy(b.translation() as THREE.Vector3)

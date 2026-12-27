@@ -78,6 +78,32 @@ test('a very slow machine does not wait long for the lowest setting', () => {
   assert.ok(at[1]! < 20, `took ${at[1]!.toFixed(1)} s`)
 })
 
+test('sustained missed frames lower detail, even if most frames arrive on time', () => {
+  // A 60 Hz screen presenting two frames on time and missing a beat on the third averages 45 fps.
+  let i = 0
+  const at = steps(60, setting => setting ? 16.7 : ++i % 3 ? 1000 / 60 : 1000 / 30)
+  assert.equal(at.length, 1)
+  assert.ok(at[0]! > 3 && at[0]! < 4)
+  for (const rate of [48, 50]) assert.deepEqual(steps(60, () => 1000 / rate), [], `steady ${rate} fps keeps the detail`)
+})
+
+test('pauses, brief dips and isolated stalls do not add up to a sustained slowdown', () => {
+  const changes: boolean[] = [], pace = new Pace(() => 1, severe => { changes.push(severe); return true })
+  const feed = (n: number, dt: number) => { for (let i = 0; i < n; i++) pace.frame(dt) }
+  for (let i = 0; i < 4; i++) {
+    feed(96, 1 / 43)
+    pace.skip()
+  }
+  for (let i = 0; i < 8; i++) {
+    feed(46, 1 / 60)
+    feed(2, 0.2)
+  }
+  feed(143, 1 / 43)
+  assert.deepEqual(changes, [])
+  feed(1, 1 / 43)
+  assert.deepEqual(changes, [false], 'keep the post effects on the lowest setting')
+})
+
 test('fifteen slow seconds do not cost a fast machine two settings', () => {
   // from the start: a measurement that is only half slow would not be slow enough
   assert.equal(steps(120, (_, t) => (t < 15 ? 45 : 16.7)).length, 1)

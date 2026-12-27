@@ -41,6 +41,12 @@ const COVERED = 1.6
 /** The third claim for the same bin is fraud. */
 const REPEAT = [1, 0.4, 0.15] as const
 
+export const CHAIN_AWARDS = [
+  { links: 5, pay: 250, name: 'Paper trail' },
+  { links: 12, pay: 1000, name: 'Class action' },
+  { links: 25, pay: 3500, name: 'Bank holiday' },
+] as const
+
 export const chainMultiplier = (n: number): number => 1 + Math.min(n > 0 ? n - 1 : 0, 16) * 0.25
 
 /**
@@ -91,14 +97,14 @@ export class Claim {
     return this.write('impact', `${PART_NAMES[part]} v. ${thing.name}`, worth * COVERED, thing.cover, linked)
   }
 
-  /** Something the player broke went on to break something else. */
-  knockOn(thing: Insured, speed: number): Line | null {
+  /** Indirect damage and the rooms visited along the way count once each. */
+  knockOn(thing: Insured, speed: number, description?: string): Line | null {
     if (speed < MIN_IMPACT || this.touched.has(thing.id)) return null
     this.touched.set(thing.id, 1)
     this.link(thing.cover)
     // a whole hotel lands at once; the first two dozen items are news, the rest is a list
     const news = Math.min(1, NEWS / ++this.consequences)
-    return this.write('knockon', `${thing.name}, consequential`, thing.value * 0.6 * news * clamp(speed / 10, 0.4, 1.5) * COVERED, thing.cover, true)
+    return this.write('knockon', description ?? `${thing.name}, consequential`, thing.value * 0.6 * news * clamp(speed / 10, 0.4, 1.5) * COVERED, thing.cover, true)
   }
 
   /** Style and stunts are paid as they are. */
@@ -122,12 +128,12 @@ export class Claim {
     return line
   }
 
-  verdict(): Verdict {
-    const t = this.total
-    if (t >= 150000) return { stamp: 'Under investigation', note: 'Nobody is this unlucky.', tier: 4 }
-    if (t >= 60000) return { stamp: 'Fast-tracked', note: 'Paid in full, to make it stop.', tier: 3 }
-    if (t >= 20000) return { stamp: 'Approved', note: 'The adjuster winced twice.', tier: 2 }
-    if (t >= 4000) return { stamp: 'Part paid', note: 'Some of this looked deliberate.', tier: 1 }
+  verdict(payout = this.total): Verdict {
+    if (payout >= 150000) return { stamp: 'Under investigation', note: 'Nobody is this unlucky.', tier: 4 }
+    if (payout >= 60000) return { stamp: 'Fast-tracked', note: 'Paid in full, to make it stop.', tier: 3 }
+    if (payout >= 20000) return { stamp: 'Approved', note: 'The adjuster winced twice.', tier: 2 }
+    if (payout >= 4000) return { stamp: 'Settled', note: 'Some of this looked deliberate.', tier: 1 }
+    if (payout > 0) return { stamp: 'Paid', note: 'From the office biscuit tin.', tier: 1 }
     return { stamp: 'Denied', note: 'Insufficient suffering.', tier: 0 }
   }
 }

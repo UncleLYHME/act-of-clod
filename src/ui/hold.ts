@@ -4,7 +4,7 @@ import { h, replay, svg } from './dom.ts'
 
 /** What the game is being held in the middle of. */
 export interface Limbo { doing: 'sitting' | 'flying' | 'walking'; height: number; total: number; again: string }
-export interface HoldActions { resume(): void; restart(): void; controls(): void; settings(): void; menu(): void; dial(digit: number): void; talk(): void }
+export interface HoldActions { resume(): void; restart(): void; controls(): void; settings(): void; menu(): void; map?: () => void; dial(digit: number): void; talk(): void }
 /** A page that moves while everything else does not. */
 export interface LivePage {
   node: HTMLElement
@@ -57,7 +57,7 @@ export function holdPage(limbo: Limbo, act: HoldActions, first: (b: HTMLButtonEl
     h('div', { class: 'line' }, said, handset()),
     h('div', { class: 'base' },
       h('div', { class: 'lcd' }, h('h2', {}, 'On hold'), clock, h('span', {}, { sitting: 'Held in the sling, owed nothing', flying: `Held at ${limbo.height.toFixed(0)} m, owed ${money(limbo.total)}`, walking: `Held on foot, owed ${money(limbo.total)}` }[limbo.doing]), queue),
-      h('div', { class: 'keypad' }, on, key(2, limbo.again, act.restart), key(3, 'Controls', act.controls), key(4, 'Settings', act.settings), key(5, 'Quit to menu', act.menu))))
+      h('div', { class: 'keypad' }, on, key(2, limbo.again, act.restart), key(3, 'Controls', act.controls), key(4, 'Settings', act.settings), key(5, 'Quit to menu', act.menu), act.map && key(6, 'Street map', act.map))))
   first(on)
   let time = 0, next = PATIENCE, place = 4000 + Math.floor(Math.random() * 900), move = 2, n = 0
   const show = (): void => { queue.textContent = `You are number ${place.toLocaleString('en-US')}` }

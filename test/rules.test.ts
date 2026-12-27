@@ -6,6 +6,20 @@ import type { Cover } from '../src/rules/cover.ts'
 
 const thing = (id: number, cover: Cover, value = 1000): Insured => ({ id, name: `thing ${id}`, cover, value })
 
+test('only a zero payout is denied, and bonuses count towards the stamp', () => {
+  const c = new Claim()
+  assert.equal(c.verdict().stamp, 'Denied')
+  c.feat('Floor complete', 500)
+  assert.equal(c.verdict().stamp, 'Paid')
+  assert.equal(c.verdict(3980).tier, 1)
+  assert.equal(c.verdict(4000).stamp, 'Settled')
+  assert.equal(c.verdict(20000).stamp, 'Approved')
+  assert.equal(c.verdict(60000).tier, 3)
+  assert.equal(c.verdict(150000).tier, 4)
+  assert.equal(c.verdict(0).tier, 0)
+  assert.equal(c.total, 500)
+})
+
 test('everything in town is worth something, and more in a chain', () => {
   const c = new Claim(), covers: Cover[] = ['motor', 'glass', 'food', 'people', 'street', 'building', 'contents', 'hazard']
   const paid = covers.map((k, i) => c.impact('head', thing(i, k), 12)?.amount ?? 0)
