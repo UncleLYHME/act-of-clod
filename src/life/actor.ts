@@ -39,10 +39,9 @@ export class Actor {
   private stepping = false
   private pace = 0
   private readonly eye: THREE.Vector3
-  /** Physics steps or frames they have sat out, and the seconds that go with the frames. */
-  private missed = Math.floor(Math.random() * 4)
+  /** Distant figures can skip a few pictures, but never a physics step. */
   private owed = 0
-  private frames = this.missed
+  private frames = Math.floor(Math.random() * 4)
   private readonly indoors: boolean
   /** Where the body was last put. */
   private readonly was = { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0 }
@@ -146,8 +145,9 @@ export class Actor {
     if (this.indoors || !h) {
       body.setTranslation(this.at, false)
       body.setRotation(Q, false)
-    } else if (this.missed++ % 4 && this.far) return
-    else {
+    } else {
+      // Rapier derives velocity from the next position. Saving four
+      // strides for one step can launch a car hit by a distant jogger.
       body.setNextKinematicTranslation(this.at)
       body.setNextKinematicRotation(Q)
     }

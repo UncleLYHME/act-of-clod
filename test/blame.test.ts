@@ -25,6 +25,66 @@ test('somebody who only stands there does not make a thing theirs', () => {
   assert.equal(blame.mine(drum), true)
 })
 
+test('a pedestrian can begin pushing a parked object without a second collision event', () => {
+  const blame = new Blame(), walker = thing('moved'), cart = thing('loose'), car = thing('loose')
+  // Rapier reports the first contact only. They were touching at rest.
+  assert.equal(blame.touch(walker, cart), false)
+  cart.before.setX(4)
+  assert.equal(blame.touch(cart, car), false)
+  assert.equal(blame.mine(car), false)
+  // A real impact from the player takes precedence in either order.
+  blame.on(cart, true)
+  cart.before.setX(0)
+  assert.equal(blame.touch(cart, walker), false)
+  assert.equal(blame.mine(cart), true)
+  cart.before.setX(4)
+  assert.equal(blame.touch(car, cart), true)
+  assert.equal(blame.mine(car), true)
+})
+
+test('a quiet contact during or between flings does not put the town’s next push on the new claim', () => {
+  for (const over of [true, false]) {
+    const blame = new Blame(), walker = thing('moved'), cart = thing('loose')
+    blame.on(cart, true)
+    blame.touch(walker, cart, over)
+    assert.equal(blame.mine(cart), !over)
+    blame.next([], false)
+    cart.before.setX(4)
+    assert.equal(blame.touch(cart, thing('loose')), false)
+    blame.on(cart, true)
+    assert.equal(blame.touch(cart, thing('loose')), true)
+    blame.next([], false)
+    assert.equal(blame.mine(cart), true)
+  }
+})
+
+test('a fresh player nudge after a quiet contact carries through to the next fling', () => {
+  const blame = new Blame(), walker = thing('moved'), cart = thing('loose'), ball = thing('loose', 1)
+  blame.on(cart, true)
+  blame.touch(walker, cart)
+  blame.on(ball, true)
+  assert.ok(blame.touch(cart, ball))
+  blame.next([], false)
+  cart.before.setX(2)
+  assert.ok(blame.touch(cart, thing('loose')))
+})
+
+test('a nudge from a prop already held by a pedestrian is only good for this fling', () => {
+  for (const other of ['held', 'town', 'player']) {
+    const blame = new Blame(), cart = thing('loose'), bin = thing('loose')
+    blame.on(cart, true)
+    blame.touch(cart, thing('moved'))
+    blame.on(bin, other !== 'town')
+    if (other === 'held') blame.touch(bin, thing('moved'))
+    cart.before.setX(1.5)
+    assert.ok(blame.touch(cart, bin))
+    assert.ok(blame.mine(bin))
+    blame.next([], false)
+    bin.before.setX(1)
+    assert.equal(blame.touch(bin, thing('loose')), other === 'player', other)
+  }
+})
+
 test('on a walk, loose props need a shove and pass it on to the next prop', () => {
   const blame = new Blame(), bin = thing('loose', 6), cone = thing('loose'), crate = thing('loose')
   blame.next([], false, true)

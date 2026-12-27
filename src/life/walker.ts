@@ -1,3 +1,4 @@
+import type { Collider } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { clamp, damp } from '../core/math.ts'
 import { FEET as WALKABLE, RAPIER } from '../physics/physics.ts'
@@ -13,6 +14,7 @@ const LOOK = 1.3, EVERY = 0.12
 const FROM = new THREE.Vector3(), DIR = new THREE.Vector3()
 interface Pass { x: number; z: number; side: number }
 const SHOULDER = new RAPIER.Ball(.27), UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }
+const LOOSE = RAPIER.QueryFilterFlags.ONLY_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
 
 /** Walking somewhere in the street without walking through anything. */
 export class Walker {
@@ -194,6 +196,7 @@ export class Walker {
     const off = Math.cos(way - actor.yaw), d = Math.min(room, Math.max(0, off) * this.speed * h)
     const blocked = this.round > 0 && this.look > EVERY * 0.9 && this.blocked(actor.yaw)
     const stop = blocked || (visitor && room < .001) || this.fronts?.crosses(at.x, at.z, at.x + sx * d, at.z + sz * d)
+      || d > 0 && this.bumper(sx, sz, d)
     this.stuck = stop ? this.stuck + (blocked ? EVERY : h) : Math.max(0, this.stuck - h * 0.2)
     if (blocked) this.side = -this.side
     const pace = stop || !h ? 0 : d / h
@@ -202,6 +205,18 @@ export class Walker {
     actor.stride(stop ? 0 : d)
     this.settle(h)
     return stop ? far : far - d
+  }
+
+  /** A kinematic body has unlimited pushing power. The occasional
+   * steering ray can miss a bumper during a turn or near a waypoint. */
+  private bumper(x: number, z: number, step: number): boolean {
+    FROM.copy(this.actor.at).y -= .3
+    return !!this.site.physics.world.castShape(FROM, UPRIGHT, DIR.set(x, 0, z), SHOULDER, .02, step, false,
+      LOOSE, WALKABLE, undefined, undefined, this.vehicle)
+  }
+  private readonly vehicle = (c: Collider): boolean => {
+    const owner = this.site.physics.ownerOf(c)
+    return owner?.kind === 'thing' && !!owner.thing.spec.cabin
   }
   /** Stand about. */
   wait(act: Act, h: number): void {

@@ -2,8 +2,9 @@ import type { Thing } from '../physics/thing.ts'
 
 /** Who started it. The town has accidents of its own, and nobody is paid for those. */
 export class Blame {
-  /** Whatever has been hit, and whether that goes back to the claimant. */
-  private readonly fault = new Map<Thing, boolean>()
+  /** A prop someone else has begun to push can still belong to the
+   * claimant until the current fling ends. Then the town takes over. */
+  private readonly fault = new Map<Thing, boolean | 'untilNext'>()
   /** A walk may last hours. A loose prop rolling away on its own isn't evidence of a hit. */
   private walking = false
   /** Something is going on that the claimant had nothing to do with. */
@@ -23,7 +24,9 @@ export class Blame {
   /** People and cars make their own mistakes until somebody flies into them. */
   mine(t: Thing): boolean {
     const { nature, offstage, wilful, rubble } = t.spec
-    return this.fault.get(t) ?? (!this.havoc && (rubble || !(this.walking || nature === 'moved' || offstage || wilful)))
+    const fault = this.fault.get(t)
+    if (fault !== undefined) return fault !== false
+    return !this.havoc && (rubble || !(this.walking || nature === 'moved' || offstage || wilful))
   }
   /** Once it is the claimant's fault it stays that way. */
   on(t: Thing, mine: boolean): void {
@@ -37,23 +40,38 @@ export class Blame {
     const mine = this.between(a, b)
     for (const [t, by] of [[a, b], [b, a]] as const) {
       const v = by.before.lengthSq()
-      if (t.spec.nature === 'fixed' || v < 0.04) continue
+      if (t.spec.nature === 'fixed') continue
+      if (v < .04) {
+        // A pedestrian or driver may pause against a prop before pushing.
+        // Rapier won't report the continuing contact when they set off.
+        if (by.spec.nature === 'moved' && t.spec.nature === 'loose' && t.before.lengthSq() < .04 && !this.mine(by)) {
+          this.fault.set(t, !over && this.fault.get(t) ? 'untilNext' : false)
+        }
+        continue
+      }
       const first = v > t.before.lengthSq()
       if (this.mine(by)) {
-        if (mine && first && !over && (this.walking || this.fault.get(by))) this.push(t)
+        const cause = this.fault.get(by)
+        if (mine && first && !over && (this.walking || cause)) this.push(t, cause === 'untilNext')
       } else if (over && first) this.fault.set(t, false)
       else if (!mine) this.on(t, false)
     }
     return mine
   }
   /** Record a shove even on the first contact of a walk. People still go where they like. */
-  push(t: Thing): void {
-    if (t.spec.nature !== 'moved' && (this.walking || this.fault.get(t) === false)) this.fault.set(t, true)
+  push(t: Thing, temporary = false): void {
+    if (t.spec.nature === 'moved' || (!this.walking && !this.fault.has(t))) return
+    // A nudge can pass on the remainder of a claim, but can't extend it
+    // or shorten the credit from a separate hit by the player.
+    if (!temporary || this.fault.get(t) !== true) this.fault.set(t, temporary ? 'untilNext' : true)
   }
   /** Another fling in the same town. What somebody else did stays theirs, and so does whatever that has set moving. `falling` if it is not over yet. */
   next(things: readonly Thing[], falling: boolean, walking = false): void {
     this.walking = walking
-    for (const [t, mine] of this.fault) if (mine) this.fault.delete(t)
+    for (const [t, mine] of this.fault) {
+      if (mine === 'untilNext') this.fault.set(t, false)
+      else if (mine) this.fault.delete(t)
+    }
     if (!this.havoc) return
     for (const t of things) if (t.moving) this.on(t, false)
     this.havoc = falling
