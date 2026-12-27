@@ -21,7 +21,7 @@ export async function ready(page, query = '?manual', errors = []) {
   const t0 = Date.now()
   // Point the same walks and frame checks at the packaged browser file.
   await page.goto(BASE.startsWith('file:') ? BASE + query : `${BASE}/${query}`)
-  await page.waitForFunction('document.documentElement.dataset.ready', null, { timeout: 240000 }).catch((e) => { throw new Error([e.message, ...errors].join('\n')) })
+  await page.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 240000 }).catch((e) => { throw new Error([e.message, ...errors].join('\n')) })
   const took = Date.now() - t0
   await page.evaluate(readFileSync(BOT, 'utf8'))
   return took
