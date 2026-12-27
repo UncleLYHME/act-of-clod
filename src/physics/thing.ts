@@ -45,6 +45,8 @@ export interface ThingSpec {
   stairs?: boolean
   /** A door beside a stair opening always swings into the room. */
   inward?: boolean
+  /** A stop keeps the handle short of the wall at the end of a corridor. */
+  doorstop?: boolean
   object?: THREE.Object3D
   skin?: Skin
   /** Bits of a building: worth something to land on, not worth a claim every time two of them touch. */

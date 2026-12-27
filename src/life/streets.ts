@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp, type Rng, wrap } from '../core/math.ts'
 import type { Site } from '../world/context.ts'
+import type { Thing } from '../physics/thing.ts'
 import type { Building } from '../world/building.ts'
 import { STREET_START } from '../world/ground.ts'
 import { Actor } from './actor.ts'
@@ -129,17 +130,19 @@ export class Streets {
     if (p) for (const c of this.people) if (c.actor.up && !onRoad(c.actor.at.x, c.actor.at.z) && c.nosy && (c.mind.kind === 'walk' || c.mind.kind === 'idle') && c.actor.at.distanceToSquared(p) < radius ** 2) c.mind = { kind: 'watch', at, act: this.site.rng.pick(acts), left: seconds * (0.6 + this.site.rng() * 0.6) }
   }
 
-  step(h: number): void {
+  step(h: number, entrance?: Thing): void {
     // People make room for an ordinary shopper. A shoulder charge or a
     // runaway vehicle still causes a panic.
     const visitor = this.site.events.pedestrian()
     const walking = visitor && Math.hypot(visitor.vel.x, visitor.vel.z) < 5.3
+    const door = walking && entrance && entrance.home.p.distanceToSquared(visitor.pos) < 11 ? entrance : null
     const you = walking ? null : this.site.events.claimant()
     this.drift(h)
     for (const c of this.people) {
       const { actor } = c
       if (actor.thing.state === 'loose') this.fallen(c)
       else if (actor.up) {
+        if (door && c.mind.kind !== 'flee' && c.feet.letThrough(door, visitor!.pos, h)) continue
         if (walking && c.mind.kind !== 'flee' && c.feet.giveWay(visitor.pos, visitor.vel, h)) {
           const next = c.route[0]
           if (next !== undefined && c.feet.passed(this.map.corner(next))) c.from = c.route.shift() ?? c.from

@@ -19,6 +19,29 @@ interface Box { x: number; z: number; w: number; d: number }
 
 const hits = (a: Box, b: Box, gap: number): boolean => Math.abs(a.x - b.x) < a.w + b.w + gap && Math.abs(a.z - b.z) < a.d + b.d + gap
 
+/** Leave room for the swept quarter circle and the person pulling it.
+ * Rear rooms have the hinges on the opposite side in room coordinates. */
+export function inSwing(room: Space, box: Box): boolean {
+  const rear = room.door === 'front'
+  const toward = (box.x - (room.centre ?? 0)) * (rear ? -1 : 1)
+  const into = (half: number, depth: number): boolean => {
+    const edge = depth - box.d
+    if (toward + half + box.w > -.15 &&
+      Math.hypot(Math.max(0, toward + half - box.w), Math.max(0, edge)) < half * 2 + .15) return true
+    // Double-ended passages have their own clear lane. At a wide door
+    // the visitor can push away if the shop display prevents a pull.
+    if (room.aisle) return false
+    // Step back beside the latch, come round the end of the open door,
+    // then step away with the handle as it closes.
+    const blocks = (x: number, z: number) =>
+      Math.hypot(Math.max(0, Math.abs(toward - x) - box.w), Math.max(0, edge - z)) < .35
+    return blocks(.8, 1.02) || blocks(-.16, 1.44) || blocks(.16, 1.65)
+  }
+  if (!room.aisle) return into(.6, rear ? box.z : room.deep - box.z)
+  // The shop has an arch to the hall, the room behind has two doors.
+  return rear && into(.785, box.z) || into(.91, (rear ? room.deep - box.z : box.z) - .15)
+}
+
 /** Furnish a room. Whatever will not fit is left out, except for the first `must`: those are what the room is about. */
 export function arrange(keys: readonly ItemKey[], room: Space, r: Rng, must = 1): Put[] {
   // moving everything about a bit usually does it. With dice of its own, so that next door stays as it was
@@ -39,7 +62,8 @@ export function arrange(keys: readonly ItemKey[], room: Space, r: Rng, must = 1)
 }
 /** The first thing in pride of place, the rest against the walls, facing the door or each other. */
 function place(keys: readonly ItemKey[], room: Space, r: Rng, compact: boolean): Put[] {
-  const out: Put[] = [], taken: Box[] = [], { w, deep } = room, away = room.door === 'front' ? Math.PI : 0, lo = 0.62, hi = deep - 0.3
+  const out: Put[] = [], taken: Box[] = [], { w, deep } = room, away = room.door === 'front' ? Math.PI : 0
+  const lo = .62, hi = deep - (compact && room.door === 'front' ? .23 : .3)
   // nobody can open a door with a fridge behind it
   const centre = room.centre ?? 0
   const doorway: Box = { x: centre, z: room.door === 'front' ? 0.67 : deep - 0.67, w: 0.66, d: 0.67 }
@@ -55,7 +79,7 @@ function place(keys: readonly ItemKey[], room: Space, r: Rng, compact: boolean):
     if (side < 0 || hi - half.d < lo + half.d) return false
     // slots are asked for in shares of the space that is left
     const at: Box = { x: x * side, z: lo + half.d + z * (hi - lo - half.d * 2), ...half }
-    if (taken.some((t) => hits(at, t, 0.08)) || hits(at, doorway, star ? 0.1 : 0)) return false
+    if (taken.some((t) => hits(at, t, 0.08)) || hits(at, doorway, star ? 0.1 : 0) || inSwing(room, at)) return false
     taken.push(at)
     out.push({ key, x: at.x, z: at.z, turn, lift: 0 })
     return true

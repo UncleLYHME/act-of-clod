@@ -39,7 +39,7 @@ const E = Math.PI / 2, W = -Math.PI / 2
 export class Town {
   readonly fuses: Fuses
   readonly grudges: Grudges
-  readonly doors = new Doors()
+  readonly doors: Doors
   readonly tracks: Tracks
   private panels!: Panels
   readonly parked: Thing[] = []
@@ -63,6 +63,7 @@ export class Town {
   constructor(s: Site) {
     this.site = s
     this.tracks = new Tracks(s.scene)
+    this.doors = new Doors(s)
     this.grudges = new Grudges(s, this.doors)
     this.fuses = new Fuses(s)
   }
@@ -82,7 +83,7 @@ export class Town {
       await breathe()
     }
     const doors = this.buildings.flatMap(b => b.shell.doors)
-    this.doors.glaze(s.scene, doors.filter(d => d.outside).map(d => d.thing))
+    this.doors.fit(doors)
     this.panels = new Panels(s.scene, s.goods, doors)
     await report(0.54, 'Balancing the condemned ones')
     for (const put of [condemned, office, doughnutShop]) {
@@ -269,7 +270,7 @@ export class Town {
     this.fuses.step(h)
     this.grudges.step(h)
     for (const b of this.buildings) b.step(h)
-    this.life.step(h)
+    this.life.step(h, this.doors.pavement)
     for (const car of this.vehicles) car.spec.axles?.settle(h)
     if (this.tower.board.step(this.tower.blocks[2], h)) {
       const pond = new THREE.Vector3(0, 3, BASIN_Z)
@@ -331,7 +332,7 @@ export class Town {
     this.site.eye.copy(camera.position)
     this.tracks.age(dt)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
-    this.doors.draw()
+    this.doors.draw(camera.position)
     this.panels.draw(camera)
     this.tower.draw(this.site, camera.position)
     this.site.cabins.draw(dt, camera.position, this.life.wipers)

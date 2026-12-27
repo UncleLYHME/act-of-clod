@@ -1,3 +1,4 @@
+import { inSwing } from '../src/world/rooms/layout.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Batch } from '../src/gfx/batch.ts'
@@ -141,7 +142,20 @@ test('furniture stands inside its room and not inside other furniture', () => {
           assert.ok(Math.abs(room.x + a.x - bay.x) - a.w >= 0.36, `${r.name}: ${a.key} blocks the way through`)
         }
         const axis = !spec.base && n < 2 * cols && n % cols === (cols >> 1) ? bay.x : room.x
+        const aisle = !spec.base && n < 2 * cols && n % cols === (cols >> 1) ? .6 : 0
+        assert.ok(!inSwing({ w, deep, door: rear ? 'front' : 'back', centre: axis - room.x, aisle }, a),
+          `${r.name}: ${a.key} blocks the swing`)
         const distance = rear ? a.z : deep - a.z
+        // A shoulder-width capsule must fit beside the latch as it opens,
+        // then beyond the end of the open door to take it back by hand.
+        const checkStep = (half: number, depth: number): void => {
+          const along = (room.x + a.x - axis) * (rear ? -1 : 1)
+          const gap = (x: number, z: number): number =>
+            Math.hypot(Math.max(0, Math.abs(along - x) - a.w), Math.max(0, Math.abs(depth - z) - a.d))
+          assert.ok(gap(half + .2, half + .42) >= .31, `${r.name}: ${a.key} blocks the opening step`)
+          assert.ok(gap(.442 - half, 2 * half + .239) >= .31, `${r.name}: ${a.key} blocks the catch`)
+        }
+        if (!aisle) checkStep(.6, distance)
         assert.ok(distance - a.d >= 1.33 || Math.abs(room.x + a.x - axis) - a.w >= 0.66, `${r.name}: ${a.key} blocks the door`)
         assert.ok(Math.abs(a.x) + a.w <= w / 2 && a.z - a.d >= 0.3 && a.z + a.d <= deep, `${r.name}: ${a.key} is through the wall`)
         for (const b of boxes.slice(k + 1)) assert.ok(a.lo >= b.hi || b.lo >= a.hi || Math.abs(a.x - b.x) >= a.w + b.w || Math.abs(a.z - b.z) >= a.d + b.d, `${r.name}: ${a.key} is inside the ${b.key}`)

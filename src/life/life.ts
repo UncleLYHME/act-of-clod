@@ -81,8 +81,8 @@ export class Life {
   }
 
   /** Before each physics step. */
-  step(h: number): void {
-    this.streets.step(h)
+  step(h: number, entrance?: Thing): void {
+    this.streets.step(h, entrance)
     this.traffic.step(h)
     this.director.step(h)
     this.hoist.step(h)
@@ -117,11 +117,11 @@ export class Life {
     this.indoors.draw(camera)
     this.streets.eye.copy(camera.position)
     this.streets.animate(dt)
-    this.hoist.draw()
     this.site.trees.draw(dt)
     this.director.stage.eye.copy(camera.position)
     for (const a of this.site.extras) if (a.shown) a.animate(dt)
     this.site.crowd.draw(camera)
+    this.hoist.draw()
   }
 
   reset(): void {

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { damp } from '../core/math.ts'
+import { clamp, damp } from '../core/math.ts'
 import { FEET as WALKABLE, RAPIER } from '../physics/physics.ts'
 import type { Site } from '../world/context.ts'
+import type { Thing } from '../physics/thing.ts'
 import type { Actor } from './actor.ts'
 import type { Act } from './acts.ts'
 import { groundAt, onRoad, type Frontages } from './pavement.ts'
@@ -45,6 +46,29 @@ export class Walker {
     FROM.set(at.x, at.y - 0.35, at.z)
     DIR.set(Math.sin(yaw), 0, Math.cos(yaw))
     return this.site.physics.world.castRay(new RAPIER.Ray(FROM, DIR), LOOK, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, thing.body) !== null
+  }
+
+  /** Make way along the pavement before the latch turns. Steering only
+   * round the visitor can lead straight into the swinging door. */
+  letThrough(door: Thing, visitor: THREE.Vector3, h: number): boolean {
+    const { at } = this.actor
+    if (at.distanceToSquared(door.home.p) > 10) return false
+    const normal = DIR.set(0, 0, 1).applyQuaternion(door.home.q)
+    const delta = FROM.copy(at).sub(door.home.p)
+    const depth = delta.dot(normal), across = delta.x * normal.z - delta.z * normal.x
+    if (depth < 0 || depth > 2.26 || Math.abs(across) > 1.86) return false
+    if (Math.abs(across) < 1.62) {
+      // Near the middle, walk away from the visitor's shoulder. Taking
+      // the shorter way out can pin both people against the moving edge.
+      const offset = (visitor.x - door.home.p.x) * normal.z - (visitor.z - door.home.p.z) * normal.x
+      const side = across < clamp(offset, -.64, .64) ? -1 : 1
+      this.round = 0
+      this.advance(Math.atan2(side * normal.z, -side * normal.x), 1.68 - side * across, 2.65, 'walk', h, visitor)
+    } else {
+      this.actor.turn(Math.atan2(-delta.x, -delta.z), 6, h)
+      this.wait('lookout', h)
+    }
+    return true
   }
 
   /** Step clear of a visitor's path and wait for them to pass. Near a wall

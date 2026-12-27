@@ -338,8 +338,12 @@ export class Shell {
     const id = s.goods.of(`door${w.toFixed(2)}${h.toFixed(2)}${style}${glazed}`, b => doorLeaf(b, w, h, style, glazed), spot, ry, glazed || (b => doorLeaf(b, w, h, style, false, true)))
     // The rear hinge on the left would fold across the first tread.
     const inward = !glazed && !!this.well && at.turn === Math.PI && at.x < this.well.x
+    // Account for the extra third of a metre occupied by the window
+    // sill or picture, in addition to the wall and the folded door.
+    const behind = this.spec.w / 2 + Math.cos(at.turn) * at.x - WALL
+    const doorstop = !glazed && behind < w * 1.5 + .33
     this.doors.push({ cell, outside: glazed, style, piece: id, thing: s.add({
-      inward,
+      inward, doorstop,
       name, cover: 'building', value: glazed ? 380 : 180, nature: 'bolted', tally: { what: 'doors', id: doors++ }, at: spot, ry, mass: glazed ? 26 : 14, grip: glazed ? 45 : 26, friction: 0.5, bounce: 0.15, shapes: [{ kind: 'box', half: [w / 2, h / 2, 0.05] }],
       debris: { bit: 'crumb', color: [doorPaint(style), 0x8a5a3a, 0xc08f5f], n: 14 }, skin: { place: (p, q) => s.goods.place(id, p, q), show: (on) => s.goods.show(id, on) },
       onKnock: (t) => s.sound.play('door', { at: t.body.translation() }),

@@ -22,8 +22,21 @@ export class Floor {
       return { x: put.x, z: put.z, w: c * hx + k * hz + SHOULDERS, d: k * hx + c * hz + SHOULDERS }
     })
     // Visitors need to get through. Keep even the customers queuing to one side.
-    if (s.through) this.taken.push({ x: s.doorX, z: s.deep / 2, w: 0.9, d: s.deep / 2 })
-    else this.taken.push({ x: s.doorX, z: s.front ? s.deep : 0, w: 0.93, d: 1.65 })
+    if (s.through) {
+      this.taken.push({ x: s.doorX, z: s.deep / 2, w: .9, d: s.deep / 2 })
+      const side = s.front ? 1 : -1, latch = s.doorX + side * 1.1
+      this.taken.push({ x: latch, z: s.front ? 0 : s.deep, w: .63, d: 2.15 })
+      // Reaching round the other end puts a shoulder beyond the aisle.
+      // Leave standing room there even for a resident at a workstation.
+      this.taken.push({ x: s.doorX - side * .47, z: s.front ? 1.91 : s.deep - 1.91, w: .62, d: .62 })
+      if (!s.front) this.taken.push({ x: latch, z: 0, w: .5, d: 1.9 })
+    } else {
+      // A visitor pulling the leaf takes a side step by the lever,
+      // then steps back past the open end to pull it shut again.
+      const z = s.front ? s.deep : 0
+      this.taken.push({ x: s.doorX, z, w: .93, d: 2.26 },
+        { x: s.doorX + (s.front ? .8 : -.8), z, w: .61, d: 1.65 })
+    }
     for (let x = -s.w / 2 + WALLS + 0.1; x < s.w / 2 - WALLS; x += 0.45) for (let z = WALLS + 0.25; z < s.deep - WALLS; z += 0.45) if (this.empty(x, z)) this.open.push({ x, z, yaw: 0 })
   }
   private empty(x: number, z: number): boolean {

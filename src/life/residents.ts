@@ -45,6 +45,8 @@ const SCENES: Record<TimeId, readonly [Scene, ...Scene[]]> = {
   sunset: ['party', 'party', 'surprise', 'quarrel', 'keepfit', 'bounce'], night: ['party', 'party', 'burglar', 'burglar', 'burglar', 'quarrel', 'surprise', 'bounce', 'cleaner'],
 }
 const GUEST = ['Can I help you?', 'We have a door!', 'I am in my socks!', 'Who are you?!', 'Not again.', 'Shoes off!', 'I was about to go to bed!', 'Is this about the rent?', 'You are not the pizza.', 'I just hoovered!'] as const
+const SHOP = ['Can I help you?', 'Just browsing?', 'Mind the display!', 'Keep your receipt.', 'You break it, you buy it.'] as const
+const VISIT = ['Oh, hello!', 'Shoes off!', 'Did you knock?', 'Is this about the rent?', 'Were we expecting you?', 'Close the door, please.'] as const
 const AT_WINDOW: readonly [Act, ...Act[]] = ['wave', 'wave', 'wave', 'hail', 'lookout', 'film', 'gawp', 'drink', 'call', 'stretch']
 const IN_ROOM: readonly [Act, ...Act[]] = ['stand', 'call', 'text', 'drink', 'scratch', 'stretch', 'read', 'dance', 'flex', 'sweep', 'gawp', 'sulk', 'jumps']
 /** Before coffee. */
@@ -127,7 +129,11 @@ export class Residents {
       if (r.chance(day.rising)) this.dawn.push({ suite: s, left: r.chance(0.2) ? r.range(1, 8) : r.range(6, 110) })
       return this.lights.set(s, r.chance(0.1) ? 'lamp' : 'off')
     }
-    const jobs = s.goods.filter((g) => JOBS[g.put.key]), bed = jobs.find((g) => JOBS[g.put.key]?.lie), telly = s.goods.some((g) => g.put.key === 'telly'), soft = jobs.find((g) => SOFTS.has(g.put.key))
+    // Sleep is decided by the clock. Including the bed again as a
+    // daytime activity sent awake tenants straight back to sleep.
+    const bed = s.goods.find(g => JOBS[g.put.key]?.lie)
+    const jobs = s.goods.filter(g => JOBS[g.put.key] && !JOBS[g.put.key]?.lie)
+    const telly = s.goods.some(g => g.put.key === 'telly'), soft = jobs.find(g => SOFTS.has(g.put.key))
     const usual = (): Mood => r.pick(work ? ['cool', 'cool', 'cool', 'on', 'on', 'dodgy'] as const : ['on', 'on', 'on', 'on', 'lamp', 'lamp', 'cool', 'dodgy', 'candle'] as const)
     if (bed && r.chance(day.asleep)) {
       const job = JOBS[bed.put.key], p = this.enter(s, r, [this.at(s, bed, [1e9, 1e9])!], { ...job?.order }, job?.name ?? 'Somebody asleep')
@@ -143,7 +149,8 @@ export class Residents {
       this.enter(s, r, [{ ...this.at(s, soft, [1e9, 1e9])!, act: r.pick(['sit', 'slump', 'cheer'] as const), prop: r.pick(['none', 'mug'] as const) }], { wear: 'home' }, 'Somebody watching telly')
       return this.lights.set(s, r.chance(0.75) ? 'telly' : usual())
     }
-    const wear: Order = { wear: work ? 'office' : night && r.chance(0.4) ? 'bed' : 'home' }, item = jobs.length && r.chance(0.72) ? r.pick([jobs[0] ?? bed, ...jobs] as [Suite['goods'][number], ...Suite['goods'][number][]]) : undefined, job = item && JOBS[item.put.key]
+    const wear: Order = { wear: work ? 'office' : night && r.chance(0.4) ? 'bed' : 'home' }
+    const item = jobs[0] && r.chance(.72) ? r.pick([jobs[0], ...jobs]) : undefined, job = item && JOBS[item.put.key]
     const stops: Stop[] = []
     const stop = item && this.at(s, item, r.chance(0.45) ? [1e9, 1e9] : [6, 16])
     if (stop) stops.push(stop)
@@ -457,12 +464,17 @@ export class Residents {
   private meet(p: Resident, stop: Stop, you: THREE.Vector3): void {
     const { actor, suite } = p, d = actor.at.distanceTo(you)
     if (d < 6.5 && Math.abs(you.y - actor.at.y) < 2.2 && you.distanceTo(suite.at) < Math.max(suite.w, suite.deep) * 0.62) {
-      if (p.scare <= 0) p.scared = this.site.rng.pick(['cower', 'cower', 'hail', 'argue'])
+      const visitor = this.site.events.pedestrian()
+      const walking = visitor && visitor.vel.lengthSq() < 5.3 ** 2 && !suite.lost
+      if (p.scare <= 0) p.scared = walking && suite.shop && this.day.shops
+        ? this.site.rng.pick(['wave', 'wave', 'gawp']) : this.site.rng.pick(['cower', 'cower', 'hail', 'argue'])
       p.scare = Math.max(p.scare, 2.5)
       this.lights.startle(suite)
       if (!p.told && !suite.people.some((t) => this.people.some((q) => q.actor.thing === t && q.told))) {
         p.told = true
-        this.site.events.shout(p.pace === 'sneak' ? 'I live here! Honest!' : stop.on?.lie ? 'Zzz... what?!' : this.site.rng.pick(GUEST), actor.at.clone().setY(actor.at.y + 1.3))
+        const greeting = !walking ? GUEST : !suite.shop ? VISIT : this.day.shops ? SHOP : ['We’re closed!', 'I just locked that.'] as const
+        const line = p.pace === 'sneak' ? 'I live here! Honest!' : stop.on?.lie ? 'Zzz... what?!' : this.site.rng.pick(greeting)
+        this.site.events.shout(line, actor.at.clone().setY(actor.at.y + 1.3))
       }
     }
   }

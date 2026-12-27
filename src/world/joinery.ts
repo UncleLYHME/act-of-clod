@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Shape } from '../physics/thing.ts'
+import { spindleX, spindleY } from './handles.ts'
 import type { Shop } from './specs.ts'
 
 const PAINT = [0x79442b, 0x326965, 0xcaad82, 0x9a3530] as const
@@ -53,11 +54,15 @@ export function doorLeaf(b: Batch, w: number, h: number, style: number, glazed: 
     }
   }
   for (const y of [-0.9, 0.9]) b.cyl(0.028, 0.028, 0.2, -w * 0.5, y, 0, BRASS, LOOK.metal, 8)
-  const x = w / 2 - 0.134, y = glazed ? -0.4 : -0.12
-  b.box(0.138, 0.32, 0.122, x, y - 0.034, 0, BRASS, LOOK.metal, 0)
-  b.cyl(0.021, 0.021, 0.135, x, y - 0.132, 0, INK, LOOK.matte, 8, FACING)
-  b.box(0.02, 0.045, 0.134, x, y - 0.154, 0, INK, LOOK.matte, 0)
-  for (const e of [-1, 1]) b.ball(0.06, x, y, e * 0.101, BRASS, LOOK.metal)
+  const x = spindleX(w / 2), y = spindleY(glazed)
+  b.box(.143, .327, .137, x, y - .057, 0, 0x794729, LOOK.metal, .014)
+  b.box(.123, .311, .145, x, y - .057, 0, BRASS, LOOK.metal, .01)
+  b.cyl(.047, .047, .163, x, y, 0, 0x8d5a28, LOOK.metal, 12, FACING)
+  b.cyl(.039, .039, .177, x, y, 0, BRASS, LOOK.metal, 12, FACING)
+  b.cyl(.02, .02, .153, x, y - .116, 0, INK, LOOK.matte, 8, FACING)
+  b.box(.017, .041, .154, x, y - .14, 0, INK, LOOK.matte, 0)
+  for (const a of [.072, -.184]) b.cyl(.008, .008, .156, x, y + a, 0, 0x80512c, LOOK.metal, 6, FACING)
+  b.box(.014, .185, .064, w / 2, y, 0, BRASS, LOOK.metal, .005)
 }
 
 /** A stripe ends in a hanging scallop, with a folded hem and a rail underneath. */
