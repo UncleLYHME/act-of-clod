@@ -448,5 +448,34 @@ try {
   })
   console.log('Post-latch control delay (s), peak camera speed (m/s)', release)
   assert.ok(release.longest <= .3 && release.fastest < 18)
+  await page.evaluate(() => {
+    const { game, camera, THREE } = clod
+    const { start, next, tap } = visit
+    const { d, w } = start(4, -1)
+    tap()
+    bot.transfer(true)
+    next(75)
+    tap()
+    if (!d.transfer?.leaving) throw Error('no exit')
+    const crowd = game.town.site.crowd, look = { ...crowd.figures[0].look, wide: 1 }
+    const first = crowd.figures.length
+    const beside = crowd.add(look), blocking = crowd.add(look), right = new THREE.Vector3()
+    beside.shown = blocking.shown = true
+    // Both cross the line of sight. One moves a metre aside while Gary
+    // pulls the door shut. Follow the camera as it swings back behind him.
+    const frame = x => {
+      blocking.p.lerpVectors(camera.position, w.pos, .65)
+      beside.p.copy(blocking.p).addScaledVector(right.setFromMatrixColumn(camera.matrixWorld, 0), x)
+      next()
+    }
+    try {
+      for (let i = 0; d.transfer && i < 200; i++) frame(d.transfer.progress < .3 ? 1 : 0)
+      if (d.transfer || d.car || beside.opacity > .12) throw Error('lost the closing door behind a pedestrian')
+      for (let i = 0; i < 40; i++) frame(1)
+      if (beside.opacity !== 1 || blocking.opacity > .12) throw Error('wrong pedestrian faded after the exit')
+    } finally {
+      crowd.figures.splice(first, 2)
+    }
+  })
   assert.deepEqual(errors, [])
 } finally { await browser.close() }

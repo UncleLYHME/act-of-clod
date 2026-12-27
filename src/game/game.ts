@@ -600,9 +600,9 @@ export class Game {
     }
     this.moveCamera(dt, c, V.clone(), W.clone())
     // Culling, reflection patches and contact shadows use the camera we are about to draw.
-    // Keep the sight line clear on the first stride away from a car
-    // or doorway, even if the player stops among the onlookers.
-    this.town.draw(dt * slow, this.camera, driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor) ? this.walker.pos : undefined)
+    const watch = driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor)
+    const swing = !!driver?.transfer || this.rig.leavingDoor || !!doorway?.busy
+    this.town.draw(dt * slow, this.camera, watch ? this.walker.pos : undefined, swing)
     this.seals?.draw(fling?.strolling && fling.foot && !car ? this.guide : null)
     const floor = this.contact.draw(this.physics, this.town, this.walker, this.ragdoll, !!car, this.camera.position)
     this.guide.heading = this.rig.heading

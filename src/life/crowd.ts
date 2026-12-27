@@ -191,15 +191,17 @@ export class Crowd {
   private readonly foreground?: Layer
   private readonly opacity?: Float32Array
   private watching = false
+  private swing = false
   private dt = 0
 
   get inFront(): boolean { return !!this.foreground?.count }
 
   /** A visitor walking right between the lens and the working hand fades
    * as a whole, including their clothes. Keep the shadow under their feet. */
-  frame(action: THREE.Vector3 | undefined, dt: number): void {
+  frame(action: THREE.Vector3 | undefined, dt: number, swing = false): void {
     if (action) this.action.copy(action)
     this.watching = !!action
+    this.swing = swing
     this.dt = dt
   }
 
@@ -210,15 +212,15 @@ export class Crowd {
     if (this.watching) {
       const p = S.copy(f.p).applyMatrix4(EYE)
       if (p.z > target.z && p.z < .52 && Math.abs(p.y) < 1.9) {
-        const x = Math.abs(p.x - target.x * p.z / Math.min(-.35, target.z))
-        const radius = .34 * f.look.wide + .115 * Math.max(0, -p.z)
-        // The camera arcs past the handle and back during a climb.
-        // Keep an already faded coat faint until it clears the wider
-        // return arc. A bystander outside the first arc stays solid.
+        const fraction = p.z / Math.min(-.35, target.z)
+        const x = Math.abs(p.x - target.x * fraction)
+        // On foot, project the player's shoulders to the depth of the
+        // passer-by. Reserve the wider return arc for a turn at a door.
+        const radius = .34 * f.look.wide + Math.max(0, this.swing ? -.115 * p.z : .28 * fraction)
         const gap = x - radius, depth = THREE.MathUtils.smoothstep(p.z - target.z, .04, .66)
         desired = THREE.MathUtils.clamp(f.obstruction,
-          depth * (1 - THREE.MathUtils.smoothstep(gap, 0, .48)),
-          depth * (1 - THREE.MathUtils.smoothstep(gap, .49, .93)))
+          depth * (1 - THREE.MathUtils.smoothstep(gap, 0, this.swing ? .48 : .2)),
+          depth * (1 - THREE.MathUtils.smoothstep(gap, this.swing ? .49 : .09, this.swing ? .93 : .3)))
       }
     }
     // A pan can move the silhouette past the entire handle in a frame.

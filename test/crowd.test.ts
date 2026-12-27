@@ -30,13 +30,13 @@ function street() {
     return f
   }
   const hand = new THREE.Vector3(0, 0, -4)
-  const frames = (count: number, watching = true) => {
+  const frames = (count: number, watching = true, swing = true) => {
     for (let i = 0; i < count; i++) {
-      crowd.frame(watching ? hand : undefined, 1 / 60)
+      crowd.frame(watching ? hand : undefined, 1 / 60, swing)
       crowd.draw(camera)
     }
   }
-  return { person, frames, crowd }
+  return { person, frames, crowd, hand }
 }
 
 test('a passer-by stays faint as the camera arcs round the van door and back', () => {
@@ -67,4 +67,32 @@ test('a group crossing together clears the handle and fades back in after the ac
   frames(18, false)
   for (const f of group) assert.equal(f.obstruction, 0)
   assert.ok(!crowd.inFront)
+})
+
+test('after a car exit, pedestrians beside a stationary player regain their colour', () => {
+  const { person, frames, hand } = street()
+  hand.z = -4.6
+  const passer = person(0, -2), blocking = person(.12, -2)
+  frames(10)
+  passer.p.set(1.2, 0, -3.6)
+  frames(6)
+  assert.equal(passer.obstruction, 1, 'still turning round the car')
+  frames(1, true, false)
+  assert.ok(passer.opacity > .06 && passer.opacity < .12, 'begin a gradual return')
+  frames(20, true, false)
+  assert.equal(passer.opacity, 1)
+  assert.equal(blocking.obstruction, 1, 'the player still needs a clear line of sight')
+})
+
+test('a shopper walking beside the player stays solid until they cross the view', () => {
+  const { person, frames } = street()
+  const shopper = person(.9, -3.3)
+  frames(20, true, false)
+  assert.equal(shopper.opacity, 1)
+  shopper.p.x = .2
+  frames(8, true, false)
+  assert.equal(shopper.obstruction, 1)
+  shopper.p.x = -.9
+  frames(20, true, false)
+  assert.equal(shopper.opacity, 1)
 })

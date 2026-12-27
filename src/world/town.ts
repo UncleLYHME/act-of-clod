@@ -329,8 +329,8 @@ export class Town {
   get foreground(): boolean { return this.site.crowd.inFront }
 
   /** Once a frame. `dt` is game time. */
-  draw(dt: number, camera: THREE.PerspectiveCamera, action?: THREE.Vector3): void {
-    this.site.crowd.frame(action, dt)
+  draw(dt: number, camera: THREE.PerspectiveCamera, action?: THREE.Vector3, swing = false): void {
+    this.site.crowd.frame(action, dt, swing)
     const cut = this.site.eye.distanceToSquared(camera.position) > 9
     this.site.eye.copy(camera.position)
     this.tracks.age(dt)
