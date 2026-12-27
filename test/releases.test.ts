@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { normalizePath, resolveConfig } from 'vite'
 import { mergeSave, parseSave } from '../src/core/save.ts'
 import { RELEASES, unread } from '../src/rules/releases.ts'
 
@@ -13,6 +15,13 @@ test('no version goes out without release notes', () => {
     assert.equal(new Date(r.date).toISOString().slice(0, 10), r.date)
     assert.ok(r.title && r.notes.length && r.notes.every((n) => n.text.endsWith('.')))
   }
+})
+
+test('Vite watches the version number during development', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url))
+  const config = await resolveConfig({ root, envDir: false }, 'serve')
+  assert.equal(config.define?.__VERSION__, JSON.stringify(RELEASES[0].version))
+  assert.ok(config.configFileDependencies.includes(normalizePath(root + 'package.json')))
 })
 
 test('the dot is for people who have played before and not read the latest', () => {

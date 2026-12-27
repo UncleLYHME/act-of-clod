@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import manifest from './package.json' with { type: 'json' }
 import { packed } from './vite.pack.ts'
 import { paintFirst } from './vite.paint.ts'
 import { wasmFile } from './vite.wasm.ts'
 
-const { version }: { version: string } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
-/** What players see: 0.1.0 is 0.1, 0.1.1 stays as it is. */
-const shown = version.replace(/\.0$/, '')
+/** Importing the version lets Vite watch it during development. Show 0.1.0 as 0.1 and keep 0.1.1 intact. */
+const shown = manifest.version.replace(/\.0$/, '')
 
 export default defineConfig(({ mode }) => ({
   base: './',
