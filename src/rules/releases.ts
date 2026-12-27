@@ -11,6 +11,17 @@ export interface Release {
 /** What players are told about each version, newest first. The newest has to be the one in package.json; test/releases.test.ts checks. */
 export const RELEASES: readonly [Release, ...Release[]] = [
   {
+    version: '0.5', date: '2026-12-27', title: 'After you',
+    notes: [
+      { kind: 'new', text: 'Walk up to a door and Gary works the handle. Choose Open to peek inside, then Close to pull it shut. Running still gets you through the expensive way.' },
+      { kind: 'new', text: 'Open a parked car, swing your legs in and shut the door behind you. The van has a sliding step and a grab rail.' },
+      { kind: 'better', text: 'Gary swaps the briefcase between hands to reach a latch. Listen for the click as the handle turns.' },
+      { kind: 'better', text: 'People step aside at entrances. A door waits for you to move before it swings shut.' },
+      { kind: 'fixed', text: 'Empty cars no longer flash their brake or reversing lights when you give them a shove.' },
+      { kind: 'fixed', text: 'Running pedestrians can no longer launch a van across the street and put it on your claim.' },
+    ],
+  },
+  {
     version: '0.4', date: '2026-12-27', title: 'Watch your step',
     notes: [
       { kind: 'new', text: 'Splash through the fountain and look out for the ducklings. Upstairs, the fish have their own pool.' },

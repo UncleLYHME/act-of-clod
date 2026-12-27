@@ -2,6 +2,12 @@
 
 ## 2026-12-27
 
+- Version 0.5 gives Gary a free hand for the door. Walk to push through, or use Open and Close to work the lever from either side.
+- A car door opens with its handle, window and mirror. Gary stows his case, settles into the seat and pulls the door shut. The van has a step and a grab rail.
+- Doors wait for people and loose objects. Passers-by make room for the swing. If a car door is blocked, try the other side.
+- The camera follows the handle. Listen for the latch, the creak of the hinges and the thump as the door shuts.
+- Pushing an empty car no longer turns on its brake or reversing lights.
+- Pedestrians stop short of parked cars. A bystander pushing a cart into traffic no longer puts the damage on your next claim.
 - Version 0.4 gives Gary a new stride, a swinging briefcase and a way to roll to his feet. Footsteps change on carpet, stairs, snow, pavement, wet ground and in the fountain.
 - The driver holds the wheel as the car turns. Look for working wipers, brake lights, tyre marks and reflections on wet roads.
 - Watch the ducklings at the fountain, the wind in the trees and the lights in shop windows. Upstairs there are fish tanks, fans, paintings and plants.

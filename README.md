@@ -34,7 +34,9 @@ Three dares are always open, twenty-five clauses pay once, eighteen secrets are 
 
 ## A first walk
 
-Pick **Play → Free roam → Start**. Turn right towards **Suits You**. The purple awning and number **18** mark the entrance. Walk up to the door to swing it open. Sprint through it to smash it to pieces. Follow the hall past the numbered rooms and look for the stairs. The brass stripe leads round the landing and up the second flight. Head back to ground level to leave through the yard.
+Pick **Play → Free roam → Start**. Turn right towards **Suits You**. The purple awning and number **18** mark the entrance. Walk up to the door to push it open, or press **C** to work the handle yourself. Walk through and press **C** again when **Close** appears to pull it shut behind you. Sprint into a closed door to smash it to pieces.
+
+Follow the hall past the numbered rooms and look for the stairs. The brass stripe leads round the landing and up the second flight. Head back to ground level to leave through the yard.
 
 Press **M** outside to pin a building, or inside for the floor plan. Pick a floor and a room to get directions. Look for a gold star by the room number. After your visit a green tick appears there and on the plan. The insurers pay bonuses for finishing a floor, a whole building and, eventually, all 924 rooms. A smashed room still needs a visit. Restart Free roam to rebuild the town and keep your checklist.
 
@@ -42,7 +44,7 @@ For a timed run, pick **Routes** on the street map. The first stop starts the cl
 
 For a $4,000 high dive, climb the clock tower and walk into the red pull. When the rail drops, step onto the gold arrows and press **F** or tap **Dive**. Aim for the fountain.
 
-You can also walk straight off the sling in One fling or pick up where you landed after a claim. Damage on foot pays a quarter. Look for **Drive** beside a parked car or van.
+You can also walk straight off the sling in One fling or pick up where you landed after a claim. Damage on foot pays a quarter. Look for **Drive** beside a parked car or van. Press **C** to open the door, climb in and pull it shut. Try the other side if the door is blocked. Press **C** while driving to brake and get out.
 
 ## Controls
 
@@ -68,6 +70,7 @@ Pick up whatever you like. The hints on screen change to match, and menus work w
 | Run | Hold Shift | Hold RT / R2 | Push further |
 | Jump | Space | A / Cross | **Jump** |
 | Dive | F | RB / R1 | **Dive** |
+| Open or close a door | C or right button | B / Circle | **Open** or **Close** |
 | Enter or leave a parked vehicle | C or right button | B / Circle | **Drive** or **Exit** |
 | Drive and reverse | W and S | RT and LT / R2 and L2 | Left thumb |
 | Steer | A and D | Left stick | Left thumb |
@@ -125,6 +128,9 @@ pnpm test       # scoring, shop, saves and rooms
 node tools/street-test.mjs       # walk through HQ and drive with the dev server running
 node tools/indoors.mjs --street  # go from Free roam through 2 Excess Avenue
 node tools/indoors.mjs           # check every room and staircase in a quiet town
+node tools/handles.mjs           # check fingers, briefcase, lever and camera through a swing
+node tools/thresholds.mjs        # open, cross and close every door from both sides
+node tools/boarding.mjs          # drive, climb in and out, try blocked doors and broken windows
 node tools/belfry.mjs            # climb, ring the bell, return, dive and reset
 node tools/routes.mjs            # finish the four timed routes
 node tools/adaptive.mjs          # check automatic detail changes and restoring the chosen setting
