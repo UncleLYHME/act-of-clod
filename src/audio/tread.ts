@@ -1,6 +1,6 @@
 import { any, scatter, type Sfx } from './synth.ts'
 
-export const TREAD = { pavement: 0, indoor: 1, stairs: 2, wet: 3, snow: 4, pool: 5 } as const
+export const TREAD = { pavement: 0, indoor: 1, stairs: 2, wet: 3, snow: 4, pool: 5, metal: 6 } as const
 
 /** One footfall per heel strike. A wet road still has the hard attack
  * of the shoe underneath the spray. The pool swallows it entirely. */
@@ -23,6 +23,15 @@ export const tread: Sfx = (s, k, surface) => {
     s.noise({ hz: [810 * r, 230], q: .8, dur: .134, vol: 1.22 * k, attack: .009, hold: .12 })
       .noise({ hz: [1910, 2600 * r, 980], q: 1.33, dur: .184, vol: .56 * k, attack: .035, hold: .15 })
     scatter(5, .009, .079, at => s.noise({ hz: any(2900, 5500), q: 3.7, dur: .026, vol: .54 * k, at }))
+    return
+  }
+  if (surface === TREAD.metal) {
+    // A rubber sole damps the ringing plate. Its bracket knocks once underneath.
+    const r = any(.94, 1.05)
+    s.noise({ hz: [2200, 560], q: 1, dur: .055, vol: .76 * k })
+      .tone({ hz: [225 * r, 125], dur: .084, vol: .65 * k })
+      .pluck({ hz: 638 * r, dur: .11, vol: .22 * k })
+      .noise({ hz: [880, 370], q: 2.8, dur: .067, vol: .62 * k, at: .039 })
     return
   }
   // A hollow tread sounds through the stairwell. The runner absorbs the heel.
