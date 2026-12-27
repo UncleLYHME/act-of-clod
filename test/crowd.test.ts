@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import * as THREE from 'three'
+import { Crowd } from '../src/life/crowd.ts'
+import { Floor } from '../src/life/floor.ts'
+import type { Suite } from '../src/world/shell.ts'
+
+test('a resident at work leaves room to step behind a shop or yard door and pull it closed', () => {
+  for (const front of [true, false]) {
+    const deep = 5.4, doorX = .21, side = front ? 1 : -1
+    const floor = new Floor({ front, doorX, deep, through: true, w: 5, goods: [] } as unknown as Suite)
+    const hinge = { x: doorX - side * .47, z: front ? 1.91 : deep - 1.91 }
+    const spot = floor.keep({ x: doorX - side * .95, z: front ? 2.32 : deep - 2.32 })
+    assert.ok(spot && Math.hypot(spot.x - hinge.x, spot.z - hinge.z) > .62)
+    const free = { x: doorX - side * 1.55, z: hinge.z }
+    assert.deepEqual(floor.keep(free), free)
+  }
+})
+
+function street() {
+  const camera = new THREE.PerspectiveCamera(55, 16 / 9)
+  const crowd = new Crowd(new THREE.Scene(), 12, { shadow: true, far: 30 })
+  const person = (x: number, z: number) => {
+    const f = crowd.add({
+      coat: 1, legs: 1, skin: 1, hair: 1, cut: 'short', hat: 'none', garment: 'coat',
+      pattern: 0, shorts: false, sleeveless: false, tall: 1, wide: 1, belly: 0,
+    })
+    f.p.set(x, 0, z)
+    f.shown = true
+    return f
+  }
+  const hand = new THREE.Vector3(0, 0, -4)
+  const frames = (count: number, watching = true) => {
+    for (let i = 0; i < count; i++) {
+      crowd.frame(watching ? hand : undefined, 1 / 60)
+      crowd.draw(camera)
+    }
+  }
+  return { person, frames, crowd }
+}
+
+test('a passer-by stays faint as the camera arcs round the van door and back', () => {
+  const { person, frames, crowd } = street()
+  const passing = person(0, -2), beside = person(1.04, -2), behind = person(0, -5)
+  frames(8)
+  assert.equal(passing.obstruction, 1)
+  passing.p.x = 1.04
+  frames(36)
+  assert.equal(passing.obstruction, 1)
+  assert.equal(beside.obstruction, 0)
+  assert.equal(behind.obstruction, 0)
+  passing.p.x = 0
+  frames(4)
+  assert.equal(passing.obstruction, 1)
+  passing.p.x = 1.8
+  frames(1)
+  assert.ok(passing.obstruction > .9 && passing.obstruction < 1)
+  frames(18)
+  assert.ok(!crowd.inFront)
+})
+
+test('a group crossing together clears the handle and fades back in after the action', () => {
+  const { person, frames, crowd } = street()
+  const group = Array.from({ length: 6 }, (_, i) => person(i % 2 ? .27 : -.27, -1 - Math.floor(i / 2)))
+  frames(9)
+  for (const f of group) assert.equal(f.obstruction, 1)
+  frames(18, false)
+  for (const f of group) assert.equal(f.obstruction, 0)
+  assert.ok(!crowd.inFront)
+})

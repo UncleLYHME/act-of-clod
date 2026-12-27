@@ -5,12 +5,13 @@ import { RAPIER, type Physics } from '../physics/physics.ts'
 import { BASIN_Z } from '../world/basin.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
 import { clear, overlook } from './overlook.ts'
-import { Shoulder, room } from './shoulder.ts'
+import { Shoulder, crossing, room, type FootView } from './shoulder.ts'
 
 /** Whatever stands still and is not made of air. */
 const SOLID = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.ONLY_FIXED
 const UP = new THREE.Vector3(0, 1, 0)
 const T = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3()
+const previous = new THREE.Quaternion()
 
 export class Rig {
   yaw = 0
@@ -26,6 +27,8 @@ export class Rig {
   thump = 0
   private lens = 56
   private idle = 0
+  private atDoor = false
+  private viewAge = Infinity
   private rear = false
   /** Something big going on elsewhere, and the spot it is being filmed from. */
   private view: { at: () => THREE.Vector3; left: number; out: THREE.Vector3 | null; size: number; spot: THREE.Vector3 | null; age: number } | null = null
@@ -70,7 +73,7 @@ export class Rig {
   walking = false
   /** Which way is forwards in the picture, whoever is filming. */
   get heading(): number {
-    if (this.indoors || (this.walking && this.reveal < 1 && !this.view)) return this.yaw
+    if (this.indoors || (this.walking && (this.reveal < 1 || Math.abs(this.shoulder.offset) > .04) && !this.view)) return this.yaw
     D.copy(this.focus).sub(this.cam.position)
     const seen = Math.atan2(D.x, -D.z)
     // a wall can have sent the camera round to another side of them than the one it was asked for
@@ -79,6 +82,7 @@ export class Rig {
   get filming(): boolean {
     return this.view !== null
   }
+  get leavingDoor(): boolean { return !this.atDoor && this.viewAge < .85 }
   /** Keep up with somebody who has just been moved. */
   jump(to: THREE.Vector3): void {
     D.copy(to).sub(this.focus)
@@ -101,8 +105,9 @@ export class Rig {
     this.finish(58, 0, this.closeUp(at), true)
   }
   forget(): void {
-    this.rear = false
-    this.shoulder.lift = 0
+    this.rear = this.atDoor = false
+    this.viewAge = Infinity
+    this.shoulder.reset()
     this.eyes = this.indoors = false
     this.incline = this.threshold = 0
     this.reveal = 1
@@ -194,10 +199,11 @@ export class Rig {
     const want = this.idle > 0.32 && !this.calm ? slope * (slope > 0 ? 0.37 : 0.56) : 0
     this.incline = damp(this.incline, want, 6, dt)
     if (!this.calm && this.idle > 1.3) this.pitch = damp(this.pitch, -0.16, 2, dt)
-    const pitch = clamp(this.pitch + this.incline, -1.32, 0.87)
+    const pitch = clamp(this.pitch + this.incline - this.shoulder.dip, -1.32, 0.87)
     P.copy(at).y += 0.68
     if (!this.indoors) {
       this.approach.copy(cam).sub(P)
+      this.shoulder.enter(this.cam, this.yaw, pitch)
       this.threshold = 0
       this.indoors = true
     }
@@ -227,17 +233,24 @@ export class Rig {
       this.finish(49, dt)
       return
     }
-    this.focus.set(Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch)).add(cam)
+    this.shoulder.indoor(this.focus, this.yaw, pitch, this.threshold)
+    this.focus.add(cam)
     this.finish(this.calm ? 58 : 74, dt)
   }
 
-  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean }, dt: number, inside: { out: THREE.Vector3; depth: number } | null = null, driver: number | null = null, walk?: { at: THREE.Vector3; slope: number | null; panorama?: boolean }): void {
+  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean }, dt: number, inside: { out: THREE.Vector3; depth: number } | null = null, driver: number | null = null, walk?: FootView): void {
     const speed = vel.length()
     this.idle = look.x || look.y ? 0 : this.idle + dt
+    if (this.atDoor && driver !== null) this.shoulder.depart(this.focus, target, this.yaw, driver)
+    dt = this.easeView(false, dt, driver === null || !!look.rear || !!(look.x || look.y))
+    const was = this.yaw + this.shoulder.offset
     this.yaw += look.x
     this.pitch = clamp(this.pitch - look.y, -1.25, 0.6)
     if (walk?.slope !== null) this.shoulder.lift = 0
-    if (walk && walk.slope !== null) return this.walkInside(walk.at, walk.slope, dt, walk.panorama)
+    this.yaw = this.shoulder.glance(walk, this.yaw, this.pitch, this.idle, this.calm, dt, this.cam.aspect)
+    const leaving = walk?.gate && this.indoors && (this.threshold < 1 || crossing(walk))
+    const atEyeLevel = walk?.turnTo !== undefined && !this.calm && (this.indoors || !this.reveal)
+    if (walk && (walk.slope !== null || leaving || atEyeLevel)) return this.walkInside(walk.at, walk.slope ?? 0, dt, walk.panorama)
     const calmExit = this.indoors && this.calm
     if (this.indoors) {
       this.focus.copy(target)
@@ -252,7 +265,8 @@ export class Rig {
       this.yaw = driver === null ? wrap(this.yaw + Math.PI) : (rear ? 0 : Math.PI) - driver
       this.pitch = rear ? -0.24 : -0.31
     } else if (driver !== null && this.idle > 0.28) {
-      this.yaw += wrap(Math.PI - driver - this.yaw) * (1 - Math.exp(-6 * dt))
+      const cap = this.leavingDoor ? dt * 4.1 : Infinity
+      this.yaw += clamp(wrap(Math.PI - driver - this.yaw) * (1 - Math.exp(-6 * dt)), -cap, cap)
       this.pitch = damp(this.pitch, -0.31, 6, dt)
     } else if (this.idle > 0.7 && Math.hypot(vel.x, vel.z) > 5) {
       const want = Math.atan2(vel.x, -vel.z)
@@ -277,12 +291,16 @@ export class Rig {
     this.focus.lerp(T, across ? 1 : 1 - Math.exp(-16 * dt))
     this.behind(D)
     if (!inside && !this.walking && this.idle > 0.4) this.sidestep(dt)
-    this.behind(D)
+    this.behind(D, this.yaw + (walk ? this.shoulder.offset : 0))
     const want = driver !== null ? 6.8 + clamp(speed / 22) * 1.8
-      : 4.6 + clamp(speed / 40) * 2.6 + (this.walking ? 0 : 1.8 * this.shake)
+      : 4.6 - (walk ? this.shoulder.closer : 0) + clamp(speed / 40) * 2.6 + (this.walking ? 0 : 1.8 * this.shake)
+    if (this.leavingDoor) {
+      this.dist = this.shoulder.pullAway(this.cam.position, this.focus, D, this.dist, want, this.viewAge, dt)
+      return this.finish(58, dt, this.reveal < 1 ? this.backOut(target) : 0)
+    }
     const peek = inside && D.dot(inside.out) > 0.8
     // from outside the wall, as far back as the building across the way allows
-    let free = walk ? this.shoulder.distance(walk.at, D, want, this.dist, look.x, dt)
+    let free = walk ? this.shoulder.distance(walk.at, D, want, this.dist, this.yaw + this.shoulder.offset - was, dt, walk)
       : peek ? inside.depth + 0.6 + room(this.physics, T.copy(this.focus).addScaledVector(D, inside.depth + 0.6), D, 4.6) : room(this.physics, this.focus, D, want)
     // A bin or a parked van behind the player should lift the lens, not fill it with a shirt.
     if (this.walking && !walk && !inside && free < 2.6) {
@@ -290,23 +308,34 @@ export class Rig {
       const high = room(this.physics, this.focus, raised, Math.min(want, 4.7))
       if (high > free + 0.55) { D.copy(raised); free = high }
     }
+    const framing = walk && !across && this.shoulder.framing && this.idle > 0
+    // Keep an eye-level shot in a narrow alley. The gap that opens
+    // beside the visitor's shoulder lasts only as long as the reach.
+    if (framing && !this.reveal && this.dist < .5) free = 0
     const rate = free >= this.dist ? 3 : free > 0 ? 18 : 7
     const distance = damp(this.dist, free, rate, dt)
     this.dist = across ? free : walk ? Math.max(distance, this.dist - 15 * dt) : distance
     P.copy(this.focus).addScaledVector(D, this.dist)
     P.y = Math.max(P.y + 0.25, 0.45)
+    if (walk) this.shoulder.lower(P, walk.at)
     if (walk && this.dist < 2) {
       T.copy(walk.at).y += .68
       P.lerp(T, 1 - THREE.MathUtils.smoothstep(this.dist, 0, 2))
     }
-    this.cam.position.lerp(P, across ? 1 : 1 - Math.exp(-22 * dt))
+    if (framing) this.shoulder.approach(this.cam.position, walk.at, P, dt)
+    else this.cam.position.lerp(P, across ? 1 : 1 - Math.exp(-22 * dt))
     if (!walk && this.dodge(P.copy(this.focus).addScaledVector(D, Math.min(free, this.dist)), target)) this.dist = this.cam.position.distanceTo(this.focus)
     this.eyes &&= this.walking && driver === null && this.cam.position.distanceToSquared(target) < 1.72
     this.reveal = this.eyes || this.threshold > 0 ? THREE.MathUtils.smoothstep(this.cam.position.distanceTo(target), 1, 2.96) : 1
     const near = walk ? this.closeUp(walk.at) : 0
     this.threshold = Math.max(0, this.threshold - dt / 0.46)
+    if (framing) previous.copy(this.cam.quaternion)
     this.finish(this.calm ? 58 : 58 + clamp((speed - 12) / 32) * 20 + (this.walking ? 0 : 7 * this.shake), dt, Math.max(near, this.threshold), !!walk)
-    this.peek(target, dt)
+    if (framing) this.cam.quaternion.copy(previous.rotateTowards(this.cam.quaternion, dt * 5.4))
+    // On foot the shoulder sweep already stops short of walls. Someone
+    // walking past must not punch a temporary hole through a door or arm.
+    if (walk) { this.peep = 0; this.hole(null, 0) }
+    else this.peek(target, dt)
   }
 
   /** Retract to a steady eye point and keep looking along the street. */
@@ -316,7 +345,47 @@ export class Rig {
     const gap = cam.distanceTo(T)
     if (clipped) this.dist = Math.min(this.dist, gap)
     this.reveal = Math.min(this.reveal, THREE.MathUtils.smoothstep(gap, 1, 2.1))
-    return 1 - THREE.MathUtils.smoothstep(gap, .75, 2.1)
+    return this.shoulder.eye(gap)
+  }
+
+  /** When an approach starts at eye height, fade in against the moving
+   * head. A clear chase shot needs no fade as it passes the car roof. */
+  private backOut(at: THREE.Vector3): number {
+    T.copy(at).y += .68
+    const gap = this.cam.position.distanceTo(T)
+    this.reveal = THREE.MathUtils.smoothstep(gap, 1, 2.1)
+    return this.shoulder.eye(gap)
+  }
+
+  /** Ease into the orbit from rest at a vehicle door and back into
+   * the chase view. Input and the rear-view cut always take priority. */
+  private easeView(door: boolean, dt: number, immediate: boolean): number {
+    if (door !== this.atDoor) this.viewAge = 0
+    this.atDoor = door
+    this.viewAge = immediate ? Infinity : this.viewAge + dt
+    return dt * THREE.MathUtils.smoothstep(this.viewAge - dt * .5, 0, .15)
+  }
+
+  /** Keep the door, sill and both shoes in view until the latch clicks.
+   * A deliberate turn of the camera still takes priority. */
+  boarding(at: THREE.Vector3, yaw: number, offset: number, x: number, y: number, dt: number, walker: THREE.Vector3): void {
+    const close = this.reveal < 1
+    this.idle = x || y ? 0 : this.idle + dt
+    if (!this.atDoor) this.forget()
+    dt = this.easeView(true, dt, !!(x || y))
+    this.yaw += x
+    this.pitch = clamp(this.pitch - y, -1.21, .5)
+    if (!this.calm && this.idle > .16) {
+      const turn = wrap(Math.PI - yaw + offset - this.yaw)
+      // Bring the long chase camera in before sweeping it under the shops.
+      const cap = dt * (4.76 - 3.85 * THREE.MathUtils.smoothstep(this.dist, 3.8, 6.3))
+      this.yaw += clamp(turn * (1 - Math.exp(-8 * dt)), -cap, cap)
+      this.pitch = damp(this.pitch, -.166, this.dist > 4.6 ? 12 : 5, dt)
+    }
+    this.focus.lerp(at, 1 - Math.exp(-8 * dt))
+    this.behind(D)
+    this.dist = this.shoulder.boarding(this.cam.position, this.focus, D, this.dist, this.calm ? 4.6 : 3.55, dt)
+    this.finish(this.calm ? 58 : clamp(48 + (3.34 - this.dist) * 16, 48, 74), dt, close ? this.backOut(walker) : 0)
   }
 
   /** Slow circle round a point: menus and paperwork. */
@@ -334,8 +403,8 @@ export class Rig {
   }
 
   /** Which way the camera is from whoever it looks at. */
-  private behind(out: THREE.Vector3, yaw = this.yaw): void {
-    out.set(-Math.sin(yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(yaw) * Math.cos(this.pitch))
+  private behind(out: THREE.Vector3, yaw = this.yaw, pitch = this.pitch): void {
+    out.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
   }
   /** Backed into a corner: walk round until there is something to see. */
   private sidestep(dt: number): void {
@@ -399,7 +468,7 @@ export class Rig {
 
   /** Put this shot aside, whatever it was of. Call what comes back to return to it. */
   bookmark(): () => void {
-    const { cam, yaw, pitch, dist, lens, view, share, idle, rear, cramped, peep, shake } = this
+    const { cam, yaw, pitch, dist, lens, view, share, idle, rear, cramped, peep, shake, atDoor, viewAge } = this
     const { eyes, indoors, threshold, incline, reveal } = this, lift = this.shoulder.lift
     const at = cam.position.clone(), look = this.focus.clone(), q = cam.quaternion.clone(), fov = cam.fov
     const hole = surfaceUniforms.uPeep.value.clone(), feet = surfaceUniforms.uFeet.value
@@ -407,7 +476,7 @@ export class Rig {
     return () => {
       this.cut(at, look)
       this.shoulder.lift = lift
-      Object.assign(this, { yaw, pitch, dist, lens, view, idle, rear, cramped, peep, shake, eyes, indoors, threshold, incline, reveal })
+      Object.assign(this, { yaw, pitch, dist, lens, view, idle, rear, cramped, peep, shake, atDoor, viewAge, eyes, indoors, threshold, incline, reveal })
       // Resume can draw once before simulating another frame. Restore the
       // lens, rotation and cutaway now, including after a window resize.
       cam.quaternion.copy(q)
@@ -440,7 +509,7 @@ export class Rig {
     if (leaving > 0) {
       // At eye level the pelvis is straight down. Keep looking ahead while
       // the camera backs up far enough for the over-shoulder view.
-      this.behind(D)
+      this.behind(D, this.yaw + (onFoot ? this.shoulder.glanceYaw : 0), this.pitch - (onFoot ? this.shoulder.dip : 0))
       T.copy(this.cam.position).addScaledVector(D, -2)
       this.cam.lookAt(T.lerp(this.focus, 1 - leaving))
     } else this.cam.lookAt(this.focus)

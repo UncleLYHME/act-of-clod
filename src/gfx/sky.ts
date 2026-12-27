@@ -96,8 +96,10 @@ export class Sky {
     scene.environmentIntensity = 0.45
     scene.fog = this.fog
     const { sun } = this
-    sun.layers.enable(LAYER.portrait)
-    this.fill.layers.enable(LAYER.portrait)
+    for (const layer of [LAYER.portrait, LAYER.foreground]) {
+      sun.layers.enable(layer)
+      this.fill.layers.enable(layer)
+    }
     sun.castShadow = true
     const cam = sun.shadow.camera
     cam.left = cam.bottom = -58

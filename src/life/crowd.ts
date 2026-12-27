@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { LAYER } from '../gfx/layers.ts'
 import { surface, variant } from '../gfx/surface.ts'
 import { GARMENTS, HAIRS, HATS, PROPS, wardrobe, type Garment, type Hair, type Hat, type Prop } from './body.ts'
 import { Expression } from './expression.ts'
@@ -45,6 +46,7 @@ export class Figure {
   seated = false
   blink = 0
   plant = 0
+  obstruction = 0
   readonly face = new Expression()
   /** How well lit they are, and how much they glow with the wallpaper. */
   shade = 1
@@ -55,6 +57,9 @@ export class Figure {
 
   constructor(look: Look) {
     this.look = look
+  }
+  get opacity(): number {
+    return 1 - .94 * THREE.MathUtils.smoothstep(this.obstruction, 0, 1)
   }
   get wears(): Readonly<{ hat: number; hand: number; garment: number; hair: number }> {
     const { worn: w, look: k, prop } = this
@@ -162,7 +167,7 @@ vec3 clodInk(float c) { return pow(vec3(floor(c / 65536.), mod(floor(c / 256.), 
 `
 const PLACE = 'vec3 transformed = clodWorn() ? clodPose(position, false) : vec3(0., -.3, 0.);'
 
-const M = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), VIEW = new THREE.Matrix4(), FRUSTUM = new THREE.Frustum(), SPHERE = new THREE.Sphere(new THREE.Vector3(), 2.5)
+const EYE = new THREE.Matrix4(), M = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), VIEW = new THREE.Matrix4(), FRUSTUM = new THREE.Frustum(), SPHERE = new THREE.Sphere(new THREE.Vector3(), 2.5)
 
 /** Everybody in town, in one draw call. They are all the same mesh; what they wear, how they are built and what they are doing is worked out on the graphics card. */
 export class Crowd {
@@ -181,6 +186,48 @@ export class Crowd {
   /** The rows of whoever is close, to go in behind everybody who is not. */
   private readonly close: Float32Array<ArrayBuffer>
   private readonly eye = new THREE.Vector3()
+  private readonly action = new THREE.Vector3()
+  private readonly sight = new THREE.Vector3()
+  private readonly foreground?: Layer
+  private readonly opacity?: Float32Array
+  private watching = false
+  private dt = 0
+
+  get inFront(): boolean { return !!this.foreground?.count }
+
+  /** A visitor walking right between the lens and the working hand fades
+   * as a whole, including their clothes. Keep the shadow under their feet. */
+  frame(action: THREE.Vector3 | undefined, dt: number): void {
+    if (action) this.action.copy(action)
+    this.watching = !!action
+    this.dt = dt
+  }
+
+  private obstructs(f: Figure): boolean {
+    if (!this.foreground || !this.opacity || !this.watching && !f.obstruction) return false
+    const target = this.sight
+    let desired = 0
+    if (this.watching) {
+      const p = S.copy(f.p).applyMatrix4(EYE)
+      if (p.z > target.z && p.z < .52 && Math.abs(p.y) < 1.9) {
+        const x = Math.abs(p.x - target.x * p.z / Math.min(-.35, target.z))
+        const radius = .34 * f.look.wide + .115 * Math.max(0, -p.z)
+        // The camera arcs past the handle and back during a climb.
+        // Keep an already faded coat faint until it clears the wider
+        // return arc. A bystander outside the first arc stays solid.
+        const gap = x - radius, depth = THREE.MathUtils.smoothstep(p.z - target.z, .04, .66)
+        desired = THREE.MathUtils.clamp(f.obstruction,
+          depth * (1 - THREE.MathUtils.smoothstep(gap, 0, .48)),
+          depth * (1 - THREE.MathUtils.smoothstep(gap, .49, .93)))
+      }
+    }
+    // A pan can move the silhouette past the entire handle in a frame.
+    // Each person clears the lens at their own rate, including on exit.
+    f.obstruction += THREE.MathUtils.clamp(desired - f.obstruction, -3.6 * this.dt, 9 * this.dt)
+    if (f.obstruction < .002) { f.obstruction = 0; return false }
+    this.opacity[this.foreground.count] = f.opacity
+    return true
+  }
 
   constructor(scene: THREE.Scene, most: number, o: { shadow: boolean; far: number }) {
     this.far = o.far
@@ -207,13 +254,34 @@ export class Crowd {
       d.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${POSE}`).replace('#include <begin_vertex>', PLACE) }
       d.customProgramCacheKey = () => 'clod-crowd-depth'
     }
-    const layers = [...bySlot(wardrobe())].map(([slot, g]) => [slot, new Layer(g, m, slot ? d : null, slot ? Math.ceil(most * 0.7) : most)] as const), body = layers.find(([slot]) => slot === 0)
+    const all = wardrobe()
+    const layers = [...bySlot(all)].map(([slot, g]) => [slot, new Layer(g, m, slot ? d : null, slot ? Math.ceil(most * 0.7) : most)] as const), body = layers.find(([slot]) => slot === 0)
     if (!body) throw new Error('Nobody is wearing a body')
     this.body = body[1]
     this.close = new Float32Array(most * ROW.length)
     const plain = this.plain = new Layer(wardrobe(true), m, d, most)
+    // Store opacity on the front surface only. Alpha blending separate
+    // clothes would put eyes through hair and a shirt through a coat.
+    if (o.shadow) {
+      // The wardrobe uses the full 16 vertex attributes on WebGL 2.
+      const groups = Math.ceil(most / 4)
+      this.opacity = new Float32Array(groups * 4)
+      const passing = variant()
+      passing.onBeforeCompile = (s, r) => {
+        m.onBeforeCompile(s, r)
+        s.uniforms.uPassing = { value: this.opacity }
+        s.vertexShader = `uniform vec4 uPassing[${groups}]; varying float vPassing;\n` + s.vertexShader
+          .replace('#include <project_vertex>', 'vPassing = uPassing[gl_InstanceID / 4][gl_InstanceID % 4];\n#include <project_vertex>')
+        s.fragmentShader = 'varying float vPassing;\n' + s.fragmentShader
+          .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = vPassing;')
+      }
+      passing.customProgramCacheKey = () => 'clod-passer-by-' + groups
+      this.foreground = new Layer(all, passing, null, most)
+      this.foreground.mesh.layers.set(LAYER.foreground)
+      scene.add(this.foreground.mesh)
+    }
     plain.mesh.onBeforeShadow = () => { plain.mesh.count = plain.count }
-    plain.mesh.onBeforeRender = () => { plain.mesh.count = plain.count - body[1].count }
+    plain.mesh.onBeforeRender = () => { plain.mesh.count = plain.count - body[1].count - (this.foreground?.count ?? 0) }
     scene.add(plain.mesh)
     for (const [slot, l] of layers) {
       if (slot) this.worn.set(slot, l)
@@ -243,11 +311,14 @@ export class Crowd {
   draw(camera: THREE.PerspectiveCamera): void {
     const { body, plain, worn, close, eye } = this
     this.look(camera)
+    if (this.foreground) this.foreground.count = 0
+    if (this.watching) this.sight.copy(this.action).applyMatrix4(EYE.copy(camera.matrixWorld).invert())
     body.count = plain.count = 0
     for (const l of worn.values()) l.count = 0
     for (const f of this.figures) {
-      if (!f.shown || !this.sees(f.p)) continue
+      if (!f.shown || !this.sees(f.p)) { f.obstruction = 0; continue }
       const far = f.p.distanceToSquared(eye)
+      if (far >= 64) f.obstruction = 0
       const { limbs: l, look: k } = f
       Q.copy(f.q)
       if (l.lean || l.roll || l.spin) Q.multiply(T.setFromEuler(E.set(l.lean, l.spin, l.roll, 'YXZ')))
@@ -271,8 +342,13 @@ export class Crowd {
       ROW[34] = garment + 0.125 * (1 + f.face.brows)
       ROW[35] = hair + 0.25 * f.plant
       ROW[36] = f.shade; ROW[37] = f.glow; ROW[38] = (k.shorts ? 1 : 0) + (k.sleeveless ? 2 : 0) + k.pattern * 4 + (f.seated ? 128 : 0) + 0.25 * f.blink; ROW[39] = k.belly
+      if (far < 64 && this.obstructs(f)) {
+        close.set(ROW, (body.count + this.foreground!.count) * ROW.length)
+        this.foreground!.push()
+        continue
+      }
       if (far < this.fine ** 2) {
-        close.set(ROW, body.count * ROW.length)
+        close.set(ROW, (body.count + (this.foreground?.count ?? 0)) * ROW.length)
         body.push()
       } else plain.push()
       if (hat) worn.get(hat)?.push()
@@ -280,7 +356,9 @@ export class Crowd {
       worn.get(64 + garment)?.push()
       worn.get(96 + hair)?.push()
     }
-    for (let i = 0; i < body.count; i++) plain.push(close, i * ROW.length)
+    const near = body.count + (this.foreground?.count ?? 0)
+    for (let i = 0; i < near; i++) plain.push(close, i * ROW.length)
+    this.foreground?.send(false)
     body.send(false)
     plain.send(true)
     for (const l of worn.values()) l.send(this.fussy)

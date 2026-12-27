@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
 import { prototype, Batch } from '../gfx/batch.ts'
-import { LOOK } from '../gfx/surface.ts'
+import { LOOK, variant } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
 import { CRANE } from '../world/landmarks.ts'
@@ -34,6 +34,7 @@ export class Hoist {
   private readonly streets: Streets
   private readonly crew: readonly Post[]
   private readonly ropes: readonly THREE.Object3D[]
+  private readonly handLine = variant()
   private job: Job = { kind: 'up' }
   /** Metres of rope between the hook and the knot. */
   private slack = HOOK - USUAL - KNOT
@@ -48,8 +49,11 @@ export class Hoist {
     this.site = site
     this.streets = streets
     this.crew = CREW.map(([x, z]) => new Post(site).at(x, z, Math.atan2(X - x, Z - z)))
-    this.ropes = [0, 1, 2].map(() => {
-      const r = new THREE.Group().add(new Batch().cyl(0.035, 0.035, 1, 0, 0.5, 0, 0xc9a06a, LOOK.matte, 6).mesh())
+    this.handLine.transparent = true
+    this.ropes = [0, 1, 2].map(i => {
+      const line = new Batch().cyl(0.035, 0.035, 1, 0, 0.5, 0, 0xc9a06a, LOOK.matte, 6).mesh()
+      if (i) line.material = this.handLine
+      const r = new THREE.Group().add(line)
       site.scene.add(r)
       return r
     })
@@ -213,6 +217,10 @@ export class Hoist {
   draw(): void {
     const p = this.thing.body.translation(), hold = this.tied && this.crew.some((c) => c.actor.up), hand = (c: Post): THREE.Vector3 => new THREE.Vector3(c.actor.at.x + Math.sin(c.yaw) * 0.42, c.actor.at.y + 0.35, c.actor.at.z + Math.cos(c.yaw) * 0.42)
     const up = this.crew.filter((c) => c.actor.up), first = up[0], last = up.at(-1), hook = new THREE.Vector3(X, HOOK, Z)
+    // Behind the removal crew the rope can run right across a car
+    // door. Fade their end with them, leaving the piano suspended.
+    this.handLine.opacity = up.reduce((k, c) => Math.min(k, c.actor.fig.opacity), 1)
+    this.handLine.depthWrite = this.handLine.opacity === 1
     this.line(0, this.tied && this.thing.state === 'home', hook, new THREE.Vector3(p.x, p.y + KNOT, p.z))
     this.line(1, hold && !!first, hook, first ? hand(first) : hook)
     this.line(2, hold && first !== last, first ? hand(first) : hook, last ? hand(last) : hook)

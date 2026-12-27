@@ -181,7 +181,7 @@ async function boot(): Promise<void> {
     if (game.wantsMouse) input.lock()
     else input.unlock()
   }
-  const post = new Post(renderer, game.scene, camera, quality, () => game.doll.opacity)
+  const post = new Post(renderer, game.scene, camera, quality, () => game.doll.opacity, () => game.town.foreground)
   let setQuality = (q: Quality, automatic = false): void => post.setQuality(q, automatic)
   sound.setVolume(save.settings.volume, save.settings.music)
   tune(save.settings)
@@ -297,13 +297,16 @@ async function boot(): Promise<void> {
     }
     // they have only just come back, and this time went by behind the menu
     if (!before && playing()) return
-    touch.show(paused || input.device !== 'touch' ? null : game.moment)
     if (paused) {
+      touch.show(null)
       hold.update(dt)
       return
     }
     hud.needsClick(input.wantLock && input.canLock && !input.locked && !manual && input.device === 'keys')
     game.update(dt, c)
+    // A handle can come into reach or change from Open to Close this
+    // frame. Show the button for the same moment as the rendered hand.
+    touch.show(input.device === 'touch' ? game.moment : null)
     if (game.rig.thump > 0.15) input.rumble(Math.min(1, game.rig.thump))
     post.uniforms.punch.value = game.rig.calm ? 0 : Math.max(post.uniforms.punch.value * Math.exp(-12 * dt), clamp(game.rig.thump - 0.48) * 0.5)
     game.rig.thump = 0

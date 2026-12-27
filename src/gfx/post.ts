@@ -15,6 +15,7 @@ const FINISH = {
     tDiffuse: { value: null as THREE.Texture | null }, tInk: { value: null as THREE.Texture | null }, stride: { value: new THREE.Vector2() },
     ink: { value: new THREE.Color(0x1b1d3a) }, rush: { value: 0 }, punch: { value: 0 },
     tBody: { value: null as THREE.Texture | null }, tBodyZ: { value: null as THREE.Texture | null }, tStreetZ: { value: null as THREE.Texture | null }, reveal: { value: 0 },
+    tPeople: { value: null as THREE.Texture | null }, tPeopleZ: { value: null as THREE.Texture | null }, passing: { value: false },
     tSoft: { value: null as THREE.Texture | null }, tGlow: { value: null as THREE.Texture | null }, grid: { value: new THREE.Vector2() }, glow: { value: 0 }, shade: { value: 0 },
     worldFromClip: { value: new THREE.Matrix4() }, streetUp: { value: new THREE.Vector4() }, streetEye: { value: new THREE.Vector3() },
     roadGrain: { value: null as THREE.Texture | null }, reflecting: { value: 0 },
@@ -23,7 +24,23 @@ const FINISH = {
   fragmentShader: /* glsl */ `
     varying vec2 vUv; uniform sampler2D tDiffuse, tInk, tSoft, tGlow; uniform vec2 stride, grid; uniform float rush, punch, glow, shade; uniform vec3 ink;
     uniform sampler2D tBody; uniform highp sampler2D tBodyZ, tStreetZ; uniform float reveal;
+    uniform sampler2D tPeople; uniform highp sampler2D tPeopleZ; uniform bool passing;
     ${REFLECTIONS}
+    // Only shade the nearest piece of clothing. The frame of the door
+    // can still pass between a person and the lens.
+    void silhouette(inout vec3 c, inout float depth, sampler2D colour, highp sampler2D zMap, float opacity) {
+      float z = texture2D(zMap, vUv).r;
+      if (z >= depth) return;
+      depth = z;
+      vec4 body = texture2D(colour, vUv);
+      float edge = 0.;
+      for (int i = 0; i < 2; i++) {
+        vec2 o = i == 0 ? vec2(stride.x, 0.) : vec2(0., stride.y);
+        float bend = abs(texture2D(zMap, vUv + o).r + texture2D(zMap, vUv - o).r - 2. * z);
+        edge = max(edge, smoothstep(.012, .05, bend / max(.0001, 1. - z)));
+      }
+      c = mix(c, mix(body.rgb, body.rgb * ink * 2.2, edge * .8), opacity * body.a);
+    }
     void main() {
       vec2 mid = vUv - .5; float r = length(mid); vec3 c = texture2D(tDiffuse, vUv).rgb;
       if (reflecting > .5) c = wetRoad(c);
@@ -34,20 +51,10 @@ const FINISH = {
       // twice between four dots each, or the pen would leave stairs
       float line = .5 * (texture2D(tInk, vUv + stride * .5).r + texture2D(tInk, vUv - stride * .5).r);
       c = mix(c, c * ink * 2.2, line);
-      if (reveal > 0.) {
-        // Only shade the closest piece of clothing. The frame of a doorway
-        // can still pass between the player and the lens.
-        float z = texture2D(tBodyZ, vUv).r;
-        if (z < texture2D(tStreetZ, vUv).r) {
-          vec3 body = texture2D(tBody, vUv).rgb;
-          float edge = 0.;
-          for (int i = 0; i < 2; i++) {
-            vec2 o = i == 0 ? vec2(stride.x, 0.) : vec2(0., stride.y);
-            float bend = abs(texture2D(tBodyZ, vUv + o).r + texture2D(tBodyZ, vUv - o).r - 2. * z);
-            edge = max(edge, smoothstep(.012, .05, bend / max(.0001, 1. - z)));
-          }
-          c = mix(c, mix(body, body * ink * 2.2, edge * .8), reveal);
-        }
+      if (reveal > 0. || passing) {
+        float depth = texture2D(tStreetZ, vUv).r;
+        if (reveal > 0.) silhouette(c, depth, tBody, tBodyZ, reveal);
+        if (passing) silhouette(c, depth, tPeople, tPeopleZ, 1.);
       }
       float l = dot(c, vec3(.2126, .7152, .0722));
       c = mix(vec3(l), c, 1.19);
@@ -95,7 +102,9 @@ export class Post {
   private readonly scene: THREE.Scene
   private readonly plain = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(4, 4) })
   private readonly body = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })
+  private readonly people = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })
   private readonly opacity: () => number
+  private readonly passing: () => boolean
   private readonly soft = new Soft()
   private readonly last: FullScreenQuad
   /** Share of the most pixels that this setting allows. */
@@ -105,11 +114,12 @@ export class Post {
   private bare = 0
   private frame = 0
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, quality: Quality, opacity: () => number) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, quality: Quality, opacity: () => number, passing: () => boolean) {
     this.renderer = renderer
     this.camera = camera
     this.scene = scene
     this.opacity = opacity
+    this.passing = passing
     this.rehearsal = new Rehearsal(renderer, scene, camera)
     const last = new THREE.ShaderMaterial({ ...FINISH, uniforms: this.uniforms, depthTest: false, depthWrite: false })
     this.last = new FullScreenQuad(last)
@@ -305,23 +315,36 @@ export class Post {
       if (extra) this.rehearsal.leave(drawn)
     }
     this.soft.draw(renderer, this.plain, camera, scene.fog instanceof THREE.Fog ? Math.min(110, scene.fog.far * 0.7) : 110)
-    // Only allocate and draw this extra layer for the few frames while
-    // changing perspective. The ink pass never sees a perforated outline.
+    // The player and a passer-by can both be fading during a turn.
+    // Share one target unless the two silhouettes actually overlap in time.
     const opacity = this.opacity()
-    this.uniforms.reveal.value = 0
-    if (opacity > 0 && opacity < 1) {
+    u.reveal.value = opacity > 0 && opacity < 1 ? opacity : 0
+    u.passing.value = this.passing()
+    if (u.reveal.value || u.passing.value) {
       const mask = camera.layers.mask, auto = scene.matrixWorldAutoUpdate
-      this.body.setSize(this.plain.width, this.plain.height)
-      renderer.setRenderTarget(this.body)
-      camera.layers.set(LAYER.portrait)
+      const paint = (layer: number, target: THREE.WebGLRenderTarget) => {
+        target.setSize(this.plain.width, this.plain.height)
+        renderer.setRenderTarget(target)
+        camera.layers.set(layer)
+        renderer.render(scene, camera)
+      }
       scene.matrixWorldAutoUpdate = false
-      try { renderer.render(scene, camera) } finally {
+      try {
+        if (u.reveal.value) {
+          paint(LAYER.portrait, this.body)
+          u.tBody.value = this.body.texture
+          u.tBodyZ.value = this.body.depthTexture
+        }
+        if (u.passing.value) {
+          const target = u.reveal.value ? this.people : this.body
+          paint(LAYER.foreground, target)
+          u.tPeople.value = target.texture
+          u.tPeopleZ.value = target.depthTexture
+        }
+      } finally {
         scene.matrixWorldAutoUpdate = auto
         camera.layers.mask = mask
       }
-      this.uniforms.reveal.value = opacity
-      this.uniforms.tBody.value = this.body.texture
-      this.uniforms.tBodyZ.value = this.body.depthTexture
     }
     renderer.setRenderTarget(null)
     this.last.render(renderer)
