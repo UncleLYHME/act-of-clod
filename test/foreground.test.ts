@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import * as THREE from 'three'
+import { Batch } from '../src/gfx/batch.ts'
+import { Particles, type Bit } from '../src/gfx/particles.ts'
+import { LOOK } from '../src/gfx/surface.ts'
+import { panel, WALL } from '../src/world/facade.ts'
+import { plain } from '../src/world/rooms/decor.ts'
+
+test('a burst stays small as it crosses the camera and keeps its size in the world', () => {
+  const scene = new THREE.Scene(), particles = new Particles(scene)
+  const at = new THREE.Vector3(3, 4, 5), eye = new THREE.Vector3(), target = at.clone().setZ(0)
+  const matrix = new THREE.Matrix4()
+  for (const bit of ['star', 'shard', 'paper', 'cash', 'cube'] satisfies Bit[]) {
+    particles.clear()
+    particles.burst(bit, at, { n: 1, size: .22, speed: 0, spread: 0, life: 1, color: 0xffffff })
+    const scale = (distance: number) => {
+      particles.update(0, eye.copy(at).setZ(at.z + distance), target)
+      const mesh = scene.children.find(o => o.visible) as THREE.InstancedMesh
+      mesh.getMatrixAt(0, matrix)
+      return matrix.getMaxScaleOnAxis()
+    }
+    const far = scale(8)
+    assert.ok(far > .12 && far < .32)
+    assert.equal(scale(.15), 0, bit)
+    assert.ok(scale(.5) > 0 && scale(.5) < scale(1))
+    assert.ok(scale(1) < .08 && scale(1) < scale(2))
+    assert.equal(scale(8), far)
+  }
+})
+
+test('the outer finish covers the edges of floor slabs and stair landings without burying the brass plates', () => {
+  for (const hole of [null, { w: 1.9, h: 2.9, lo: .15 }, { w: 2.3, h: 2, lo: .72 }]) {
+    const b = new Batch()
+    panel(b, { x: 0, w: 4, y0: 0, y1: 4.6 }, hole, { color: 0xc77f5f, look: LOOK.brick, decor: plain(0xf2ddba) })
+    const mesh = b.bake(), pos = mesh.getAttribute('position'), normal = mesh.getAttribute('normal')
+    let exterior = 0
+    for (let i = 0; i < pos.count; i++) {
+      const z = pos.getZ(i)
+      if (normal.getZ(i) < .9 || z < -WALL / 2) continue
+      assert.ok(z > .01 && z < .04, 'exterior depth ' + z)
+      exterior++
+    }
+    assert.ok(exterior >= 4)
+    mesh.dispose()
+  }
+})

@@ -174,8 +174,13 @@ export class Particles {
             const clearance = offset.addScaledVector(d, -t).length()
             size *= THREE.MathUtils.smoothstep(clearance, 0.5, size + 1.5)
           }
+        }
+        if (eye) {
+          // Keep sparks and confetti from filling the screen for one frame
+          // when the camera flies through a burst. Leave their paths alone.
           const distance = it.p.distanceTo(eye)
-          size = Math.min(size, distance * (bit === 'puff' ? 0.085 : 0.055))
+          const limit = bit === 'puff' ? 0.085 : bit === 'crumb' ? 0.055 : 0.066
+          size = Math.min(size, distance * limit) * THREE.MathUtils.smoothstep(distance, 0.28, 1.5)
         }
         k.mesh.setMatrixAt(live++, M.compose(it.p, Q.setFromAxisAngle(it.axis, it.angle), S.setScalar(size)))
       }

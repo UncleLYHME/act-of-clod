@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { LOOK } from '../../gfx/surface.ts'
+import { aquarium } from './aquarium.ts'
 import { CREAM, NOTE, rack, WOOD, type Item } from './item.ts'
 
 /** The furniture every town has. */
@@ -14,7 +15,18 @@ export const BASE = {
   },
   telly: {
     name: 'Enormous telly', value: 520, mass: 14, half: [0.75, 0.62, 0.2], debris: { bit: 'shard', color: [0x4f7f9f, 0x22283a], n: 16 },
-    build: (b) => { b.box(1.5, 0.88, 0.08, 0, 0.17, 0, 0x22283a, LOOK.gloss, 0.02).box(1.4, 0.78, 0.02, 0, 0.17, 0.05, 0x5fb0c9, LOOK.lamp, 0).box(1.1, 0.3, 0.38, 0, -0.46, 0, WOOD, LOOK.wood, 0.03) },
+    build: (b) => {
+      b.box(1.5, 0.88, 0.08, 0, 0.17, 0, 0x22283a, LOOK.gloss, 0.02)
+      b.box(1.4, 0.78, 0.02, 0, 0.17, 0.05, 0x273647, LOOK.gloss, 0)
+      b.box(0.085, 0.014, 0.01, 0, -0.244, 0.042, 0xd8c493, LOOK.metal, 0)
+      b.box(0.47, 0.075, 0.11, 0, -0.285, 0, 0x293348, LOOK.metal, 0)
+      b.box(1.1, 0.3, 0.38, 0, -0.46, 0, WOOD, LOOK.wood, 0.03)
+      b.box(0.97, 0.185, 0.014, 0, -0.46, 0.181, 0x43291d, LOOK.matte, 0)
+      for (const e of [-1, 1]) {
+        b.box(0.26, 0.16, 0.016, e * 0.345, -0.46, 0.188, 0xab693e, LOOK.wood, 0)
+        b.box(0.055, 0.023, 0.008, e * 0.345, -0.443, 0.196, 0xd8c493, LOOK.metal, 0)
+      }
+    },
   },
   bath: {
     name: 'Bath, occupied by a duck', value: 480, mass: 40, half: [0.85, 0.34, 0.42], debris: { bit: 'crumb', color: [0x8fc6d8, 0xd5eef2], n: 26 },
@@ -30,7 +42,17 @@ export const BASE = {
   },
   bed: {
     name: 'Unmade bed', value: 240, mass: 34, half: [0.8, 0.36, 1.05], debris: { bit: 'puff', color: [0xffffff, 0xf0e8dc], n: 12 },
-    build: (b, [c]) => { b.box(1.6, 0.26, 2.1, 0, -0.2, 0, WOOD, LOOK.wood, 0.03).box(1.5, 0.24, 2, 0, 0.02, 0, CREAM, LOOK.matte, 0.08).box(1.56, 0.12, 1.3, 0, 0.13, 0.3, c, LOOK.matte, 0.05).box(0.6, 0.14, 0.36, -0.36, 0.2, -0.74, 0xffffff, LOOK.matte, 0.06).box(0.6, 0.14, 0.36, 0.36, 0.2, -0.74, 0xffffff, LOOK.matte, 0.06) },
+    build: (b, [c, accent]) => {
+      b.box(1.6, 0.26, 2.1, 0, -0.2, 0, WOOD, LOOK.wood, 0.03)
+      b.box(1.5, 0.24, 2, 0, 0.02, 0, CREAM, LOOK.matte, 0.08)
+      b.box(1.56, 0.12, 1.3, 0, 0.13, 0.3, c, LOOK.matte, 0.05)
+      b.box(1.51, 0.085, 0.24, 0, 0.201, -0.232, CREAM, LOOK.matte, 0.037, { ry: -0.044 })
+      for (const e of [-1, 1]) {
+        b.box(0.64, 0.165, 0.386, e * 0.358, 0.204, -0.712, 0xfff8e9, LOOK.matte, 0.077, { ry: e * 0.117 })
+        b.box(1.55, 0.024, 0.035, 0, 0.192, 0.648 + e * 0.132, CREAM, LOOK.matte, 0.006)
+      }
+      b.box(1.56, 0.034, 0.198, 0, 0.195, 0.648, accent, LOOK.matte, 0.01)
+    },
   },
   wardrobe: {
     name: 'Wardrobe with a skeleton', value: 340, mass: 36, half: [0.6, 0.95, 0.3], debris: { bit: 'paper', color: [0xd9674f, 0x5f8f9a, 0xf2c23a], n: 14 },
@@ -66,7 +88,7 @@ export const BASE = {
   },
   tank: {
     name: 'Tropical fish', value: 560, mass: 24, half: [0.6, 0.6, 0.25], debris: { bit: 'crumb', color: [0x8fc6d8, 0xd5eef2, 0xe8792a], n: 30 },
-    build: (b) => { b.box(1.2, 0.6, 0.5, 0, -0.3, 0, 0x33384a, LOOK.wood, 0.03).box(1.16, 0.56, 0.46, 0, 0.28, 0, 0x5fb0c9, LOOK.glow, 0.02); for (let i = 0; i < 4; i++) b.ball(0.07, -0.4 + i * 0.26, 0.2 + (i % 2) * 0.2, 0.24, [0xe8792a, 0xf2c23a][i % 2] ?? 0, LOOK.glow, { s: [1.4, 0.8, 0.3] }) },
+    sound: 'splash', build: aquarium,
   },
   stock: {
     name: 'Shelf of stock', value: 380, mass: 28, half: [0.8, 0.85, 0.28], debris: { bit: 'crumb', color: [0xd9674f, 0xf2c23a, 0x5f8f9a, 0x7fb069], n: 28 },

@@ -7,6 +7,7 @@ import { cracks, LOOK } from '../gfx/surface.ts'
 import type { Tier } from '../gfx/tier.ts'
 import { piggy } from './piggy.ts'
 import { Doors } from './doors.ts'
+import { Panels } from './panels.ts'
 import { Blinds } from './blinds.ts'
 import { Building } from './building.ts'
 import type { Site } from './context.ts'
@@ -38,6 +39,7 @@ export class Town {
   readonly fuses: Fuses
   readonly grudges: Grudges
   readonly doors = new Doors()
+  private panels!: Panels
   readonly parked: Thing[] = []
   readonly vehicles: Thing[] = []
   readonly pedestrians: Actor[] = []
@@ -76,7 +78,9 @@ export class Town {
       s.physics.meet()
       await breathe()
     }
-    this.doors.glaze(s.scene, this.buildings.flatMap(b => b.shell.doors.filter(d => d.outside).map(d => d.thing)))
+    const doors = this.buildings.flatMap(b => b.shell.doors)
+    this.doors.glaze(s.scene, doors.filter(d => d.outside).map(d => d.thing))
+    this.panels = new Panels(s.scene, s.goods, doors)
     await report(0.54, 'Balancing the condemned ones')
     for (const put of [condemned, office, doughnutShop]) {
       put(s)
@@ -316,6 +320,7 @@ export class Town {
     this.site.eye.copy(camera.position)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw()
+    this.panels.draw(camera)
     this.tower.draw(this.site, camera.position)
     this.site.cabins.draw(dt, camera.position)
     this.life.draw(dt, camera)
@@ -328,7 +333,7 @@ export class Town {
   see(t: Tier): void {
     this.blinds.nosy = t.nosy
     this.site.distance.sharp = t.sharp
-    this.site.goods.shadows = this.site.crowd.fussy = t.fussy
+    this.panels.shadows = this.site.goods.shadows = this.site.crowd.fussy = t.fussy
     this.site.masonry.care = { sharp: t.nosy, fussy: t.fussy }
     this.life.see(t.nosy)
     this.site.mess = t.mess

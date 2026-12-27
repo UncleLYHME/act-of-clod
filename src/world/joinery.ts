@@ -15,7 +15,7 @@ export const doorPaint = (style: number): number => PAINT[style] ?? PAINT[0]
 export const light = { w: 0.68, h: 0.44, y: 0.17 }
 
 /** Recessed panels, a cross rail at elbow height and two working faces. */
-export function doorLeaf(b: Batch, w: number, h: number, style: number, glazed: boolean): void {
+export function doorLeaf(b: Batch, w: number, h: number, style: number, glazed: boolean, distant = false): void {
   const c = doorPaint(style)
   const frame = new THREE.Color(c).multiplyScalar(0.48)
   const panel = new THREE.Color(c).multiplyScalar(1.33)
@@ -42,6 +42,9 @@ export function doorLeaf(b: Batch, w: number, h: number, style: number, glazed: 
       b.box(w * 0.74, h * 0.34, 0.11, 0, y, 0, frame, LOOK.paint, 0)
       b.box(w * 0.66, h * 0.30, 0.125, 0, y, 0, panel, LOOK.wood, 0)
     }
+    // Keep the panels through a distant window. Hundreds of brass fittings
+    // and their shadows would be too small to see.
+    if (distant) return
     // Two faces of the same brass spyhole. Use flat discs for the tiny lens.
     for (const e of [-1, 1]) {
       const ry = e > 0 ? 0 : Math.PI

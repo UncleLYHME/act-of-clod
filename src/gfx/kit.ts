@@ -114,14 +114,19 @@ export class Kit {
     }
     return this.items.push({ geo: this.geos.length - 1, at: new THREE.Matrix4(), on: true, home: true, hidden: false, bundle }) - 1
   }
-  /** One more of something. The geometry is built the first time only. */
-  of(key: string, build: (b: Batch) => void, at: readonly [number, number, number], ry = 0, indoor = false): number {
+  /** One more of something. Indoor pieces can use an automatic or a hand-made distant view. */
+  of(key: string, build: (b: Batch) => void, at: readonly [number, number, number], ry = 0, indoor: boolean | ((draft: Batch) => void) = false): number {
     let geo = this.shared.get(key)
     if (geo === undefined) {
       const b = new Batch()
       build(b)
-      const draft = indoor ? b.distant() : null
+      let draft = indoor === true ? b.distant() : null
       geo = this.geos.push(b.bake()) - 1
+      if (typeof indoor === 'function') {
+        const far = new Batch()
+        indoor(far)
+        draft = far.bake()
+      }
       if (draft) this.small.set(geo, this.geos.push(draft) - 1)
       this.shared.set(key, geo)
     }
@@ -211,7 +216,7 @@ export class Kit {
     if (mesh) for (let i = all ? 0 : this.turn; i < this.details.length; i += all ? 1 : LAP) {
       const item = this.details[i]
       if (!item) continue
-      const near = mesh.within(item.id, eye, item.near ? 42 : 39)
+      const near = mesh.within(item.id, eye, item.near ? 32 : 29)
       if (near === item.near) continue
       const shape = near ? item.full : item.draft
       item.near = near
@@ -290,6 +295,13 @@ export class Kit {
     if (!it || it.hidden === hidden) return
     it.hidden = hidden
     this.look(id)
+  }
+  /** Draw small moving parts with the same visibility and pose as the cabinet. */
+  attachment(id: number, eye: THREE.Vector3, metres: number, target: THREE.Matrix4): boolean {
+    const mesh = this.mesh
+    if (!mesh?.getVisibleAt(id) || !mesh.within(id, eye, metres)) return false
+    mesh.getMatrixAt(id, target)
+    return true
   }
   /** Pose of a piece. `pivot` is where its body sat at rest, for pieces baked in world space. */
   place(id: number, p: THREE.Vector3, q: THREE.Quaternion, pivot?: THREE.Vector3): void {

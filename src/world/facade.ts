@@ -4,6 +4,7 @@ import type { Shape } from '../physics/thing.ts'
 import type { Rng } from '../core/math.ts'
 import { hang, INDOORS, lamp, picture, rug, type Decor } from './rooms/decor.ts'
 import { windowFrame } from './displays.ts'
+import { casement } from './rooms/windows.ts'
 import type { BuildingSpec } from './specs.ts'
 import { boardroomAbove, HALL_END } from './interiors.ts'
 
@@ -55,12 +56,11 @@ export function surround(bay: Bay, k: Hole): [number, number, number, number][] 
   ]
 }
 
-function trimmings(b: Batch, r: Rng, bay: Bay, k: Hole, trim: number): void {
+function trimmings(b: Batch, r: Rng, bay: Bay, k: Hole, spec: BuildingSpec, decor: Decor): void {
   const { x } = bay, y = bay.y0 + k.lo + k.h / 2
-  if (r.chance(0.55)) {
-    const c = r.pick(CURTAINS), cw = k.w * r.range(0.13, 0.22)
-    for (const e of [-1, 1]) b.box(cw, k.h * 0.96, 0.05, x + e * (k.w / 2 - cw / 2), y, -WALL - 0.06, c, LOOK.matte, 0)
-  }
+  const { trim } = spec
+  const drapes = r.chance(0.55) ? { color: r.pick(CURTAINS), width: k.w * r.range(0.13, 0.22) } : undefined
+  casement(b, bay, k, decor, spec.tenants, drapes)
   for (const e of [-1, 1]) b.box(0.14, k.h + 0.3, 0.24, x + e * (k.w / 2 + 0.05), y, 0.03, trim, LOOK.paint, 0.03)
   b.box(k.w + 0.44, 0.22, 0.3, x, y + k.h / 2 + 0.1, 0.05, trim, LOOK.paint, 0.03)
   b.box(k.w + 0.54, 0.14, 0.44, x, y - k.h / 2 - 0.06, 0.08, trim, LOOK.paint, 0.03)
@@ -74,11 +74,13 @@ function trimmings(b: Batch, r: Rng, bay: Bay, k: Hole, trim: number): void {
   }
 }
 
-/** Wall with an optional hole. Outside face at z = 0, looking towards +z, papered on the inside. */
+/** The floor slabs and staircase end at z = 0. Carry the exterior finish
+ * past their edges so the faces don't flicker, keeping the inside at -WALL. */
 export function panel(b: Batch, bay: Bay, k: Hole | null, o: { color: number; look: Look; decor: Decor }): void {
+  const finish = 0.018
   const bits = k ? surround(bay, k) : [[bay.w / 2, (bay.y1 - bay.y0) / 2, bay.x, (bay.y0 + bay.y1) / 2] as const]
   for (const [hw, hh, x, y] of bits) if (hw > 0.01 && hh > 0.01) {
-    b.box(hw * 2, hh * 2, WALL, x, y, -WALL / 2, o.color, o.look, 0)
+    b.box(hw * 2, hh * 2, WALL + finish, x, y, (finish - WALL) / 2, o.color, o.look, 0)
     b.at(x, 0, -WALL - 0.03, Math.PI, () => hang(b, o.decor, 0, hw * 2, y - hh - bay.y0, y + hh - bay.y0, bay.y0, 0))
   }
 }
@@ -91,7 +93,7 @@ export function front(b: Batch, r: Rng, spec: BuildingSpec, bay: Bay, k: Hole, f
     if (!door) b.at(bay.x, bay.y0 + k.lo, 0, 0, () => windowFrame(b, k, shop))
     if (bay.y1 > 4) b.box(bay.w, 0.22, 0.42, bay.x, 3.68, 0.1, shop.color, LOOK.paint, 0.04)
   } else {
-    if (!door) trimmings(b, r, bay, k, spec.trim)
+    if (!door) trimmings(b, r, bay, k, spec, decor)
     if (door) {
       const w = (bay.w - k.w) / 2
       for (const e of [-1, 1]) b.box(w, 0.62, 0.42, bay.x + e * (k.w + w) / 2, 0.31, 0.02, 0x7d7484, LOOK.plaster, 0.03)
@@ -103,6 +105,7 @@ export function front(b: Batch, r: Rng, spec: BuildingSpec, bay: Bay, k: Hole, f
 export function plainWall(b: Batch, spec: BuildingSpec, bay: Bay, k: Hole | null, decor: Decor): void {
   panel(b, bay, k, { color: spec.color, look: spec.look, decor })
   if (!k) return
+  casement(b, bay, k, decor, spec.tenants)
   const y = bay.y0 + k.lo + k.h / 2
   if (k.lo > 0.15) b.box(k.w + 0.3, 0.16, 0.36, bay.x, y - k.h / 2 - 0.06, 0.04, spec.trim, LOOK.paint, 0)
   b.box(k.w + 0.3, 0.18, 0.28, bay.x + (k.shift ?? 0), y + k.h / 2 + 0.08, 0.02, spec.trim, LOOK.paint, 0)

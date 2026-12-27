@@ -7,6 +7,7 @@ import { Kit } from '../src/gfx/kit.ts'
 import type { Roll } from '../src/gfx/roll.ts'
 import { LOOK } from '../src/gfx/surface.ts'
 import { build } from '../src/gfx/tier.ts'
+import { doorLeaf } from '../src/world/joinery.ts'
 import { plainPiece, plainSides } from './plain.ts'
 
 /** As in `kit.ts`. */
@@ -148,4 +149,20 @@ test('distant stock shares its geometry, sharpens on a camera cut and follows a 
   kit.home(a)
   for (let n = 0; n < 8; n++) kit.view(eye)
   assert.equal(camera.count[a], draft)
+})
+
+test('distant doors retain their size and panels without paying for every fitting', async () => {
+  const kit = new Kit(false), leaf = (b: Batch) => doorLeaf(b, 1.2, 2.19, 0, false)
+  const near = kit.of('door', leaf, [0, 1, 0], 0, b => doorLeaf(b, 1.2, 2.19, 0, false, true))
+  const far = kit.of('door', leaf, [0, 1, -60], 0, () => assert.fail('unnecessary second door'))
+  await kit.finish(new THREE.Scene())
+  const { mesh } = kit as unknown as Inside, { camera, sun } = mesh as unknown as Record<'camera' | 'sun', { count: Int32Array }>
+  const eye = new THREE.Vector3(0, 1, 0)
+  kit.view(eye)
+  const full = camera.count[near]!, simple = camera.count[far]!
+  assert.ok(simple < full / 3 && simple >= 3 * 12 * 3)
+  assert.deepEqual([sun.count[near], sun.count[far]], [full, simple])
+  kit.view(eye.setZ(-60))
+  assert.deepEqual([camera.count[near], camera.count[far]], [simple, full])
+  assert.deepEqual([sun.count[near], sun.count[far]], [simple, full])
 })

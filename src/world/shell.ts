@@ -23,6 +23,7 @@ import type { Tint } from './rooms/item.ts'
 import { board } from './signage.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { BuildingSpec, Tenants } from './specs.ts'
+import type { Leaf } from './panels.ts'
 
 export type WallKind = 'front' | 'side' | 'inner'
 export interface Wall {
@@ -92,7 +93,7 @@ let suites = -1, doors = 1
 export class Shell {
   readonly walls: Wall[] = []
   readonly panes: { thing: Thing; cell: number }[] = []
-  readonly doors: { thing: Thing; cell: number; outside: boolean }[] = []
+  readonly doors: Leaf[] = []
   readonly contents: { thing: Thing; cell: number }[] = []
   readonly rooms = new Map<number, Suite>()
   readonly well: Well | null
@@ -334,10 +335,10 @@ export class Shell {
   /** Hangs in its frame until somebody arrives without knocking. */
   private door(cell: number, at: Frame, bay: Bay, k: Hole, name: string, glazed: boolean): void {
     const s = this.site, w = k.w - 0.08, h = k.h - 0.08, style = s.rng.int(0, doorStyles - 1), ry = this.spec.ry + at.turn, spot = this.to(at.x, bay.y0 + k.lo + k.h / 2, at.z)
-    const id = s.goods.of(`door${w.toFixed(2)}${h.toFixed(2)}${style}${glazed}`, (b) => doorLeaf(b, w, h, style, glazed), spot, ry, true)
+    const id = s.goods.of(`door${w.toFixed(2)}${h.toFixed(2)}${style}${glazed}`, b => doorLeaf(b, w, h, style, glazed), spot, ry, glazed || (b => doorLeaf(b, w, h, style, false, true)))
     // The rear hinge on the left would fold across the first tread.
     const inward = !glazed && !!this.well && at.turn === Math.PI && at.x < this.well.x
-    this.doors.push({ cell, outside: glazed, thing: s.add({
+    this.doors.push({ cell, outside: glazed, style, piece: id, thing: s.add({
       inward,
       name, cover: 'building', value: glazed ? 380 : 180, nature: 'bolted', tally: { what: 'doors', id: doors++ }, at: spot, ry, mass: glazed ? 26 : 14, grip: glazed ? 45 : 26, friction: 0.5, bounce: 0.15, shapes: [{ kind: 'box', half: [w / 2, h / 2, 0.05] }],
       debris: { bit: 'crumb', color: [doorPaint(style), 0x8a5a3a, 0xc08f5f], n: 14 }, skin: { place: (p, q) => s.goods.place(id, p, q), show: (on) => s.goods.show(id, on) },
@@ -383,7 +384,8 @@ export class Shell {
     const { spec, site: s, to } = this, shop = spec.shop
     if (!shop || spec.h <= 7) return
     const w = spec.w - 1
-    this.signs.push(...board(s, { name: `${shop.name} sign`, lines: [shop.name.toUpperCase()], w: w * 0.86, h: 0.72, bg: shop.signBg, ink: shop.signInk, at: to(0, 4.2, 0.24), ry: spec.ry }))
+    this.signs.push(...board(s, { name: `${shop.name} sign`, lines: [shop.name.toUpperCase()], w: w * 0.86, h: 0.72,
+      bg: shop.signBg, ink: shop.signInk, trade: shop.goods, at: to(0, 4.2, 0.24), ry: spec.ry }))
     // striped canvas: the best trampoline money can buy
     const canvas = new Batch(), shapes = awning(canvas, w, shop)
     this.signs.push(s.add({ name: `${shop.name} awning`, cover: 'building', value: 380, nature: 'bolted', at: to(0, 3.05, 1.3), ry: spec.ry, bounce: 0.95, mass: 60, grip: 1100, object: canvas.mesh(), shapes }))

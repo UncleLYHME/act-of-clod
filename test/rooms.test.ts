@@ -10,7 +10,7 @@ import { deal } from '../src/world/rooms/deal.ts'
 import { picture, plain } from '../src/world/rooms/decor.ts'
 import { BACKS } from '../src/world/rooms/backs.ts'
 import { FLATS } from '../src/world/rooms/flats.ts'
-import { ITEMS } from '../src/world/rooms/items.ts'
+import { ITEMS, SOFTS } from '../src/world/rooms/items.ts'
 import { OFFICES } from '../src/world/rooms/offices.ts'
 import { BANK, COUNCIL, HOTEL } from '../src/world/rooms/places.ts'
 
@@ -93,6 +93,26 @@ test('nobody in a building has the same furniture as a neighbour', () => {
     const sets = own.map((r) => r.put.map((p) => p.key).sort().join())
     assert.equal(new Set(sets).size, sets.length, `${PLANS[i]?.name}: ${sets.filter((s, n) => sets.indexOf(s) !== n)}`)
   })
+})
+
+test('anyone seated to watch the television can see the front of the screen', () => {
+  let pairs = 0
+  for (const room of rooms) {
+    const seat = room.put.find(p => SOFTS.has(p.key)), tv = room.put.find(p => p.key === 'telly')
+    if (!seat || !tv) continue
+    const x = tv.x - seat.x, z = seat.z - tv.z, gap = Math.hypot(x, z)
+    assert.ok(gap > 1.5, room.name + ' is too close to the screen')
+    assert.ok((Math.sin(seat.turn) * x + Math.cos(seat.turn) * z) / gap > 0.98, room.name + ' faces away')
+    assert.ok((Math.sin(tv.turn) * x + Math.cos(tv.turn) * z) / gap < -0.98, room.name + ' sees the back')
+    for (const other of room.put) {
+      if (other === seat || other === tv) continue
+      const [w, , d] = ITEMS[other.key].half
+      const radius: number = Math.abs(Math.sin(other.turn)) * w + Math.abs(Math.cos(other.turn)) * d
+      assert.ok(Math.abs(other.z - tv.z) > radius, room.name + ' has an obstructed view')
+    }
+    pairs++
+  }
+  assert.ok(pairs >= 8)
 })
 
 test('furniture stands inside its room and not inside other furniture', () => {

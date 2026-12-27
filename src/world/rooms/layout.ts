@@ -1,5 +1,5 @@
 import { makeRng, type Rng } from '../../core/math.ts'
-import { ITEMS, type ItemKey } from './items.ts'
+import { ITEMS, SOFTS, type ItemKey } from './items.ts'
 
 /** In metres: across from the middle of the room, back from its front wall. */
 export interface Put { key: ItemKey; x: number; z: number; turn: number; lift: number }
@@ -62,6 +62,7 @@ function place(keys: readonly ItemKey[], room: Space, r: Rng, compact: boolean):
   }
   const flip = r.chance(0.5) ? -1 : 1, near = room.door === 'front' ? 1 : 0
   const face = room.shop || room.aisle ? away : Math.PI - away
+  const seat = keys.includes('telly') ? keys.findIndex(k => SOFTS.has(k)) : -1
   keys.forEach((key, i) => {
     const jitter = r.range(-0.22, 0.22)
     // The centrepiece faces the visitor. Against the wall the handles and
@@ -74,6 +75,17 @@ function place(keys: readonly ItemKey[], room: Space, r: Rng, compact: boolean):
     const spots: [number, number, number][] = i === 0 && !room.aisle && !compact
       ? [[flip * r.range(0, 0.5), r.range(0.4, 0.62), face + jitter], [flip * -0.6, 0.5, face], [0, 0.5, face], [0, 0.5, away + Math.PI / 2]]
       : round
+    // Make a sightline across the room. Keep any bed or chest by the
+    // window, clear of both the screen and the hall door.
+    if (seat >= 0 && !compact) {
+      if (i === seat || key === 'telly') {
+        const side = i === seat ? -flip : flip
+        const edge = w / 2 - 0.16 - ITEMS[key].half[2]
+        const travel = hi - lo - 2 * ITEMS[key].half[0]
+        const offset = keys.includes('bed') && travel > 1 ? (1 - 2 * near) * 0.46 / travel : 0
+        if (edge > 0.38) spots.unshift([side * (1 - 0.36 / edge), 0.5 + offset, -side * Math.PI / 2])
+      } else if (i === 0) spots.unshift([0, near, face])
+    }
     if (compact) {
       for (const turn of [face, away + Math.PI / 2]) for (const dx of [-flip, flip]) {
         for (let j = 0; j <= 12; j++) if (fits(key, dx, near ? j / 12 : 1 - j / 12, turn, false)) return

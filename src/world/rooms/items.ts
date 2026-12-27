@@ -8,3 +8,5 @@ import { WORK } from './work.ts'
 const ALL = { ...BASE, ...ODD, ...HOME, ...WORK, ...STRANGE, ...TRADE }
 export type ItemKey = keyof typeof ALL
 export const ITEMS: Readonly<Record<ItemKey, Item>> = ALL
+/** Seats a resident can watch the television from. */
+export const SOFTS: ReadonlySet<ItemKey> = new Set(['sofa', 'armchair', 'deckchair', 'throne'])
