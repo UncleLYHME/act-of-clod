@@ -1,8 +1,10 @@
 import * as THREE from 'three'
+import { gild, type Trade } from './emblems.ts'
 
 export interface SignStyle {
   bg: string
   ink: string
+  trade?: Trade
   font?: 'display' | 'form'
   border?: string
   /** Texture pixels per metre. */
@@ -11,16 +13,53 @@ export interface SignStyle {
 
 /** Every board in town is painted on the same few sheets, so that they can all be drawn in one go. */
 const LONG = 2048, HIGH = 512, GAP = 8
-interface Sheet { g: CanvasRenderingContext2D; map: THREE.CanvasTexture; material: THREE.MeshStandardMaterial; /** Rows of boards: how high, and how far along they are filled. */ rows: { y: number; h: number; x: number }[] }
+interface Sheet {
+  data: Uint8Array
+  map: THREE.DataTexture
+  sent: boolean
+  dirty: Set<THREE.Box2>
+  material: THREE.MeshStandardMaterial
+  /** Rows of boards, how high and how far along they are filled. */
+  rows: { y: number; h: number; x: number }[]
+}
 const sheets: Sheet[] = []
 
+// Share one work surface. A station board flipping one letter used to read
+// a whole atlas back from the graphics card, then send it straight back.
+let brush: CanvasRenderingContext2D | null = null
+function drawing(): CanvasRenderingContext2D {
+  if (brush) return brush
+  const c = Object.assign(document.createElement('canvas'), { width: LONG, height: HIGH })
+  brush = c.getContext('2d', { willReadFrequently: true })
+  if (!brush) throw new Error('2D canvas is unavailable')
+  return brush
+}
 function sheet(): Sheet {
-  const c = Object.assign(document.createElement('canvas'), { width: LONG, height: HIGH }), g = c.getContext('2d')
-  if (!g) throw new Error('2D canvas is unavailable')
-  const map = new THREE.CanvasTexture(c)
+  const data = new Uint8Array(LONG * HIGH * 4), map = new THREE.DataTexture(data, LONG, HIGH)
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 4
-  return { g, map, material: new THREE.MeshStandardMaterial({ map, roughness: 0.6 }), rows: [] }
+  const made: Sheet = { data, map, sent: false, dirty: new Set(), material: new THREE.MeshStandardMaterial({ map, roughness: 0.6 }), rows: [] }
+  map.onUpdate = () => { made.sent = true; made.dirty.clear() }
+  // Three sends a DataTexture update range one scanline at a time.
+  // A CPU-only source sharing the same bytes lets it copy a rectangle
+  // directly, then rebuild the mipmaps once for the whole sheet.
+  const ink = new THREE.DataTexture(data, LONG, HIGH)
+  made.material.onBeforeRender = renderer => {
+    const { dirty } = made
+    if (!dirty.size) return
+    let left = dirty.size
+    try {
+      for (const region of dirty) {
+        map.mipmapsAutoUpdate = --left === 0
+        renderer.copyTextureToTexture(ink, map, region, region.min)
+      }
+      dirty.clear()
+    } finally { map.mipmapsAutoUpdate = true }
+  }
+  return made
 }
 interface Place { on: Sheet; x: number; y: number }
 /** Somewhere for a board of this size. */
@@ -49,24 +88,31 @@ const copies = new Map<string, ReturnType<typeof notice>>()
 
 /** The same, but it can be painted over, and `face` can be asked for only part of it, from left to right. */
 export function notice(lines: readonly string[], w: number, h: number, style: SignStyle): { face: (from?: number, to?: number) => THREE.Mesh; write: (lines: readonly string[]) => void } {
-  const res = style.res ?? 96, wide = Math.min(LONG - GAP * 2, Math.round(w * res)), high = Math.min(HIGH - GAP * 2, Math.round(h * res)), { on, x, y } = room(wide, high), { g, map, material } = on
+  const res = style.res ?? 96, wide = Math.min(LONG - GAP * 2, Math.round(w * res)), high = Math.min(HIGH - GAP * 2, Math.round(h * res)), { on, x, y } = room(wide, high), { map, material } = on
+  const width = wide + 2 * GAP, height = high + 2 * GAP
+  const region = new THREE.Box2(new THREE.Vector2(x - GAP, HIGH - y - high - GAP), new THREE.Vector2(x + wide + GAP, HIGH - y + GAP))
   const write = (text: readonly string[]): void => {
+    const g = drawing()
     g.save()
     // its own colour goes a little over the edge, or from far away the neighbours show
-    g.beginPath()
-    g.rect(x - GAP, y - GAP, wide + GAP * 2, high + GAP * 2)
-    g.clip()
     g.fillStyle = style.border ?? style.bg
-    g.fillRect(x - GAP, y - GAP, wide + GAP * 2, high + GAP * 2)
-    g.translate(x, y)
+    g.fillRect(0, 0, width, height)
+    g.translate(GAP, GAP)
     paint(g, wide, high, text, style)
     g.restore()
-    map.needsUpdate = true
+    const ink = g.getImageData(0, 0, width, height).data
+    // There may be several changes before a sheet is next visible.
+    if (on.sent) on.dirty.add(region)
+    else map.needsUpdate = true
+    for (let row = 0; row < height; row++) {
+      const start = ((HIGH - 1 - y + GAP - row) * LONG + x - GAP) * 4
+      on.data.set(ink.subarray(row * width * 4, (row + 1) * width * 4), start)
+    }
   }
   write(lines)
   const face = (from = 0, to = 1): THREE.Mesh => {
-    const plane = new THREE.PlaneGeometry(w * (to - from), h), uv = plane.getAttribute('uv'), { width: W, height: H } = g.canvas
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + (from + uv.getX(i) * (to - from)) * wide) / W, 1 - (y + (1 - uv.getY(i)) * high) / H)
+    const plane = new THREE.PlaneGeometry(w * (to - from), h), uv = plane.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + (from + uv.getX(i) * (to - from)) * wide) / LONG, 1 - (y + (1 - uv.getY(i)) * high) / HIGH)
     const m = new THREE.Mesh(plane, material)
     m.receiveShadow = true
     return m
@@ -89,12 +135,23 @@ function paint(g: CanvasRenderingContext2D, wide: number, high: number, lines: r
   // the same as in style.css, for when the font never came
   const family = style.font === 'form' ? '"Courier Prime", "Courier New", monospace' : '"Bowlby One", "Arial Black", sans-serif'
   const row = (high * 0.78) / lines.length
+  const shop = lines.length === 1 && style.trade
+  if (shop) g.letterSpacing = `${Math.round(high * .042)}px`
   lines.forEach((line, i) => {
-    let size = row * 0.82
+    let size = row * (shop ? .94 : .82)
     g.font = `${size}px ${family}`
     const long = g.measureText(line).width
-    if (long > wide * 0.86) size *= (wide * 0.86) / long
+    const limit = shop ? wide - high * 3.42 : wide * .86
+    if (long > limit) size *= limit / long
     g.font = `${size}px ${family}`
-    g.fillText(line, wide / 2, high * 0.11 + row * (i + 0.54))
+    let baseline = high * .11 + row * (i + .54)
+    if (shop) {
+      gild(g, shop, wide, high, g.measureText(line).width)
+      g.shadowColor = '#130b20ab'
+      g.shadowOffsetY = Math.ceil(high * .037)
+      const cap = g.measureText('H')
+      baseline = (high + cap.actualBoundingBoxAscent - cap.actualBoundingBoxDescent) / 2
+    }
+    g.fillText(line, wide / 2, baseline)
   })
 }

@@ -7,6 +7,9 @@ const BRASS = 0xe1ae5e, INK = 0x183249, IVORY = 0xffedb8
 // Flat signwriter's figures. The punched counters and angled corners read
 // clearly at the other end of a corridor, even at the phone detail setting.
 const figures: Record<string, number[][]> = {
+  A: [[0,0, 0,9.8, 2.2,12, 5.8,12, 8,9.8, 8,0, 5.6,0, 5.6,4, 2.4,4, 2.4,0], [2.4,6.2, 5.6,6.2, 5.6,9, 4.8,9.8, 3.2,9.8, 2.4,9]],
+  P: [[0,0, 0,12, 6,12, 8,10, 8,6.2, 6,4.2, 2.4,4.2, 2.4,0], [2.4,6.4, 5,6.4, 5.6,7, 5.6,9.2, 5,9.8, 2.4,9.8]],
+  W: [[0,12, 2.2,12, 2.2,4.5, 3.3,7, 4.7,7, 5.8,4.5, 5.8,12, 8,12, 8,0, 5.7,0, 4,3.4, 2.3,0, 0,0]],
   C: [[0,2, 0,10, 2,12, 6,12, 8,10, 8,8, 5.6,8, 5.6,9.2, 5,9.8, 3,9.8, 2.4,9.2, 2.4,2.8, 3,2.2, 5,2.2, 5.6,2.8, 5.6,4, 8,4, 8,2, 6,0, 2,0]],
   D: [[0,0, 0,12, 5.4,12, 8,9.4, 8,2.6, 5.4,0], [2.4,2.2, 4.4,2.2, 5.6,3.4, 5.6,8.6, 4.4,9.8, 2.4,9.8]],
   F: [[0,0, 0,12, 8,12, 8,9.7, 2.5,9.7, 2.5,7.1, 7,7.1, 7,4.8, 2.5,4.8, 2.5,0]],
@@ -39,7 +42,8 @@ function punch(path: Path, points: number[]): void {
   path.closePath()
 }
 const type = new Map<string, ShapeGeometry>()
-function letter(key: string): ShapeGeometry {
+export function letter(key: string): ShapeGeometry {
+  if (key === 'O') key = '0'
   const made = type.get(key)
   if (made) return made
   const shape = new Shape()

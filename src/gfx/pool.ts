@@ -17,6 +17,9 @@ const CELLS = [0.05, 0.12, 0.36] as const
 const DOWN_THE_ROAD = 2.5, ACROSS_TOWN = 5
 /** Metres from which a ball of one metre has no shadow worth mentioning. */
 const SHADOW = 90
+/** A few shapes, such as sprays of leaves, disappear if their corners
+ * are welded together. Their artist supplies the three smaller views. */
+export const silhouettes = new WeakMap<THREE.BufferGeometry, readonly [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry]>()
 
 /** `shapes`: whole, out of reach, down the road, across town. Null is too small to see from there. */
 interface Member { mesh: THREE.Mesh; geometry: THREE.BufferGeometry; id: number; seen: boolean; shapes: readonly (number | null)[]; r: number; level: number; /** What it hangs from, if that hardly ever moves, and the last thing heard from there. */ rest: Rest | null; news: number }
@@ -161,6 +164,8 @@ function span(g: THREE.BufferGeometry): number {
 }
 /** A shape, and what is left of it from further and further away. The same one again if there was nothing to leave out, or if that would leave out something long and thin, such as string. */
 export function levels(g: THREE.BufferGeometry): (THREE.BufferGeometry | null)[] {
+  const drawn = silhouettes.get(g)
+  if (drawn) return [g, ...drawn]
   const out: (THREE.BufferGeometry | null)[] = [g], simpler = simplifier(g), size = (x: THREE.BufferGeometry | null): number => x?.index?.count ?? 0
   for (const cell of CELLS) {
     const last = out.at(-1) ?? null, less = simpler(cell)

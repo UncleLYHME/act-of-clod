@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import { makeRng } from '../core/math.ts'
 import { Batch } from '../gfx/batch.ts'
 import { build } from '../gfx/tier.ts'
-import { sign } from '../gfx/signs.ts'
 import { skyDome, SUN } from '../gfx/sky.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Shape, Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
+import { portal } from './portal.ts'
 import { mural, paintedStreet } from './skyline.ts'
 
 /** The whole town is indoors. This is the studio: an oval wall with the sky painted on it, and a ceiling with more sky. */
@@ -154,20 +154,14 @@ export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => b
 
 /** Where the crossing leaves town. The traffic knows something you do not. */
 export function tunnels(s: Site): void {
-  const x = 67.5, half = 5.4, tall = 6.6
+  const x = 67.5, half = 5.4, tall = 6.6, model = portal()
   for (const e of [-1, 1] as const) {
-    const b = new Batch(), rock = 0x9a8578, arch: Shape[] = []
-    b.box(1.4, 11, 5, 0, 5.5, -half - 2.5, rock, LOOK.brick, 0.2).box(1.4, 11, 5, 0, 5.5, half + 2.5, rock, LOOK.brick, 0.2).box(1.4, 4.6, half * 2, 0, tall + 2.2, 0, rock, LOOK.brick, 0.2)
+    const g = new THREE.Group(), arch: Shape[] = []
+    g.add(model.clone().rotateY((-e * Math.PI) / 2))
     for (let i = 0; i <= 10; i++) {
       const a = (i / 10) * Math.PI, at = [0, 1.4 + Math.sin(a) * 5.2, Math.cos(a) * 5.3] as const
-      b.box(1.7, 1, 1.5, ...at, 0xe5d2b5, LOOK.plaster, 0.1, { rx: -a })
       arch.push({ kind: 'box', half: [0.85, 0.5, 0.75], at, rx: -a })
     }
-    b.box(0.1, tall, half * 2, 0.3 * e, tall / 2, 0, 0x14121f, LOOK.matte, 0)
-    const g = new THREE.Group(), text = sign(['TUNNEL', 'PLEASE DO NOT CHECK'], 7.4, 1.5, { bg: '#24345c', ink: '#f6ecd2' })
-    text.position.set(-0.76 * e, tall + 2.9, 0)
-    text.rotation.y = (-e * Math.PI) / 2
-    g.add(b.mesh(), text)
     const slab = (z: number, y: number, hz: number, hy: number): Shape => ({ kind: 'box', half: [0.7, hy, hz], at: [0, y, z] })
     s.add({ name: 'Tunnel, painted on', cover: 'building', value: 900, nature: 'fixed', at: [e * x, 0, -8], object: g, shapes: [...arch, slab(-half - 2.5, 5.5, 2.5, 5.5), slab(half + 2.5, 5.5, 2.5, 5.5), slab(0, tall + 2.2, half, 2.3), { kind: 'box', half: [0.3, tall / 2, half], at: [e * 0.35, tall / 2, 0] }], bounce: 0.5, debris: { bit: 'star', color: [0xf2c23a, 0xe5d2b5], n: 24 }, onStrike: (_, hit) => {
       if (!hit.by && hit.at.y < tall && Math.abs(hit.at.z + 8) < half) s.events.secret('tunnel', hit.at.clone(), new THREE.Vector3(-e, 0, 0))

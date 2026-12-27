@@ -1,14 +1,23 @@
 import * as THREE from 'three'
 import { makeRng, TAU } from '../core/math.ts'
-import type { Batch } from '../gfx/batch.ts'
+import { Batch, solid } from '../gfx/batch.ts'
+import { silhouettes } from '../gfx/pool.ts'
 import { LOOK } from '../gfx/surface.ts'
 
+/** The branch, leaves and snow all follow the same outline. */
+export function bough(i: number, variety: number): { angle: number; reach: number; height: number } {
+  const angle = i * TAU / 6 + 0.16 * Math.sin(i * 4)
+  const lean = Math.cos(angle + variety * 1.7)
+  const reach = i === 6 ? 0.07 : 0.87 + 0.1 * Math.sin(i * 7) + 0.11 * lean - (variety === 1 ? 0.12 : 0)
+  const height = i === 6 ? (variety === 1 ? 2.08 : 1.62) :
+    0.82 + ((i * 5) % 9) * 0.073 + (variety === 1 ? 0.22 : 0) + (variety === 2 ? 0.32 : 0.13) * lean
+  return { angle, reach, height }
+}
 type Bough = (x: number, y: number, z: number, r: number, i: number) => void
-const boughs = (size: number, visit: Bough): void => {
+const boughs = (size: number, variety: number, visit: Bough): void => {
   for (let i = 0; i < 7; i++) {
-    const a = i * TAU / 6 + 0.16 * Math.sin(i * 4), k = i === 6 ? 0 : (0.88 + 0.09 * Math.sin(i * 7)) * size
-    const y = (i === 6 ? 1.66 : 0.82 + ((i * 5) % 9) * 0.073) * size
-    visit(Math.sin(a) * k, y, Math.cos(a) * k, (0.78 + ((i * 37) % 10) * 0.02) * size, i)
+    const { angle, reach, height } = bough(i, variety)
+    visit(Math.sin(angle) * reach * size, height * size, Math.cos(angle) * reach * size, (0.78 + ((i * 37) % 10) * 0.02) * size, i)
   }
 }
 
@@ -25,7 +34,7 @@ function leaflet(): THREE.BufferGeometry {
   return g
 }
 
-const LEAF = leaflet()
+const LEAF = leaflet(), TIP = LEAF.clone().setIndex([0, 1, 3, 3, 4, 0, 3, 1, 0, 0, 4, 3])
 const SHADE = new THREE.IcosahedronGeometry(1, 1)
 const points = SHADE.getAttribute('position')
 // Break up the outline of a bough without opening gaps between its faces.
@@ -35,11 +44,17 @@ for (let i = 0; i < points.count; i++) {
   points.setXYZ(i, k * x, k * y * 0.68, k * z)
 }
 
-export function canopy(b: Batch, color: number, size: number, variety: number): void {
+const grown = new Map<string, THREE.BufferGeometry>()
+export function canopy(color: number, size: number, variety: number): THREE.Mesh {
+  const key = `${color}|${size}|${variety}`, known = grown.get(key)
+  if (known) return solid(known)
+  const b = new Batch(), middle = new Batch(), far = new Batch(), last = new Batch()
   const rng = makeRng(329 + variety * 3)
-  boughs(size, (x, y, z, r, i) => {
+  boughs(size, variety, (x, y, z, r, i) => {
     const hue = new THREE.Color(color).offsetHSL((i % 3 - 1) * 0.017, -0.04, 0)
-    b.put(SHADE, hue.clone().multiplyScalar(0.47), LOOK.matte, x, y, z, { s: r, ry: i })
+    for (const [view, tint, scale] of [[b, 0.47, 1], [middle, 0.51, 1.03], [far, 0.69, 1.11], [last, 0.84, 1.16]] as const) {
+      view.put(SHADE, hue.clone().multiplyScalar(tint), LOOK.matte, x, y, z, { s: r * scale, ry: i })
+    }
     // Two tiers of overlapping fans and a light, upward-growing tip.
     for (let j = 0; j < 37; j++) {
       const h = (j + 0.5) / 37, a = j * 2.4 + i * 0.88, at = r * (0.27 + 0.48 * Math.sin(h * Math.PI) ** 0.65 - 0.12 * h)
@@ -49,17 +64,27 @@ export function canopy(b: Batch, color: number, size: number, variety: number): 
       for (let k = 0; k < 6; k++) {
         const fan = (k - 2.5) * 0.73, length = r * rng.range(0.233, 0.417) * spread
         const tint = bloom.clone().multiplyScalar(rng.range(0.75, 1.14))
-        b.put(LEAF, tint, LOOK.matte, x + dx, y + dy + rng.range(-0.054, 0.054) * r, z + dz, {
-          s: [length * rng.range(0.83, 1.25), length, length],
-          rx: rng.range(-0.54, 0.64) + 0.38 - h * 0.74, ry: a + fan, rz: fan * 0.37 + rng.range(-0.3, 0.3),
-        })
+        const atY = y + dy + rng.range(-0.054, 0.054) * r, width = length * rng.range(0.83, 1.25)
+        const rx = rng.range(-0.54, 0.64) + 0.38 - h * 0.74, ry = a + fan, rz = fan * 0.37 + rng.range(-0.3, 0.3)
+        b.put(LEAF, tint, LOOK.matte, x + dx, atY, z + dz, { s: [width, length, length], rx, ry, rz })
+        // Thin the same spray in place. Its tip and the gaps between
+        // branches stay put as the car approaches.
+        if (k === 1 || k === 4) continue
+        middle.put(TIP, tint, LOOK.matte, x + dx, atY, z + dz, { s: [width * 1.36, length, length], rx, ry, rz })
+        if (k === 0 || k === 5) continue
+        far.put(TIP, tint, LOOK.matte, x + dx, atY, z + dz, { s: [width * 1.83, length, length], rx, ry, rz })
+        if (k === 2 + j % 2) last.put(TIP, tint, LOOK.matte, x + dx, atY, z + dz, { s: [width * 2.08, length, length], rx, ry, rz })
       }
     }
   })
+  const crown = b.bake()
+  silhouettes.set(crown, [middle.bake(), far.bake(), last.bake()])
+  grown.set(key, crown)
+  return solid(crown)
 }
 
-export function snowcaps(b: Batch, size: number, snow: number): void {
-  boughs(size, (x, y, z, r, i) => {
+export function snowcaps(b: Batch, size: number, snow: number, variety: number): void {
+  boughs(size, variety, (x, y, z, r, i) => {
     b.put(SHADE, snow, LOOK.matte, x, y + r * 0.42, z, { s: [r * 1.2, r * 0.64, r * 1.2], ry: i })
     for (let k = 0; k < 5; k++) {
       const a = k * TAU / 5 + i

@@ -4,6 +4,7 @@ import { notice } from '../gfx/signs.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import { place, type Site } from './context.ts'
+import type { Shop } from './specs.ts'
 
 export interface Board {
   name: string
@@ -12,6 +13,7 @@ export interface Board {
   h: number
   bg: string
   ink: string
+  trade?: Shop['goods']
   at: readonly [number, number, number]
   ry?: number
   value?: number
@@ -23,7 +25,7 @@ let boards = 1
 
 /** A sign in two halves. Hit one and it snaps off, tips and falls; the other thinks about it, then follows. */
 export function board(s: Site, o: Board): Thing[] {
-  const ry = o.ry ?? 0, { face, write } = notice(o.lines, o.w, o.h, { bg: o.bg, ink: o.ink }), legs = o.legs ?? 0
+  const ry = o.ry ?? 0, { face, write } = notice(o.lines, o.w, o.h, o), legs = o.legs ?? 0
   const halves: Thing[] = [], id = boards++
   // single letters mean what they say
   if (o.lines.join('').length > 1) s.board(o.name, o.lines, o.at, write)

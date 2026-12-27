@@ -1,4 +1,5 @@
 import type { Look } from '../gfx/surface.ts'
+import type { Trade } from '../gfx/emblems.ts'
 import type { Cover } from '../rules/cover.ts'
 
 export interface Shop {
@@ -7,8 +8,7 @@ export interface Shop {
   awning: readonly [number, number]
   signBg: string
   signInk: string
-  goods: 'bread' | 'pizza' | 'suits' | 'fish' | 'books' | 'plants'
-    | 'coffee' | 'shoes' | 'dinner' | 'tyres' | 'antiques' | 'pub' | 'bags' | 'doughnuts'
+  goods: Trade
 }
 /** Who lives there decides what is worth stealing. */
 export type Tenants = 'flats' | 'offices' | 'hotel' | 'bank' | 'council'

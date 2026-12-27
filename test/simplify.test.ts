@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { levels } from '../src/gfx/pool.ts'
 import { simplifier, simplify } from '../src/gfx/simplify.ts'
+import { canopy } from '../src/world/canopy.ts'
 
 const tris = (g: THREE.BufferGeometry): number => (g.index?.count ?? 0) / 3
 const size = (g: THREE.BufferGeometry): THREE.Vector3 => {
@@ -47,4 +48,24 @@ test('a cloud keeps its string however far away it is', () => {
   const cloud = mergeGeometries([new THREE.SphereGeometry(2, 24, 16), new THREE.CylinderGeometry(0.02, 0.02, 20, 6).translate(0, 11, 0)])
   for (const g of levels(cloud)) assert.ok(size(g ?? new THREE.BufferGeometry()).y > 20)
   assert.deepEqual(levels(new THREE.SphereGeometry(0.02, 8, 6)).map((g) => g !== null), [true, false, false, false])
+})
+
+test('the four shapes of tree keep their outline when seen from across town', () => {
+  const heights = []
+  for (let kind = 0; kind < 4; kind++) {
+    const tree = canopy(0x73994a, 1, kind).geometry
+    assert.equal(tree, canopy(0x73994a, 1, kind).geometry)
+    const views = levels(tree)
+    heights.push(size(tree).y)
+    let before = tris(tree)
+    for (const g of views.slice(1)) {
+      assert.ok(g && tris(g) < before * 0.7)
+      before = tris(g)
+      for (const side of ['min', 'max'] as const) {
+        g.computeBoundingBox()
+        assert.ok(tree.boundingBox![side].distanceTo(g.boundingBox![side]) < 0.14)
+      }
+    }
+  }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 0.25)
 })

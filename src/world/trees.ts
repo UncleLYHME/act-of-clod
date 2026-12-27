@@ -68,9 +68,9 @@ export class Trees {
       }
     }
     const object = new THREE.Group(), bend = new THREE.Group(), crown = new THREE.Group(), key = `${kind}|${size}`
-    const foliage = (c: Season): THREE.Object3D => prototype(`tree${c}${key}`, (b) => canopy(b, LEAF[c][kind] ?? LEAF[c][0], size, kind))
+    const foliage = (c: Season): THREE.Object3D => canopy(LEAF[c][kind] ?? LEAF[c][0], size, kind)
     const leaves = { summer: foliage('summer'), autumn: foliage('autumn'), blossom: foliage('blossom') }
-    const caps = prototype(`treecaps${size}`, (b) => snowcaps(b, size, SNOW))
+    const caps = prototype(`treecaps${key}`, (b) => snowcaps(b, size, SNOW, kind))
     const bare = prototype(`treebare${key}`, (b) => branches(b, size, kind))
     const icing = prototype(`treeicing${key}`, (b) => branches(b, size, kind, SNOW))
     bend.position.y = -h

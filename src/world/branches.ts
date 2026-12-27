@@ -2,6 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
 import { makeRng, TAU } from '../core/math.ts'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
+import { bough } from './canopy.ts'
 
 /** Rings follow the bends in a branch, thinning all the way to a single bud.
  * Snow only rests on the upward-facing arc of the thicker limbs. */
@@ -60,8 +61,8 @@ export function branches(b: Batch, size: number, kind: number, snow?: number): v
   const bud = (p: Vector3, a: number, reach: number, rise: number): Vector3 =>
     new Vector3(p.x + Math.sin(a) * reach, p.y + rise, p.z + Math.cos(a) * reach)
   for (let i = 0; i < 7; i++) {
-    const leader = i === 6, a = i * TAU / 6 + 0.16 * Math.sin(i * 4) + rng.range(-0.13, 0.13)
-    const r = leader ? 0.17 : rng.range(1.05, 1.36), h = leader ? 2.22 : 1.04 + ((i * 5) % 9) * 0.075 + rng.range(-0.12, 0.15)
+    const { angle, reach, height } = bough(i, kind), leader = i === 6, a = angle + rng.range(-0.13, 0.13)
+    const r = leader ? 0.17 : reach + rng.range(0.19, 0.43), h = height + (leader ? 0.48 : rng.range(0.11, 0.34))
     const root = new Vector3(-0.044, leader ? -0.36 : rng.range(-0.48, -0.17), 0)
     const elbow = bud(root, a + 0.22, r * 0.26, h * 0.29)
     const knee = bud(root, a - 0.06, r * 0.55, h * 0.46)
