@@ -19,9 +19,9 @@ export class Distance {
     this.all.push({ object, r: Math.max(0.2, BALL.radius), out: false })
   }
 
-  update(eye: THREE.Vector3): void {
+  update(eye: THREE.Vector3, cut = false): void {
     this.turn = (this.turn + 1) % LAP
-    for (let i = this.turn; i < this.all.length; i += LAP) {
+    for (let i = cut ? 0 : this.turn; i < this.all.length; i += cut ? 1 : LAP) {
       const s = this.all[i]
       if (!s) continue
       // a little later out than in, so that nothing blinks

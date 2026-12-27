@@ -28,7 +28,7 @@ export interface Tier {
 
 /** What each graphics setting buys. */
 export const TIERS: Record<Quality, Tier> = {
-  high: { pixels: [2, 1], dots: 3.4, smoothing: [4, 4], shade: { strength: 1.6, taps: 14, share: 2 }, glow: 0.26, shadow: { size: 4096, every: 2 }, fussy: true, shiny: true, nosy: 130, sharp: 260, fine: 90, mess: 1 },
+  high: { pixels: [2, 1], dots: 3.4, smoothing: [4, 4], shade: { strength: 1.6, taps: 14, share: 2 }, glow: 0.26, shadow: { size: 4096, every: 2 }, fussy: true, shiny: true, nosy: 130, sharp: 210, fine: 68, mess: 1 },
   mid: { pixels: [1.4, 0.9], dots: 1.8, smoothing: [4, 4], shade: { strength: 1.6, taps: 12, share: 2 }, glow: 0.24, shadow: { size: 2048, every: 2 }, fussy: false, shiny: false, nosy: 80, sharp: 130, fine: 60, mess: 1 },
   low: { pixels: [1.35, 0.75], dots: 1.2, smoothing: [2, 2], shade: { strength: 1.6, taps: 8, share: 4 }, glow: 0.24, shadow: { size: 2048, every: 3 }, fussy: false, shiny: false, nosy: 42, sharp: 70, fine: 24, mess: 0.5 },
 }

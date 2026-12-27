@@ -126,3 +126,26 @@ test('a wall looks the same in one piece and in pieces, and goes back together',
   assert.ok(picture(seen('camera')).length < picture([...every, ...loose]).length)
   for (const b of bundles.values()) assert.equal(b.view, 3)
 })
+
+test('distant stock shares its geometry, sharpens on a camera cut and follows a moving body', async () => {
+  const kit = new Kit(false)
+  const build = (b: Batch) => { for (let i = 0; i < 4; i++) b.ball(0.12, 0, i * 0.25, 0, 0xaf4a3a) }
+  const a = kit.of('balls', build, [0, 1, 0], 0, true)
+  const b = kit.of('balls', () => assert.fail('stock should be shared'), [90, 1, 0], 0, true)
+  await kit.finish(new THREE.Scene())
+  const { mesh } = kit as unknown as Inside
+  const { camera, sun } = mesh as unknown as Record<'camera' | 'sun', { count: Int32Array }>
+  const eye = new THREE.Vector3(0, 1, 0)
+  kit.view(eye)
+  const full = camera.count[a]!, draft = camera.count[b]!
+  assert.ok(draft > 0 && draft < full * 0.55)
+  assert.deepEqual([sun.count[a], sun.count[b]], [full, draft])
+  kit.view(eye.setX(90))
+  assert.deepEqual([camera.count[a], camera.count[b]], [draft, full])
+  kit.place(a, eye, new THREE.Quaternion())
+  for (let n = 0; n < 8; n++) kit.view(eye)
+  assert.equal(camera.count[a], full)
+  kit.home(a)
+  for (let n = 0; n < 8; n++) kit.view(eye)
+  assert.equal(camera.count[a], draft)
+})

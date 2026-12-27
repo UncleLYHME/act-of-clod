@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LOOK, surface, type Look } from './surface.ts'
 import { build } from './tier.ts'
+import { simplify } from './simplify.ts'
 
 interface Part {
   /** Shared with every other part of the same shape: read it, never change it. */
@@ -52,6 +53,7 @@ function same(a: readonly number[], b: readonly number[]): boolean {
 }
 
 const shapes = new Map<string, THREE.BufferGeometry>()
+const simpler = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
 /** The town asks for the same window sill, bottle and table leg hundreds of times. Each is worked out once. Nearly the same is good enough, but writing that down takes longer than finding what has been here before. */
 const shape = (kind: string, size: readonly number[], make: () => THREE.BufferGeometry): THREE.BufferGeometry => once(kind, size, () => {
   const key = kind + (coarse() ? '-' : '+') + size.map((n) => n.toFixed(4)).join()
@@ -97,9 +99,10 @@ export class Batch {
   }
 
   /** Everything added inside `fill` is placed relative to this spot. */
-  at(x: number, y: number, z: number, ry: number, fill: () => void): this {
+  at(x: number, y: number, z: number, ry: number, fill: () => void, scale = 1): this {
     const top = this.frames[this.frames.length - 1]
     const local = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)
+    if (scale !== 1) local.scale(new THREE.Vector3(scale, scale, scale))
     this.frames.push(top ? top.clone().multiply(local) : local)
     fill()
     this.frames.pop()
@@ -166,6 +169,30 @@ export class Batch {
     return out
   }
 
+  /** Through a window from across the street. Work on the shared parts, so
+   * the hundredth chair costs no more to simplify than to colour. */
+  distant(): THREE.BufferGeometry | null {
+    const draft = new Batch()
+    let full = 0, small = 0
+    for (const p of this.parts) {
+      const count = order(p.geo).length
+      full += count
+      let geo = p.geo
+      if (count > 60 && p.frame.getMaxScaleOnAxis() < 2.4) {
+        const had = simpler.get(geo)
+        if (had) geo = had
+        else {
+          geo = simplify(p.geo, 0.091)
+          simpler.set(p.geo, geo)
+        }
+      }
+      if (!order(geo).length) continue
+      draft.parts.push({ ...p, geo })
+      small += order(geo).length
+    }
+    return full > 600 && small && small < full * 0.55 ? draft.bake() : null
+  }
+
   /** Straight into the small numbers that the graphics card gets: directions in bytes, colours and looks in shorts (as in `tints` and `looks`). */
   bake(): THREE.BufferGeometry {
     let verts = 0
@@ -201,6 +228,10 @@ export class Batch {
         look[d + 2] = glow
         look[d + 3] = pattern
       }
+      // Patterned geometry can provide a packed finish per corner, e.g. a
+      // different number of storeys and bays on each face of a city block.
+      const perCorner = geo.getAttribute('aLook')
+      if (perCorner) look.set(perCorner.array, v * 4)
       const order = geo.index?.array
       if (order) for (let i = 0; i < order.length; i++) index[k++] = (order[i] ?? 0) + v
       else for (let i = 0; i < count; i++) index[k++] = v + i

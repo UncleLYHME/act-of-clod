@@ -92,6 +92,8 @@ export class Kit {
   private readonly outlines = new Map<number, readonly (readonly Cut[])[]>()
   private readonly items: Item[] = []
   private readonly shared = new Map<string, number>()
+  private readonly small = new Map<number, number>()
+  private readonly details: { id: number; full: number; draft: number; near: boolean }[] = []
   private readonly bundles = new Map<string, Bundle>()
   private mesh: Roll | null = null
   private readonly cracks: boolean
@@ -113,12 +115,14 @@ export class Kit {
     return this.items.push({ geo: this.geos.length - 1, at: new THREE.Matrix4(), on: true, home: true, hidden: false, bundle }) - 1
   }
   /** One more of something. The geometry is built the first time only. */
-  of(key: string, build: (b: Batch) => void, at: readonly [number, number, number], ry = 0): number {
+  of(key: string, build: (b: Batch) => void, at: readonly [number, number, number], ry = 0, indoor = false): number {
     let geo = this.shared.get(key)
     if (geo === undefined) {
       const b = new Batch()
       build(b)
+      const draft = indoor ? b.distant() : null
       geo = this.geos.push(b.bake()) - 1
+      if (draft) this.small.set(geo, this.geos.push(draft) - 1)
       this.shared.set(key, geo)
     }
     return this.items.push({ geo, at: new THREE.Matrix4().makeRotationY(ry).setPosition(...at), on: true, home: true, hidden: false, bundle: null }) - 1
@@ -153,7 +157,12 @@ export class Kit {
     for (const g of [...geos, block]) g.dispose()
     geos.length = 0
     // a piece has the same number here as it has there
-    for (const it of items) mesh.setMatrixAt(mesh.addInstance(shapes[it.geo] ?? 0), it.at)
+    for (const it of items) {
+      const full = shapes[it.geo] ?? 0, id = mesh.addInstance(full), draft = shapes[this.small.get(it.geo) ?? -1]
+      mesh.setMatrixAt(id, it.at)
+      if (draft !== undefined) this.details.push({ id, full, draft, near: true })
+    }
+    this.small.clear()
     bundles.forEach((bundle, b) => {
       bundle.views = (views[b] ?? []).map((sides) => sides.map(({ shape, way, from }): Side => {
         const id = mesh.addInstance(shape), box = mesh.getBoundingBoxAt(shape, BOX)
@@ -193,9 +202,21 @@ export class Kit {
   view(eye: THREE.Vector3): void {
     const { order, was } = this, step = was.distanceToSquared(eye), all = this.stale || step > 9
     this.still = step > 1e-4 ? 0 : this.still + 1
-    if (!all && this.still > LAP) return
+    if (!all && this.still > LAP && !this.details.length) return
     was.copy(eye)
     this.turn = (this.turn + 1) % LAP
+    // A chair can move while the eye stays still. Update both its silhouette
+    // and its shadow, with a little overlap to stop distant trim blinking.
+    const mesh = this.mesh
+    if (mesh) for (let i = all ? 0 : this.turn; i < this.details.length; i += all ? 1 : LAP) {
+      const item = this.details[i]
+      if (!item) continue
+      const near = mesh.within(item.id, eye, item.near ? 42 : 39)
+      if (near === item.near) continue
+      const shape = near ? item.full : item.draft
+      item.near = near
+      mesh.shape(item.id, shape, shape)
+    }
     for (let i = 0; i < order.length; i++) {
       const b = order[i]
       if (!b || !(all || b.far < CLOSE || i % LAP === this.turn)) continue

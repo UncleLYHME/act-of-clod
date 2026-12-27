@@ -131,6 +131,11 @@ export class Roll extends THREE.BatchedMesh {
   override getVisibleAt(id: number): boolean {
     return (this.camera.at[id] ?? -1) >= 0
   }
+  /** Test the actual sphere, including things that have left their rooms. */
+  within(id: number, eye: THREE.Vector3, metres: number): boolean {
+    const k = id * 4, b = this.balls
+    return ((b[k] as number) - eye.x) ** 2 + ((b[k + 1] as number) - eye.y) ** 2 + ((b[k + 2] as number) - eye.z) ** 2 < (metres + (b[k + 3] as number)) ** 2
+  }
   /** Who gets to see it. */
   seen(id: number, camera: boolean, sun: boolean): void {
     put(this.camera, id, camera)
