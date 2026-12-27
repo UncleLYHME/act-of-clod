@@ -127,6 +127,7 @@ export class Residents {
   private fill(s: Suite, r: Rng): void {
     const { day, time } = this, night = time === 'night'
     if (s.room.secret) return this.lights.set(s, 'on')
+    if (s.room.vacant) return this.lights.set(s, 'lamp')
     if (s.shop) return this.shop(s, r)
     const inn = day.home[s.tenants] * (s.front ? 1 : 0.62), work = s.tenants !== 'flats' && s.tenants !== 'hotel'
     if (!this.free.length || !r.chance(inn)) return this.lights.set(s, r.chance(day.left) ? r.pick(['on', 'on', 'lamp', 'dodgy'] as const) : 'off')
@@ -138,7 +139,7 @@ export class Residents {
     const jobs = s.goods.filter((g) => JOBS[g.put.key]), bed = jobs.find((g) => JOBS[g.put.key]?.lie), telly = s.goods.some((g) => g.put.key === 'telly'), soft = jobs.find((g) => SOFTS.has(g.put.key))
     const usual = (): Mood => r.pick(work ? ['cool', 'cool', 'cool', 'on', 'on', 'dodgy'] as const : ['on', 'on', 'on', 'on', 'lamp', 'lamp', 'cool', 'dodgy', 'candle'] as const)
     if (bed && r.chance(day.asleep)) {
-      const job = JOBS[bed.put.key], p = this.enter(s, r, [this.at(s, bed, [1e9, 1e9])], { ...job?.order }, job?.name ?? 'Somebody asleep')
+      const job = JOBS[bed.put.key], p = this.enter(s, r, [this.at(s, bed, [1e9, 1e9])!], { ...job?.order }, job?.name ?? 'Somebody asleep')
       // the alarm goes off at a different time in every room
       if (p && r.chance(day.rising)) {
         const stops: Stop[] = []
@@ -148,16 +149,17 @@ export class Residents {
       return this.lights.set(s, r.pick([job?.mood ?? 'off', 'off', 'off', 'lamp', 'telly'] as const))
     }
     if (telly && soft && r.chance(0.7)) {
-      this.enter(s, r, [{ ...this.at(s, soft, [1e9, 1e9]), act: r.pick(['sit', 'slump', 'cheer'] as const), prop: r.pick(['none', 'mug'] as const) }], { wear: 'home' }, 'Somebody watching telly')
+      this.enter(s, r, [{ ...this.at(s, soft, [1e9, 1e9])!, act: r.pick(['sit', 'slump', 'cheer'] as const), prop: r.pick(['none', 'mug'] as const) }], { wear: 'home' }, 'Somebody watching telly')
       return this.lights.set(s, r.chance(0.75) ? 'telly' : usual())
     }
     const wear: Order = { wear: work ? 'office' : night && r.chance(0.4) ? 'bed' : 'home' }, item = jobs.length && r.chance(0.72) ? r.pick([jobs[0] ?? bed, ...jobs] as [Suite['goods'][number], ...Suite['goods'][number][]]) : undefined, job = item && JOBS[item.put.key]
     const stops: Stop[] = []
-    if (item && job) stops.push(this.at(s, item, r.chance(0.45) ? [1e9, 1e9] : [6, 16]))
+    const stop = item && this.at(s, item, r.chance(0.45) ? [1e9, 1e9] : [6, 16])
+    if (stop) stops.push(stop)
     if (stops[0]?.secs[0] !== 1e9) this.wander(s, r, stops, r.int(2, 4))
     const p = this.enter(s, r, stops, { ...wear, ...job?.order }, job?.name ?? r.pick(['Resident', 'Somebody pacing up and down', 'Somebody at home', 'Nosy neighbour', 'Somebody minding their own business']))
     this.lights.set(s, job?.mood ?? usual())
-    if (p && bed && r.chance(day.retiring)) p.plan = { left: r.range(8, 100), stops: [this.at(s, bed, [1e9, 1e9])], mood: r.chance(0.8) ? 'off' : 'lamp' }
+    if (p && bed && r.chance(day.retiring)) p.plan = { left: r.range(8, 100), stops: [this.at(s, bed, [1e9, 1e9])!], mood: r.chance(0.8) ? 'off' : 'lamp' }
     else if (r.chance(0.24)) this.company(s, r, wear)
   }
 
@@ -191,28 +193,37 @@ export class Residents {
     }
   }
 
-  /** Where to stand, or sit, or lie, to use a piece of furniture. */
-  private at(s: Suite, g: Suite['goods'][number], secs: readonly [number, number]): Stop {
+  /** A bed or chair supplies its own spot. Work done standing up also
+   * needs a patch of clear floor, facing the item from wherever it fits. */
+  private at(s: Suite, g: Suite['goods'][number], secs: readonly [number, number]): Stop | null {
     const job = JOBS[g.put.key], { put } = g, [hx, hy, hz] = ITEMS[put.key].half
     if (!job) throw new Error(`Nobody knows what to do with a ${put.key}`)
     const sin = Math.sin(put.turn), cos = Math.cos(put.turn), out = hz + 0.36, way = job.where === 'behind' ? -1 : 1
     // furniture is measured back from the wall, but faces the other way
     const stand = this.floor(s).keep({ x: put.x + sin * out * way, z: put.z - cos * out * way }), face = s.yaw + put.turn
-    const base = { ...stand, act: job.act, secs, prop: job.prop ?? 'none' as const, window: false }
-    if (job.where !== 'on') return { ...base, yaw: job.where === 'behind' ? face : face + Math.PI, on: null }
+    const base = { x: stand?.x ?? put.x, z: stand?.z ?? put.z, act: job.act, secs, prop: job.prop ?? 'none' as const, window: false }
+    if (job.where !== 'on') {
+      if (!stand) return null
+      const dx = put.x - stand.x, dz = stand.z - put.z
+      const side = Math.abs(dx * cos - dz * sin) - hx, end = Math.abs(dx * sin + dz * cos) - hz
+      if (Math.hypot(Math.max(0, side), Math.max(0, end)) > 1.1) return null
+      return { ...base, yaw: s.yaw + Math.atan2(dx, dz), on: null }
+    }
     if (job.lie) return { ...base, yaw: face, on: { x: put.x - sin * Math.max(0, hz - 0.98), z: put.z + cos * Math.max(0, hz - 0.98), lift: (put.key === 'bunk' ? 0.52 : hy > 0.7 ? 0.62 : hy * 1.45) + (job.lift ?? 0) - 0.7, lie: true } }
     const across = job.side ? hx - 0.4 : 0
     return { ...base, yaw: job.side ? face + Math.PI / 2 : face, on: { x: put.x - cos * across, z: put.z - sin * across, lift: job.lift ?? 0, lie: false } }
   }
 
   private enter(s: Suite, r: Rng, stops: Stop[], order: Order, name: string, pace: Resident['pace'] = 'walk'): Resident | null {
+    if (s.through && !stops.length) return null
+    if (!stops.length) this.wander(s, r, stops, 2)
+    if (!stops.length) return null
     const actor = this.free.pop()
     if (!actor) return null
-    if (!stops.length) this.wander(s, r, stops, 2)
-    const i = r.int(0, Math.max(0, stops.length - 1)), stop = stops[i], who = somebody(r, { wear: 'home', ...order }), spot = stop ?? { x: 0, z: s.deep / 2, yaw: s.yaw }
-    actor.cast(who, s.spot(spot.x, spot.z), spot.yaw, name)
-    const p: Resident = { actor, suite: s, stops, i, wait: stop ? r.range(...stop.secs) * r() : 1e9, walking: false, pace, scare: 0, scared: 'cower', prop: pace === 'sneak' ? 'sack' : 'none', last: this.t - r() * UNSEEN, near: -1, posed: this.t - 1, told: false, plan: null }
-    if (stop) this.settle(p, stop, 1e3)
+    const i = r.int(0, stops.length - 1), stop = stops[i]!, who = somebody(r, { wear: 'home', ...order })
+    actor.cast(who, s.spot(stop.x, stop.z), stop.yaw, name)
+    const p: Resident = { actor, suite: s, stops, i, wait: r.range(...stop.secs) * r(), walking: false, pace, scare: 0, scared: 'cower', prop: pace === 'sneak' ? 'sack' : 'none', last: this.t - r() * UNSEEN, near: -1, posed: this.t - 1, told: false, plan: null }
+    this.settle(p, stop, 1e3)
     this.people.push(p)
     s.people.push(actor.thing)
     return p
@@ -223,7 +234,8 @@ export class Residents {
     if (!this.day.shops && !r.chance(0.2)) return this.lights.set(s, r.pick(['off', 'off', 'lamp', 'dodgy'] as const))
     this.lights.set(s, r.chance(0.12) ? 'dodgy' : 'on')
     const g = s.goods.find((x) => JOBS[x.put.key])
-    if (g) this.enter(s, r, [this.at(s, g, [1e9, 1e9])], { ...JOBS[g.put.key]?.order }, JOBS[g.put.key]?.name ?? 'Shopkeeper')
+    const at = g && this.at(s, g, [1e9, 1e9])
+    if (g && at) this.enter(s, r, [at], { ...JOBS[g.put.key]?.order }, JOBS[g.put.key]?.name ?? 'Shopkeeper')
     for (let i = r.chance(0.35 + this.day.out * 0.65) ? r.int(0, 2) : 0; i > 0; i--) {
       const stops: Stop[] = []
       this.wander(s, r, stops, 4, ['stand', 'scratch', 'peer', 'text', 'gawp'])

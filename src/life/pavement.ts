@@ -1,6 +1,45 @@
 import type { Rng } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
 import { KERB, paved } from '../world/ground.ts'
+import type { Building } from '../world/building.ts'
+
+/** The street walkers can turn faster than their occasional obstacle rays.
+ * Keep their shoulders outside shopfronts while they turn, even in a panic.
+ * All blocks in the street plan face one of the four compass directions. */
+export class Frontages {
+  private readonly blocks
+
+  constructor(buildings: readonly Building[]) {
+    this.blocks = buildings.filter(b => !b.spec.base).map(({ spec, shell, structure }) => {
+      const [a, , b] = shell.to(-spec.w / 2, 0, 0)
+      const [c, , d] = shell.to(spec.w / 2, 0, -spec.d)
+      return { left: Math.min(a, c) - 0.28, right: Math.max(a, c) + 0.28,
+        front: Math.min(b, d) - 0.28, back: Math.max(b, d) + 0.28, structure }
+    })
+  }
+
+  /** Turn along the kerb before the next stride would carry them through a wall. */
+  along(x: number, z: number, yaw: number, facing: number, distance: number): number | null {
+    const dx = Math.sin(yaw), dz = Math.cos(yaw), ahead = Math.min(0.8, distance)
+    const u = x + ahead * dx, v = z + ahead * dz
+    for (const b of this.blocks) {
+      if (u < b.left || u > b.right || v < b.front || v > b.back || !b.structure.standing) continue
+      // A goal behind the wall can pass from left to right in a single
+      // stride. Favour the tangent they're already running along.
+      if (x <= b.left || x >= b.right) return dz + Math.cos(facing) * 0.82 < 0 ? Math.PI : 0
+      if (z <= b.front || z >= b.back) return dx + Math.sin(facing) * 0.82 < 0 ? -Math.PI / 2 : Math.PI / 2
+    }
+    return null
+  }
+
+  crosses(x: number, z: number, u: number, v: number): boolean {
+    for (const b of this.blocks) {
+      if (u <= b.left || u >= b.right || v <= b.front || v >= b.back || !b.structure.standing) continue
+      if (x <= b.left || x >= b.right || z <= b.front || z >= b.back) return true
+    }
+    return false
+  }
+}
 
 interface Corner { x: number; z: number; next: number[] }
 

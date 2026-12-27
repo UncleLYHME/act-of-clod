@@ -26,6 +26,12 @@ export class Director {
     this.all = [new Chase(stage), new Robbery(stage), new RogueRobot(stage), new HouseFire(stage), new Quarrel(stage), new DuckCrossing(stage), new FunRun(stage), new RunawayCheese(stage), new StreetParty(stage), new PowerCut(stage)]
   }
 
+  /** The street start is already a claim, but give them time to get their bearings. */
+  settleIn(): void {
+    this.flying = true
+    this.next = 7
+  }
+
   start(h: Happening): boolean {
     if (this.now.includes(h) || !h.begin(this.stage.rng)) {
       if (!this.now.includes(h)) h.end()
@@ -71,6 +77,7 @@ export class Director {
     this.stop()
     this.stage.rng = r
     this.stage.reset()
+    this.flying = false
     this.next = r.range(1, 3.5)
   }
 }

@@ -11,7 +11,8 @@ export function picket(s: Site, cx: number, cz: number): Thing[] {
     const x = cx + (i - row / 2) * 1.35, z = cz - row * 1.2, tilt = ((row * 7 + i * 3) % 5) * 0.06 - 0.12
     out.push(s.add({
       name: 'Striking skittle', cover: 'people', value: 360, nature: 'loose', at: [x, KERB + 0.95, z], ry: tilt, mass: 9, friction: 0.6,
-      shapes: [{ kind: 'post', r: 0.3, h: 1.2, at: [0, -0.35, 0] }, { kind: 'ball', r: 0.24, at: [0, 0.6, 0] }], debris: { bit: 'star', color: [0xf2c23a, 0xcf3a2f], n: 6 },
+      shapes: [{ kind: 'post', r: 0.3, h: 1.2, at: [0, -0.35, 0] }, { kind: 'ball', r: 0.24, at: [0, 0.6, 0] }, { kind: 'box', half: [0.36, 0.23, 0.03], at: [0.38, 1.2, 0.1], massless: true }],
+      debris: { bit: 'star', color: [0xf2c23a, 0xcf3a2f], n: 6 },
       object: prototype(`skittle${(row + i) % 2}`, (b) => {
         b.spin([[0, -0.95], [0.22, -0.94], [0.3, -0.6], [0.34, -0.3], [0.27, 0.05], [0.17, 0.3], [0.17, 0.4], [0.24, 0.6], [0.2, 0.8], [0.09, 0.9], [0, 0.91]], 0, 0, 0, 0xefe6d2, LOOK.gloss, 20)
         for (const [y, r] of [[0.3, 0.176], [0.4, 0.176]] as const) b.ring(r, 0.022, 0, y, 0, 0xcf3a2f, LOOK.gloss, { rx: Math.PI / 2 })

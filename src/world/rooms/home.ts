@@ -7,7 +7,48 @@ export const HOME = {
   bunk: { name: 'Bunk bed, top taken', value: 360, mass: 40, half: [0.55, 0.98, 1.02], debris: { bit: 'puff', color: [0xffffff], n: 14 }, build: (b, [c, d]) => { legs(b, 0.5, 0.97, 1.94, 0, WOOD, 0.05); for (const [y, k] of [[-0.55, c], [0.42, d]] as const) b.box(1, 0.1, 1.94, 0, y - 0.1, 0, WOOD, LOOK.wood, 0).box(0.94, 0.16, 1.86, 0, y, 0, CREAM, LOOK.matte, 0.05).box(0.98, 0.12, 1.2, 0, y + 0.08, 0.3, k, LOOK.matte, 0.05).box(0.6, 0.12, 0.3, 0, y + 0.13, -0.7, 0xffffff, LOOK.matte, 0.05); for (let i = 0; i < 5; i++) b.box(0.03, 0.04, 0.4, 0.53, -0.7 + i * 0.3, 0.6, WOOD, LOOK.wood, 0) } },
   waterbed: { name: 'Waterbed, full', value: 520, mass: 44, half: [0.85, 0.32, 1.05], bounce: 1.15, sound: 'splash', debris: { bit: 'crumb', color: [0x8fc6d8, 0xd5eef2], n: 40 }, build: (b, [c]) => { b.box(1.7, 0.4, 2.1, 0, -0.12, 0, WOOD, LOOK.wood, 0.05).ball(0.9, 0, 0.04, 0, 0x5fb0d0, LOOK.gloss, { s: [0.85, 0.3, 1.08] }).box(0.6, 0.12, 0.34, 0.3, 0.26, -0.72, c, LOOK.matte, 0.05) } },
   fourposter: { name: 'Four-poster, haunted at weekends', value: 680, mass: 50, half: [0.9, 1.1, 1.05], debris: { bit: 'puff', color: [0xf0d0d8], n: 14 }, build: (b, [c, d]) => { legs(b, 0.84, 0.99, 2.1, 0, 0x6a3f2a, 0.05); b.box(1.8, 0.1, 2.08, 0, 1.04, 0, c, LOOK.matte, 0.03).box(1.66, 0.36, 1.98, 0, -0.62, 0, CREAM, LOOK.matte, 0.08).box(1.7, 0.12, 1.3, 0, -0.44, 0.3, d, LOOK.matte, 0.05).box(1.72, 0.5, 0.06, 0, -0.2, -1, 0x6a3f2a, LOOK.wood, 0.03); for (const e of [-1, 1]) b.box(0.05, 1.9, 0.34, e * 0.86, 0.05, 0.8, c, LOOK.matte, 0.02).box(0.05, 1.9, 0.34, e * 0.86, 0.05, -0.8, c, LOOK.matte, 0.02) } },
-  upright: { name: 'Upright piano, out of tune', value: 900, mass: 60, half: [0.75, 0.62, 0.34], sound: 'piano', debris: { bit: 'crumb', color: [INK, 0xf5efe0], n: 26 }, build: (b, [c]) => { b.box(1.5, 1.2, 0.36, 0, 0, -0.14, 0x5a3424, LOOK.wood, 0.03).box(1.44, 0.1, 0.34, 0, 0.02, 0.14, 0x5a3424, LOOK.wood, 0.02).box(1.34, 0.03, 0.2, 0, 0.08, 0.18, 0xf5efe0, LOOK.gloss, 0).box(0.5, 0.3, 0.02, 0, 0.32, 0.06, c, LOOK.matte, 0); for (let i = 0; i < 10; i++) b.box(0.05, 0.03, 0.12, -0.58 + i * 0.13, 0.11, 0.14, INK, LOOK.gloss, 0); for (const e of [-0.66, 0.66]) b.box(0.08, 0.6, 0.08, e, -0.3, 0.26, 0x5a3424, LOOK.wood, 0) } },
+  upright: {
+    name: 'Upright piano, out of tune', value: 900, mass: 60, half: [0.75, 0.62, 0.34],
+    sound: 'piano', debris: { bit: 'crumb', color: [INK, 0xf5efe0], n: 15 },
+    build: (b, [c]) => {
+      const walnut = 0x79432d, edge = 0x452422, ivory = 0xfff4d9
+      b.box(1.46, 1.16, 0.356, 0, 0.004, -0.15, walnut, LOOK.wood, 0.015)
+      b.box(1.50, 0.044, 0.41, 0, 0.596, -0.135, edge, LOOK.gloss, 0.009)
+      b.box(1.45, 0.044, 0.376, 0, -0.57, -0.124, edge, LOOK.wood, 0)
+      b.box(1.49, 0.092, 0.32, 0, 0.028, 0.157, edge, LOOK.gloss, 0.014)
+      b.box(1.425, 0.068, 0.03, 0, 0.18, 0.06, walnut, LOOK.wood, 0)
+      for (const side of [-1, 1]) {
+        const x = side * 0.695
+        b.box(0.085, 1.16, 0.393, x, 0, -0.13, edge, LOOK.wood, 0.013)
+        b.box(0.093, 0.112, 0.305, x, 0.113, 0.155, walnut, LOOK.gloss, 0.017)
+        b.box(0.112, 0.055, 0.589, x, -0.574, -0.017, edge, LOOK.wood, 0.013)
+        b.cyl(0.045, 0.026, 0.544, x, -0.283, 0.213, walnut, LOOK.wood, 9, { rx: 0.104 })
+        for (const y of [-0.518, -0.056]) b.cyl(0.044, 0.044, 0.027, x, y, 0.213 + (y + 0.283) * 0.104, GOLD, GILT, 10)
+        for (const z of [-0.234, 0.221]) b.cyl(0.026, 0.026, 0.036, x, -0.602, z, INK, LOOK.metal, 8, { rz: Math.PI / 2 })
+        b.box(0.588, 0.369, 0.018, side * 0.31, -0.284, 0.029, edge, LOOK.wood, 0)
+        b.box(0.544, 0.324, 0.014, side * 0.31, -0.284, 0.04, walnut, LOOK.wood, 0)
+      }
+      for (const x of [-0.074, 0, 0.074]) b.box(0.046, 0.028, 0.145, x, -0.513, 0.1, GOLD, GILT, 0.008, { rx: 0.17 })
+      // 52 naturals from A to C. The black keys fall in alternating pairs and threes.
+      const gap = 1.282 / 52
+      b.box(1.301, 0.033, 0.245, 0, 0.085, 0.189, INK, LOOK.matte, 0)
+      b.box(1.295, 0.018, 0.043, 0, 0.135, 0.084, RED, LOOK.matte, 0)
+      for (let i = 0; i < 52; i++) {
+        const x = (i - 25.5) * gap
+        b.box(gap - 0.0018, 0.029, 0.22, x, 0.109, 0.208, ivory, LOOK.gloss, 0)
+        if (i !== 51 && i % 7 !== 1 && i % 7 !== 4) b.box(0.014, 0.028, 0.127, x + gap / 2, 0.135, 0.157, INK, LOOK.gloss, 0)
+      }
+      b.box(1.32, 0.01, 0.018, 0, 0.219, 0.058, GOLD, GILT, 0)
+      b.box(0.62, 0.027, 0.081, 0, 0.256, 0.067, edge, LOOK.wood, 0)
+      // Open folder on the music stand.
+      for (const side of [-1, 1]) b.at(side * 0.117, 0.409, 0.067, side * 0.121, () => {
+        b.box(0.239, 0.289, 0.012, 0, 0, 0, c, LOOK.paint, 0)
+        b.box(0.218, 0.273, 0.01, 0, 0.006, 0.009, ivory, LOOK.matte, 0)
+        b.box(0.075, 0.012, 0.004, 0, 0.097, 0.015, edge, LOOK.matte, 0)
+        for (let i = 0; i < 4; i++) for (const y of [-0.006, 0.006]) b.box(0.173, 0.004, 0.004, 0, 0.055 - i * 0.045 + y, 0.015, 0x887c69, LOOK.matte, 0)
+      })
+    },
+  },
   gramophone: { name: 'Gramophone, one record', value: 420, mass: 14, half: [0.36, 0.68, 0.36], sound: 'disco', debris: { bit: 'star', color: [GOLD], n: 14 }, build: (b, [c]) => { b.box(0.7, 0.7, 0.66, 0, -0.33, 0, c, LOOK.wood, 0.03).cyl(0.26, 0.26, 0.03, 0, 0.05, 0.02, INK, LOOK.gloss, 18).cyl(0.34, 0.05, 0.5, 0, 0.38, -0.04, GOLD, LOOK.metal, 14, { rx: 0.7 }).cyl(0.3, 0.02, 0.4, 0, 0.42, 0, 0x8a5a1a, LOOK.matte, 14, { rx: 0.7 }) } },
   feast: { name: 'Dinner for one, two places set', value: 240, mass: 18, half: [0.65, 0.5, 0.45], debris: { bit: 'shard', color: [0xffffff, RED], n: 16 }, cover: 'food', build: (b, [c]) => { b.cyl(0.62, 0.66, 0.5, 0, -0.1, 0, c, LOOK.matte, 18, { s: [1, 1, 0.7] }).cyl(0.06, 0.2, 0.4, 0, -0.3, 0, WOOD, LOOK.wood, 8); for (const e of [-0.36, 0.36]) b.cyl(0.15, 0.1, 0.03, e, 0.17, 0.04, 0xffffff, LOOK.gloss, 14).ball(0.07, e, 0.2, 0.04, 0xb8713a, LOOK.matte); for (const e of [-0.06, 0.08]) b.cyl(0.02, 0.025, 0.24, e, 0.28, -0.1, 0xf5efe0, LOOK.matte, 6).ball(0.03, e, 0.43, -0.1, 0xffc04a, LOOK.lamp, { s: [0.7, 1.5, 0.7] }) } },
   oven: { name: 'Oven, on since Tuesday', value: 420, mass: 36, half: [0.42, 0.55, 0.4], cover: 'hazard', bang: 0.28, debris: { bit: 'puff', color: [0x4b505c, 0xe8792a], n: 16 }, build: (b, [c]) => { b.box(0.84, 0.98, 0.76, 0, -0.04, 0, c, LOOK.gloss, 0.04).box(0.6, 0.4, 0.03, 0, -0.14, 0.39, 0xff9a3a, LOOK.lamp, 0.01).box(0.64, 0.05, 0.05, 0, 0.13, 0.42, STEEL, LOOK.metal, 0.01).box(0.84, 0.05, 0.76, 0, 0.46, 0, DARK, LOOK.metal, 0); for (let i = 0; i < 4; i++) b.cyl(0.04, 0.04, 0.04, -0.27 + i * 0.18, 0.31, 0.4, DARK, LOOK.gloss, 8, { rx: 1.57 }); b.cyl(0.17, 0.15, 0.1, 0.16, 0.52, 0.04, RED, LOOK.gloss, 14) } },

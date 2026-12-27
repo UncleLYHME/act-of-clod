@@ -1,8 +1,10 @@
+import type { Dressing } from './displays.ts'
 import * as THREE from 'three'
 import type { Rng } from '../core/math.ts'
 import { Batch } from '../gfx/batch.ts'
 import { Distance } from '../gfx/distance.ts'
 import { Kit } from '../gfx/kit.ts'
+import { RoomLights } from '../gfx/lights.ts'
 import { glass, pane } from '../gfx/surface.ts'
 import type { Particles } from '../gfx/particles.ts'
 import type { Physics } from '../physics/physics.ts'
@@ -18,8 +20,8 @@ import type { Sound } from '../audio/sound.ts'
 /** What the town may ask of the game around it. */
 export interface TownEvents {
   mark(name: string): void
-  /** Remembers whose fault this is, for what comes of it later. Null if it is the claimant's, or there is none. */
-  attribute(): ((job: () => void) => void) | null
+  /** Follow the current event, or a specific object that caused a delayed effect. Null for the claimant. */
+  attribute(source?: Thing): ((job: () => void) => void) | null
   /** Does something the claimant has nothing to do with. */
   unprompted(job: () => void): void
   /** Whether this fling has that mark already. */
@@ -66,6 +68,7 @@ export class Site {
   readonly scenery = new Batch()
   /** Pieces of buildings, which may fall off. */
   readonly masonry = new Kit(true)
+  readonly lighting = new RoomLights()
   /** What people keep indoors. */
   readonly goods = new Kit(false)
   readonly glass: GlassField
@@ -130,6 +133,7 @@ export class Site {
   }
   forget(): void {
     this.timers.length = 0
+    this.particles.clear()
   }
 
   add(spec: ThingSpec): Thing {
@@ -146,13 +150,19 @@ export class Site {
   }
 
   /** A window pane that breaks. Panes share one instanced mesh, so a whole street of them is a single draw call. */
-  pane(o: { name: string; value: number; w: number; h: number; at: readonly [number, number, number]; ry: number; depth?: number }): Thing {
-    const slot = this.glass.add(o.w, o.h, o.at, o.ry)
+  pane(o: { name: string; value: number; w: number; h: number; at: readonly [number, number, number]; ry: number; depth?: number; dressing?: Dressing }): Thing {
+    const slot = this.glass.add(o.w, o.h, o.at, o.ry), stock = o.dressing
     return this.add({
       name: o.name, cover: 'glass', value: o.value, nature: 'glass', at: o.at, ry: o.ry,
       shapes: [{ kind: 'box', half: [o.w / 2, o.h / 2, o.depth ?? 0.16] }],
       debris: { bit: 'shard', color: [0xbfe3ea, 0x8fc6d8, 0xe3f2f0], n: Math.round(8 + o.w * o.h * 3) },
-      skin: { place: () => undefined, show: (on) => this.glass.show(slot, on) },
+      skin: { place: () => undefined, show: (on) => {
+        this.glass.show(slot, on)
+        if (stock) this.masonry.show(stock.piece, on)
+      } },
+      onKnock: stock && (t => this.particles.burst('crumb', t.home.p, {
+        n: 13, speed: 3.8, size: 0.14, life: 1.7, color: stock.colors, spread: 0.78, push: { x: 0, y: 2, z: 0 },
+      })),
     })
   }
 }

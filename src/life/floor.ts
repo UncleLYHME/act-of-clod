@@ -7,7 +7,7 @@ export interface Spot { x: number; z: number; yaw: number }
 interface Box { x: number; z: number; w: number; d: number }
 
 /** Room taken up by somebody's shoulders, and by the walls. */
-const SHOULDERS = 0.27, WALLS = 0.42
+const SHOULDERS = 0.27, WALLS = 0.42, LEAN = WALLS + 0.2
 
 /** Where there is room to walk about in a room. */
 export class Floor {
@@ -21,16 +21,28 @@ export class Floor {
       const [hx, , hz] = ITEMS[put.key].half, c = Math.abs(Math.cos(put.turn)), k = Math.abs(Math.sin(put.turn))
       return { x: put.x, z: put.z, w: c * hx + k * hz + SHOULDERS, d: k * hx + c * hz + SHOULDERS }
     })
+    // Visitors need to get through. Keep even the customers queuing to one side.
+    if (s.through) this.taken.push({ x: s.doorX, z: s.deep / 2, w: 0.9, d: s.deep / 2 })
+    else this.taken.push({ x: s.doorX, z: s.front ? s.deep : 0, w: 0.93, d: 1.65 })
     for (let x = -s.w / 2 + WALLS + 0.1; x < s.w / 2 - WALLS; x += 0.45) for (let z = WALLS + 0.25; z < s.deep - WALLS; z += 0.45) if (this.empty(x, z)) this.open.push({ x, z, yaw: 0 })
   }
   private empty(x: number, z: number): boolean {
     return this.taken.every((b) => Math.abs(x - b.x) > b.w || Math.abs(z - b.z) > b.d)
   }
 
-  /** Not through the wall. */
-  keep(p: { x: number; z: number }): { x: number; z: number } {
-    const { w, deep } = this.suite, side = w / 2 - WALLS
-    return { x: clamp(p.x, -side, side), z: clamp(p.z, WALLS + 0.2, deep - WALLS) }
+  /** Room to lean over the work. Clamping to the wall alone can put the
+   * worker inside an appliance, with their coat hanging out in the hall. */
+  keep(p: { x: number; z: number }): { x: number; z: number } | null {
+    const { w, deep } = this.suite, side = w / 2 - LEAN
+    const x = clamp(p.x, -side, side), z = clamp(p.z, LEAN, deep - LEAN)
+    if (this.empty(x, z)) return { x, z }
+    let best: Spot | null = null, distance = Infinity
+    for (const q of this.open) {
+      if (Math.abs(q.x) > side || q.z > deep - LEAN) continue
+      const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2
+      if (d < distance) { best = q; distance = d }
+    }
+    return best && { x: best.x, z: best.z }
   }
   /** Whether somebody could walk straight from one to the other. */
   clear(a: { x: number; z: number }, b: { x: number; z: number }): boolean {
@@ -73,9 +85,10 @@ export class Floor {
   }
   /** At the window, looking out. */
   window(r: Rng): Spot | null {
+    if (this.suite.through) return null
     const { front, deep, yaw } = this.suite, z = front ? 0.72 : deep - 0.68
     for (let i = 0; i < 6; i++) {
-      const x = r.range(-0.8, 0.8)
+      const side = Math.min(0.8, this.suite.w / 2 - WALLS), x = r.range(-side, side)
       if (this.empty(x, z)) return { x, z, yaw: front ? yaw : yaw + Math.PI }
     }
     return null

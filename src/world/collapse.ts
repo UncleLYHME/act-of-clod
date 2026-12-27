@@ -221,7 +221,8 @@ export class Collapse {
   }
   private cloud(at: THREE.Vector3, k: number): void {
     const { particles, sound } = this.site
-    particles.burst('puff', at, { n: Math.round(8 * k), speed: 6, size: 1.1 * k + 0.2, life: 2.4, color: DUST, spread: 2 })
+    particles.burst('puff', at, { n: Math.round(10 * k), speed: 7, size: 1.32 * k + 0.2, life: 2.4, color: DUST, spread: 2 })
+    if (k > 0.65) particles.burst('paper', at, { n: 7, speed: 8, size: 0.18, life: 3, color: [0xfff1d4, 0xeeb24f], spread: 2, push: { x: 0, y: 4, z: 0 } })
     particles.burst('crumb', at, { n: Math.round(12 * k), speed: 8, size: 0.24, life: 5, color: this.color, spread: 2 })
     if (this.noise > 0) return
     this.noise = 0.09

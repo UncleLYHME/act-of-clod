@@ -18,7 +18,7 @@ export const HOTEL = [
   t(['trampoline'], ['bed', 'jelly'], 'toys', 520, 'Spring mattress;Kids\' club, no kids'),
   t(['cow'], ['bed', 'bath'], 'farm', 960, 'Milk with breakfast;Pet friendly, very'),
   t(['bar'], ['pool', 'legs'], 'grand', 660, 'Minibar, not mini;Lounge, last orders ignored'),
-  t(['upright'], ['bar', 'skeleton'], 'grand', 860, 'Pianist, left in a hurry;Dinner jazz, breakfast'),
+  { ...t(['upright'], ['bar', 'skeleton'], 'grand', 860, 'Pianist, left in a hurry;Dinner jazz, breakfast'), vacant: [0] },
   t(['throne'], ['bed', 'goldloo'], 'grand', 980, 'Presidential, ran once;Royal suite, duchess tier'),
   t(['mail'], ['desk', 'clock'], 'office', 420, 'Lost luggage, found letters;Reviews, unopened'),
   t(['laundry', 'washer'], ['gas', 'ghost'], 'works', 380, 'Housekeeping, gave up;Towels, all wet'),

@@ -178,7 +178,12 @@ export class Hoist {
     if (thing.state !== 'gone') thing.remove()
     this.job = { kind: 'gone', left: site.rng.range(12, 18) }
     this.talk = 2.5
-    site.rubble.toss(at, 7, { v: { x: 0, y: 3, z: 0 }, speed: 5, spread: 0.7, color: KEYS })
+    // Impact comes several seconds after the rope snapped. The pieces inherit
+    // the piano's cause even though there is no longer a collision in progress.
+    const toss = () => site.rubble.toss(at, 7, { v: { x: 0, y: 3, z: 0 }, speed: 5, spread: 0.7, color: KEYS })
+    const run = site.events.attribute(thing)
+    if (run) run(toss)
+    else toss()
     site.particles.burst('crumb', at, { n: 40, speed: 8, size: 0.16, life: 5, color: KEYS, spread: 0.9 })
     site.particles.burst('paper', at, { n: 18, speed: 6, size: 0.12, life: 4, color: 0xf5efe0, spread: 0.8 })
     site.particles.burst('puff', at, { n: 12, speed: 5, size: 0.7, life: 1.6, color: 0xd9c8b0, spread: 1 })
@@ -192,7 +197,7 @@ export class Hoist {
     const { site, thing } = this, you = site.events.claimant()
     if (you && Math.hypot(you.x - X, you.z - Z) < 4 && you.y < 4) return
     thing.reset()
-    thing.body.setTranslation({ x: X, y: groundAt(X, Z) + LOW, z: Z }, true)
+    thing.appear(V.set(X, groundAt(X, Z) + LOW, Z))
     this.slack = HOOK - LOW - KNOT
     this.luck = site.rng.range(5, 20)
     this.job = { kind: 'up' }

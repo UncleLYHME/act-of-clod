@@ -10,5 +10,7 @@ export interface Theme {
   style: StyleKey
   value: number
   titles: readonly string[]
+  /** Titles whose joke depends on the occupant being out. */
+  vacant?: readonly number[]
 }
 export const theme = (hero: readonly [ItemKey, ...ItemKey[]], side: readonly ItemKey[], style: StyleKey, value: number, titles: string): Theme => ({ hero, side, style, value, titles: titles.split(';') })

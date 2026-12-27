@@ -54,7 +54,7 @@ export class Cabins {
     const g = pane(new THREE.PlaneGeometry(1, 1))
     this.hits = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage)
     g.setAttribute('aHit', this.hits)
-    const m = glass(0.3), usual = m.onBeforeCompile
+    const m = glass(0.46), usual = m.onBeforeCompile
     m.side = THREE.DoubleSide
     m.onBeforeCompile = (s, r) => {
       usual.call(m, s, r)
@@ -90,6 +90,7 @@ export class Cabins {
     if (!rig) return
     const { size, crew } = rig.cabin, odds = crew?.odds ?? (driving ? DRIVING : PARKED)
     rig.stale = true
+    thing.spec.axles?.reset()
     for (const w of rig.windows) {
       w.broken = 0
       this.hits.setXYZW(w.slot, 0, 0, 0, 0)
@@ -205,6 +206,11 @@ export class Cabins {
         continue
       }
       const still = rig.shown && !rig.stale && rig.p.equals(o.position) && rig.q.equals(o.quaternion)
+      if (thing.spec.axles && rig.shown && !rig.stale) {
+        const local = N.copy(o.position).sub(rig.p).applyQuaternion(Q.copy(rig.q).invert())
+        const turn = E.setFromQuaternion(Q.copy(rig.q).invert().multiply(o.quaternion), 'YXZ').y
+        if (local.lengthSq() < 16) thing.spec.axles.draw(local.z, turn, dt)
+      }
       rig.shown = true
       if (!still) {
         rig.stale = false

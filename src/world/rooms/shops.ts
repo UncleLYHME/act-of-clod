@@ -18,7 +18,7 @@ export const SHOPS: Readonly<Record<string, ShopPlan>> = {
   'Fork It': { style: 'romance', value: 400, bays: [bay('Table one, waiting', 'dining'), bay('Table two, arguing', 'dining', 'cake'), bay('Till, tip expected', 'counter'), bay('Kitchen, swearing', 'oven', 'fridge'), bay('Pudding', 'jelly'), bay('Table six, proposing', 'feast')] },
   'Rear End Repairs': { style: 'works', value: 420, bays: [bay('Engine, whose', 'engine'), bay('Till, oily', 'counter'), bay('Tyres, tired', 'tyres'), bay('Waiting area, since May', 'armchair', 'skeleton')] },
   'Second Thoughts': { style: 'farm', value: 420, bays: [bay('Regrets, assorted', 'gramophone', 'horse'), bay('Till, hesitant', 'counter'), bay('Wedding dress, unused', 'suitrail', 'mannequins'), bay('Exercise kit, mint', 'treadmill')] },
-  'The Dog and Claim': { style: 'grand', value: 460, bays: [bay('Public bar', 'bar'), bay('Pool, for a pint', 'pool'), bay('Old Bert\'s corner', 'armchair', 'barrels'), bay('Karaoke, sorry', 'speaker', 'drums')] },
+  'The Dog and Claim': { style: 'grand', value: 460, bays: [bay('Public bar', 'bar', 'barrels'), bay('Pool, for a pint', 'pool'), bay('Old Bert\'s corner', 'armchair', 'barrels'), bay('Karaoke, sorry', 'speaker', 'drums')] },
   'Knock Off Shop': { style: 'neon', value: 440, bays: [bay('Handbags, "Goochy"', 'fakes'), bay('Till, cash only', 'counter'), bay('Masterpieces, wet', 'easel', 'banana'), bay('Tellies, no box', 'telly', 'boxes')] },
   'Glazed & Confused': { style: 'romance', value: 460, bays: [bay('Doughnuts, stacked', 'doughnuts'), bay('Sprinkle silo', 'sprinkles'), bay('Till, sugary', 'counter'), bay('Jam injection', 'mixer'), bay('Taste testing', 'dining', 'doughnuts'), bay('Fryer, bubbling', 'cauldron', 'pizzas')] },
 }

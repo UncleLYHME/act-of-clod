@@ -6,6 +6,7 @@ import { crashDamage, Structure } from '../rules/structure.ts'
 import { Collapse, type Loosened, type Lump, type Slab } from './collapse.ts'
 import { place, type Site } from './context.ts'
 import { baysOf, GROUND, ROOM, type Bay } from './facade.ts'
+import { boardroomAbove, FLIGHT, HALL_END, levelOf } from './interiors.ts'
 import type { Room } from './rooms/deal.ts'
 import { Shell, type Suite, type Wall, type WallKind } from './shell.ts'
 import type { BuildingSpec } from './specs.ts'
@@ -29,8 +30,8 @@ export class Building {
   private readonly to: Shell['to']
   private core!: Thing
   private readonly bays: readonly Bay[]
-  /** Index of the first roof collider on the core; floors come before them. */
-  private roofFrom = 0
+  /** Each column owns a slab and any parapets or dormers resting on it. */
+  private readonly roofFrom: number[] = []
   /** Several limbs land within a few milliseconds; that is one blow, not five. */
   private recent = { cell: -1, amount: 0, left: 0 }
   private groan = 0
@@ -49,12 +50,14 @@ export class Building {
   }
   /** Nothing of it is there until this is done. */
   *raise(): Generator<void> {
-    const { site, spec } = this, { cols } = this.structure.grid
+    const { site, spec } = this
     yield* this.shell.build()
     const shapes: Shape[] = []
     for (let i = 0; i < this.structure.damage.length; i++) shapes.push(this.floor(i))
-    this.roofFrom = shapes.length
-    for (let c = 0; c < cols; c++) shapes.push(this.lid(c))
+    for (const roof of this.shell.roofs) {
+      this.roofFrom.push(shapes.length)
+      shapes.push(...roof.shapes)
+    }
     this.core = site.add({
       name: spec.name, cover: spec.cover ?? 'building', value: 260, nature: 'fixed', at: [spec.x, 0, spec.z], ry: spec.ry, shapes, debris: { bit: 'crumb', color: [spec.color, spec.trim], n: 8 },
       onStrike: (_, s) => { this.strike(this.nearest(s.at), s); return 0 },
@@ -81,16 +84,9 @@ export class Building {
 
   /** Floor of a cell in the building's frame. */
   private floor(i: number): Shape {
-    const b = this.shell.bay(i), back = this.structure.cell(i).r === 1, d = back ? this.spec.d - ROOM : ROOM
-    return { kind: 'box', half: [b.w / 2, 0.15, d / 2], at: [b.x, b.y0, back ? -(this.spec.d + ROOM) / 2 : -ROOM / 2] }
+    const b = this.shell.bay(i), back = this.structure.cell(i).r === 1, d = back ? this.spec.d - HALL_END : HALL_END
+    return { kind: 'box', half: [b.w / 2, 0.15, d / 2], at: [b.x, b.y0, back ? -(this.spec.d + HALL_END) / 2 : -HALL_END / 2] }
   }
-  private lid(c: number): Shape {
-    const { d, h, roof: kind } = this.spec, b = this.bays[c]
-    if (!b) throw new Error('No such column')
-    if (kind === 'mansard') return { kind: 'box', half: [b.w / 2, 1.15, d / 2 - 0.4], at: [b.x, h + 1.1, -d / 2] }
-    return { kind: 'box', half: [b.w / 2, 0.12, d / 2], at: [b.x, h - 0.02, -d / 2] }
-  }
-
   private struck(w: Wall, s: Strike): number {
     const heavy = s.by !== null && s.by.mass > HEAVY, worn = this.structure.damage[w.cell] ?? 0, { speed, keep } = TOUGH[w.kind]
     if (w.kind !== 'inner') this.strike(w.cell, s)
@@ -111,9 +107,10 @@ export class Building {
     const c = clamp(Math.floor(((l.x + this.spec.w / 2) / this.spec.w) * cols), 0, cols - 1)
     let f = 0
     while (f < this.structure.standing - 1 && l.y > (this.bays[f * cols]?.y1 ?? 0)) f++
-    return this.structure.index({ c, r: l.z > -ROOM ? 0 : 1, f })
+    return this.structure.index({ c, r: l.z > -HALL_END ? 0 : 1, f })
   }
-  private local(p: THREE.Vector3): { x: number; y: number; z: number } {
+  /** Across the frontage, height and distance towards the street. */
+  local(p: THREE.Vector3): { x: number; y: number; z: number } {
     const { x, z, ry } = this.spec, dx = p.x - x, dz = p.z - z
     return { x: dx * Math.cos(ry) - dz * Math.sin(ry), y: p.y, z: dx * Math.sin(ry) + dz * Math.cos(ry) }
   }
@@ -179,11 +176,30 @@ export class Building {
     const l = this.local(p), { d, w, h, base = 0 } = this.spec
     if (l.z > -0.7 || l.z < -d || Math.abs(l.x) > w / 2 || l.y > h || l.y < base) return null
     const cell = this.nearest(p)
-    return this.structure.cell(cell).f < this.structure.standing ? cell : null
+    const b = this.shell.bay(cell)
+    return this.structure.cell(cell).f < this.structure.standing && l.y <= b.y1 ? cell : null
+  }
+  /** Passing a door on the landing is not a visit to the room behind it. */
+  locate(p: THREE.Vector3): { level: number; area: 'Hall' | 'Stairs' | 'Office' | 'Room'; suite?: Suite } | null {
+    const { shell, spec } = this, { well } = shell
+    const l = this.local(p)
+    if (l.z > -0.7 || l.z < -spec.d || Math.abs(l.x) > spec.w / 2) return null
+    const spine = well && l.z < -HALL_END && Math.abs(l.x - well.x) < FLIGHT
+    const stairs = spine && l.z >= -well.end
+    if (boardroomAbove(spec) && l.y > spec.h && l.y < 13 && this.structure.standing === this.structure.grid.floors) return { level: 2, area: stairs ? 'Stairs' : 'Office' }
+    const i = this.inside(p)
+    if (i === null) return null
+    const level = levelOf(spec, this.structure.cell(i).f)
+    if (stairs) return { level, area: 'Stairs' }
+    if (spine || (l.z < -ROOM && l.z >= -HALL_END)) return { level, area: 'Hall' }
+    return { level, area: 'Room', suite: shell.rooms.get(i) }
+  }
+  roomAt(p: THREE.Vector3): Suite | undefined {
+    return this.locate(p)?.suite
   }
   /** Room at a point, if nobody has called yet. */
   visit(p: THREE.Vector3): Suite | null {
-    const cell = this.inside(p), room = cell === null ? undefined : this.shell.rooms.get(cell)
+    const room = this.roomAt(p)
     if (!room || room.visited) return null
     room.visited = true
     this.spill(room.at, 14)
@@ -252,7 +268,7 @@ export class Building {
     for (let i = from; i < top * cols * 2; i++) {
       const cell = structure.cell(i), b = this.shell.bay(i)
       if (cell.f > f) {
-        const at = new THREE.Vector3(...to(b.x, (b.y0 + b.y1) / 2, cell.r ? -(spec.d + ROOM) / 2 : -ROOM / 2))
+        const at = new THREE.Vector3(...to(b.x, (b.y0 + b.y1) / 2, cell.r ? -(spec.d + HALL_END) / 2 : -HALL_END / 2))
         lumps.push({ at, level: cell.f - f, tall: (b.y1 - b.y0) / 2, release: () => this.release(i, at, top) })
         continue
       }
@@ -266,8 +282,10 @@ export class Building {
         this.clear(w)
       }
     }
-    if (!lumps.length) for (let i = this.roofFrom; i < this.core.colliders.length; i++) this.core.colliders[i]?.setEnabled(false)
-    if (lumps.length === 0) for (const id of this.shell.roofs) s.masonry.show(id, false)
+    if (!lumps.length) {
+      for (let i = structure.damage.length; i < this.core.colliders.length; i++) this.core.colliders[i]?.setEnabled(false)
+      for (const roof of this.shell.roofs) s.masonry.show(roof.piece, false)
+    }
     // the last collapse left a floor behind for a roof, and there is nothing under it now
     if (!lumps.length) for (let i = top * cols * 2; i < Math.min(structure.damage.length, (top + 1) * cols * 2); i++) this.unroof(i)
     const y0 = this.bays[f * cols]?.y0 ?? 0
@@ -304,6 +322,7 @@ export class Building {
   }
   /** Nobody lives here any more. */
   private vacate(i: number): void {
+    for (const flight of this.shell.flights) if (flight.cell === i) flight.thing.remove()
     for (const p of this.shell.panes) if (p.cell === i && p.thing.state !== 'gone') p.thing.remove()
     for (const d of this.shell.doors) if (d.cell === i) d.thing.loosen()
     const suite = this.shell.rooms.get(i)
@@ -337,10 +356,14 @@ export class Building {
       shapes.push(this.turned(this.floor(j), at))
     }
     if (cell.f === structure.grid.floors - 1 && cell.r === 1) {
-      const id = this.shell.roofs[cell.c]
-      if (id !== undefined) pieces.push(id)
-      shapes.push(this.turned(this.lid(cell.c), at))
-      this.core.colliders[this.roofFrom + cell.c]?.setEnabled(false)
+      const roof = this.shell.roofs[cell.c], first = this.roofFrom[cell.c]
+      if (roof && first !== undefined) {
+        pieces.push(roof.piece)
+        roof.shapes.forEach((shape, i) => {
+          shapes.push(this.turned(shape, at))
+          this.core.colliders[first + i]?.setEnabled(false)
+        })
+      }
     }
     // whatever has already been knocked out into the street stays there
     const b = this.shell.bay(i), cargo = this.shell.contents.filter(({ cell: c, thing: t }) => {
@@ -373,7 +396,8 @@ export class Building {
     this.recent.left = 0
     // switching on a floor that is on already wakes everything that stands on it
     for (const c of this.core.colliders) if (!c.isEnabled()) c.setEnabled(true)
-    for (const id of [...this.shell.slabs, ...this.shell.roofs]) if (id !== undefined) this.site.masonry.home(id)
+    for (const id of this.shell.slabs) if (id !== undefined) this.site.masonry.home(id)
+    for (const roof of this.shell.roofs) this.site.masonry.home(roof.piece)
     for (const w of this.shell.walls) {
       w.up = true
       this.site.masonry.home(w.piece)

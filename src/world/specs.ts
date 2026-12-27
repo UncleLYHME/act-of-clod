@@ -8,6 +8,7 @@ export interface Shop {
   signBg: string
   signInk: string
   goods: 'bread' | 'pizza' | 'suits' | 'fish' | 'books' | 'plants'
+    | 'coffee' | 'shoes' | 'dinner' | 'tyres' | 'antiques' | 'pub' | 'bags' | 'doughnuts'
 }
 /** Who lives there decides what is worth stealing. */
 export type Tenants = 'flats' | 'offices' | 'hotel' | 'bank' | 'council'

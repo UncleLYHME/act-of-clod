@@ -1,15 +1,19 @@
 import * as THREE from 'three'
 import { atOnce, breathe, gradually } from '../core/breathe.ts'
 import type { Report } from '../core/report.ts'
+import { RAPIER } from '../physics/physics.ts'
 import type { Thing, ThingSpec } from '../physics/thing.ts'
 import { cracks, LOOK } from '../gfx/surface.ts'
 import type { Tier } from '../gfx/tier.ts'
+import { piggy } from './piggy.ts'
+import { Doors } from './doors.ts'
 import { Blinds } from './blinds.ts'
 import { Building } from './building.ts'
 import type { Site } from './context.ts'
 import { PLANS } from './plans.ts'
 import { deal } from './rooms/deal.ts'
 import { Spout } from './spout.ts'
+import { BASIN_Z } from './basin.ts'
 import { barrel, combustible, crate, Fuses, gasMain, where } from './bangs.ts'
 import { Grudges } from './grudges.ts'
 import { gnomes, loo, phones } from './hidden.ts'
@@ -17,12 +21,14 @@ import { board } from './signage.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
 import { outskirts } from './outskirts.ts'
-import { clockTower } from './tower.ts'
+import { clockTower, type Tower } from './tower.ts'
 import { banner, bouncyCastle, CASTLE, condemned, crane, doughnutShop, fountain, office } from './landmarks.ts'
+import type { Actor } from '../life/actor.ts'
 import { Life } from '../life/life.ts'
 import { Movers } from './movers.ts'
 import { picket } from './people.ts'
-import { bench, bin, cafeSet, cone, fruitStall, hotdogs, lamp, melon, postbox, sodaMachine, tree } from './props.ts'
+import { bench, bin, cafeSet, cone, fruitStall, hotdogs, melon, postbox, sodaMachine, tree } from './props.ts'
+import { lamp, Streetlight } from './streetlight.ts'
 import { CAR_COLORS, carSpec, fireworksVan, vanSpec } from './vehicles.ts'
 
 const E = Math.PI / 2, W = -Math.PI / 2
@@ -31,10 +37,16 @@ const E = Math.PI / 2, W = -Math.PI / 2
 export class Town {
   readonly fuses: Fuses
   readonly grudges: Grudges
+  readonly doors = new Doors()
+  readonly parked: Thing[] = []
+  readonly vehicles: Thing[] = []
+  readonly pedestrians: Actor[] = []
+  readonly furniture: Thing[] = []
   readonly buildings: Building[] = []
   /** Traffic. There is none until the roads are in. */
   movers!: Movers
   spout!: Spout
+  tower!: Tower
   /** Everybody who lives here. */
   life!: Life
   private blinds!: Blinds
@@ -64,11 +76,16 @@ export class Town {
       s.physics.meet()
       await breathe()
     }
+    this.doors.glaze(s.scene, this.buildings.flatMap(b => b.shell.doors.filter(d => d.outside).map(d => d.thing)))
     await report(0.54, 'Balancing the condemned ones')
-    for (const put of [condemned, office, doughnutShop, clockTower, fountain]) {
+    for (const put of [condemned, office, doughnutShop]) {
       put(s)
       await breathe()
     }
+    this.tower = clockTower(s)
+    await breathe()
+    fountain(s)
+    await breathe()
     this.spout = new Spout(s)
     banner(s)
     await report(0.545, 'Hanging a piano over the pavement')
@@ -103,6 +120,11 @@ export class Town {
     this.blinds = new Blinds(s.goods, this.buildings.flatMap((b) => [...b.shell.rooms.values()]))
     this.life = new Life(s)
     await gradually(this.life.moveIn(this.buildings, this.movers.tram, (t) => this.upset(t)))
+    this.pedestrians.push(...this.life.streets.people.map(p => p.actor), ...s.extras)
+    for (const t of s.physics.things) {
+      if (t.spec.axles) this.vehicles.push(t)
+      if (t.spec.footprint) this.furniture.push(t)
+    }
     this.movers.ahead = (x, way) => this.life.traffic.inTheWay(x, way)
     await report(0.976, 'Winding everybody up')
     await gradually(this.restore())
@@ -112,11 +134,12 @@ export class Town {
   private *street(): Generator<void> {
     const s = this.site
     for (const z of [43, 32.5, 15, 0]) lamp(s, [-5.6, z])
-    for (const z of [40, 27.5, 9.5, 0]) lamp(s, [5.6, z])
-    for (const [x, z] of [[-5.9, 37], [-5.8, 10], [5.9, 35], [5.8, 4]] as const) bin(s, [x, z])
+    for (const z of [44, 27.5, 9.5, 0]) lamp(s, [5.6, z])
+    for (const [x, z] of [[-5.9, 37], [-5.8, 10], [5.55, 33.4], [5.8, 4]] as const) bin(s, [x, z])
     postbox(s, [5.8, 14, W])
     postbox(s, [-5.8, 26, E])
-    bench(s, [-6, 21, E])
+    // Keep the direct path between the bakery door and the kerb clear.
+    bench(s, [-6, 22.8, E])
     bench(s, [6, 18, W])
     sodaMachine(s, [-8.2, 13.9, E])
     sodaMachine(s, [8.2, 30.6, W])
@@ -125,11 +148,12 @@ export class Town {
     // parked cars, more or less inside the lines
     const parked: readonly (readonly [number, number, number, number, boolean?])[] = [[-4, 36, 0, 1], [-4, 29.6, 0.05, 3], [-4, 14.5, -0.04, 2], [-3.9, 8, 0, 0, true], [4, 38, Math.PI, 4], [4, 15.8, Math.PI + 0.06, 0], [4, 9, Math.PI, 2]]
     for (const [x, z, ry, c, taxi] of parked) this.park(carSpec([x, 0, z], ry, taxi ? 0xe8b23c : (CAR_COLORS[c] ?? CAR_COLORS[0]), taxi))
-    this.park(vanSpec([4.05, 0, 31.4], Math.PI, { name: 'Plumber\'s van', color: 0x4f8f9f, band: 0xf0e2c0, value: 1500 }))
+    this.park(vanSpec([4.05, 0, -31.4], Math.PI, { name: 'Plumber\'s van', color: 0x4f8f9f, band: 0xf0e2c0, value: 1500 }))
     for (const [x, z] of [[4.6, 23.6], [4.6, 21.9], [3.3, 23.4], [3.4, 21.7], [-4.5, 3.6], [-3.4, 3.9], [-4.4, 1.9]] as const) cone(s, [x, z])
     for (const [x, z] of [[-12, -13.1], [-20, -13.1], [13, -13.1], [22, -13.1], [-30, -13.4], [31, -13.4]] as const) lamp(s, [x, z])
     yield
-    for (const [x, z] of [[-28, -18], [28, -18], [-28, 0], [28, 0]] as const) tree(s, [x, z], 1.1)
+    // Beyond the side walls, clear of both the tram and the first-floor windows.
+    for (const [x, z] of [[-44.3, -15.6], [44.3, -15.6], [-46.5, 0], [46.5, 0]] as const) tree(s, [x, z], 1.1)
     // between the office and the doughnuts
     for (const [x, z] of [[-6.4, -20], [6.4, -20], [-6.4, -33], [6.4, -33]] as const) tree(s, [x, z], 0.85)
     for (const z of [-17, -26.5, -36]) lamp(s, [-5.6, z])
@@ -141,12 +165,35 @@ export class Town {
     sodaMachine(s, [8.3, -37, W])
   }
 
+  private driven: Thing | null = null
+  takeWheel(car: Thing | null): void {
+    // The four rounded contacts roll freely while the driver supplies the tyre forces.
+    // Handbrake back on before abandoning a car, even when a reset interrupts a drive.
+    if (this.driven) {
+      const t = this.driven
+      t.spec.axles?.input(null)
+      for (const c of t.colliders.slice(-4)) {
+        c.setFriction(t.spec.friction ?? 0.6)
+        c.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Average)
+      }
+    }
+    this.driven = car
+    if (!car) return
+    for (const c of car.colliders.slice(-4)) {
+      c.setFriction(0.015)
+      c.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+    }
+    this.site.cabins.out(car)
+  }
+
   private park(spec: ThingSpec): void {
-    this.site.add(combustible(this.site, spec, (t) => this.upset(t)))
+    const body = { ...spec, shapes: [...spec.shapes, ...spec.axles?.contacts ?? []] }
+    this.parked.push(this.site.add(combustible(this.site, body, (t) => this.upset(t))))
   }
 
   private *plaza(): Generator<void, Thing[]> {
     const s = this.site
+    piggy(s)
     fireworksVan(s, [11.5, KERB, -48.5], -0.7)
     yield
     for (const [x, z, c] of [[-29, -46, 0], [-29.5, -51, 1], [-25.6, -48.4, 0], [-29, -56.5, 1]] as const) cafeSet(s, [x, z, x * 0.7 + z], c ? [0xd9583f, 0xf5ead2] : [0x3f8f8a, 0xf5ead2])
@@ -187,7 +234,7 @@ export class Town {
       light()
       s.events.secret('fuse', new THREE.Vector3(at[0], 1, at[1]), new THREE.Vector3())
     }
-    const north: readonly [number, number] = [-31.5, -12.7], east: readonly [number, number] = [31.5, -12.7], hall: readonly [number, number] = [-4.6, -92.6]
+    const north: readonly [number, number] = [-33.6, -12.7], east: readonly [number, number] = [31.5, -12.7], hall: readonly [number, number] = [-4.6, -92.6]
     const flats = crate(s, [north[0], KERB + 0.45, north[1]], 1), hotel = crate(s, [east[0], KERB + 0.45, east[1]], 1), tower = crate(s, [hall[0], KERB + 0.45, hall[1]], 0.9)
     const set = (t: Thing) => () => { if (t.state !== 'gone') t.spec.onKnock?.(t, 9) }
     crate(s, [-7.6, KERB + 0.45, 12.2], 0.6, found(fuses.lay([[-7.2, 11.6], [-7.6, 2], [-8.4, -3], [-11, -12.8], [-24, -12.6], north], 'Flatpack Court', set(flats)), [-7.6, 12.2]))
@@ -201,6 +248,7 @@ export class Town {
   }
 
   step(h: number): void {
+    this.doors.step(h)
     this.movers.step(h)
     this.site.tick(h)
     this.site.rubble.step(h)
@@ -208,6 +256,17 @@ export class Town {
     this.grudges.step(h)
     for (const b of this.buildings) b.step(h)
     this.life.step(h)
+    if (this.tower.board.step(this.tower.blocks[2], h)) {
+      const pond = new THREE.Vector3(0, 3, BASIN_Z)
+      this.spout.salute()
+      this.life.streets.gather(() => pond, 24, 7, ['film', 'cheer', 'gawp'])
+      this.site.sound.play('snap', { at: this.tower.bell.home.p })
+      this.site.sound.play('quack', { at: pond })
+      for (const e of [-1, 1]) this.site.particles.burst('paper', pond.clone().setX(3.4 * e), {
+        n: 50, speed: 6, size: 0.14, life: 4, color: [0xffc638, 0xe34530, 0x66dacf, 0xffeee0],
+        push: { x: e * 1.5, y: 5, z: 0 },
+      })
+    }
     this.spout.step(h)
   }
   /** A building that is making up its mind, or coming down. */
@@ -230,7 +289,7 @@ export class Town {
     this.site.later(seconds, act)
   }
   indoors(p: THREE.Vector3): boolean {
-    return this.buildings.some((b) => b.outlook(p) !== null)
+    return !!this.tower?.locate(p) || this.buildings.some((b) => b.locate(p) !== null)
   }
   /** Where to watch somebody indoors from. For the camera only: it remembers the answer, so that the next one is not the other side for no good reason. */
   outlook(p: THREE.Vector3): ReturnType<Building['outlook']> {
@@ -253,12 +312,17 @@ export class Town {
   }
   /** Once a frame. `dt` is game time. */
   draw(dt: number, camera: THREE.PerspectiveCamera): void {
+    const cut = this.site.eye.distanceToSquared(camera.position) > 9
     this.site.eye.copy(camera.position)
+    for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
+    this.doors.draw()
+    this.tower.draw(this.site, camera.position)
     this.site.cabins.draw(dt, camera.position)
     this.life.draw(dt, camera)
-    this.blinds.update(camera.position)
+    this.blinds.update(camera.position, cut)
     this.site.masonry.view(camera.position)
-    this.site.distance.update(camera.position)
+    this.site.goods.view(camera.position)
+    this.site.distance.update(camera.position, cut)
   }
   /** How closely to look at everything. */
   see(t: Tier): void {
@@ -277,7 +341,10 @@ export class Town {
   }
   /** The same, for whoever has other things to do. */
   *restore(): Generator<void> {
+    this.takeWheel(null)
     this.site.forget()
+    this.spout.reset()
+    this.doors.reset()
     this.fuses.reset()
     this.grudges.reset()
     for (const t of this.site.physics.things) t.reset()

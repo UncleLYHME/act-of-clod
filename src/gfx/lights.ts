@@ -1,12 +1,13 @@
 import * as THREE from 'three'
-import { surfaceUniforms } from './surface.ts'
+import { PUBLIC_LIGHT, surfaceUniforms } from './surface.ts'
 
-const WIDE = 64, ROWS = 32
+const WIDE = 64, ROWS = 48
 /** Rooms are numbered from 1; 0 is outdoors. */
-export const MOST_ROOMS = WIDE * (ROWS / 2) - 1
+export const MOST_ROOMS = PUBLIC_LIGHT - 1
 
 /** Which lights are on in every room in town: a small picture the wall shader looks things up in. */
 export class RoomLights {
+  private next = PUBLIC_LIGHT
   private readonly data = new Float32Array(WIDE * ROWS * 4).fill(1)
   private readonly texture = new THREE.DataTexture(this.data, WIDE, ROWS, THREE.RGBAFormat, THREE.FloatType)
 
@@ -18,6 +19,14 @@ export class RoomLights {
   private at(room: number, row: 0 | 1): number {
     return (Math.floor(room / WIDE) * 2 + row) * WIDE * 4 + (room % WIDE) * 4
   }
+  /** One light at a landing, or a row across the building at the bay spacing. */
+  fitting(at: readonly [number, number, number], yaw = 0, height = 0, spacing = 0): number {
+    const i = this.next++
+    if (i >= WIDE * ROWS / 2) throw new Error('Too many light fittings')
+    this.set(i, Math.cos(yaw), -Math.sin(yaw), height, 1)
+    this.pool(i, ...at, spacing)
+    return i
+  }
   /** Colour of the light, 1 being the usual, and how bright the lamp on the ceiling is. */
   set(room: number, r: number, g: number, b: number, lamp: number): void {
     const i = this.at(room, 0), d = this.data
@@ -28,7 +37,7 @@ export class RoomLights {
     d[i + 3] = lamp
     this.texture.needsUpdate = true
   }
-  /** Where the light is, if it is not the one on the ceiling, and how far it gets. 0 lights the whole room. */
+  /** Positive radii are local sources. Negative values mark a ceiling light with the width of the room. */
   pool(room: number, x: number, y: number, z: number, radius: number): void {
     this.data.set([x, y, z, radius], this.at(room, 1))
     this.texture.needsUpdate = true
@@ -53,8 +62,13 @@ export function shine(mood: Mood, t: number, seed: number, out: Light): Light {
     case 'off': return put(0, 0, 0, 0)
     case 'lamp': return put(1.75, 1.3, 0.75, 0)
     case 'telly': { const k = 0.75 + 0.55 * noise(floor(t * 5 + seed * 7) + seed), h = noise(floor(t * 0.7 + seed * 3)); return put((0.45 + h * 0.5) * k, 0.8 * k, (1.7 - h * 0.6) * k, 0) }
-    // long enough on to think it is fixed
-    case 'dodgy': { const spell = noise(floor(t * 0.8 + seed * 11) + seed) > 0.45, k = spell ? (noise(floor(t * 19) + seed) > 0.45 ? 1 : 0.06) : 1; return put(0.9 * k, 1 * k, 1.1 * k, k) }
+    // A slow brownout, with long stretches at full strength. This light can
+    // fill the screen once the player walks through the door.
+    case 'dodgy': {
+      const dip = max(0, sin(t * 0.94 + seed * 3)) ** 4
+      const k = 1 - 0.36 * dip * (0.5 + 0.5 * sin(t * 9.4 + seed))
+      return put(0.9 * k, k, 1.1 * k, k)
+    }
     case 'candle': { const k = 0.8 + 0.2 * sin(t * 9 + seed) * sin(t * 13.7 + seed * 2); return put(1.7 * k, 0.95 * k, 0.4 * k, 0) }
     case 'party': { const i = floor(t * 2.1 + seed), c = HUES[i % HUES.length] ?? HUES[0], k = 0.55 + 0.6 * (1 - ((t * 2.1 + seed) % 1)); return put(c[0] * k, c[1] * k, c[2] * k, k) }
     case 'fire': { const k = 0.9 + 0.5 * noise(floor(t * 14 + seed)); return put(2.1 * k, 0.85 * k, 0.2 * k, 0) }

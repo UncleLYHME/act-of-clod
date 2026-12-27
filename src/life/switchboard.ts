@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { POOLED, RoomLights, shine, warm, type Light, type Mood } from '../gfx/lights.ts'
+import { POOLED, shine, warm, type RoomLights, type Light, type Mood } from '../gfx/lights.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
 import type { Suite } from '../world/shell.ts'
@@ -30,13 +30,15 @@ const NEXT: Light = { r: 0, g: 0, b: 0, lamp: 0 }, V = new THREE.Vector3()
 
 /** Every light switch in town. */
 export class Switchboard {
-  private readonly lights = new RoomLights()
+  private readonly lights: RoomLights
   private readonly circuits = new Map<Suite, Circuit>()
   private readonly list: Circuit[] = []
   private readonly site: Site
   private t = 0
   private frame = 0
   private fade = 4
+  /** Hold flicker and colour effects steady while keeping switches live. */
+  calm = false
   /** Share of empty rooms with a light left on, at this hour. */
   left = 0.4
   /** Seconds of a power cut left. */
@@ -44,6 +46,7 @@ export class Switchboard {
 
   constructor(site: Site, suites: readonly Suite[]) {
     this.site = site
+    this.lights = site.lighting
     suites.forEach((suite, i) => {
       const c: Circuit = { suite, room: suite.room.decor.room ?? 0, mood: 'on', usual: 'on', seed: (i * 7.31) % 13, now: { r: 1, g: 1, b: 1, lamp: 1 }, source: suite.at.clone(), reach: 0, tripped: 0, painted: -1, from: suite.at.clone(), busy: true }
       this.circuits.set(suite, c)
@@ -63,7 +66,8 @@ export class Switchboard {
     const at = s.goods.find((g) => g.put.key === (mood === 'telly' ? 'telly' : 'candles'))
     if (at) c.source.copy(at.thing.home.p).y += 0.4
     else c.source.copy(s.spot(s.w * 0.28 * (c.seed > 6 ? 1 : -1), s.front ? 1.7 : s.deep - 1.7))
-    this.lights.pool(c.room, c.source.x, c.source.y, c.source.z, POOLED.has(mood) ? c.reach : 0)
+    if (POOLED.has(mood)) this.lights.pool(c.room, c.source.x, c.source.y, c.source.z, c.reach)
+    else this.lights.pool(c.room, s.at.x, s.at.y, s.at.z, -s.w)
   }
   mood(s: Suite): Mood {
     return this.of(s).mood
@@ -117,7 +121,9 @@ export class Switchboard {
       const near = c.suite.at.distanceToSquared(eye) < 34 ** 2
       c.tripped -= c.busy ? dt : dt * 6
       const mood: Mood = c.suite.lost || this.cut > 0 ? 'off' : c.tripped > 0 ? 'dodgy' : c.mood
-      c.busy = warm(c.now, shine(mood, this.t, c.seed, NEXT), c.busy ? dt : dt * 6) && near
+      // An idle circuit is polled every sixth frame. Start a visible fade
+      // with one frame of light, even when it just woke up.
+      c.busy = warm(c.now, shine(mood, this.calm ? 0 : this.t, c.seed, NEXT), near ? dt : dt * 6) && near
       this.lights.set(c.room, c.now.r, c.now.g, c.now.b, c.now.lamp)
       this.furniture(c)
     }

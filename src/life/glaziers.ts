@@ -5,6 +5,7 @@ import { glass, LOOK, pane } from '../gfx/surface.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
+import { STREET_START } from '../world/ground.ts'
 import type { Act } from './acts.ts'
 import { FEET } from './actor.ts'
 import type { Fleet } from './fleet.ts'
@@ -58,7 +59,14 @@ export class Glaziers {
     this.swapped = false
     this.talk = r.range(2, 8)
     if (wild) {
-      const { map } = this, a = map.corner(map.any(r)), b = map.corner(a.next[0] ?? 0), d = Math.hypot(b.x - a.x, b.z - a.z) || 1
+      // The pane reaches almost four metres ahead, then travels another nine
+      // during the opening grace period. Keep the hatch and its doors clear.
+      const { map } = this, first = map.any(r)
+      let a = map.corner(first)
+      for (let i = 1; i < map.corners.length && Math.hypot(a.x - STREET_START.x, a.z - STREET_START.z) < 17; i++) {
+        a = map.corner((first + i) % map.corners.length)
+      }
+      const b = map.corner(a.next[0] ?? 0), d = Math.hypot(b.x - a.x, b.z - a.z) || 1
       this.push(a.x, a.z)
       // long enough for both of them to stand on
       this.push(a.x + ((b.x - a.x) / d) * Math.max(d, APART + 0.2), a.z + ((b.z - a.z) / d) * Math.max(d, APART + 0.2))

@@ -1,8 +1,11 @@
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK, PATTERN, type Look } from '../gfx/surface.ts'
+import type { Shape } from '../physics/thing.ts'
 import type { Rng } from '../core/math.ts'
 import { hang, INDOORS, lamp, picture, rug, type Decor } from './rooms/decor.ts'
-import type { BuildingSpec, Shop } from './specs.ts'
+import { windowFrame } from './displays.ts'
+import type { BuildingSpec } from './specs.ts'
+import { boardroomAbove, HALL_END } from './interiors.ts'
 
 /** Depth of the rooms behind the front. The rest of a building is the back rooms. */
 export const ROOM = 6
@@ -15,6 +18,8 @@ export interface Hole {
   w: number
   h: number
   lo: number
+  /** Offset on the two narrow bays where the door stays on the public passage. */
+  shift?: number
 }
 export interface Bay {
   /** Middle of the bay, in the building's own frame. */
@@ -34,18 +39,19 @@ export const baysOf = (spec: BuildingSpec): { cols: number; floors: number; bays
 
 export function holeFor(spec: BuildingSpec, bay: Bay, f: number, door: boolean): Hole {
   if (f > 0 || bay.y0 > 0) return { w: Math.min(2.3, bay.w - 1.3), h: bay.y1 - bay.y0 - 1.25, lo: 0.72 }
-  if (door) return { w: 1.9, h: 2.9, lo: 0.2 }
+  if (door) return { w: 1.9, h: 2.9, lo: 0.15 }
   return spec.shop ? { w: bay.w - 0.6, h: 2.3, lo: 0.8 } : { w: Math.min(2.4, bay.w - 1.2), h: 2.6, lo: 0.95 }
 }
 
 /** The four solid bits round a hole: [half w, half h, x, y]. Shared by the picture and the physics. */
 export function surround(bay: Bay, k: Hole): [number, number, number, number][] {
-  const h = bay.y1 - bay.y0, side = (bay.w - k.w) / 2, top = h - k.lo - k.h
+  const h = bay.y1 - bay.y0, side = (bay.w - k.w) / 2, top = h - k.lo - k.h, dx = k.shift ?? 0
   return [
-    [side / 2, h / 2, bay.x - bay.w / 2 + side / 2, bay.y0 + h / 2],
-    [side / 2, h / 2, bay.x + bay.w / 2 - side / 2, bay.y0 + h / 2],
-    [k.w / 2, k.lo / 2, bay.x, bay.y0 + k.lo / 2],
-    [k.w / 2, top / 2, bay.x, bay.y1 - top / 2],
+    [(side + dx) / 2, h / 2, bay.x - bay.w / 2 + (side + dx) / 2, bay.y0 + h / 2],
+    [(side - dx) / 2, h / 2, bay.x + bay.w / 2 - (side - dx) / 2, bay.y0 + h / 2],
+    // The floor slab itself fills the bottom of a doorway.
+    [k.w / 2, k.lo <= 0.15 ? 0 : k.lo / 2, bay.x + dx, bay.y0 + k.lo / 2],
+    [k.w / 2, top / 2, bay.x + dx, bay.y1 - top / 2],
   ]
 }
 
@@ -81,17 +87,15 @@ export function panel(b: Batch, bay: Bay, k: Hole | null, o: { color: number; lo
 export function front(b: Batch, r: Rng, spec: BuildingSpec, bay: Bay, k: Hole, f: number, door: boolean, decor: Decor): void {
   const shop = f === 0 ? spec.shop : undefined
   panel(b, bay, k, { color: shop ? shop.color : spec.color, look: shop ? LOOK.paint : spec.look, decor })
-  const y = bay.y0 + k.lo + k.h / 2
   if (shop) {
-    if (!door) {
-      b.box(k.w + 0.2, 0.14, 0.5, bay.x, bay.y0 + k.lo, 0.05, 0xb98a5a, LOOK.wood, 0.02)
-      b.box(0.08, k.h, 0.12, bay.x, y, -0.08, shop.color, LOOK.paint, 0)
-      for (const e of [-1, 1]) goods(b, r, shop, bay.x + (e * k.w) / 4, bay.y0 + k.lo + 0.07, -0.1)
-    }
+    if (!door) b.at(bay.x, bay.y0 + k.lo, 0, 0, () => windowFrame(b, k, shop))
     if (bay.y1 > 4) b.box(bay.w, 0.22, 0.42, bay.x, 3.68, 0.1, shop.color, LOOK.paint, 0.04)
   } else {
     if (!door) trimmings(b, r, bay, k, spec.trim)
-    b.box(bay.w, f || bay.y0 > 0 ? 0.18 : 0.62, 0.42, bay.x, f || bay.y0 > 0 ? bay.y0 + 0.02 : 0.31, 0.02, f || bay.y0 > 0 ? spec.trim : 0x7d7484, LOOK.plaster, 0.03)
+    if (door) {
+      const w = (bay.w - k.w) / 2
+      for (const e of [-1, 1]) b.box(w, 0.62, 0.42, bay.x + e * (k.w + w) / 2, 0.31, 0.02, 0x7d7484, LOOK.plaster, 0.03)
+    } else b.box(bay.w, f || bay.y0 > 0 ? 0.18 : 0.62, 0.42, bay.x, f || bay.y0 > 0 ? bay.y0 + 0.02 : 0.31, 0.02, f || bay.y0 > 0 ? spec.trim : 0x7d7484, LOOK.plaster, 0.03)
   }
 }
 
@@ -100,8 +104,8 @@ export function plainWall(b: Batch, spec: BuildingSpec, bay: Bay, k: Hole | null
   panel(b, bay, k, { color: spec.color, look: spec.look, decor })
   if (!k) return
   const y = bay.y0 + k.lo + k.h / 2
-  b.box(k.w + 0.3, 0.16, 0.36, bay.x, y - k.h / 2 - 0.06, 0.04, spec.trim, LOOK.paint, 0)
-  b.box(k.w + 0.3, 0.18, 0.28, bay.x, y + k.h / 2 + 0.08, 0.02, spec.trim, LOOK.paint, 0)
+  if (k.lo > 0.15) b.box(k.w + 0.3, 0.16, 0.36, bay.x, y - k.h / 2 - 0.06, 0.04, spec.trim, LOOK.paint, 0)
+  b.box(k.w + 0.3, 0.18, 0.28, bay.x + (k.shift ?? 0), y + k.h / 2 + 0.08, 0.02, spec.trim, LOOK.paint, 0)
 }
 
 /** Wall between front and back room, done up to match whichever room you are in. */
@@ -110,54 +114,28 @@ export function partition(b: Batch, bay: Bay, k: Hole, near: Decor, far: Decor):
     b.inside(near.room ?? 0, () => b.box(hw * 2, hh * 2, 0.08, x, y, 0, 0xd8cdb8, INDOORS, 0))
     for (const [d, turn] of [[near, 0], [far, Math.PI]] as const) b.at(x, 0, turn ? -0.07 : 0.07, turn, () => hang(b, d, 0, hw * 2, y - hh - bay.y0, y + hh - bay.y0, bay.y0, 0))
   }
-  b.inside(near.room ?? 0, () => {
-    for (const e of [-1, 1]) b.box(0.09, k.h, 0.2, bay.x + e * (k.w / 2 + 0.03), bay.y0 + k.lo + k.h / 2, 0, 0xf0e6d2, INDOORS, 0)
-    b.box(k.w + 0.2, 0.1, 0.2, bay.x, bay.y0 + k.lo + k.h + 0.03, 0, 0xf0e6d2, INDOORS, 0)
+  const centre = bay.x + (k.shift ?? 0)
+  b.inside(0, () => {
+    for (const e of [-1, 1]) b.box(0.09, k.h, 0.2, centre + e * (k.w / 2 + 0.03), bay.y0 + k.lo + k.h / 2, 0, 0xf0e6d2, INDOORS, 0)
+    b.box(k.w + 0.2, 0.1, 0.2, centre, bay.y0 + k.lo + k.h + 0.03, 0, 0xf0e6d2, INDOORS, 0)
   })
-  const px = k.w / 2 + (bay.w - k.w) / 4, y = bay.y0 + 1.95
-  for (const [d, turn] of [[near, 0], [far, Math.PI]] as const) b.at(bay.x, 0, turn ? -0.1 : 0.1, turn, () => { for (const i of [0, 1]) picture(b, d, i, i ? px : -px, y, 0) })
+  if (k.shift || bay.w - k.w < 2.45) return
+  // Leave the casing and the inside face of an exterior wall clear.
+  const jamb = k.w / 2 + 0.13, space = bay.w / 2 - WALL - 0.085 - jamb
+  const px = jamb + space / 2, y = bay.y0 + 1.95
+  for (const [d, turn] of [[near, 0], [far, Math.PI]] as const) b.at(bay.x, 0, turn ? -0.081 : 0.081, turn, () => {
+    for (const i of [0, 1]) picture(b, d, i, i ? px : -px, y, 0, space)
+  })
 }
 
-export const DOOR: Hole = { w: 1.15, h: 2.2, lo: 0.15 }
-const DOORS = [0x8a5a3a, 0x5f7f7a, 0xd9cdb5, 0xa8483f] as const
-export const doorStyles = DOORS.length
-/** Origin in the middle of the door. */
-export function doorLeaf(b: Batch, w: number, h: number, style: number, glazed: boolean): void {
-  const c = DOORS[style % DOORS.length] ?? DOORS[0]
-  b.box(w, h, 0.09, 0, 0, 0, c, LOOK.wood, 0.02)
-  if (glazed) b.box(w * 0.62, h * 0.46, 0.11, 0, h * 0.18, 0, 0x9cc4cc, LOOK.gloss, 0.01)
-  else for (const y of [h * 0.22, -h * 0.22]) b.box(w * 0.66, h * 0.34, 0.12, 0, y, 0, c, LOOK.paint, 0.02)
-  for (const e of [-1, 1]) b.ball(0.06, w * 0.38, -0.05, e * 0.09, 0xd9b04a, LOOK.metal)
-}
+export const DOOR: Hole = { w: 1.28, h: 2.27, lo: 0.15 }
+export const HALL: Hole = { w: 1.65, h: 2.35, lo: 0.15 }
 
-function goods(b: Batch, r: Rng, shop: Shop, x: number, y: number, z: number): void {
-  switch (shop.goods) {
-    case 'bread':
-      for (let i = 0; i < 4; i++) b.ball(0.15, x - 0.5 + i * 0.35, y + 0.1, z, r.pick([0xc98a45, 0xb8713a, 0xe0ae62]), LOOK.matte, { s: [1.3, 0.8, 0.9] })
-      break
-    case 'pizza':
-      for (let i = 0; i < 2; i++) b.cyl(0.28, 0.28, 0.05, x - 0.32 + i * 0.64, y + 0.24, z, 0xe3a23c, LOOK.matte, 16, { rx: 1.1 })
-      break
-    case 'suits':
-      b.spin([[0.05, 0], [0.24, 0.02], [0.2, 0.35], [0.28, 0.7], [0.08, 0.85], [0.06, 0.98]], x, y, z, r.pick([0x2f3f6a, 0x7a2f3a, 0x3f5f4a]), LOOK.matte, 12, { s: [1, 1.1, 0.7] })
-      break
-    case 'fish':
-      for (let i = 0; i < 4; i++) b.ball(0.2, x - 0.5 + i * 0.34, y + 0.08, z, r.pick([0x8fb3c4, 0xd98a7a, 0xa5b8bd]), LOOK.gloss, { s: [0.5, 0.4, 1.1], ry: 0.3 })
-      break
-    case 'books':
-      for (let i = 0; i < 8; i++) b.box(0.1, r.range(0.4, 0.65), 0.3, x - 0.5 + i * 0.14, y + 0.28, z, r.pick([0xb9473a, 0x3f6f8f, 0xd9a83c, 0x5f7f4f, 0x7a4f7f]), LOOK.matte, 0)
-      break
-    case 'plants':
-      for (let i = 0; i < 2; i++) {
-        b.cyl(0.17, 0.12, 0.28, x - 0.3 + i * 0.6, y + 0.14, z, 0xc4663f, LOOK.matte, 10)
-        b.ball(0.28, x - 0.3 + i * 0.6, y + 0.5, z, r.pick([0x4f8a45, 0x6fa04a, 0x3f7a55]), LOOK.matte)
-      }
-      break
-    default: {
-      const never: never = shop.goods
-      throw new Error(String(never))
-    }
-  }
+/** A stone step from the road, and a painted surround visible from the street or yard. */
+export function entrance(b: Batch, k: Hole, trim: number, step: boolean): void {
+  if (step) b.box(k.w + 0.48, 0.09, 0.58, 0, 0.035, 0.28, 0xc1ae9b, LOOK.plaster, 0.025)
+  for (const e of [-1, 1]) b.box(0.14, k.h + 0.1, 0.32, e * (k.w / 2 + 0.045), k.lo + k.h / 2, -0.015, trim, LOOK.paint, 0.015)
+  b.box(k.w + 0.52, 0.21, 0.42, 0, k.lo + k.h + 0.085, 0, trim, LOOK.paint, 0.025)
 }
 
 /** The floor of one room and, if there is one, the ceiling of the room `below`, from `z0` back to `z1`. */
@@ -183,27 +161,57 @@ export function partyWall(b: Batch, bay: Bay, d: number, left: Decor, right: Dec
 }
 
 /** The strip of roof that belongs to one bay. */
-export function roof(b: Batch, spec: BuildingSpec, bay: Bay, edges: readonly (-1 | 1)[], rooms: readonly [Decor, Decor]): void {
+export function roof(b: Batch, spec: BuildingSpec, bay: Bay, edges: readonly (-1 | 1)[], rooms: readonly [Decor, Decor], back: Bay): Shape[] {
   const { d, h, trim } = spec, { x, w } = bay
-  b.box(w, 0.24, d, x, h - 0.02, -d / 2, 0x8d7f7c, LOOK.asphalt, 0)
+  const shapes: Shape[] = []
+  const solid = (width: number, height: number, depth: number, cx: number, cy: number, cz: number, color: number, look: Look, bevel: number): void => {
+    b.box(width, height, depth, cx, cy, cz, color, look, bevel)
+    shapes.push({ kind: 'box', half: [width / 2, height / 2, depth / 2], at: [cx, cy, cz] })
+  }
+  if (!boardroomAbove(spec) || back.w === w) solid(w, 0.24, d, x, h - 0.02, -d / 2, 0x8d7f7c, LOOK.asphalt, 0)
+  else {
+    solid(w, 0.24, HALL_END, x, h - 0.02, -HALL_END / 2, 0x8d7f7c, LOOK.asphalt, 0)
+    solid(back.w, 0.24, d - HALL_END, back.x, h - 0.02, -(d + HALL_END) / 2, 0x8d7f7c, LOOK.asphalt, 0)
+  }
   ceiling(b, bay, h - 0.2, -ROOM / 2, ROOM, rooms[0])
-  ceiling(b, bay, h - 0.2, -(d + ROOM) / 2, d - ROOM, rooms[1])
-  if (spec.roof === 'none') return
+  ceiling(b, back, h - 0.2, -(d + HALL_END) / 2, d - HALL_END, rooms[1])
+  if (spec.roof === 'none') return shapes
   b.box(w, 0.34, 0.5, x, h - 0.12, 0.06, trim, LOOK.plaster, 0.06)
   b.box(w, 0.22, 0.36, x, h - 0.62, 0.02, trim, LOOK.plaster, 0.04)
   for (let i = 0; i < Math.round(w / 0.95); i++) b.box(0.24, 0.32, 0.34, x - w / 2 + 0.47 + i * 0.95, h - 0.42, 0.18, trim, LOOK.plaster, 0.03)
   for (const e of edges) b.box(0.34, 0.34, d, x + e * (w / 2), h - 0.12, -d / 2, trim, LOOK.plaster, 0.05)
+  // The launcher turns a full circle. Leave every edge open for take-off.
+  if (spec.roof === 'bare') {
+    for (const z of [-0.25, -d + 0.25]) {
+      b.box(w, 0.014, 0.42, x, h + 0.106, z, 0x323447, LOOK.paint, 0)
+      const n = Math.round(w / 0.62)
+      for (let i = 0; i < n; i++) b.box(0.25, 0.01, 0.345, x + ((i + 0.5) / n - 0.5) * w, h + 0.117, z, 0xffbf3a, LOOK.paint, 0, { ry: -0.55 })
+    }
+    for (const e of edges) b.box(0.14, 0.012, d - 1, x + e * (w / 2 - 0.16), h + 0.106, -d / 2, 0xffbf3a, LOOK.paint, 0)
+    return shapes
+  }
+  // The plaza has a stepped skyline. A stripe of shop colour runs along the avenue.
+  const stepped = spec.z < -40 && spec.roof === 'flat'
+  if (stepped) {
+    const rise = Math.abs(x) < w ? 1.45 : 0.74
+    solid(w, rise, 0.48, x, h + rise / 2, -0.2, spec.color, LOOK.plaster, 0.05)
+    b.box(w, 0.19, 0.68, x, h + rise, -0.2, trim, LOOK.plaster, 0.04)
+    for (const e of [-1, 0, 1]) b.box(0.21, rise, 0.18, x + e * 0.56, h + rise / 2, 0.1, 0xefb449, LOOK.gloss, 0.03)
+  }
+  if (spec.shop) b.box(w, 0.18, 0.56, x, h - 0.24, 0.08, spec.shop.color, LOOK.paint, 0.025)
   if (spec.roof === 'mansard') {
-    b.box(w, 2.3, d - 1, x, h + 1.1, -d / 2, 0x5a6480, LOOK.tiles, 0.04)
+    solid(w, 2.3, d - 1, x, h + 1.1, -d / 2, spec.z > 49 ? 0x794764 : 0x345973, LOOK.tiles, 0.04)
     b.box(w, 0.2, d - 2, x, h + 2.3, -d / 2, 0x6f7892, LOOK.matte, 0.02)
-    b.box(1.3, 1.5, 1, x, h + 1, -0.5, trim, LOOK.paint, 0.05)
+    solid(1.3, 1.5, 1, x, h + 1, -0.5, trim, LOOK.paint, 0.05)
     // slats, not glass: a window up here would be a lie
     for (let i = 0; i < 5; i++) b.box(0.86, 0.13, 0.08, x, h + 0.62 + i * 0.19, 0.03, 0x4d5670, LOOK.paint, 0, { rx: 0.5 })
     b.box(1.6, 0.16, 1.3, x, h + 1.8, -0.42, 0x4d5670, LOOK.paint, 0.05)
-    return
+    return shapes
   }
-  for (const z of [-0.15, -d + 0.15]) b.box(w, 0.4, 0.3, x, h + 0.2, z, trim, LOOK.plaster, 0.04)
-  for (const e of edges) b.box(0.3, 0.4, d, x + e * (w / 2 - 0.15), h + 0.2, -d / 2, trim, LOOK.plaster, 0.04)
+  if (!stepped) solid(w, 0.4, 0.3, x, h + 0.2, -0.15, trim, LOOK.plaster, 0.04)
+  solid(w, 0.4, 0.3, x, h + 0.2, -d + 0.15, trim, LOOK.plaster, 0.04)
+  for (const e of edges) solid(0.3, 0.4, d, x + e * (w / 2 - 0.15), h + 0.2, -d / 2, trim, LOOK.plaster, 0.04)
+  return shapes
 }
 
 /** What is left where a storey used to be. */

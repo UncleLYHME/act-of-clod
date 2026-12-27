@@ -10,7 +10,7 @@ export type Spot = readonly [number, number, number?]
 
 export function bin(s: Site, [x, z, ry = 0]: Spot): Thing {
   return s.add({
-    name: 'Council bin', cover: 'street', value: 160, nature: 'bolted', at: [x, KERB + 0.5, z], ry, mass: 16, grip: 30,
+    name: 'Council bin', footprint: [1.45, 1.45], cover: 'street', value: 160, nature: 'bolted', at: [x, KERB + 0.5, z], ry, mass: 16, grip: 30,
     shapes: [{ kind: 'post', r: 0.36, h: 1 }], debris: { bit: 'paper', color: [0xe8e0cc, 0xd96a4a, 0x7fb0b8], n: 9 },
     object: prototype('bin', (b) => {
       b.spin([[0.28, -0.5], [0.34, -0.48], [0.37, 0.3], [0.35, 0.34], [0.3, 0.34], [0.3, 0.1], [0, 0.1]], 0, 0, 0, 0x2f6f5f, LOOK.paint, 18)
@@ -24,7 +24,7 @@ export function bin(s: Site, [x, z, ry = 0]: Spot): Thing {
 
 export function bench(s: Site, [x, z, ry = 0]: Spot): Thing {
   return s.add({
-    name: 'Memorial bench', cover: 'street', value: 220, nature: 'bolted', at: [x, KERB + 0.45, z], ry, mass: 34, grip: 70,
+    name: 'Memorial bench', footprint: [3.08, 1.42], cover: 'street', value: 220, nature: 'bolted', at: [x, KERB + 0.45, z], ry, mass: 34, grip: 70,
     shapes: [{ kind: 'box', half: [0.95, 0.08, 0.3] }, { kind: 'box', half: [0.95, 0.28, 0.06], at: [0, 0.35, -0.28] }], debris: { bit: 'crumb', color: [0xb87a44], n: 8 },
     object: prototype('bench', (b) => {
       for (let i = 0; i < 3; i++) b.box(1.9, 0.07, 0.17, 0, 0.02, -0.2 + i * 0.2, 0xb87a44, LOOK.wood, 0.025)
@@ -38,28 +38,9 @@ export function bench(s: Site, [x, z, ry = 0]: Spot): Thing {
   })
 }
 
-export function lamp(s: Site, [x, z, ry = 0]: Spot): Thing {
-  const post = s.add({
-    name: 'Lamp post', cover: 'street', value: 320, nature: 'bolted', at: [x, KERB + 2.4, z], ry, mass: 60, grip: 210,
-    shapes: [{ kind: 'post', r: 0.11, h: 4.8 }, { kind: 'ball', r: 0.34, at: [0, 2.5, 0] }], debris: { bit: 'shard', color: [0xffe0a0], n: 10 },
-    object: prototype('lamp', (b) => {
-      b.spin([[0.26, -2.4], [0.27, -2.2], [0.16, -2.05], [0.13, -1.6], [0.085, -1.5], [0.07, 1.9], [0.12, 1.95], [0.12, 2.05], [0, 2.08]], 0, 0, 0, 0x2f4a55, LOOK.paint, 12)
-      b.spin([[0.13, 2.08], [0.27, 2.35], [0.3, 2.72], [0.1, 2.78]], 0, 0, 0, 0xffdf9c, LOOK.lamp, 10)
-      b.spin([[0.36, 2.72], [0.3, 2.84], [0.1, 2.98], [0.05, 3.1], [0, 3.12]], 0, 0, 0, 0x2f4a55, LOOK.paint, 12)
-      b.pipe([[-0.42, 1.72, 0], [0, 1.8, 0], [0.42, 1.72, 0]], 0.03, 0x2f4a55, LOOK.paint, 8)
-      for (const e of [-0.42, 0.42]) {
-        b.ball(0.19, e, 1.46, 0, 0x5f9a4a, LOOK.matte, { s: [1, 0.8, 1] })
-        for (let i = 0; i < 5; i++) b.ball(0.06, e + Math.sin(i * 1.3) * 0.15, 1.52, Math.cos(i * 1.3) * 0.15, i % 2 ? 0xe0533f : 0xf0a8b8, LOOK.matte)
-      }
-    }),
-  })
-  s.lamps.push(post)
-  return post
-}
-
 export function postbox(s: Site, [x, z, ry = 0]: Spot): Thing {
   return s.add({
-    name: 'Postbox', cover: 'street', value: 350, nature: 'bolted', at: [x, KERB + 0.75, z], ry, mass: 45, grip: 150,
+    name: 'Postbox', footprint: [1.36, 1.36], cover: 'street', value: 350, nature: 'bolted', at: [x, KERB + 0.75, z], ry, mass: 45, grip: 150,
     shapes: [{ kind: 'post', r: 0.34, h: 1.5 }], debris: { bit: 'paper', color: [0xf0ead8, 0xd9d0f0, 0xf5d9c0], n: 26 },
     object: prototype('postbox', (b) => {
       b.spin([[0.38, -0.75], [0.38, -0.6], [0.32, -0.56], [0.32, 0.45], [0.38, 0.5], [0.37, 0.6], [0.2, 0.72], [0, 0.75]], 0, 0, 0, 0xcf3a2f, LOOK.gloss, 20)
@@ -71,7 +52,7 @@ export function postbox(s: Site, [x, z, ry = 0]: Spot): Thing {
 
 export function cone(s: Site, [x, z]: Spot, y = 0): Thing {
   return s.add({
-    name: 'Traffic cone', cover: 'street', value: 60, nature: 'loose', at: [x, y + 0.33, z], mass: 3,
+    name: 'Traffic cone', footprint: [0.94, 0.94], cover: 'street', value: 60, nature: 'loose', at: [x, y + 0.33, z], mass: 3,
     shapes: [{ kind: 'post', r: 0.17, h: 0.66 }],
     object: prototype('cone', (b) => {
       b.box(0.46, 0.06, 0.46, 0, -0.3, 0, 0xe0602a, LOOK.rubber, 0.02)
@@ -84,7 +65,7 @@ export function cone(s: Site, [x, z]: Spot, y = 0): Thing {
 export function cafeSet(s: Site, [x, z, ry = 0]: Spot, colors: readonly [number, number]): void {
   const key = `parasol${colors[0]}`
   s.add({
-    name: 'Table for two', cover: 'food', value: 280, nature: 'bolted', at: [x, KERB + 1.2, z], ry, mass: 22, grip: 36,
+    name: 'Table for two', footprint: [1.52, 1.52], cover: 'food', value: 280, nature: 'bolted', at: [x, KERB + 1.2, z], ry, mass: 22, grip: 36,
     shapes: [{ kind: 'post', r: 0.5, h: 0.08, at: [0, -0.45, 0] }, { kind: 'post', r: 0.06, h: 2.4 }, { kind: 'post', r: 1.15, h: 0.3, at: [0, 1.15, 0] }],
     bounce: 0.5, debris: { bit: 'crumb', color: [0xe8d9b0, 0x7a3f22, 0xd9674f], n: 12 },
     object: prototype(key, (b) => {
@@ -102,7 +83,7 @@ export function cafeSet(s: Site, [x, z, ry = 0]: Spot, colors: readonly [number,
   })
   for (const e of [-1, 1]) {
     s.add({
-      name: 'Bistro chair', cover: 'food', value: 90, nature: 'loose', at: place(x, z, ry)(e * 0.95, KERB + 0.46, 0), ry: ry + (e * Math.PI) / 2 + Math.PI, mass: 5,
+      name: 'Bistro chair', footprint: [0.98, 0.96], cover: 'food', value: 90, nature: 'loose', at: place(x, z, ry)(e * 0.95, KERB + 0.46, 0), ry: ry + (e * Math.PI) / 2 + Math.PI, mass: 5,
       shapes: [{ kind: 'box', half: [0.21, 0.23, 0.21], at: [0, -0.22, 0] }, { kind: 'box', half: [0.2, 0.24, 0.03], at: [0, 0.25, -0.2] }],
       object: prototype('chair', (b) => {
         b.cyl(0.22, 0.22, 0.05, 0, 0, 0, 0xb87a44, LOOK.wood, 14)

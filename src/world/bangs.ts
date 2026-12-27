@@ -53,9 +53,10 @@ export function barrel(s: Site, [x, z]: Point, y = KERB): Thing {
 
 /** Cars put up with one good knock. Not two. */
 export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => void): ThingSpec {
-  let strain = 0, lit = false, seen = false
+  let strain = 0, lit = false, seen = false, spent = false
   return {
     ...spec,
+    burning: () => lit && !spent,
     onStrike: (t, hit) => {
       if (!hit.by && hit.speed > 4.5 && !seen) {
         seen = true
@@ -71,6 +72,7 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
         s.particles.burst('puff', p, { n: 2, speed: 2, size: 0.35, life: 1, color: 0x4a4450 })
       })
       s.later(0.9, () => {
+        spent = true
         const p = where(t)
         t.loosen()
         t.body.setLinvel({ x: (s.rng() - 0.5) * 6, y: 9.5, z: (s.rng() - 0.5) * 6 }, true)
@@ -82,7 +84,7 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
     },
     onReset: (t) => {
       strain = 0
-      lit = seen = false
+      lit = seen = spent = false
       spec.onReset?.(t)
     },
   }

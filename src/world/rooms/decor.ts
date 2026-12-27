@@ -106,9 +106,15 @@ const ART = {
 const GILT_ISH: Look = [0.3, 0.5, 0.2, 0]
 export type Art = keyof typeof ART
 
-export function picture(b: Batch, d: Decor, i: number, x: number, y: number, z: number): void {
+const SPAN: Partial<Record<Art, number>> = {
+  bunting: 1.82, pipes: 1.5, chalk: 1.32, plates: 1.3, map: 1.22, flag: 1.2, graph: 1.12, landscape: 1.12,
+  portrait: 0.72, mirror: 0.64, clock: 0.64, eyes: 0.68, wanted: 0.68, abstract: 0.92, masks: 0.88,
+}
+export function picture(b: Batch, d: Decor, i: number, x: number, y: number, z: number, space = Infinity): void {
   const art = d.art[i]
-  if (art) b.inside(d.room ?? 0, () => b.at(x, y, z, 0, () => ART[art](b, d.second, bright(i * 2 + art.length))))
+  if (!art) return
+  const scale = Math.min(1, space / (SPAN[art] ?? 1.24))
+  b.inside(d.room ?? 0, () => b.at(x, y, z, 0, () => ART[art](b, d.second, bright(i * 2 + art.length)), scale))
 }
 
 /** A way of doing up a room. Each room in it takes different colours, paper and pictures from the lists. */

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Batch } from '../src/gfx/batch.ts'
+import { MOST_ROOMS } from '../src/gfx/lights.ts'
 import { PLANS } from '../src/world/plans.ts'
 import { baysOf, ROOM } from '../src/world/facade.ts'
+import { boardroomAbove, FLIGHT, HALL_END, levelOf, rearBay, roomNumber, wellOf } from '../src/world/interiors.ts'
+import { hallway } from '../src/world/stairs.ts'
 import { deal } from '../src/world/rooms/deal.ts'
+import { picture, plain } from '../src/world/rooms/decor.ts'
 import { BACKS } from '../src/world/rooms/backs.ts'
 import { FLATS } from '../src/world/rooms/flats.ts'
 import { ITEMS } from '../src/world/rooms/items.ts'
@@ -11,6 +15,66 @@ import { OFFICES } from '../src/world/rooms/offices.ts'
 import { BANK, COUNCIL, HOTEL } from '../src/world/rooms/places.ts'
 
 const town = deal(PLANS), rooms = town.flat()
+
+test('room numbers are unique within a street address, lights stay out of the corridor range', () => {
+  const numbers = new Set<string>(), lights = new Set<number>()
+  town.forEach((list, i) => {
+    const spec = PLANS[i]!
+    const { cols, floors } = baysOf(spec)
+    assert.equal(list.length, cols * 2 * floors)
+    list.forEach((room, cell) => {
+      const c = cell % cols, r = Math.floor(cell / cols) % 2, f = Math.floor(cell / (cols * 2))
+      const number = roomNumber(spec, { c, r, f })
+      assert.equal(number % 2, r ? 0 : 1)
+      assert.equal(Math.floor(number / 100), f + (spec.base ? 3 : 0))
+      numbers.add(spec.name + ' ' + number)
+      const light = room.decor.room
+      assert.ok(light && light <= MOST_ROOMS)
+      lights.add(light)
+    })
+  })
+  assert.equal(numbers.size, rooms.length)
+  assert.equal(lights.size, rooms.length)
+})
+
+test('stairs connect successive levels with space to turn and pass each rear doorway', () => {
+  assert.ok(HALL_END - ROOM >= 1.8 && FLIGHT >= 1.2)
+  for (const spec of PLANS) {
+    const { cols, floors, bays } = baysOf(spec), well = wellOf(spec, cols, floors)
+    if (!well) { assert.equal(floors, 1); continue }
+    assert.ok(well.end - HALL_END - well.run >= 1.83, spec.name)
+    for (const bay of bays) {
+      assert.ok(Math.atan2((bay.y1 - bay.y0) / 2, well.run) < 0.95, spec.name)
+    }
+    const entry = cols >> 1, front = bays[entry]!, back = rearBay(well, entry, front)
+    assert.ok(front.x - (well.x + FLIGHT) >= 1, spec.name)
+    assert.ok(back.w / 2 - Math.abs(back.x - front.x) >= 0.95, spec.name)
+    if (boardroomAbove(spec)) {
+      const high = PLANS.find(b => b.name === spec.name && b.base)!
+      const upper = baysOf(high)
+      assert.deepEqual(wellOf(high, upper.cols, upper.floors), well)
+      assert.equal(high.base! - spec.h, 4.6)
+    }
+  }
+})
+
+test('a different runner marks every storey, including both halves of the office', () => {
+  const trim = new Map<string, Set<number>>()
+  for (const spec of PLANS) {
+    const seen = trim.get(spec.name) ?? new Set<number>()
+    trim.set(spec.name, seen)
+    for (let n = 0; n < baysOf(spec).floors; n++) {
+      const colour = hallway(spec, levelOf(spec, n)).second
+      assert.ok(!seen.has(colour), spec.name)
+      seen.add(colour)
+    }
+  }
+})
+
+test('hotel piano keys face the hallway door', () => {
+  const put = rooms.find(r => r.name === 'Pianist, left in a hurry')?.put.find(p => p.key === 'upright')
+  assert.ok(put && Math.cos(put.turn) < -0.95)
+})
 
 test('no two rooms in town are the same', () => {
   const titles = new Map<string, number>(), looks = new Map<string, number>(), count = (m: Map<string, number>, k: string): void => void m.set(k, (m.get(k) ?? 0) + 1)
@@ -35,20 +99,67 @@ test('furniture stands inside its room and not inside other furniture', () => {
   town.forEach((own, i) => {
     const spec = PLANS[i]
     if (!spec) throw new Error('no plan')
-    const { cols } = baysOf(spec), w = spec.w / cols
+    const { cols, floors, bays } = baysOf(spec), well = wellOf(spec, cols, floors)
     own.forEach((r, n) => {
-      if (r.secret) return
-      const deep = Math.floor(n / cols) % 2 ? spec.d - ROOM : ROOM
+      const rear = Math.floor(n / cols) % 2, bay = bays[n % cols]
+      if (!bay) throw new Error('Missing bay')
+      const room = rear ? rearBay(well, n % cols, bay) : bay
+      const w = room.w, deep = rear ? spec.d - HALL_END : ROOM
       const boxes = r.put.map((p) => {
-        const [x, , z] = ITEMS[p.key].half, c = Math.abs(Math.cos(p.turn)), s = Math.abs(Math.sin(p.turn))
-        return { key: p.key, x: p.x, z: p.z, w: c * x + s * z, d: s * x + c * z }
+        const [x, y, z] = ITEMS[p.key].half, c = Math.abs(Math.cos(p.turn)), s = Math.abs(Math.sin(p.turn))
+        return { key: p.key, x: p.x, z: p.z, lo: p.lift, hi: p.lift + y * 2, w: c * x + s * z, d: s * x + c * z }
       })
       boxes.forEach((a, k) => {
+        if (rear && n % cols < 2 && well && well.end < spec.d) {
+          const gap = Math.abs(room.x + a.x - well.x) - FLIGHT - a.w
+          for (const part of [0.25, 0.75]) {
+            const z: number = well.end - HALL_END + part * (spec.d - well.end)
+            assert.ok(gap >= 1.16 || Math.abs(a.z - z) - a.d >= 0.68, `${r.name}: ${a.key} blocks a gallery arch`)
+          }
+        }
+        if (!spec.base && n < 2 * cols && n % cols === (cols >> 1)) {
+          assert.ok(Math.abs(room.x + a.x - bay.x) - a.w >= 0.36, `${r.name}: ${a.key} blocks the way through`)
+        }
+        const axis = !spec.base && n < 2 * cols && n % cols === (cols >> 1) ? bay.x : room.x
+        const distance = rear ? a.z : deep - a.z
+        assert.ok(distance - a.d >= 1.33 || Math.abs(room.x + a.x - axis) - a.w >= 0.66, `${r.name}: ${a.key} blocks the door`)
         assert.ok(Math.abs(a.x) + a.w <= w / 2 && a.z - a.d >= 0.3 && a.z + a.d <= deep, `${r.name}: ${a.key} is through the wall`)
-        for (const b of boxes.slice(k + 1)) assert.ok(Math.abs(a.x - b.x) >= a.w + b.w || Math.abs(a.z - b.z) >= a.d + b.d, `${r.name}: ${a.key} is inside the ${b.key}`)
+        for (const b of boxes.slice(k + 1)) assert.ok(a.lo >= b.hi || b.lo >= a.hi || Math.abs(a.x - b.x) >= a.w + b.w || Math.abs(a.z - b.z) >= a.d + b.d, `${r.name}: ${a.key} is inside the ${b.key}`)
       })
     })
   })
+})
+
+test('visible furniture stays on its own side of the walls, including arms and handles outside the collider', () => {
+  town.forEach((rooms, i) => {
+    const spec = PLANS[i]!, { cols, floors, bays } = baysOf(spec), well = wellOf(spec, cols, floors)
+    rooms.forEach((room, n) => {
+      const c = n % cols, rear = Math.floor(n / cols) % 2, bay = bays[Math.floor(n / (2 * cols)) * cols + c]!
+      const side = (rear ? rearBay(well, c, bay) : bay).w / 2, deep = rear ? spec.d - HALL_END : ROOM
+      for (const p of room.put) {
+        const b = new Batch(), item = ITEMS[p.key]
+        b.at(p.x, p.lift + 0.17 + item.half[1], -p.z, p.turn, () => item.build(b, room.tint))
+        const mesh = b.bake()
+        mesh.computeBoundingBox()
+        const { min, max } = mesh.boundingBox!
+        mesh.dispose()
+        assert.ok(min.x >= -side && max.x <= side && min.z >= -deep && max.z <= 0 && max.y <= bay.y1 - bay.y0 - 0.15,
+          `${spec.name}, ${room.name}, ${p.key}`)
+      }
+    })
+  })
+})
+
+test('pictures fit the space between a door frame and the side wall', () => {
+  for (const art of new Set(rooms.flatMap(r => r.decor.art))) {
+    const b = new Batch()
+    picture(b, { ...plain(0), art: [art] }, 0, 1.2, 1.95, 0, 0.72)
+    const mesh = b.bake()
+    mesh.computeBoundingBox()
+    const { min, max } = mesh.boundingBox!
+    mesh.dispose()
+    assert.ok(min.x > 1.2 - 0.361 && max.x < 1.2 + 0.361, `${art} crosses the trim`)
+  }
 })
 
 test('what a room is about is in it, and no room has the same picture twice', () => {
