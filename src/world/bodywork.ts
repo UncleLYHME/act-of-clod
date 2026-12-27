@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
+import { jamb } from './car-door.ts'
 import { registration } from './plates.ts'
 
 export const TRIM = 0x262839
@@ -64,15 +65,24 @@ export function wings(b: Batch, paint: number, truck: boolean): void {
     }
   }
   stations.push([nose - 0.12, width - 0.036, top(nose - 0.12), sill + 0.01], [nose, width - 0.164, top(nose) - 0.078, sill + 0.08])
-  b.put(shell(stations), paint, LOOK.gloss)
-  b.box(width * 1.48, 0.3, 3.32, 0, sill + 0.14, 0, TRIM, LOOK.rubber, 0.035)
-  b.box(width * 2, 0.096, front - rear - 2 * r, 0, sill, 0, TRIM, LOOK.rubber, 0.025)
+  // Stop the body at each jamb. The van has a step above the wheel
+  // arch, while the hatch has a low sill and a recessed footwell.
+  const cab = jamb(truck), mid = (cab.front + cab.back) / 2, gap = cab.front - cab.back
+  const wing = (z: number, roof: number): Station => [z, width, roof, truck ? sill + Math.sqrt(Math.max(0, r ** 2 - (z - front) ** 2)) : sill]
+  b.put(shell([...stations.filter(([z]) => z < cab.back), wing(cab.back, top(cab.back))]), paint, LOOK.gloss)
+  b.put(shell([wing(cab.front, top(cab.front)), ...stations.filter(([z]) => z > cab.front)]), paint, LOOK.gloss)
+  if (truck) {
+    const lower: Station[] = stations.filter(([z]) => z > cab.back && z < cab.front).map(([z]) => wing(z, .086))
+    b.put(shell([wing(cab.back, .086), ...lower, wing(cab.front, .086)]), paint, LOOK.gloss)
+  }
+  b.box(width * 1.48, .075, 3.32, 0, sill + .04, 0, TRIM, LOOK.rubber, .024)
+  b.box(width * 2, .096, front - rear - 2 * r, 0, sill, 0, TRIM, LOOK.rubber, .025)
+  b.box(2 * width - .08, .059, gap + .014, 0, cab.low - .033, mid, TRIM, LOOK.rubber, .014)
   for (const side of [-1, 1]) {
-    // A short crease on the door and a recessed handle.
-    const x = side * width, h = truck ? 0.43 : 0.16
-    b.box(0.024, 0.053, 0.24, x, h, truck ? 0.93 : -0.21, TRIM, LOOK.rubber, 0.01)
-    b.box(0.052, 0.033, 0.18, x, h + 0.02, truck ? 0.93 : -0.21, SILVER, LOOK.metal, 0.01)
-    b.box(0.009, truck ? 0.84 : 0.48, 0.012, x, truck ? 0.058 : -0.044, truck ? 0.76 : -0.41, TRIM, LOOK.paint, 0)
+    b.box(.118, .022, gap - .12, side * (width - .09), cab.low, mid, SILVER, LOOK.metal, .008)
+    for (const z of [cab.back, cab.front]) {
+      b.box(.14, cab.high - cab.low - .052, .018, side * (width - .088), (cab.low + cab.high) / 2, z, TRIM, LOOK.rubber, .006)
+    }
   }
 }
 

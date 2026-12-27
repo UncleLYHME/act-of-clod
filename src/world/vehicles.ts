@@ -1,3 +1,4 @@
+import { checks, jamb, tray } from './car-door.ts'
 import { rolling } from './axles.ts'
 import * as THREE from 'three'
 import { column, RIM, TILT } from '../actor/steering.ts'
@@ -21,10 +22,19 @@ function gusset(b: Batch, x: number, low: number, high: number, from: number, to
   const s = new THREE.Shape([new THREE.Vector2(-from, low), new THREE.Vector2(-to, low), new THREE.Vector2(-from, high)])
   b.put(new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false }).translate(0, 0, -0.03), color, LOOK.gloss, x, 0, 0, { ry: Math.PI / 2 })
 }
-/** Steering wheel and seat backs. The laps are below the windows, where nobody can see there are none. */
+/** Upholstered front seats and footwells exposed by the side doors. */
 function inside(b: Batch, o: { floor: number; from: number; to: number; w: number; wheel: readonly [number, number, number]; seats: readonly (readonly [x: number, z: number, w: number])[] }): void {
   const { floor: y } = o
-  b.box(o.w, 0.04, o.to - o.from, 0, y + 0.01, (o.from + o.to) / 2, DARK, LOOK.matte, 0)
+  const van = y > .5, bottom = jamb(van).low + .002, well = tray(van)
+  if (!van) b.box(o.w, .04, 1.01, 0, y + .01, -.838, DARK, LOOK.matte, 0)
+  b.box(o.w, .015, van ? .846 : 1, 0, bottom, van ? 1.225 : .162, 0x302e43, LOOK.rubber, .004)
+  b.box(.176, .014, .402, 0, well.y - .007, well.z, TRIM, LOOK.rubber, .005)
+  for (const s of [-1, 1]) {
+    b.box(.03, .126, .412, s * .078, well.y + .055, well.z, DARK, LOOK.matte, .012)
+    b.box(.15, .103, .024, 0, well.y + .049, well.z + s * .192, DARK, LOOK.matte, .009)
+  }
+  b.box(o.w - .05, .16, .15, 0, y - .045, o.to - .126, DARK, LOOK.rubber, .032)
+  b.cyl(.036, .044, .35, o.wheel[0], o.wheel[1] - .073, o.wheel[2] + .149, TRIM, LOOK.rubber, 10, { rx: -1.11 })
   b.box(o.w - 0.08, 0.13, 0.2, 0, y + 0.08, o.to - 0.13, 0x3a3c4a, LOOK.matte, 0.04)
   b.ring(RIM, 0.022, ...o.wheel, 0x1d1b2b, LOOK.rubber, { rx: TILT }, 20)
   for (const [x, z, w] of o.seats) {
@@ -36,7 +46,13 @@ function inside(b: Batch, o: { floor: number; from: number; to: number; w: numbe
       }
       continue
     }
-    b.box(w, 0.4, 0.12, x, y + 0.2, z, SEAT, LOOK.matte, 0.05)
+    b.box(w - .072, .13, .398, x, bottom + .065, z + .27, DARK, LOOK.rubber, .041)
+    b.box(w, .115, .482, x, y - .36, z + .246, SEAT, LOOK.matte, .046)
+    b.box(w, .735, .123, x, y + .029, z, SEAT, LOOK.matte, .051, { rx: -.081 })
+    for (const side of [-1, 1]) {
+      b.box(.056, .093, .406, x + side * (w / 2 - .031), y - .313, z + .262, 0x948096, LOOK.matte, .025)
+      b.box(.056, .63, .088, x + side * (w / 2 - .031), y + .016, z + .038, 0x948096, LOOK.matte, .027, { rx: -.081 })
+    }
     b.box(0.24, 0.15, 0.09, x, y + 0.46, z, SEAT, LOOK.matte, 0.04)
   }
 }
@@ -49,12 +65,13 @@ const tags: Record<number, string> = {
 }
 
 /** A two-tone city car, nose towards +z. */
+const roofPaint = (color: number) => color === 0x3f7f9f || color === 0xd9583f ? 0xf6e7c9 : color
 function hatch(b: Batch, color: number, taxi: boolean): void {
   const tag = taxi ? 'T4XI' : tags[color] ?? 'L8'
   wings(b, color, false)
   nose(b, false, tag)
   tail(b, false, tag)
-  const roof = color === 0x3f7f9f || color === 0xd9583f ? 0xf6e7c9 : color
+  const roof = roofPaint(color)
   b.box(1.54, 0.14, 1.54, 0, 1.018, -0.33, roof, LOOK.gloss, 0.07)
   b.box(1.5, 0.057, 0.175, 0, 0.989, -1.112, roof, LOOK.gloss, 0.026)
   b.box(1.43, 0.05, 0.075, 0, 0.94, -1.064, TRIM, LOOK.rubber, 0.02)
@@ -73,16 +90,15 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
     b.box(0.07, 0.68, 0.098, e * 0.745, 0.64, -0.34, TRIM, LOOK.rubber, 0.02)
     gusset(b, e * 0.745, 0.312, 0.95, 0.36, 0.94, 0x374f63)
     gusset(b, e * 0.745, 0.312, 0.95, -1.06, -1.4, color)
-    b.box(0.04, 0.04, 2.37, e * 0.754, 0.327, -0.225, TRIM, LOOK.rubber, 0.01)
-    b.box(0.02, 0.02, 2.33, e * 0.77, 0.351, -0.225, 0xe1e0d6, LOOK.metal, 0)
-    b.box(0.028, 0.075, 1.29, e * 0.874, -0.17, 0, 0x3e4952, LOOK.rubber, 0.01)
-    b.box(0.155, 0.046, 0.055, e * 0.817, 0.392, 0.553, TRIM, LOOK.rubber, 0.01)
-    b.box(0.212, 0.134, 0.133, e * 0.944, 0.435, 0.535, roof, LOOK.gloss, 0.062)
-    b.box(0.153, 0.082, 0.025, e * 0.95, 0.438, 0.471, 0x7d91a6, LOOK.metal, 0.012)
+    for (const [z, l] of [[-.87, 1.06], [.802, .289]] as const) {
+      b.box(.04, .04, l, e * .754, .327, z, TRIM, LOOK.rubber, .01)
+      b.box(.02, .02, l, e * .77, .351, z, 0xe1e0d6, LOOK.metal, 0)
+    }
+    b.box(.028, .075, .29, e * .874, -.17, -.494, 0x3e4952, LOOK.rubber, .01)
+    if (taxi) checks(b, e, false)
   }
   if (taxi) {
     b.box(0.72, 0.2, 0.26, 0, 1.17, -0.3, 0xfff0c4, LOOK.glow, 0.05)
-    for (let i = 0; i < 12; i++) for (const e of [-1, 1]) b.box(0.02, 0.09, 0.14, e * 0.885, 0.02 + (i % 2) * 0.09, -0.8 + i * 0.14, i % 2 ? 0x2b2c38 : 0xf0ead8, LOOK.paint, 0)
   } else if (color === 0x5f9a8a) {
     // somebody is moving house
     b.box(0.9, 0.34, 1.2, 0, 1.24, -0.3, 0x8a5227, LOOK.wood, 0.05)
@@ -94,9 +110,9 @@ const HATCH: Cabin = {
   size: 0.85,
   panes: [
     { at: [0, 0.64, 0.655], w: 1.38, h: 0.89, ry: 0, lean: 0.73, screen: true }, { at: [0, 0.64, -1.223], w: 1.36, h: 0.76, ry: Math.PI, lean: 0.505 },
-    ...[-1, 1].flatMap((e): Pane[] => [{ at: [e * 0.75, 0.64, 0.035], w: 0.65, h: 0.66, ry: e * SIDE }, { at: [e * 0.75, 0.64, -0.73], w: 0.67, h: 0.66, ry: e * SIDE }]),
+    ...[-1, 1].flatMap((e): Pane[] => [{ at: [e * 0.75, 0.64, 0.035], w: 0.65, h: 0.66, ry: e * SIDE, door: e }, { at: [e * 0.75, 0.64, -0.73], w: 0.67, h: 0.66, ry: e * SIDE }]),
   ],
-  seats: [{ at: [0.36, 0.2, -0.06], drives: true }, { at: [-0.36, 0.2, -0.06] }, { at: [0.36, 0.2, -0.76] }, { at: [-0.36, 0.2, -0.76] }],
+  seats: [{ at: [-0.36, 0.2, -0.06], drives: true }, { at: [0.36, 0.2, -0.06] }, { at: [0.36, 0.2, -0.76] }, { at: [-0.36, 0.2, -0.76] }],
 }
 
 function van(b: Batch, color: number, band: number): void {
@@ -113,9 +129,8 @@ function van(b: Batch, color: number, band: number): void {
     b.box(0.09, 0.74, 0.095, e * 0.86, 0.947, 1.6, color, LOOK.gloss, 0.02, { rx: -0.537 })
     gusset(b, e * 0.885, 0.62, 1.25, 1.42, 1.78, 0x3b5269)
     b.box(0.066, 0.73, 0.109, e * 0.869, 0.953, 0.8, TRIM, LOOK.rubber, 0.02)
-    b.box(0.172, 0.3, 0.12, e * 1.026, 0.793, 1.514, TRIM, LOOK.rubber, 0.047)
-    b.box(0.12, 0.24, 0.027, e * 1.026, 0.8, 1.46, 0x7c93a2, LOOK.metal, 0.013)
-    b.box(0.24, 0.052, 0.05, e * 0.973, 0.702, 1.494, TRIM, LOOK.rubber, 0.01)
+    // The powered step retracts into this slot under the door.
+    b.box(.038, .108, .483, e * .97, -.318, .58, TRIM, LOOK.rubber, .016)
     // Sliding door runners and pressings in the cargo bay.
     b.box(0.034, 0.047, 2.37, e * 0.971, 0.512, -0.525, TRIM, LOOK.rubber, 0.012)
     b.box(0.056, 0.37, 2.02, e * 0.954, 0.942, -0.506, new THREE.Color(color).multiplyScalar(0.82), LOOK.gloss, 0.025)
@@ -133,8 +148,8 @@ function van(b: Batch, color: number, band: number): void {
 }
 const CAB: Cabin = {
   size: 0.8,
-  panes: [{ at: [0, 0.947, 1.6], w: 1.64, h: 0.7, ry: 0, lean: 0.537, screen: true }, ...[-1, 1].map((e): Pane => ({ at: [e * 0.89, 0.947, 1.11], w: 0.62, h: 0.61, ry: e * SIDE }))],
-  seats: [{ at: [0.42, 0.54, 1.08], drives: true }, { at: [-0.42, 0.54, 1.08] }],
+  panes: [{ at: [0, 0.947, 1.6], w: 1.64, h: 0.7, ry: 0, lean: 0.537, screen: true }, ...[-1, 1].map((e): Pane => ({ at: [e * 0.89, 0.947, 1.11], w: 0.62, h: 0.61, ry: e * SIDE, door: e }))],
+  seats: [{ at: [-0.42, 0.54, 1.08], drives: true }, { at: [0.42, 0.54, 1.08] }],
 }
 
 export const CAR_COLORS = [0xd9583f, 0x3f7f9f, 0x5f9a8a, 0xe0c9a0, 0x7a5f8f] as const
@@ -143,7 +158,7 @@ export function carSpec(at: readonly [number, number, number], ry: number, color
   return {
     name: taxi ? 'Taxi (meter running)' : 'Family hatchback', cover: 'motor', value: taxi ? 1500 : 1200, nature: 'loose', at: [at[0], at[1] + 0.68, at[2]], ry, mass: 340, bounce: 0.3, friction: 0.5,
     shapes: [{ kind: 'box', half: [0.87, 0.42, 1.75], at: [0, -0.1, 0] }, { kind: 'box', half: [0.76, 0.4, 0.92], at: [0, 0.68, -0.33] }], cabin: HATCH,
-    debris: { bit: 'shard', color: [0xbfe3ea, color, 0xd0ccc0], n: 16 }, ...rolling(prototype(`car${color}${taxi}`, (b) => hatch(b, color, taxi)), false),
+    debris: { bit: 'shard', color: [0xbfe3ea, color, 0xd0ccc0], n: 16 }, ...rolling(prototype(`car${color}${taxi}`, (b) => hatch(b, color, taxi)), false, color, roofPaint(color), taxi),
   }
 }
 
@@ -151,7 +166,7 @@ export function vanSpec(at: readonly [number, number, number], ry: number, o: { 
   return {
     name: o.name, cover: 'motor', value: o.value, nature: 'loose', at: [at[0], at[1] + 0.83, at[2]], ry, mass: 520, bounce: 0.25, friction: 0.5,
     shapes: [{ kind: 'box', half: [0.97, 0.92, 1.35], at: [0, 0.44, -0.55] }, { kind: 'box', half: [0.94, 0.6, 0.7], at: [0, 0.1, 1.25] }, { kind: 'box', half: [0.9, 0.34, 0.42], at: [0, 1.02, 1.16] }], cabin: CAB,
-    debris: { bit: 'crumb', color: [o.color, o.band, 0xd0ccc0], n: 14 }, ...rolling(prototype(`van${o.color}${o.band}`, (b) => van(b, o.color, o.band)), true),
+    debris: { bit: 'crumb', color: [o.color, o.band, 0xd0ccc0], n: 14 }, ...rolling(prototype(`van${o.color}${o.band}`, (b) => van(b, o.color, o.band)), true, o.color),
   }
 }
 
@@ -169,7 +184,7 @@ export function fireworksVan(s: Site, at: readonly [number, number, number], ry:
     for (const e of [-1, 1]) for (let i = 0; i < 3; i++) b.put(new THREE.TetrahedronGeometry(0.2), 0xe8b23c, LOOK.glow, e * 0.99, 0.82, -1.4 + i * 0.75, { s: [0.15, 1, 1] })
   })
   s.add({
-    ...vanSpec(at, ry, { name: 'Fireworks van', color: 0x3f3a7a, band: 0xe8b23c, value: 2600 }), ...rolling(object, true), cover: 'hazard', nature: 'bolted', grip: 60, touchy: 7,
+    ...vanSpec(at, ry, { name: 'Fireworks van', color: 0x3f3a7a, band: 0xe8b23c, value: 2600 }), ...rolling(object, true, 0x3f3a7a), cover: 'hazard', nature: 'bolted', grip: 60, touchy: 7,
     onKnock: (t) => {
       s.events.mark('fireworks')
       s.events.explode(where(t), 1)

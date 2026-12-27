@@ -10,7 +10,7 @@ import { Dashboard } from './dashboard.ts'
 
 type Spot = readonly [number, number, number]
 /** `ry` is the way it faces and `lean` how far it leans back. A windscreen is two sheets with glue between them: it cracks, and stays. Everything else is toughened, and goes everywhere. */
-export interface Pane { at: Spot; w: number; h: number; ry: number; lean?: number; screen?: boolean }
+export interface Pane { at: Spot; w: number; h: number; ry: number; lean?: number; screen?: boolean; door?: number }
 export interface Seat { at: Spot; drives?: boolean }
 /** Who is likely to be in, seat by seat, and what they have on. */
 export interface Crew { odds: readonly number[]; order: Order }
@@ -83,7 +83,19 @@ export class Cabins {
     this.mesh.count = this.used
     const riders = cabin.seats.map((seat): Rider => ({ seat, fig: this.site.crowd.add(somebody(this.site.rng).look), who: null, act: 'sit', t: 0, fright: 0, turn: 0 }))
     const dashboard = thing.spec.axles ? new Dashboard(thing.spec.axles, windows) : undefined
-    this.rigs.set(thing, { thing, cabin, windows, riders, dashboard, p: new THREE.Vector3(), axle: new THREE.Quaternion(), q: new THREE.Quaternion(), stale: true, shown: false })
+    const rig: Rig = { thing, cabin, windows, riders, dashboard, p: new THREE.Vector3(), axle: new THREE.Quaternion(), q: new THREE.Quaternion(), stale: true, shown: false }
+    this.rigs.set(thing, rig)
+    for (const door of thing.spec.axles?.doors ?? []) {
+      if (thing.spec.axles?.parked) door.fit(this.site.physics, thing)
+      const window = windows.find(w => w.pane.door === door.side)
+      if (!window) continue
+      const closed = window.local.clone()
+      door.changed = matrix => {
+        window.local.multiplyMatrices(matrix, closed)
+        window.back.copy(window.local).invert()
+        rig.stale = true
+      }
+    }
   }
 
   /** New windows, and somebody new behind the wheel. */
@@ -111,6 +123,8 @@ export class Cabins {
       r.fig.look = { ...look, tall: k, wide: size * Math.min(1.12, look.wide), cut: look.cut === 'afro' || look.cut === 'bun' || look.cut === 'quiff' ? 'short' : look.cut, garment: look.garment === 'rucksack' ? 'none' : look.garment }
       r.fig.prop = r.act === 'text' || r.act === 'call' ? 'phone' : r.act === 'drink' ? 'mug' : 'none'
       r.fig.shade = 0.92
+      // Keep the same random sequence for everyone else in town.
+      if (thing.spec.axles?.parked && i < 2) r.who = null
     })
   }
   /** Everything that is parked. Whatever drives is filled when it turns up. */

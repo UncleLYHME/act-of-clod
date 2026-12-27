@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { HAND_DROP } from '../src/actor/ragdoll.ts'
 import { lowest, stance } from '../src/actor/stance.ts'
 import { column, driving, DRIVER_SIZE, RIM, SEAT_DROP, steering, TILT } from '../src/actor/steering.ts'
+import { Axles } from '../src/world/axles.ts'
 import { carSpec, vanSpec } from '../src/world/vehicles.ts'
 
 for (const van of [false, true]) {
@@ -11,6 +12,29 @@ for (const van of [false, true]) {
   const seat = spec.cabin!.seats[0]!.at
   const base = new THREE.Vector3(...seat)
   base.y -= SEAT_DROP
+
+  test(`${spec.name} rolls without brake or reverse lights if shoved after the driver leaves`, () => {
+    const a = new Axles(new THREE.Group(), van)
+    const move = (speed: number) => a.draw(speed / 60, 0, 1 / 60)
+    // Moving traffic has a driver even when the player is on foot.
+    move(4)
+    move(3.8)
+    assert.ok(a.braking && !a.backing)
+    move(-4)
+    assert.ok(!a.braking && a.backing)
+    a.reset()
+    a.parked = true
+    a.input(0, true)
+    move(0)
+    assert.ok(a.occupied && a.braking)
+    a.input(null)
+    for (const speed of [4, 3.8, 0, -4]) {
+      const before = a.tyres.map(w => w.rotation.x)
+      move(speed)
+      assert.ok(!a.occupied && !a.braking && !a.backing, 'empty vehicle at ' + speed)
+      if (speed) assert.ok(a.tyres.every((w, i) => w.rotation.x !== before[i]))
+    }
+  })
 
   test(`${spec.name} keeps both hands on the rim from lock to lock`, () => {
     for (let step = -57; step <= 57; step++) {

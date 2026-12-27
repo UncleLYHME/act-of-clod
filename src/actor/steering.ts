@@ -5,7 +5,7 @@ import { HAND_DROP } from './ragdoll.ts'
 
 export const DRIVER_SIZE = 0.72, SEAT_DROP = 0.15
 export const RIM = 0.125, TILT = -0.5
-const VAN = [0.42, 0.85, 1.4] as const, CAR = [0.36, 0.5, 0.3] as const
+const VAN = [-0.42, 0.85, 1.4] as const, CAR = [-0.36, 0.5, 0.3] as const
 export const column = (van: boolean): readonly [number, number, number] => van ? VAN : CAR
 export const steering = (angle: number): number => -angle * 1.83
 

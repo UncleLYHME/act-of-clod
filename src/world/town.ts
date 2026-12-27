@@ -141,7 +141,7 @@ export class Town {
   private *street(): Generator<void> {
     const s = this.site
     for (const z of [43, 32.5, 15, 0]) lamp(s, [-5.6, z])
-    for (const z of [44, 27.5, 9.5, 0]) lamp(s, [5.6, z])
+    for (const z of [44, 27.5, 7.35, 0]) lamp(s, [5.6, z])
     for (const [x, z] of [[-5.9, 37], [-5.8, 10], [5.55, 33.4], [5.8, 4]] as const) bin(s, [x, z])
     postbox(s, [5.8, 14, W])
     postbox(s, [-5.8, 26, E])
@@ -152,10 +152,13 @@ export class Town {
     sodaMachine(s, [8.2, 30.6, W])
     hotdogs(s, [7, 11, W])
     yield
-    // parked cars, more or less inside the lines
-    const parked: readonly (readonly [number, number, number, number, boolean?])[] = [[-4, 36, 0, 1], [-4, 29.6, 0.05, 3], [-4, 14.5, -0.04, 2], [-3.9, 8, 0, 0, true], [4, 38, Math.PI, 4], [4, 15.8, Math.PI + 0.06, 0], [4, 9, Math.PI, 2]]
+    // Leave the arc of each kerbside door clear of lamps and tree guards.
+    const parked: readonly (readonly [number, number, number, number, boolean?])[] = [
+      [-4, 36, 0, 1], [-4, 29.6, 0.05, 3], [-4, 13.5, -0.04, 2], [-3.9, 8, 0, 0, true],
+      [4, 38, Math.PI, 4], [4, 15.8, Math.PI + 0.06, 0], [4, 9, Math.PI, 2],
+    ]
     for (const [x, z, ry, c, taxi] of parked) this.park(carSpec([x, 0, z], ry, taxi ? 0xe8b23c : (CAR_COLORS[c] ?? CAR_COLORS[0]), taxi))
-    this.park(vanSpec([4.05, 0, -31.4], Math.PI, { name: 'Plumber\'s van', color: 0x4f8f9f, band: 0xf0e2c0, value: 1500 }))
+    this.park(vanSpec([4.05, 0, -30.15], Math.PI, { name: 'Plumber\'s van', color: 0x4f8f9f, band: 0xf0e2c0, value: 1500 }))
     for (const [x, z] of [[4.6, 23.6], [4.6, 21.9], [3.3, 23.4], [3.4, 21.7], [-4.5, 3.6], [-3.4, 3.9], [-4.4, 1.9]] as const) cone(s, [x, z])
     for (const [x, z] of [[-12, -13.1], [-20, -13.1], [13, -13.1], [22, -13.1], [-30, -13.4], [31, -13.4]] as const) lamp(s, [x, z])
     yield
@@ -165,36 +168,39 @@ export class Town {
     for (const [x, z] of [[-6.4, -20], [6.4, -20], [-6.4, -33], [6.4, -33]] as const) tree(s, [x, z], 0.85)
     for (const z of [-17, -26.5, -36]) lamp(s, [-5.6, z])
     bench(s, [-7.4, -26.4, E])
-    this.park(carSpec([-3.8, 0, -20], 0, CAR_COLORS[3]))
-    this.park(carSpec([-3.8, 0, -27], 0.03, CAR_COLORS[1]))
+    this.park(carSpec([-3.8, 0, -21.65], 0, CAR_COLORS[3]))
+    this.park(carSpec([-3.8, 0, -28.3], 0.03, CAR_COLORS[1]))
     this.park(carSpec([3.8, 0, -24], Math.PI, CAR_COLORS[4]))
     s.scenery.box(10.4, 0.1, 29, 0, -0.028, -26, 0x8a8086, LOOK.asphalt, 0)
     sodaMachine(s, [8.3, -37, W])
   }
 
   private driven: Thing | null = null
+  /** Apply parking friction as soon as the driver reaches for the latch.
+   * Keep the car dynamic so an impact can still interrupt the manoeuvre. */
+  handbrake(on: boolean): void {
+    const car = this.driven
+    if (!car) return
+    for (const c of car.colliders.slice(-4)) {
+      c.setFriction(on ? car.spec.friction ?? .6 : .015)
+      c.setFrictionCombineRule(on ? RAPIER.CoefficientCombineRule.Average : RAPIER.CoefficientCombineRule.Min)
+    }
+  }
+
   takeWheel(car: Thing | null): void {
     this.tracks.leave()
     // The four rounded contacts roll freely while the driver supplies the tyre forces.
     // Handbrake back on before abandoning a car, even when a reset interrupts a drive.
-    if (this.driven) {
-      const t = this.driven
-      t.spec.axles?.input(null)
-      for (const c of t.colliders.slice(-4)) {
-        c.setFriction(t.spec.friction ?? 0.6)
-        c.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Average)
-      }
-    }
+    this.driven?.spec.axles?.input(null)
+    this.handbrake(true)
     this.driven = car
     if (!car) return
-    for (const c of car.colliders.slice(-4)) {
-      c.setFriction(0.015)
-      c.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
-    }
+    this.handbrake(false)
     this.site.cabins.out(car)
   }
 
   private park(spec: ThingSpec): void {
+    if (spec.axles) spec.axles.parked = true
     const body = { ...spec, shapes: [...spec.shapes, ...spec.axles?.contacts ?? []] }
     this.parked.push(this.site.add(combustible(this.site, body, (t) => this.upset(t))))
   }
@@ -246,7 +252,7 @@ export class Town {
     const flats = crate(s, [north[0], KERB + 0.45, north[1]], 1), hotel = crate(s, [east[0], KERB + 0.45, east[1]], 1), tower = crate(s, [hall[0], KERB + 0.45, hall[1]], 0.9)
     const set = (t: Thing) => () => { if (t.state !== 'gone') t.spec.onKnock?.(t, 9) }
     crate(s, [-7.6, KERB + 0.45, 12.2], 0.6, found(fuses.lay([[-7.2, 11.6], [-7.6, 2], [-8.4, -3], [-11, -12.8], [-24, -12.6], north], 'Flatpack Court', set(flats)), [-7.6, 12.2]))
-    crate(s, [7.4, KERB + 0.45, 7.6], 0.6, found(fuses.lay([[7.2, 7], [7.6, 0], [8.6, -3], [11, -12.8], [22, -12.6], east], 'the hotel', set(hotel)), [7.4, 7.6]))
+    crate(s, [7.4, KERB + 0.45, 5.4], 0.6, found(fuses.lay([[7.2, 4.8], [7.6, 0], [8.6, -3], [11, -12.8], [22, -12.6], east], 'the hotel', set(hotel)), [7.4, 5.4]))
     crate(s, [6.4, KERB + 0.45, -50.4], 0.6, found(fuses.lay([[6, -51], [12.6, -62], [6, -74.5], [-2.4, -83], hall], 'the clock tower', set(tower)), [6.4, -50.4]))
     // the doughnut shop keeps its oil outside, next to the taxis
     for (const [x, z] of [[8.2, -40.9], [8.9, -41.5], [-9.4, -40.6], [-20, -44.5], [-19.2, -44.1], [17, -57], [-31.8, -69.5], [31.4, -70.5], [23.6, -92.4], [29.5, -12.9], [-29.4, -13.1], [5.9, 27.6], [-6.1, 30.4]] as const) barrel(s, [x, z])

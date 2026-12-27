@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { CarDoor } from './car-door.ts'
 import { damp, clamp } from '../core/math.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
@@ -29,6 +30,13 @@ export class Axles {
   readonly root = new THREE.Group()
   readonly chassis: THREE.Object3D
   readonly contacts: Shape[] = []
+  readonly doors: CarDoor[] = []
+  /** Street cars keep the front seats clear for boarding from either side. */
+  parked = false
+  fit(paint: number, cap = paint, taxi = false): this {
+    for (const s of [-1, 1]) this.doors.push(new CarDoor(this.chassis, this.root, s, this.truck, paint, cap, taxi))
+    return this
+  }
   readonly base: number
   readonly truck: boolean
   readonly radius: number
@@ -80,6 +88,7 @@ export class Axles {
   get tyres(): readonly THREE.Mesh[] { return this.wheels }
 
   reset(): void {
+    for (const door of this.doors) door.pose(0)
     this.previous = this.angle = this.lit = 0
     this.nose = this.sway = this.pitchRate = this.rollRate = 0
     this.chassis.rotation.set(0, 0, 0)
@@ -128,11 +137,17 @@ export class Axles {
   draw(distance: number, turn: number, dt: number): void {
     if (!dt) return
     if (this.driver === null) {
-      const speed = distance / dt
-      // Some traffic stops in one tick. Give the lamps time to be seen.
-      this.lit = this.previous > 1 && (this.previous - speed) / dt > 3.5 ? 0.32 : Math.max(0, this.lit - dt)
-      this.previous = speed
-      this.input(null, this.lit > 0 && speed >= -0.8, speed < -0.8)
+      // Only traffic has a driver whose pedals we need to infer. A shove
+      // can roll an empty car backwards without putting it in reverse.
+      if (!this.parked) {
+        const speed = distance / dt
+        this.lit = this.previous > 1 && (this.previous - speed) / dt > 3.5 ? 0.32 : Math.max(0, this.lit - dt)
+        this.previous = speed
+        this.input(null, this.lit > 0 && speed >= -0.8, speed < -0.8)
+      }
+      // Turning the steering wheel back needs a driver or rolling tyres.
+      // Keep the actual lock between stepping out and taking the wheel again.
+      if (this.parked && Math.abs(distance) < .0001 && Math.abs(turn) < .0001) return
       const aim = Math.abs(distance) > 0.001 ? Math.atan(this.base * turn / distance) : 0
       this.angle = damp(this.angle, clamp(aim, -0.56, 0.56), 15, dt)
     } else this.angle = this.driver
@@ -148,7 +163,7 @@ export class Axles {
   }
 }
 
-export function rolling(chassis: THREE.Object3D, truck: boolean): Pick<ThingSpec, 'object' | 'axles'> {
-  const axles = new Axles(chassis, truck)
+export function rolling(chassis: THREE.Object3D, truck: boolean, paint: number, cap = paint, taxi = false): Pick<ThingSpec, 'object' | 'axles'> {
+  const axles = new Axles(chassis, truck).fit(paint, cap, taxi)
   return { object: axles.root, axles }
 }
