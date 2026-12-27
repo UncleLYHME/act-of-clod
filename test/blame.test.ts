@@ -25,6 +25,36 @@ test('somebody who only stands there does not make a thing theirs', () => {
   assert.equal(blame.mine(drum), true)
 })
 
+test('on a walk, loose props need a shove and pass it on to the next prop', () => {
+  const blame = new Blame(), bin = thing('loose', 6), cone = thing('loose'), crate = thing('loose')
+  blame.next([], false, true)
+  assert.equal(blame.touch(bin, cone), false)
+  blame.push(bin)
+  assert.equal(blame.touch(bin, cone), true)
+  cone.before.setX(3)
+  assert.equal(blame.touch(crate, cone), true)
+  assert.equal(blame.mine(crate), true)
+  // From a new walk to a shot from the sling, each has its own rules.
+  blame.next([], false, true)
+  assert.equal(blame.mine(cone), false)
+  blame.next([], false)
+  assert.equal(blame.mine(cone), true)
+})
+
+test('pieces from an accident keep their cause until they are reused', () => {
+  const blame = new Blame(), lump = thing('loose', 5)
+  Object.assign(lump.spec, { offstage: true, rubble: true })
+  lump.state = 'home'
+  blame.during(false, () => blame.freed(lump))
+  assert.equal(blame.mine(lump), false)
+  lump.state = 'loose'
+  blame.freed(lump)
+  assert.equal(blame.mine(lump), false)
+  lump.state = 'home'
+  blame.freed(lump)
+  assert.equal(blame.mine(lump), true)
+})
+
 test('of two that are rolling, the one that is known to be somebody else\'s decides, unless it is slower', () => {
   const blame = new Blame(), theirs = thing('loose', 6), other = thing('loose', 0.6)
   blame.on(theirs, false)

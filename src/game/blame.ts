@@ -4,6 +4,8 @@ import type { Thing } from '../physics/thing.ts'
 export class Blame {
   /** Whatever has been hit, and whether that goes back to the claimant. */
   private readonly fault = new Map<Thing, boolean>()
+  /** A walk may last hours. A loose prop rolling away on its own isn't evidence of a hit. */
+  private walking = false
   /** Something is going on that the claimant had nothing to do with. */
   aside = false
   /** Something came down that the claimant had nothing to do with, so whatever is rolling about has that to thank. */
@@ -21,7 +23,7 @@ export class Blame {
   /** People and cars make their own mistakes until somebody flies into them. */
   mine(t: Thing): boolean {
     const { nature, offstage, wilful, rubble } = t.spec
-    return this.fault.get(t) ?? (!this.havoc && (rubble || !(nature === 'moved' || offstage || wilful)))
+    return this.fault.get(t) ?? (!this.havoc && (rubble || !(this.walking || nature === 'moved' || offstage || wilful)))
   }
   /** Once it is the claimant's fault it stays that way. */
   on(t: Thing, mine: boolean): void {
@@ -38,18 +40,19 @@ export class Blame {
       if (t.spec.nature === 'fixed' || v < 0.04) continue
       const first = v > t.before.lengthSq()
       if (this.mine(by)) {
-        if (mine && first && !over && this.fault.get(by)) this.push(t)
+        if (mine && first && !over && (this.walking || this.fault.get(by))) this.push(t)
       } else if (over && first) this.fault.set(t, false)
       else if (!mine) this.on(t, false)
     }
     return mine
   }
-  /** The claimant has moved it. That only needs saying if somebody else had it last. People still go where they like. */
+  /** Record a shove even on the first contact of a walk. People still go where they like. */
   push(t: Thing): void {
-    if (t.spec.nature !== 'moved' && this.fault.get(t) === false) this.fault.set(t, true)
+    if (t.spec.nature !== 'moved' && (this.walking || this.fault.get(t) === false)) this.fault.set(t, true)
   }
   /** Another fling in the same town. What somebody else did stays theirs, and so does whatever that has set moving. `falling` if it is not over yet. */
-  next(things: readonly Thing[], falling: boolean): void {
+  next(things: readonly Thing[], falling: boolean, walking = false): void {
+    this.walking = walking
     for (const [t, mine] of this.fault) if (mine) this.fault.delete(t)
     if (!this.havoc) return
     for (const t of things) if (t.moving) this.on(t, false)
@@ -58,11 +61,12 @@ export class Blame {
   /** The town has been mended. */
   clear(): void {
     this.fault.clear()
+    this.walking = false
     this.havoc = false
   }
-  /** It came loose, or was thrown, because of whatever is going on. Lumps are used again and again, so those start afresh. */
+  /** A new appearance of a pooled object starts afresh. Loosening the same object preserves its history. */
   freed(t: Thing): void {
-    if (t.spec.rubble) this.fault.delete(t)
+    if (t.state === 'home' && (t.spec.rubble || t.spec.offstage || t.spec.wilful)) this.fault.delete(t)
     if (this.aside) this.on(t, false)
   }
   /** Does it either way, but only pays if it is `mine`. */
