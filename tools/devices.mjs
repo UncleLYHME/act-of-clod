@@ -86,6 +86,51 @@ async function pointerLock(page) {
   need(String(aim) === String(drag), 'a drag without pointer lock to keep turning')
 }
 
+/** Work the street lever through the actual DOM, pad or touch events.
+ * Closing again without entering should leave the visit unclaimed. */
+async function frontDoor({ page, step, shot }, device, open, close = open) {
+  await page.evaluate(() => {
+    const { game: g, THREE: T, step } = clod
+    bot.clean()
+    g.play('single')
+    step(4, 1 / 60, false)
+    const door = g.town.buildings[4].shell.doors.find(d => d.outside).thing
+    const way = new T.Vector3(0, 0, -1).applyQuaternion(door.home.q)
+    const start = door.home.p.clone().setY(.76).addScaledVector(way, -1.03)
+    g.stroll(start, Math.atan2(way.x, -way.z), false, () => {})
+  })
+  const offered = async action => {
+    need(await page.evaluate(() => clod.game.moment?.car) === action, device + ' to offer ' + action)
+    if (device === 'touch' || device === 'upright') {
+      const button = page.locator('.thumb.board')
+      need(await button.isVisible() && await button.innerText() === action, 'touch label ' + action)
+    }
+  }
+  await step(26)
+  await offered('Open')
+  await open()
+  await step(27)
+  need(await page.evaluate(() => clod.game.ragdoll.reach?.curl === 1), device + ' to grasp the lever')
+  await shot(device + '-handle')
+  await step(56)
+  await offered('Close')
+  await close()
+  need(await page.evaluate(() => clod.game.state.fling.foot.doorway.busy), device + ' to reach back')
+  await step(131)
+  need(await page.evaluate(() => {
+    const g = clod.game, d = g.town.buildings[4].shell.doors.find(d => d.outside).thing
+    return !d.stirred && !g.town.doors.swing(d) && !g.guide.inside && !g.state.fling.claim.total
+  }), 'a quiet close')
+  // The return stroke ends just beyond reach on this wide door.
+  await page.evaluate(() => {
+    const { input, step, game } = clod
+    input.press('KeyW')
+    for (let i = 0; i < 30 && game.moment.car !== 'Open'; i++) step(1, 1 / 60, false)
+    input.release('KeyW')
+  })
+  await offered('Open')
+}
+
 const runs = {
   async keys(browser) {
     const t = await start(browser, { viewport: { width: 1280, height: 720 } }), { page, step, shot } = t
@@ -147,6 +192,10 @@ const runs = {
     await step(200)
     await shot('keys-hold-sling')
     need((await hit('5')).kind === 'menu', '5 to quit')
+    await frontDoor(t, 'keys', () => hit('c'), async () => {
+      await page.mouse.click(640, 360, { button: 'right' })
+      await step()
+    })
     return t
   },
   async pad(browser) {
@@ -243,6 +292,7 @@ const runs = {
     await tap(0)
     need(await page.evaluate('!!clod.game.guide.target'), 'A to pin an address')
     await tap(1)
+    await page.evaluate(() => bot.transfer(true))
     need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'B to board the car')
     await stick(0.4, -1, 0, 0)
     await step(24)
@@ -270,7 +320,9 @@ const runs = {
     await step(18)
     await set(0, false)
     await tap(1)
+    await page.evaluate(() => bot.transfer(false))
     need(await page.evaluate('!clod.game.state.fling.foot.drive.car'), 'B to leave the car')
+    await frontDoor(t, 'pad', () => tap(1))
     return t
   },
   touch: (browser) => thumbs(browser, { width: 844, height: 390 }, 'touch'),
@@ -308,6 +360,7 @@ async function thumbs(browser, viewport, name) {
   need((await step(2)).kind === 'flight', 'letting go to fling')
   await down(2, viewport.width * 0.2, viewport.height * 0.7)
   await move(2, viewport.width * 0.2 + 60, viewport.height * 0.7)
+  await page.waitForFunction(() => clod.input.stick.x > .9)
   await step(10)
   need(await page.evaluate('clod.input.stick.x > 0.9'), 'the left thumb to steer')
   const nerve = await page.evaluate('clod.game.state.fling.nerve')
@@ -336,12 +389,14 @@ async function thumbs(browser, viewport, name) {
   await tap('.thumb.finish')
   need(await page.evaluate('clod.game.state.fling?.foot != null'), 'Get off to get off')
   await down(4, viewport.width * 0.2, viewport.height * 0.7)
+  // CDP can acknowledge a move before the compositor sends the pointer
+  // event. Keep the simulation paused until the game has this input.
   await move(4, viewport.width * 0.2, viewport.height * 0.7 - 26)
-  await page.waitForTimeout(80)
+  await page.waitForFunction(() => Math.abs(clod.input.stick.y - .5) < .03)
   await step(12)
   const slow = await page.evaluate('Math.hypot(clod.game.walker.vel.x, clod.game.walker.vel.z)')
   await move(4, viewport.width * 0.2, viewport.height * 0.7 - 70)
-  await page.waitForTimeout(80)
+  await page.waitForFunction(() => clod.input.stick.sprint > .8)
   await step(12)
   const fast = await page.evaluate('Math.hypot(clod.game.walker.vel.x, clod.game.walker.vel.z)')
   need(slow > 1.2 && slow < 4 && fast > 6, `the stick to walk and run, got ${slow.toFixed(1)} and ${fast.toFixed(1)}`)
@@ -366,11 +421,13 @@ async function thumbs(browser, viewport, name) {
   await shot(`${name}-map`)
   await tap('.directory button')
   need(await page.evaluate('!!clod.game.guide.target'), 'a tap to pin an address')
-  await tap('.thumb.board')
-  await step(6)
-  need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'Drive to board')
   await down(5, viewport.width * 0.2, viewport.height * 0.74)
+  await tap('.thumb.board')
+  need(await page.locator('.stick:not(.rest)').isVisible(), 'the held stick to stay visible while boarding')
+  await page.evaluate(() => bot.transfer(true))
+  need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'Drive to board')
   await move(5, viewport.width * 0.2, viewport.height * 0.74 - 68)
+  await page.waitForFunction(() => clod.input.stick.y > .97)
   await step(24)
   need(await page.evaluate('clod.game.guide.speed > 4'), 'the left thumb to accelerate')
   await down(6, ...await middle('.thumb.flop'))
@@ -387,21 +444,36 @@ async function thumbs(browser, viewport, name) {
   await tap('.thumb.rage')
   need(await page.evaluate('clod.game.state.fling.foot.drive.horn > 0'), 'Horn to honk')
   await tap('.thumb.board')
+  await page.evaluate(() => bot.transfer(false))
   need(await page.evaluate('!clod.game.state.fling.foot.drive.car'), 'Exit to get out')
   // Use the pavement for the longer test. Running any further on the roof
   // above would have taken us over the edge before testing Jump.
   await step(10)
   await down(8, viewport.width * 0.2, viewport.height * 0.7)
+  // The exit camera looks at the latch. Walking into the car should
+  // meet the bodywork, then backing up should clear it on the first step.
+  await move(8, viewport.width * .2, viewport.height * .7 - 52)
+  await page.waitForFunction(() => clod.input.stick.y > .97)
+  await step(12)
+  need(await page.evaluate(() => {
+    const { walker: w, physics } = clod.game
+    return Array.from({ length: w.legs.numComputedCollisions() }, (_, n) =>
+      physics.ownerOf(w.legs.computedCollision(n)?.collider)?.thing?.spec.axles).some(Boolean)
+  }), 'to bump into the parked car')
+  await up(8)
+  await step(8)
+  await down(8, viewport.width * .2, viewport.height * .56)
   // A few pixels either side of the rim should no longer double the speed.
   for (const reach of [48, 52, 56]) {
-    await move(8, viewport.width * 0.2, viewport.height * 0.7 - reach)
-    await page.waitForFunction(n => Math.abs(clod.input.stick.y - Math.min(1, n / 52)) < 0.03 &&
+    await move(8, viewport.width * 0.2, viewport.height * .56 + reach)
+    await page.waitForFunction(n => Math.abs(clod.input.stick.y + Math.min(1, n / 52)) < 0.03 &&
       Math.abs(clod.input.stick.sprint - Math.max(0, n - 52) / 20) < 0.03, reach, { timeout: 2500 })
     await step(8)
     const speed = await page.evaluate('Math.hypot(clod.game.walker.vel.x, clod.game.walker.vel.z)')
     need(speed > 3 && speed < 5.15, 'a controlled approach to a door, got ' + speed)
   }
   await up(8)
+  await frontDoor(t, name, () => tap('.thumb.board'))
   return t
 }
 

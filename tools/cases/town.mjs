@@ -129,7 +129,7 @@ export default [
       const { game, step } = clod
       bot.fling({ pull: 0.3, pitch: 0.4 })
       const seen = {}
-      for (const [x, z, name] of [[-7.6, 12.2, 'Flatpack Court'], [7.4, 7.6, 'Hotel Precarious']]) {
+      for (const [x, z, name] of [[-7.6, 12.2, 'Flatpack Court'], [7.4, 5.4, 'Hotel Precarious']]) {
         game.town.reset(); step(5, 1 / 60, false)
         if (game.state.kind !== 'flight') { game.toMenu(); bot.fling({ pull: 0.3, pitch: 0.4 }) }
         const c = game.physics.things.find((t) => Math.hypot(t.home.p.x - x, t.home.p.z - z) < 0.1 && t.spec.cover === 'hazard'), b = game.town.buildings.find((q) => q.spec.name === name)

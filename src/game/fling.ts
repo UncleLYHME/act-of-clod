@@ -228,6 +228,7 @@ export class Fling implements Shaken {
     const { walker, sound } = this.w
     walker.start(at, yaw, lying)
     this.foot = new OnFoot(this.w, this.gear, this.worn, { crash: (part, t, speed, v) => this.barge(part, t, speed, v), topple: (v, bruised) => this.topple(v, bruised), push: (t) => this.blame.push(t) })
+    if (lying) this.foot.doorway.pass.resume(this.w.doll.carryingLeft)
     this.stunt = -1
     this.air = this.quiet = this.settled = 0
     this.loft.land()
@@ -256,6 +257,8 @@ export class Fling implements Shaken {
     if (!this.foot) return
     const { walker, ragdoll: r } = this.w
     if (this.foot.drive.car) this.w.town.takeWheel(null)
+    this.foot.drive.stop()
+    this.foot.doorway.stop()
     this.foot = null
     walker.stop()
     r.pose = bruised ? 'limp' : 'fly'
@@ -351,6 +354,9 @@ export class Fling implements Shaken {
 
   /** Through the window and into somebody's evening. */
   private visit(at: THREE.Vector3): void {
+    // Reaching through for the far handle must not pay for a visit or
+    // spring a room's surprise before the player actually walks in.
+    if (this.foot?.doorway.drawingShut) return
     const room = this.w.town.visit(at)
     if (!room) return
     this.rooms++
@@ -386,8 +392,7 @@ export class Fling implements Shaken {
     const r = this.w.ragdoll
     if (this.foot) {
       if (this.done) return
-      if (this.foot.drive.car) this.foot.drive.step(h)
-      else this.w.walker.step(h, this.foot)
+      this.foot.step(h)
       return
     }
     r.flex(h)
@@ -451,6 +456,8 @@ export class Fling implements Shaken {
     if (this.done) return
     if (this.stunt >= 0) this.cashStunt()
     this.w.ragdoll.release()
+    this.foot?.drive.stop()
+    this.foot?.doorway.stop()
     // The claim camera still sees the driver in the seat. Keep the limbs
     // non-colliding until the next round takes the occupant out of the car.
     if (this.foot?.drive.car) this.w.town.takeWheel(null)

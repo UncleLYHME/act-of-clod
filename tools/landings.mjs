@@ -4,26 +4,41 @@ import assert from 'node:assert/strict'
 import { open } from './browser.mjs'
 import { SECRET_ROOMS } from '../src/world/secret-rooms.ts'
 import { FLIGHT, HALL_END } from '../src/world/interiors.ts'
+import { WALL } from '../src/world/facade.ts'
 
 const { browser, page, errors } = await open('?manual&q=low&blank', { width: 860, height: 480 })
 try {
   // Somebody flung in through the rear window will open the room door
   // from the inside. Neither end of a flight may lose space to that leaf.
-  const swing = await page.evaluate(({ flight, hall }) => {
+  const swing = await page.evaluate(({ flight, hall, thickness }) => {
     const { game: g, THREE: T } = clod
     bot.clean()
     g.play('roam')
-    const doors = []
+    const doors = [], ends = []
     for (const b of g.town.buildings) {
-      if (!b.shell.well) continue
       for (const { cell, thing, outside } of b.shell.doors) {
-        if (outside || b.structure.cell(cell).r !== 1) continue
+        if (outside) continue
+        const { c, r } = b.structure.cell(cell)
+        const end = c === (r ? b.structure.grid.cols - 1 : 0)
+        const rear = b.shell.well && r === 1
+        if (!end && !rear) continue
         const visitor = new T.Vector3(0, 0, 1).applyQuaternion(thing.home.q).add(thing.home.p)
         if (!g.town.doors.open(thing, visitor)) throw new Error('Door already open')
-        doors.push({ b, thing })
+        if (end) ends.push({ b, thing })
+        if (rear) doors.push({ b, thing })
       }
     }
-    for (let i = 0; i < 36; i++) g.town.doors.step(1 / 60)
+    let clearance = Infinity
+    for (let i = 0; i < 36; i++) {
+      g.town.doors.step(1 / 60)
+      for (const { b, thing } of ends) {
+        const { body, spec } = thing, w = spec.shapes[0].half[0]
+        for (const [x, z] of [[w, .068], [w, -.068], [w - .11, .18], [w - .11, -.18]]) {
+          const p = new T.Vector3(x, 0, z).applyQuaternion(body.rotation()).add(body.translation())
+          clearance = Math.min(clearance, b.spec.w / 2 - thickness - Math.abs(b.local(p).x))
+        }
+      }
+    }
     const blocked = new Set()
     for (const { b, thing } of doors) {
       const { body, spec } = thing, [w, , d] = spec.shapes[0].half
@@ -37,11 +52,12 @@ try {
         blocked.add(b.spec.name)
       }
     }
-    return { checked: doors.length, blocked: [...blocked] }
-  }, { flight: FLIGHT, hall: HALL_END })
+    return { checked: doors.length, blocked: [...blocked], ends: ends.length, clearance }
+  }, { flight: FLIGHT, hall: HALL_END, thickness: WALL })
   console.log('Clear stair openings from the room side', swing)
   assert.equal(swing.checked, 456)
   assert.deepEqual(swing.blocked, [])
+  assert.ok(swing.ends >= 210 && swing.clearance > .18)
   const fromRooms = await page.evaluate(({ flight, hall }) => {
     const { game: g, input, THREE: T, step } = clod
     const wait = frames => step(frames, 1 / 60, false)
@@ -67,9 +83,10 @@ try {
       }
       if (here().z >= -hall || door.stirred) throw new Error('Not behind a closed door at ' + b.spec.name)
       move('KeyS', p => p.z >= -7.09)
+      if (!door.stirred || door.home.p.distanceTo(door.body.translation()) < .45) throw new Error('Never opened at ' + b.spec.name)
       move('KeyD', p => p.x >= well.x - flight / 2 - 0.09)
       move('KeyW', p => p.z < -hall - 1.45)
-      if (!door.stirred || door.state !== 'home' || here().y < 1.5 || !g.walker.onStairs) throw new Error('No clear climb at ' + b.spec.name)
+      if (door.state !== 'home' || here().y < 1.5 || !g.walker.onStairs) throw new Error('No clear climb at ' + b.spec.name)
       visited.push(b.spec.name)
     }
     return visited.length
@@ -236,7 +253,7 @@ try {
       wait(4)
       const before = suite.visited, fling = g.state.fling
       input.press('KeyW')
-      wait(37)
+      for (let i = 0; i < 96 && !suite.visited; i++) wait(1)
       input.release('KeyW')
       let tossed = false
       for (let i = 0; i < 170; i++) { wait(1); tossed ||= !fling.foot }

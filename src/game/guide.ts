@@ -234,6 +234,9 @@ export class Guide {
     this.cue = null
     this.trial?.tick(fling.time)
     if (this.result && fling.time > this.until) this.result = ''
+    // Reaching over the threshold to pull a door shut isn't a return
+    // visit. Keep the route, floor plan and stamp book on the same side.
+    if (fling.foot?.doorway.drawingShut) return null
     this.at.copy(walker.pos)
     const drive = fling.foot?.drive
     this.speed = Math.round(Math.hypot(walker.vel.x, walker.vel.z) * 3.6)

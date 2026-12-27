@@ -189,8 +189,11 @@ export class Hud {
     // Keep the crash itself clear. The receipt has every line.
     if (pocket) {
       const tall = innerHeight > innerWidth
-      x = innerWidth * (tall ? 0.7 : 0.32)
-      y = innerHeight * (tall ? 0.6 : 0.72)
+      // An upright phone puts the returning latch just below centre.
+      // Let the room payment rise in the gap beside the map.
+      const walking = tall && !this.driving
+      x = innerWidth * (walking ? .49 : tall ? .7 : .32)
+      y = innerHeight * (walking ? .44 : tall ? .6 : .72)
     } else if (Math.abs(x - innerWidth / 2) < innerWidth * 0.19) x = innerWidth * (x < innerWidth / 2 ? 0.28 : 0.72)
     const at = within(this.root, x, y)
     const life = 1.1 + size * 0.5

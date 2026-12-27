@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { TREAD } from '../audio/tread.ts'
+import { Doorway } from './doorway.ts'
 import { Drive } from './drive.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Controls } from '../core/input.ts'
@@ -10,7 +11,7 @@ import type { Part } from '../rules/claim.ts'
 import type { Gear } from '../rules/gear.ts'
 import { stageOf, type Wear } from '../rules/wear.ts'
 import type { FlingWorld } from './fling.ts'
-import type { Encounters, Walker } from './walker.ts'
+import type { Encounters, Walker, Wish } from './walker.ts'
 
 /** Metres per second it takes to go through a door, to knock furniture about, to upset anything that is bolted down, and to notice a wall. */
 const DOOR = 5.3, CLUTTER = 4, BOLTS = 6, WALL = 7
@@ -33,6 +34,8 @@ export class OnFoot implements Encounters {
   private readonly gear: Gear
   private readonly then: Consequences
   readonly drive: Drive
+  readonly doorway: Doorway
+  private walk: Wish = { x: 0, z: 0, run: 0, pose: null, jump: false }
   private readonly me: Walker
   /** Seconds they go on looking sorry for themselves. */
   private sore = 0
@@ -50,7 +53,8 @@ export class OnFoot implements Encounters {
     this.w = w
     this.gear = gear
     this.then = then
-    this.drive = new Drive(w)
+    this.doorway = new Doorway(w)
+    this.drive = new Drive(w, this.doorway.pass)
     this.me = w.walker
     this.me.spring = gear.spring
     this.me.glide = clamp(gear.glide, -0.3, 0.8)
@@ -64,10 +68,17 @@ export class OnFoot implements Encounters {
   }
 
   control(c: Controls, heading: number, dt: number): void {
-    if (this.drive.control(c, dt)) return
+    const door = this.drive.car || this.drive.busy ? 0 : this.doorway.offer(heading)
+    if (this.drive.control(c, dt, heading, door)) {
+      this.doorway.stop()
+      this.walk = { x: 0, z: 0, run: 0, pose: null, jump: false }
+      return
+    }
     const stunt = STUNTS[c.stunt]
     const run = c.grab ? 1 : c.device === 'touch' ? c.sprint : 0
-    this.me.want({ ...steer(c.x, c.y, heading), run, jump: c.flop, pose: stunt?.pose ?? null })
+    // A fast display can submit two input frames before the next physics step.
+    this.walk = { ...steer(c.x, c.y, heading), run, jump: c.flop || this.walk.jump, pose: stunt?.pose ?? null }
+    if (!this.drive.nearby) this.doorway.use(c.cancel, this.walk)
     this.sore -= dt
     if (this.peal > 0) {
       this.peal -= dt
@@ -83,6 +94,13 @@ export class OnFoot implements Encounters {
       if (plunge || c.tantrum) this.dive(plunge)
     }
   }
+  step(h: number): void {
+    if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
+    this.me.want(this.doorway.step(h, this.walk))
+    this.walk.jump = false
+    this.me.step(h, this)
+  }
+
   /** Nobody is going to throw them, so they do it themselves. */
   private dive(plunge: boolean): void {
     const { yaw, vel } = this.me, k = THROW.on * this.gear.boost
@@ -98,7 +116,7 @@ export class OnFoot implements Encounters {
     this.then.topple(V.set(Math.sin(yaw) * k + vel.x * 0.35, Math.max(0, vel.y) + THROW.up * this.gear.spring, Math.cos(yaw) * k + vel.z * 0.35).clone(), false)
   }
 
-  bump(t: Thing, into: number): number {
+  bump(t: Thing, into: number): number | null {
     const { nature, tally, spring } = t.spec, door = tally?.what === 'doors'
     if (t.state === 'gone') return 1
     if (t.brittle) return this.hit(t, Math.max(into, 3), 0.85)
@@ -115,8 +133,8 @@ export class OnFoot implements Encounters {
         if (t.knocked) this.w.town.doors.splinter(t, this.me.vel, this.w.particles, this.w.sound)
         return keep
       }
-      if (into > 0.05 && this.w.town.doors.open(t, this.me.pos)) this.w.sound.play('door', { at: t.home.p })
-      return 1
+      if (!this.me.grounded || into <= .05) return null
+      return this.doorway.approach(t, this.walk) ? 1 : null
     }
     if (t.spec.mark === 'bell' && !t.knocked && into > 0.45) {
       const keep = this.hit(t, Math.max(2.6, into), 0.9)

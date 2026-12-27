@@ -17,10 +17,15 @@ try {
     game.stroll(start, Math.PI, false, () => {})
     const w = game.walker, f = game.state.fling
     input.press('KeyW')
-    advance(390)
+    const crossed = new Set()
+    for (let i = 0; i < 180 && w.pos.z < 65; i++) {
+      advance(3)
+      for (const { thing: t } of game.town.buildings[0].shell.doors) {
+        if (t.home.p.distanceTo(t.body.translation()) > .4 && t.state === 'home') crossed.add(t)
+      }
+    }
     input.release('KeyW')
-    const swung = game.town.buildings[0].shell.doors.map(d => d.thing)
-      .filter(t => t.home.p.distanceTo(t.body.translation()) > 0.4 && t.state === 'home')
+    const swung = [...crossed]
     const opened = swung.length, billed = swung.some(t => f.claim.touched.has(t.id))
     const after = w.pos.z
     const car = game.town.parked[0], pos = car.home.p.clone()
@@ -28,6 +33,7 @@ try {
     w.start(new THREE.Vector3(pos.x, 0, pos.z), 0, false)
     advance(5)
     tap('KeyC')
+    bot.transfer(true)
     const boarded = f.foot?.drive.car === car
     input.press('KeyW')
     input.press('KeyD')
@@ -50,6 +56,7 @@ try {
     advance(30)
     input.release('Space')
     tap('KeyC')
+    bot.transfer(false)
     const exited = !f.foot?.drive.car
     advance(10)
     const ground = w.pos.y

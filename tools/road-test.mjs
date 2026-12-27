@@ -6,7 +6,12 @@ const { browser, page, errors } = await open('?manual&q=low&blank', { width: 800
 try {
   const { keyboard } = page
   const step = (n = 1) => page.evaluate(n => clod.step(n, 1 / 60, false), n)
-  const tap = async key => { await keyboard.press(key); await step() }
+  const tap = async key => {
+    const boarding = key === 'c' && await page.evaluate(() => !clod.game.state.fling.foot.drive.car)
+    await keyboard.press(key)
+    await step()
+    if (key === 'c') await page.evaluate(value => bot.transfer(value), boarding)
+  }
   const start = async weather => {
     await page.evaluate(weather => {
       const { game: g, step } = clod
@@ -28,8 +33,9 @@ try {
     const { axles, object } = car.spec, cabins = g.town.site.cabins, rig = cabins.rigs.get(car)
     const seat = new T.Vector3(...car.spec.cabin.seats[0].at)
     seat.y -= 0.15
-    let drift = 0, lift = 0, pitch = 0, roll = 0, brake = 0, jump = 0
+    let drift = 0, lift = 0, pitch = 0, roll = 0, brake = 0, jump = 0, grip = 0
     const r = axles.chassis.rotation, matrix = new T.Matrix4(), centre = new T.Vector3()
+    const spokes = rig.dashboard.spokes, palm = new T.Vector3(), along = new T.Vector3()
     for (let i = 0; i < 160; i++) {
       if (i === 0) input.press('KeyA')
       if (i === 20) input.release('KeyA')
@@ -47,6 +53,16 @@ try {
       axles.root.updateMatrixWorld(true)
       const body = axles.chassis.matrixWorld
       drift = Math.max(drift, seat.clone().applyMatrix4(body).distanceTo(g.ragdoll.limbs.pelvis.body.translation()))
+      for (const side of [-1, 1]) {
+        const fingers = g.doll.hands[side > 0 ? 'L' : 'R']
+        if (!fingers.visible) throw Error('released the steering wheel')
+        fingers.getWorldPosition(palm)
+        const rim = centre.set(.125 * side, 0, 0).applyMatrix4(spokes.matrixWorld)
+        grip = Math.max(grip, rim.distanceTo(palm))
+        const knuckles = along.set(1, 0, 0).transformDirection(fingers.matrixWorld)
+        const tangent = centre.set(0, side, 0).transformDirection(spokes.matrixWorld)
+        if (!(knuckles.dot(tangent) > .999)) throw Error('wrist lost steering angle')
+      }
       for (const { slot, pane } of rig.windows) {
         cabins.mesh.getMatrixAt(slot, matrix)
         const at = new T.Vector3(...pane.at).applyMatrix4(body)
@@ -56,14 +72,14 @@ try {
         lift = Math.max(lift, Math.abs(centre.setFromMatrixPosition(wheel.matrixWorld).y - axles.radius))
       }
     }
-    return { pitch, roll, brake, jump, drift, lift, rest: Math.hypot(r.x, r.z), caseStowed: !g.doll.bag.parent.visible, mounted: axles.root === object }
+    return { pitch, roll, brake, jump, drift, grip, lift, rest: Math.hypot(r.x, r.z), caseStowed: !!g.doll.slot && !g.doll.grasp.visible && g.doll.bag.visible, mounted: axles.root === object }
   })
   console.log('Suspension', suspension)
   assert.ok(suspension.pitch < -0.02 && suspension.brake > 0.03 && suspension.roll > 0.02)
   assert.ok(suspension.rest < 0.001 && suspension.jump < 0.012)
-  assert.ok(suspension.lift < 0.002 && suspension.drift < 0.00001 && suspension.caseStowed && suspension.mounted)
+  assert.ok(suspension.lift < 0.002 && suspension.drift < 0.00001 && suspension.grip < .00001 && suspension.caseStowed && suspension.mounted)
   await tap('c')
-  assert.ok(await page.evaluate(() => clod.game.doll.bag.parent.visible))
+  assert.ok(await page.evaluate(() => clod.game.doll.grasp.visible && !clod.game.doll.slot))
 
   await start('rain')
   const sweep = await page.evaluate(() => {
@@ -154,6 +170,8 @@ try {
   assert.ok(!(await wheels.evaluate(axles => axles.occupied)))
   const parkedAngle = await angle()
   await tap('c')
+  assert.ok(Math.abs(await angle() - parkedAngle) < .001, 'steering jumped on taking the wheel')
+  await step()
   const back = await angle()
   assert.ok(await wheels.evaluate(axles => axles.occupied))
   assert.ok(lock > 0.5 && parkedAngle > 0.35 && back > 0.24 && back < parkedAngle, JSON.stringify({ lock, parkedAngle, back }))
@@ -201,18 +219,21 @@ try {
     return { foot: !g.state.fling.foot.drive.car, grounded: w.grounded, x: w.pos.x, y: w.pos.y }
   })
   assert.ok(out.foot && out.grounded && out.x > 5 && Math.abs(out.y - 1.02) < 0.06, JSON.stringify(out))
-  const parked = () => page.evaluate(() => clod.game.town.parked.every(t =>
-    t.colliders.every(c => Math.abs(c.friction() - (t.spec.friction ?? 0.6)) < 1e-4) &&
-    !t.spec.axles.braking && !t.spec.axles.backing))
-  assert.ok(await parked())
+  const engaged = () => page.evaluate(() => clod.game.town.parked.flatMap(t => {
+    const { braking, backing } = t.spec.axles, grip = t.spec.friction ?? .6
+    const friction = t.colliders.map(c => c.friction())
+    if (!braking && !backing && friction.every(f => Math.abs(f - grip) < 1e-4)) return []
+    return [{ name: t.name, id: t.id, braking, backing, grip, friction }]
+  }))
+  assert.deepEqual(await engaged(), [])
   await tap('c')
   assert.equal(await page.evaluate(() => clod.game.state.fling.foot.drive.car?.name), 'Family hatchback')
   await keyboard.down('Space')
   await step(5)
-  assert.ok(!(await parked()))
+  assert.deepEqual((await engaged()).map(c => [c.name, c.braking]), [['Family hatchback', true]])
   await page.evaluate(() => clod.game.toMenu())
   await keyboard.up('Space')
-  assert.ok(await parked())
+  assert.deepEqual(await engaged(), [])
   // The orbiting receipt must keep the occupant in the moving seat.
   for (const key of ['e', 'r']) {
     await start('clear')

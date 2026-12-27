@@ -136,6 +136,7 @@ export class TouchPad {
     b.rage.textContent = driving ? 'Horn' : walking ? 'Dive' : 'Tantrum'
     b.done.textContent = off ? 'Get off' : walking ? 'Sling' : 'Finish'
     b.done.classList.toggle('ready', moment === 'down')
+    // A thumb held through the door animation still steers on the other side.
     if (moment === null) this.ring.hidden = true
   }
 }

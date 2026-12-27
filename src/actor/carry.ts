@@ -6,10 +6,13 @@ const turn = new THREE.Quaternion(), rest = new THREE.Quaternion(), swing = new 
 
 /** Keep the handle in the hand. On foot the weight of the case pulls it
  * down even when the elbow bends. Once airborne it can tumble with the arm. */
-export function carry(bag: THREE.Object3D, wrist: THREE.Object3D, drop: number, floor: number, dt: number, facing?: THREE.Quaternion): void {
+export function carry(bag: THREE.Object3D, wrist: THREE.Object3D, drop: number, floor: number, dt: number, facing?: THREE.Quaternion, handover?: number): void {
   bag.position.set(0, -drop, 0)
   sky.copy(UP).applyQuaternion(turn.copy(wrist.quaternion).invert())
-  if (facing) {
+  if (facing && handover !== undefined) {
+    rest.copy(turn).multiply(facing).multiply(turn.setFromAxisAngle(UP, handover))
+    bag.quaternion.copy(rest)
+  } else if (facing) {
     // A little swing with the arm and a tilt out past the right knee.
     rest.copy(turn).multiply(facing).multiply(turn.setFromEuler(swing.set(-.22 * sky.z, 0, -.1)))
   } else rest.identity()

@@ -26,12 +26,21 @@ try {
         const f = game.state.fling, at = game.walker.pos
         const distance = () => at.clone().sub(to.home.p).dot(way)
         const offset = at.distanceTo(start)
+        const leaves = [front, doors.find(t => t.name === 'Hall door'), back]
+        const opened = new Set(), held = new Set(), returned = new Set()
         input.press('KeyW')
-        for (let n = 0; n < (b.spec.d + 6) * 60 / 3.7 && distance() < 1; n += 10) advance(10)
+        for (let n = 0; n < (b.spec.d + 6) * 60 / 3.7 + 3 * 42 && distance() < 2.6; n += 3) {
+          advance(3)
+          const { active, press } = game.town.doors.handles
+          if (active && press > .25 && game.ragdoll.reach?.curl > .95) held.add(active)
+          for (const t of leaves) if (t.home.p.distanceTo(t.body.translation()) > .4) opened.add(t)
+        }
         input.release('KeyW')
-        const open = [front, doors.find(t => t.name === 'Hall door'), back].every(t =>
-          t.state === 'home' && t.home.p.distanceTo(t.body.translation()) > 0.4 && !f.claim.touched.has(t.id))
-        const result = { building: b.spec.name, backwards, offset, open, beyond: distance(), walking: !!f.foot,
+        // A passing shopper can interrupt the return spring.
+        for (let n = 0; n < 360 && leaves.some(t => t.stirred); n += 10) advance(10)
+        for (const t of leaves) if (!t.stirred && t.home.p.distanceTo(t.body.translation()) < .001) returned.add(t)
+        const open = leaves.every(t => held.has(t) && opened.has(t) && t.state === 'home' && !f.claim.touched.has(t.id))
+        const result = { building: b.spec.name, backwards, offset, open, held: held.size, opened: opened.size, shut: returned.size, beyond: distance(), walking: !!f.foot,
           visits: f.claim.lines.filter(l => l.text.startsWith('Visit · ')).length,
           inspected: save.visits.length, upfront: save.lifetime - before }
         input.press('KeyE')
@@ -41,7 +50,7 @@ try {
       })
     }, index)
     for (const v of visits) {
-      assert.ok(v.open && v.walking && v.offset < 0.6 && v.beyond > 0.65, JSON.stringify(v))
+      assert.ok(v.open && v.shut === 3 && v.walking && v.offset < 0.6 && v.beyond > 0.65, JSON.stringify(v))
       assert.equal(v.visits, 2, v.building)
       assert.equal(v.inspected, n + 1)
       const fee = n === 23 ? 5000 : (n + 1) % 6 ? 250 : 1000
@@ -60,7 +69,7 @@ try {
   await page.waitForFunction('document.documentElement.dataset.ready')
   assert.equal(await page.evaluate(() => clod.game.guide.count), 24)
   assert.equal(await page.evaluate(() => clod.game.guide.inspections.count), 48)
-  console.log(`${2 * streets.length} walks, all three doors opened without being broken or billed`)
+  console.log(`${2 * streets.length} walks, all three handles pressed, doors opened and latched without damage or charges`)
 
   // A chase can end in the doorway while the visitor is upstairs. Keep
   // both bodies solid and use the same walking controls to get past.

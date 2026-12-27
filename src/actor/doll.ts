@@ -8,6 +8,7 @@ import { bandage, practise, type Patient } from './bandages.ts'
 import { Head } from './head.ts'
 import { Tie } from './tie.ts'
 import { briefcase, grip, shoe } from './leather.ts'
+import { Hand } from './hand.ts'
 import { NoodleLimb } from './limbs.ts'
 import { armRings, clothOf, legRings, pockets, shirt } from './clothing.ts'
 import type { Worn } from '../rules/shop.ts'
@@ -17,9 +18,17 @@ import { Fit } from './fit.ts'
 import { accessories, buttonsUp } from './wardrobe.ts'
 import { HAND_DROP, type Ragdoll } from './ragdoll.ts'
 import { carry } from './carry.ts'
+import type { CaseSlot } from './boarding.ts'
+import { steering, TILT } from './steering.ts'
 import { levelFoot } from './stance.ts'
 
 const A = new THREE.Vector3(), M = new THREE.Vector3(), B = new THREE.Vector3(), SIDE = new THREE.Vector3(), Q = new THREE.Quaternion()
+const sleeve = new THREE.Vector3()
+const tilt = new THREE.Euler(), rim = new THREE.Quaternion()
+const palms = {
+  L: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, Math.PI / 2, 'ZXY')),
+  R: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, -Math.PI / 2, 'ZXY')),
+}
 
 function chest(o: Outfit): THREE.Mesh {
   const b = new Batch()
@@ -78,14 +87,6 @@ function hips(o: Outfit): THREE.Mesh {
   return b.mesh()
 }
 
-function mitt(o: Outfit, s: number): THREE.Mesh {
-  const b = new Batch(), c = o.gloves ?? o.skin, look = LOOK.matte
-  b.ball(0.066, 0, 0, 0, c, look, { s: [0.72, 1, 1.05] })
-  for (let i = 0; i < 4; i++) b.put(new THREE.CapsuleGeometry(0.02, 0.05 + (i === 1 || i === 2 ? 0.012 : 0), 4, 8), c, look, 0, -0.078, 0.045 - i * 0.03, { rx: 0.12 - i * 0.08 })
-  b.put(new THREE.CapsuleGeometry(0.022, 0.045, 4, 8), c, look, -s * 0.01, -0.02, 0.078, { rx: -0.9 })
-  return b.mesh()
-}
-
 /** What the ragdoll looks like. Reads the bodies, never writes to them. */
 export class Doll {
   readonly root = new THREE.Group()
@@ -95,7 +96,8 @@ export class Doll {
   private readonly parts: [Part, THREE.Object3D][] = []
   private readonly limbs: { limb: NoodleLimb; upper: Part; lower: Part; from: number; mid: number; to: number }[] = []
   private readonly bag: THREE.Mesh
-  private readonly palm: THREE.Mesh
+  private readonly loop: THREE.Mesh
+  private readonly hands: { L: Hand; R: Hand }
   private readonly grasp: THREE.Mesh
   private readonly feet = { shinL: new THREE.Group(), shinR: new THREE.Group() }
   private readonly wounds = new Map<Part, { stage: Stage; group: THREE.Group }>()
@@ -129,12 +131,13 @@ export class Doll {
     // hung in a group of their own, so that their own position stays at zero for measuring
     hang('chest', torso, 0)
     hang('pelvis', seat, 0)
-    hang('foreL', mitt(o, 1), -HAND_DROP)
-    this.palm = mitt(o, -1)
+    this.hands = { L: new Hand(o, 1), R: new Hand(o, -1) }
+    for (const s of ['L', 'R'] as const) hang(`fore${s}`, this.hands[s], -HAND_DROP)
     this.grasp = grip(o)
-    hang('foreR', this.palm, -HAND_DROP)
     hang('foreR', this.grasp, -HAND_DROP)
-    this.bag = briefcase()
+    const bag = briefcase()
+    this.bag = bag.body
+    this.loop = bag.handle
     hang('foreR', this.bag, -HAND_DROP - 0.02)
     for (const part of ['shinL', 'shinR'] as const) {
       const ankle = this.feet[part]
@@ -171,7 +174,7 @@ export class Doll {
 
   /** On a threshold, fade the whole silhouette together, including any bandages. */
   reveal(amount: number): void {
-    const next = amount > 0 && amount < 1 ? LAYER.portrait : LAYER.shown
+    const next = amount === 0 ? LAYER.away : amount < 1 ? LAYER.portrait : LAYER.shown
     if (!this.root.layers.isEnabled(next)) this.root.traverse(o => o.layers.set(next))
     this.opacity = amount
     this.root.visible = amount > 0
@@ -215,13 +218,22 @@ export class Doll {
   get carrying(): boolean {
     return this.bag.visible
   }
-
-  /** Put the case away in the car without replacing a case already lost. */
-  stow(riding: boolean): void {
-    this.bag.parent!.visible = !riding
+  get carryingLeft(): boolean {
+    return this.carrying && !this.slot && this.caseLeft
   }
 
-  update(r: Ragdoll, dt: number, lookX = 0, lookY = 0, ankles?: readonly [number, number], floor = -Infinity): void {
+  /** Put the case away in the car without replacing a case already lost. */
+  private caseLeft = false
+  private caseTurn?: number
+  private slot?: CaseSlot
+  wheel?: number
+  stow(slot: CaseSlot | undefined, left = false, turn?: number): void {
+    this.caseLeft = left
+    this.caseTurn = turn
+    this.slot = slot
+  }
+
+  update(r: Ragdoll, dt: number, lookX = 0, lookY = 0, ankles?: readonly [number, number] | readonly [THREE.Quaternion, THREE.Quaternion], floor = -Infinity, eye?: THREE.Camera): void {
     this.fitting.next()
     for (const [part, obj] of this.parts) {
       const b = r.limbs[part].body
@@ -231,14 +243,55 @@ export class Doll {
     for (const part of ['shinL', 'shinR'] as const) {
       const shoe = this.feet[part], leg = shoe.parent!
       const near = THREE.MathUtils.clamp((floor + 0.49 - leg.position.y) * 4, 0, 1)
-      shoe.rotation.x = ankles ? ankles[part === 'shinL' ? 0 : 1] : near ? levelFoot(leg.quaternion) * near : 0
+      const foot = ankles?.[part === 'shinL' ? 0 : 1]
+      if (typeof foot === 'object') shoe.quaternion.copy(foot)
+      else shoe.rotation.set(foot ?? (near ? levelFoot(leg.quaternion) * near : 0), 0, 0)
     }
-    this.grasp.visible = this.bag.visible && this.bag.parent!.visible
-    this.palm.visible = !this.grasp.visible
-    if (this.grasp.visible) {
+    const hand = r.reach
+    const carried = this.carrying && !this.slot
+    const left = this.caseLeft
+    if (left) for (const wrist of [this.bag.parent!, this.grasp.parent!]) {
+      wrist.position.copy(this.hands.L.parent!.position)
+      wrist.quaternion.copy(this.hands.L.parent!.quaternion)
+    }
+    this.grasp.scale.x = left ? -1 : 1
+    this.grasp.visible = carried
+    this.hands.R.visible = left || !carried
+    this.hands.L.visible = !left || !carried
+    if (this.wheel !== undefined) {
+      // Follow the actual spokes even while the suspension is leaning.
+      const column = Q.copy(r.limbs.pelvis.body.rotation() as THREE.Quaternion)
+        .multiply(rim.setFromEuler(tilt.set(TILT, 0, steering(this.wheel))))
+      for (const s of ['L', 'R'] as const) this.hands[s].pose(rim.copy(column).multiply(palms[s]), 1, 1)
+    } else {
+      for (const s of ['L', 'R'] as const) {
+        const grip = hand?.side === s ? hand : undefined
+        if (grip?.lever) this.hands[s].lever(grip)
+        else this.hands[s].pose(grip?.frame, grip?.alignment ?? 0, grip?.curl ?? 0)
+      }
+    }
+    // The spring handle slides into the two brass guides when released.
+    this.loop.position.y = -.075 * (this.slot?.down ?? 0)
+    if (this.slot) {
+      const mount = this.bag.parent!, hips = r.limbs.pelvis.body
+      mount.quaternion.copy(hips.rotation() as THREE.Quaternion)
+      mount.position.copy(this.slot.offset).applyQuaternion(mount.quaternion).add(hips.translation() as THREE.Vector3)
+      this.bag.position.set(0, 0, 0)
+      this.bag.quaternion.identity()
+    } else if (carried) {
       carry(this.bag, this.bag.parent!, HAND_DROP + .02, floor, dt,
-        ankles ? Q.copy(r.limbs.pelvis.body.rotation() as THREE.Quaternion) : undefined)
+        ankles ? Q.copy(r.limbs.pelvis.body.rotation() as THREE.Quaternion) : undefined, this.caseTurn)
       this.grasp.quaternion.copy(this.bag.quaternion)
+    }
+    // At eye level keep the working sleeve and hand in the world. The
+    // head, body and other arm remain out of the camera's layers.
+    if (this.opacity < 1) {
+      const base = this.opacity > 0 ? LAYER.portrait : LAYER.away
+      for (const s of ['L', 'R'] as const) {
+        const visible = hand?.side === s
+        this.hands[s].layers.set(visible ? LAYER.shown : base)
+      }
+      if (hand) this.root.visible = true
     }
     for (const l of this.limbs) {
       const up = r.limbs[l.upper].body, lo = r.limbs[l.lower].body
@@ -247,12 +300,41 @@ export class Doll {
       Q.copy(lo.rotation() as THREE.Quaternion)
       M.set(0, l.mid, 0).applyQuaternion(Q).add(lo.translation() as THREE.Vector3)
       B.set(0, l.to, 0).applyQuaternion(Q).add(lo.translation() as THREE.Vector3)
+      if (l.upper === 'armL' || l.upper === 'armR') {
+        const palm = this.hands[l.upper === 'armL' ? 'L' : 'R']
+        if (palm.visible) {
+          palm.wrist(B)
+          M.addScaledVector(palm.arc, .45)
+        }
+      }
       SIDE.set(1, 0, 0).applyQuaternion(Q)
+      if (this.opacity < 1 && l.upper.startsWith('arm')) {
+        const showing = hand && l.upper === 'arm' + hand.side
+        l.limb.mesh.layers.set(showing ? LAYER.shown : this.opacity ? LAYER.portrait : LAYER.away)
+        if (eye && showing) {
+          // A first-person sleeve needs to enter from below the lens.
+          // The actual shoulder joint can be on the near clipping plane
+          // while looking down. Keep the wrist at the exact world grip.
+          const k = 1 - Math.min(THREE.MathUtils.smoothstep(eye.position.distanceTo(A), .45, 1.05),
+            THREE.MathUtils.smoothstep(this.opacity, .24, .85))
+          sleeve.set(hand.side === 'L' ? -.27 : .27, -.37, .06).applyQuaternion(eye.quaternion).add(eye.position).sub(A)
+          A.addScaledVector(sleeve, k)
+          M.addScaledVector(sleeve, .42 * k)
+        }
+      }
       l.limb.update(A, M, B, SIDE)
     }
     if (this.tie) {
       const chest = r.limbs.chest.body
       this.tie.update(M.copy(chest.translation() as THREE.Vector3), Q.copy(chest.rotation() as THREE.Quaternion), dt, this.thickness)
+    }
+    if (hand && !hand.handoff) {
+      const { position, quaternion } = this.head.group
+      // The eyes lead the hand down to the lever and follow the pull.
+      A.copy(hand.at).sub(this.root.position).divideScalar(this.root.scale.x).sub(position).applyQuaternion(Q.copy(quaternion).invert())
+      const weight = hand.weight * THREE.MathUtils.smoothstep(A.z, -.3, .06)
+      lookX = THREE.MathUtils.lerp(lookX, THREE.MathUtils.clamp(Math.atan2(A.x, A.z), -.45, .45), weight)
+      lookY = THREE.MathUtils.lerp(lookY, THREE.MathUtils.clamp(Math.atan2(A.y, Math.hypot(A.x, A.z)), -.58, .3), weight)
     }
     this.head.update(dt, lookX, lookY)
   }

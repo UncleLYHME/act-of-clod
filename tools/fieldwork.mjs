@@ -40,7 +40,7 @@ try {
     g.stroll(new THREE.Vector3(...b.to(x, 0.78, 1)), -b.spec.ry, false, () => {})
     step(4, 1 / 60, false)
     input.press('KeyW')
-    step(43, 1 / 60, false)
+    for (let n = 0; n < 130 && b.local(g.walker.pos).z > -1.55; n++) step(1, 1 / 60, false)
     input.release('KeyW')
     step(18)
     const f = g.state.fling
@@ -73,6 +73,7 @@ try {
   const pinned = ['roam', 'flight', 'Hotel Precarious', 208, undefined, undefined]
   assert.deepEqual(await position(), pinned)
   await tap('c')
+  await a.evaluate(() => bot.transfer(true))
   assert.ok(await a.evaluate(() => !!clod.game.state.fling.foot.drive.car))
   await tap('r')
   assert.deepEqual(await position(), pinned)

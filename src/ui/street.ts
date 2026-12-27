@@ -107,6 +107,8 @@ export class Street {
       label(this.distance, `${g.metres(g.target)} m`)
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
+    if (drive.blocked) return drive.car ? 'No room to get out' : 'Door blocked · Try the other side'
+    if (!drive.car && g.town.doors.jammed(g.at)) return 'Door blocked'
     if (tower) {
       if (tower.deck) {
         const { board } = g.town.tower

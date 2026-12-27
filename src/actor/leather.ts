@@ -31,13 +31,14 @@ export function shoe(o: Outfit): THREE.Mesh {
 
 /** Hard leather case. The handle passes through the centre of the grip.
  * Keep the trim inside the envelope used to roll it onto the floor. */
-export function briefcase(): THREE.Mesh {
+export function briefcase(): { body: THREE.Mesh; handle: THREE.Mesh } {
   const b = new Batch(), leather = 0x904e27, trim = 0x4c281d, brass = 0xf3b950
   b.box(.117, .328, .456, 0, -.27, 0, leather, LOOK.paint, .024)
   b.box(.125, .09, .46, 0, -.152, 0, 0x9f5831, LOOK.paint, .017)
   b.box(.127, .016, .46, 0, -.197, 0, trim, LOOK.paint, .007)
   b.box(.13, .036, .072, 0, -.269, 0, brass, LOOK.metal, .006)
-  b.pipe([[0, -.115, -.081], [0, -.022, -.069], [0, -.022, .069], [0, -.115, .081]], .015, trim, LOOK.paint, 12)
+  const loop = new Batch()
+  loop.pipe([[0, -.115, -.081], [0, -.022, -.069], [0, -.022, .069], [0, -.115, .081]], .015, trim, LOOK.paint, 12)
   for (const s of [-1, 1]) {
     b.box(.037, .014, .047, 0, -.106, s * .08, brass, LOOK.metal, .005)
     b.box(.132, .057, .04, 0, -.182, s * .14, brass, LOOK.metal, .006)
@@ -45,7 +46,9 @@ export function briefcase(): THREE.Mesh {
     b.box(.113, .044, .048, 0, -.412, s * .204, trim, LOOK.paint, .009)
     b.box(.123, .22, .021, 0, -.312, s * .171, 0x71381c, LOOK.paint, .005)
   }
-  return b.mesh()
+  const body = b.mesh(), handle = loop.mesh()
+  body.add(handle)
+  return { body, handle }
 }
 
 /** Curled fingers meet the handle on the other side of the palm. */

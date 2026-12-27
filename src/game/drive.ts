@@ -1,11 +1,16 @@
 import * as THREE from 'three'
-import { driving, SEAT_DROP } from '../actor/steering.ts'
+import { CaseSlot } from '../actor/boarding.ts'
+import type { Handover } from '../actor/reach.ts'
+import { driving, DRIVER_SIZE, SEAT_DROP } from '../actor/steering.ts'
 import type { Controls } from '../core/input.ts'
 import { clamp, damp } from '../core/math.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import { paved } from '../world/ground.ts'
+import { handleCost } from './doorway.ts'
 import type { FlingWorld } from './fling.ts'
+import { BOARD_UP, Transfer } from './transfer.ts'
+import type { Encounters } from './walker.ts'
 import { clear } from './overlook.ts'
 
 const p = new THREE.Vector3(), q = new THREE.Quaternion(), forward = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0)
@@ -13,6 +18,27 @@ const p = new THREE.Vector3(), q = new THREE.Quaternion(), forward = new THREE.V
 /** The parked cars keep their ordinary dynamic bodies, including during crashes. */
 export class Drive {
   car: Thing | null = null
+  transfer: Transfer | null = null
+  private leaving = false
+  get busy(): boolean { return this.leaving || !!this.transfer }
+  private warning = 0
+  get blocked(): boolean { return this.warning > 0 }
+  get wheel(): number | undefined {
+    return (this.transfer ? this.transfer.atWheel : this.car) ? this.angle : undefined
+  }
+  get scale(): number { return this.transfer?.path.scale ?? (this.car ? DRIVER_SIZE : 1) }
+  private readonly slot = new CaseSlot()
+  get stowed(): CaseSlot | undefined {
+    if (this.transfer) return this.transfer.path.stowed
+    const seat = this.car?.spec.cabin?.seats[0]?.at
+    if (seat && this.world.doll.carrying) return this.slot.place(!!this.car?.spec.axles?.truck, seat, seat[0], seat[1] - SEAT_DROP, seat[2])
+  }
+  get ankles() {
+    return this.transfer && !this.transfer.approaching ? this.transfer.path.feet : this.car ? undefined : this.world.walker.ankles
+  }
+  get action(): 'Exit' | 'Drive' | null {
+    return this.busy ? null : this.car ? 'Exit' : this.nearby ? 'Drive' : null
+  }
   nearby: Thing | null = null
   private steer = 0
   private angle = 0
@@ -29,8 +55,12 @@ export class Drive {
   revs = 0
   private readonly ray = new RAPIER.Ray(p, down)
   private readonly world: FlingWorld
+  private readonly pass: Handover
 
-  constructor(world: FlingWorld) { this.world = world }
+  constructor(world: FlingWorld, pass: Handover) {
+    this.world = world
+    this.pass = pass
+  }
 
   get gear(): string {
     const { vel, yaw } = this.world.walker
@@ -40,29 +70,64 @@ export class Drive {
     return v < -0.25 || this.gas < 0 ? 'R' : 'D'
   }
 
-  control(c: Controls, dt: number): boolean {
-    const { walker, town, physics, blame, sound } = this.world
+  control(c: Controls, dt: number, heading: number, best: number): boolean {
+    const { walker, town, physics, sound } = this.world
+    this.warning -= dt
+    if (this.transfer) {
+      if (this.transfer.approaching && (c.cancel || c.flop || c.tantrum)) {
+        this.stop()
+        return false
+      }
+      return true
+    }
     if (!this.car) {
       this.nearby = null
-      let best = 2.55
-      if (walker.grounded) for (const t of town.parked) {
+      if (walker.grounded && best > 0) for (const t of town.parked) {
         if (t.state !== 'home' || t.body.linvel().y > 1) continue
         p.copy(t.body.translation() as THREE.Vector3)
-        const d = p.distanceTo(walker.pos)
-        if (d >= best || Math.abs(p.y - walker.pos.y) > 1 || clear(physics, walker.pos, p) < 1) continue
-        if (forward.set(0, 1, 0).applyQuaternion(t.body.rotation() as THREE.Quaternion).y < 0.75 || t.before.lengthSq() > 4) continue
-        this.nearby = t
-        best = d
+        if (p.distanceToSquared(walker.pos) >= 2.55 ** 2 || Math.abs(p.y - walker.pos.y) > 1 || clear(physics, walker.pos, p) < 1) continue
+        q.copy(t.body.rotation() as THREE.Quaternion)
+        if (forward.set(0, 1, 0).applyQuaternion(q).y < BOARD_UP || t.before.lengthSq() > 4) continue
+        for (const door of t.spec.axles!.doors) {
+          const bar = forward.copy(door.outer).applyQuaternion(q).add(p)
+          const cost = handleCost(walker.pos, bar, heading)
+          if (cost < best) { this.nearby = t; best = cost }
+        }
       }
       if (!c.cancel || !this.nearby) return false
-      this.car = this.nearby
-      this.steer = (this.car.spec.axles?.steer ?? 0) / 0.57
-      this.revs = this.last = this.ratio = this.skid = this.spray = this.slip = 0
-      walker.board()
-      town.takeWheel(this.car)
-      blame.on(this.car, true)
-      sound.play('door', { at: walker.pos })
-    } else if (c.cancel && this.exit()) return false
+      this.angle = this.nearby.spec.axles?.steer ?? 0
+      this.transfer = Transfer.choose(this.world, this.nearby, false, this.angle)
+      if (!this.transfer) {
+        sound.play('denied')
+        this.warning = 1.6
+        return false
+      }
+      this.warning = 0
+      this.nearby = null
+      return true
+    }
+    if (c.cancel) {
+      this.warning = 0
+      this.leaving = true
+    }
+    if (this.leaving && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
+      this.leaving = false
+      const { body } = this.car
+      q.copy(body.rotation() as THREE.Quaternion)
+      const tipped = forward.set(0, 1, 0).applyQuaternion(q).y < BOARD_UP
+      if (!tipped) this.transfer = Transfer.choose(this.world, this.car, true, this.angle)
+      if (this.transfer) {
+        const spin = body.angvel()
+        body.setLinvel({ x: 0, y: body.linvel().y, z: 0 }, true)
+        body.setAngvel({ x: spin.x, y: 0, z: spin.z }, true)
+        town.handbrake(true)
+        this.car.spec.axles?.input(this.angle, true)
+        return true
+      }
+      if ((tipped || !this.wheelsDown(this.car)) && this.exit()) return true
+      sound.play('denied')
+      this.warning = 1.6
+    }
     this.horn -= dt
     if (c.tantrum && this.horn <= 0) {
       this.horn = 0.55
@@ -70,9 +135,9 @@ export class Drive {
       town.life.streets.scare(walker.pos, 8)
     }
     // A sideways drag rarely follows a perfectly horizontal line.
-    this.gas = Math.abs(c.y) <= 0.08 ? 0 : c.y
+    this.gas = this.leaving || Math.abs(c.y) <= 0.08 ? 0 : c.y
     this.steer = damp(this.steer, -c.x, c.x ? 11 : 15, dt)
-    this.brake = c.pull || c.flop
+    this.brake = this.leaving || c.pull || c.flop
     const speed = walker.vel.length()
     const yaw = walker.yaw, forwardSpeed = walker.vel.x * Math.sin(yaw) + walker.vel.z * Math.cos(yaw)
     this.angle = this.steer * (0.57 / Math.sqrt(1 + (speed / 6.85) ** 2))
@@ -81,6 +146,13 @@ export class Drive {
     return true
   }
 
+  stop(): void {
+    this.transfer?.stop()
+    this.transfer = null
+    this.leaving = false
+  }
+
+  /** Emergency fallback for a wreck or rollover. A sound car can drive clear. */
   private exit(): boolean {
     const { walker, physics, sound } = this.world, car = this.car
     if (!car) return false
@@ -95,15 +167,45 @@ export class Drive {
       const at = walker.find(door, centre.y)
       if (!at || at.distanceTo(door) > 1.5 || clear(physics, centre, p.copy(at).setY(at.y + 0.9)) < 1) continue
       walker.start(at, walker.yaw, false)
-      sound.play('door', { at })
+      sound.play('carShut', { at })
       this.world.town.takeWheel(null)
       this.car = this.nearby = null
+      this.leaving = false
       return true
     }
     return false
   }
 
-  step(h: number): void {
+  step(h: number, meet: Encounters): void {
+    const change = this.transfer
+    if (change) {
+      if (change.approaching) this.pass.step(h, false, false)
+      const result = change.step(h, meet, this.pass.moving)
+      if (!result) return
+      this.transfer = null
+      const { town, blame } = this.world
+      if (result === 'driving') {
+        this.car = change.car
+        this.steer = this.angle / .57
+        this.revs = this.last = this.ratio = this.skid = this.spray = this.slip = this.gas = 0
+        this.brake = this.grounded = false
+        town.takeWheel(this.car)
+        this.car.spec.axles?.input(this.angle)
+        blame.on(this.car, true)
+      } else if (result === 'walking') {
+        this.pass.resume(change.path.left)
+        town.takeWheel(null)
+        this.car = this.nearby = null
+      } else {
+        change.stop()
+        if (result === 'abort' && this.world.walker.on) {
+          this.world.sound.play('denied')
+          this.warning = 1.6
+        }
+        if (result === 'wreck' && this.car && !this.exit()) town.handbrake(false)
+      }
+      return
+    }
     const { car } = this
     if (!car) return
     const body = car.body
@@ -112,17 +214,10 @@ export class Drive {
       this.exit()
       return
     }
-    // Test below both axles. A single ray through the centre lets a car steer
-    // while balanced on a bollard or in mid-air halfway over a kerb.
-    this.grounded = false
-    const centre = body.translation() as THREE.Vector3, van = !!car.spec.axles?.truck
-    const base = car.spec.axles?.base ?? 2.2
-    for (let i = 0; i < 2; i++) {
-      p.set(0, 0, (i - 0.5) * base).applyQuaternion(q).add(centre)
-      const floor = this.world.physics.world.castRayAndGetNormal(this.ray, van ? 0.94 : 0.8, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, body)
-      if (floor && floor.normal.y > 0.4) { this.grounded = true; break }
-    }
+    this.grounded = this.wheelsDown(car)
     if (!this.grounded) return
+    const van = !!car.spec.axles?.truck
+    const base = car.spec.axles?.base ?? 2.2
     forward.set(0, 0, 1).applyQuaternion(q).setY(0).normalize()
     const v = body.linvel(), speed = v.x * forward.x + v.z * forward.z
     const target = this.brake ? 0 : this.gas * (this.gas < 0 ? 7 : van ? 18 : 22)
@@ -141,6 +236,20 @@ export class Drive {
     body.setLinvel({ x: forward.x * next + forward.z * slide, y: v.y, z: forward.z * next - forward.x * slide }, true)
     const spin = body.angvel()
     body.setAngvel({ x: spin.x, y: damp(spin.y, yaw, 18 + grip * 10, h), z: spin.z }, true)
+  }
+
+  /** Test below both axles. A single ray through the centre lets a car
+   * steer while balanced on a bollard or in mid-air halfway over a kerb. */
+  private wheelsDown(car: Thing): boolean {
+    const { body, spec: { axles } } = car
+    const centre = body.translation() as THREE.Vector3
+    q.copy(body.rotation() as THREE.Quaternion)
+    for (let i = 0; i < 2; i++) {
+      p.set(0, 0, (i - .5) * (axles?.base ?? 2.2)).applyQuaternion(q).add(centre)
+      const floor = this.world.physics.world.castRayAndGetNormal(this.ray, axles?.truck ? .94 : .8, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, body)
+      if (floor && floor.normal.y > .4) return true
+    }
+    return false
   }
 
   /** Read the tyres once per frame, after contacts and before the camera moves. */
@@ -179,7 +288,12 @@ export class Drive {
     }
   }
 
-  draw(dt: number): void {
+  draw(dt: number, foot?: (hard: number, at: THREE.Vector3) => void): void {
+    if (this.transfer) {
+      if (this.transfer.approaching) this.world.walker.draw(dt, foot, undefined, this.transfer.tuck, this.pass)
+      else this.transfer.draw()
+      return
+    }
     const { car } = this, { walker, ragdoll } = this.world
     if (!car) return
     q.copy(car.body.rotation() as THREE.Quaternion)

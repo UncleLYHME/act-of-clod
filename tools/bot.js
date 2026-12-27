@@ -120,6 +120,18 @@ bot.pictures = async () => {
 }
 /** Whoever is in the chair. */
 bot.me = () => clod.save.people[clod.save.outfit]
+/** After tapping Drive or Exit, step through braking, approaching and
+ * handling the door. Fail if we never made it across the sill. */
+bot.transfer = driving => {
+  const { game, step } = clod
+  for (let frame = 0; frame < 320; frame++) {
+    const d = game.state.fling?.foot?.drive
+    if (!d || d.blocked) break
+    if (!d.transfer && !!d.car === driving) return frame
+    step(1, 1 / 60, false)
+  }
+  throw new Error(driving ? 'failed to board' : 'failed to step out')
+}
 /** Put somebody in the chair, dressed. */
 bot.seat = (id, worn = {}, more = {}) => {
   const { game, save } = clod

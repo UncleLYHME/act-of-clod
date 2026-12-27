@@ -37,7 +37,7 @@ const PAGES = {
   roam,
   indoor,
   floorplan: indoor + "; clod.input.press('KeyM'); clod.input.release('KeyM')",
-  driving: roam + "clod.input.press('KeyC'); clod.input.release('KeyC'); clod.step(32, 1 / 60, false); clod.game.guide.target = clod.game.guide.addresses[0]",
+  driving: roam + "clod.input.press('KeyC'); clod.input.release('KeyC'); bot.transfer(true); clod.step(32, 1 / 60, false); clod.game.guide.target = clod.game.guide.addresses[0]",
   map: roam + "clod.input.press('KeyM'); clod.input.release('KeyM')",
   routes: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.routes-button').click()",
   flight: `${fling}${FULL}`, hold: `${fling}document.dispatchEvent(new Event('x')); clod.input.press('KeyP'); clod.step(2, 1 / 60, false); clod.input.release('KeyP')`, controls: "document.querySelector('[data-digit=\"3\"]').click()",

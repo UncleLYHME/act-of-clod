@@ -98,9 +98,11 @@ export default [
       const target = b.shell.doors.find(d => d.thing.name === 'Hall door').thing
       const x = b.local(target.home.p).x
       put(...b.to(x, 0.83, -6.98), -b.spec.ry)
-      input.press('KeyW'); run(5)
+      input.press('KeyW'); run(12)
+      need(game.town.doors.handles.active === target && !target.stirred, 'door moved before reaching the lever')
+      run(19)
       need(target.stirred && knocked().length === 1, 'the latch did not move within reach')
-      run(33); input.keys.clear()
+      run(46); input.keys.clear()
       need(b.local(w.pos).z < -8.9 && target.state === 'home', 'stopped at the threshold')
       put(...b.to(x, 0.83, -9.8), -b.spec.ry)
       input.press('ShiftLeft'); input.press('KeyS'); run(19); input.keys.clear()
@@ -128,7 +130,7 @@ export default [
           actor.place(h)
         }
         input.press('KeyW')
-        run(83)
+        run(118)
         const drift = Math.abs(w.pos.z - z)
         need(w.pos.x > p.x + 1.7 && drift < 0.35, 'carried away by a passer-by: ' + JSON.stringify(w.pos))
         return { drift }
@@ -155,7 +157,7 @@ export default [
       const walk = k => {
         input.press(k)
         try {
-          for (let i = 0; i < 64; i++) {
+          for (let i = 0; i < (k === 'KeyW' ? 89 : 70); i++) {
             run(1)
             need(c.mind.kind !== 'flee', 'a jog started a panic')
             need(actor.up && f.foot, 'collision at the door')

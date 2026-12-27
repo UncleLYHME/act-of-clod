@@ -45,7 +45,6 @@ import { Fling, type Start } from './fling.ts'
 import { MODES, type Mode, type ModeId } from './modes.ts'
 import { Walker } from './walker.ts'
 import type { Drive } from './drive.ts'
-import { DRIVER_SIZE } from '../actor/steering.ts'
 import { clear } from './overlook.ts'
 
 type State = { kind: 'menu' } | { kind: 'aim' } | { kind: 'flight'; fling: Fling } | { kind: 'claim'; next: () => void; driver?: Drive }
@@ -132,7 +131,7 @@ export class Game {
         claimant: () => (this.state.kind === 'flight' ? this.ragdoll.position(new THREE.Vector3()) : null),
         pedestrian: () => {
           const foot = this.state.kind === 'flight' && this.state.fling.foot
-          return foot && !foot.drive.car ? this.walker : null
+          return foot && (!foot.drive.car || foot.drive.transfer) ? this.walker : null
         },
         shout: (text, at) => { if (this.state.kind === 'flight') this.hud.shout(text, at) },
         news: (text) => {
@@ -575,15 +574,20 @@ export class Game {
     })
     this.physics.sync()
     // before the camera looks for them
-    const driver = this.state.kind === 'claim' ? this.state.driver : fling?.foot?.drive
-    if (driver?.car) driver.draw(fling && !fling.done ? dt * slow : 0)
-    else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot)
+    const driver = this.state.kind === 'claim' ? this.state.driver : fling?.foot?.drive, doorway = fling?.foot?.doorway
+    if (driver?.car || driver?.transfer) driver.draw(fling && !fling.done ? dt * slow : 0, fling?.foot?.foot)
+    else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot, doorway?.reach, doorway?.tuck, doorway?.pass)
     const car = driver?.car
     // Match the scale of the other occupants, about the seated pelvis.
-    const scale = car ? DRIVER_SIZE : 1
-    this.doll.stow(!!car)
+    const scale = driver?.scale ?? 1
+    const boarding = driver?.transfer?.approaching ? undefined : driver?.transfer?.path
+    // A dive can cut the handoff short. The case stays on that wrist
+    // through the tumble, until impact or the next handoff.
+    const left = boarding?.left ?? doorway?.pass.left ?? (!!fling && this.doll.carryingLeft)
+    this.doll.stow(driver?.stowed, left, boarding?.caseTurn ?? doorway?.caseTurn)
+    this.doll.wheel = driver?.wheel
     this.doll.root.scale.setScalar(scale)
-    if (car) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)
+    if (scale !== 1) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)
     else this.doll.root.position.setScalar(0)
     this.ragdoll.position(V)
     if (fling?.foot) W.copy(this.walker.vel)
@@ -596,7 +600,9 @@ export class Game {
     }
     this.moveCamera(dt, c, V.clone(), W.clone())
     // Culling, reflection patches and contact shadows use the camera we are about to draw.
-    this.town.draw(dt * slow, this.camera)
+    // Keep the sight line clear on the first stride away from a car
+    // or doorway, even if the player stops among the onlookers.
+    this.town.draw(dt * slow, this.camera, driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor) ? this.walker.pos : undefined)
     this.seals?.draw(fling?.strolling && fling.foot && !car ? this.guide : null)
     const floor = this.contact.draw(this.physics, this.town, this.walker, this.ragdoll, !!car, this.camera.position)
     this.guide.heading = this.rig.heading
@@ -608,7 +614,7 @@ export class Game {
     if (fling?.foot) this.walker.grip = indoors && !car ? 1 : this.ragdoll.grip
     this.climate.draw(dt, this.camera.position, indoors)
     const gaze = this.state.kind === 'menu' ? Math.sin(this.t * 0.7) * 0.4 : fling?.foot?.drive.car ? -c.x * 0.48 : 0
-    this.doll.update(this.ragdoll, dt * slow, gaze, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0, fling?.foot && !car ? this.walker.ankles : undefined, floor)
+    this.doll.update(this.ragdoll, dt * slow, gaze, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0, fling?.foot ? driver?.ankles : undefined, floor, this.camera)
     this.sound.update({ speed, engine: car ? fling?.foot?.drive.revs : undefined, pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
     this.showHud(dt, fling, c.device)
     this.hud.follow(dt, (p, speech) => {
@@ -660,9 +666,13 @@ export class Game {
       case 'aim': this.rig.aim(this.sling.pouch, this.sling.direction(W), this.sling.pull, dt); break
       case 'flight': {
         const foot = this.state.fling.foot
+        const change = foot?.drive.transfer
+        if (change) return this.rig.boarding(change.focus, change.yaw, change.view, c.lookX, c.lookY, dt, this.walker.pos)
         const walk = foot && !foot.drive.car ? {
-          at: this.walker.pos, panorama: foot.panorama,
-          slope: this.guide.inside || this.guide.tower ? this.guide.slope(this.rig.yaw) : null,
+          at: this.walker.pos, airborne: !this.walker.grounded, panorama: foot.panorama,
+          hand: foot.doorway.focus, turnTo: foot.doorway.heading, workingHand: foot.doorway.workingHand,
+          gate: this.town.doors.entranceAt(this.walker.pos, 5.5),
+          slope: foot.doorway.drawingShut ? 0 : this.guide.inside || this.guide.tower ? this.guide.slope(this.rig.yaw) : null,
         } : undefined
         if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && !this.state.fling.strolling && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
         this.rig.follow(at, vel, { x: c.lookX, y: c.lookY, rear: c.grab }, dt, foot ? null : this.town.outlook(at), foot?.drive.car ? this.walker.yaw : null, walk)
@@ -681,7 +691,8 @@ export class Game {
     if (this.state.kind === 'aim') return this.charging ? { kind: 'pulling' } : { kind: 'aim', off: this.mayLeave }
     if (this.state.kind !== 'flight') return null
     const f = this.state.fling
-    if (f.foot) return { kind: 'foot', car: f.foot.drive.car ? 'Exit' : f.foot.drive.nearby ? 'Drive' : null, inside: !!this.guide.inside, highDive: f.foot.highDive }
+    if (f.foot?.drive.busy) return { kind: 'boarding' }
+    if (f.foot) return { kind: 'foot', car: f.foot.drive.action ?? f.foot.doorway.action, inside: !!this.guide.inside, highDive: f.foot.highDive }
     if (f.strolling) return { kind: f.settled > 0.2 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling' }
     return { kind: f.settled > 0.5 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.keepsDamage ? 'End fling' : 'Retry' }
   }
@@ -691,7 +702,8 @@ export class Game {
     if (moment) {
       const flying = moment.kind === 'flight'
       this.hud.root.classList.toggle('flying', flying)
-      this.hud.hints(this.save.settings.hints ? hints(device, moment) : [])
+      const busy = fling?.foot?.doorway.busy && !fling.foot.drive.action
+      this.hud.hints(this.save.settings.hints && !busy ? hints(device, moment) : [])
     }
     if (this.state.kind === 'aim') {
       this.hud.update(dt, null, 100, this.sling.pull)
