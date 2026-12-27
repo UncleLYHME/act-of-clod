@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-27
+
+- Version 0.4 gives Gary a new stride, a swinging briefcase and a way to roll to his feet. Footsteps change on carpet, stairs, snow, pavement, wet ground and in the fountain.
+- The driver holds the wheel as the car turns. Look for working wipers, brake lights, tyre marks and reflections on wet roads.
+- Watch the ducklings at the fountain, the wind in the trees and the lights in shop windows. Upstairs there are fish tanks, fans, paintings and plants.
+- Neighbours give you room by the starting car. Drivers and geese move away from doors when they give up the chase.
+- The camera looks over parked cars and follows you through tight gaps. Automatic graphics adjusts earlier on busy streets.
+- Fixed a mouse drift in WebKit and a flash of stars too close to the camera during the high dive.
+
 ## 2026-12-26
 
 - Free roam starts at street level. Walk through doors or run through them at speed. Follow the halls and stairs to all 924 rooms across 24 addresses.

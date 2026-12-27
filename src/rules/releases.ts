@@ -11,6 +11,17 @@ export interface Release {
 /** What players are told about each version, newest first. The newest has to be the one in package.json; test/releases.test.ts checks. */
 export const RELEASES: readonly [Release, ...Release[]] = [
   {
+    version: '0.4', date: '2026-12-27', title: 'Watch your step',
+    notes: [
+      { kind: 'new', text: 'Splash through the fountain and look out for the ducklings. Upstairs, the fish have their own pool.' },
+      { kind: 'better', text: 'Gary plants his feet, swings his case and rolls back onto his feet after a tumble. You can hear when the carpet runs out.' },
+      { kind: 'better', text: 'Take the hatchback out in a storm. The wipers sweep, the tyres leave tracks and the shop lights shine on the road.' },
+      { kind: 'better', text: 'Look in on the neighbours. There are new paintings, working ceiling fans and someone at the window.' },
+      { kind: 'fixed', text: 'People give you room to set off and angry drivers get out of the doorway when the chase is over.' },
+      { kind: 'fixed', text: 'The camera clears parked cars and stays with you when you back out of a narrow alley.' },
+    ],
+  },
+  {
     version: '0.3', date: '2026-12-26', title: 'Mind the stairs',
     notes: [
       { kind: 'new', text: 'Pick Free roam to start beside a purple hatchback. Take the wheel or walk into the shop next door.' },
