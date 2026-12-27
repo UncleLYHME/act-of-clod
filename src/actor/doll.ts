@@ -1,28 +1,29 @@
 import * as THREE from 'three'
 import { Batch } from '../gfx/batch.ts'
-import { LOOK, type Look } from '../gfx/surface.ts'
+import { LOOK } from '../gfx/surface.ts'
 import { LAYER } from '../gfx/layers.ts'
 import { PARTS, type Part } from '../rules/claim.ts'
 import { stageOf, type Stage, type Wear } from '../rules/wear.ts'
 import { bandage, practise, type Patient } from './bandages.ts'
 import { Head } from './head.ts'
-import { NoodleLimb, type RingSpec } from './limbs.ts'
+import { Tie } from './tie.ts'
+import { briefcase, grip, shoe } from './leather.ts'
+import { NoodleLimb } from './limbs.ts'
+import { armRings, clothOf, legRings, pockets, shirt } from './clothing.ts'
 import type { Worn } from '../rules/shop.ts'
 import { BONES } from './pose.ts'
 import type { Outfit } from './outfits.ts'
 import { Fit } from './fit.ts'
 import { accessories, buttonsUp } from './wardrobe.ts'
 import { HAND_DROP, type Ragdoll } from './ragdoll.ts'
+import { carry } from './carry.ts'
+import { levelFoot } from './stance.ts'
 
-/** What their clothes are made of. The dummy's are painted on. */
-const clothOf = (o: Outfit): Look => (o.torso === 'dummy' ? LOOK.paint : LOOK.matte)
-const A = new THREE.Vector3(), M = new THREE.Vector3(), B = new THREE.Vector3(), SIDE = new THREE.Vector3(), Q = new THREE.Quaternion(), F = new THREE.Vector3()
+const A = new THREE.Vector3(), M = new THREE.Vector3(), B = new THREE.Vector3(), SIDE = new THREE.Vector3(), Q = new THREE.Quaternion()
 
 function chest(o: Outfit): THREE.Mesh {
-  const b = new Batch(), k = o.belly
-  const cloth = clothOf(o)
-  b.spin([[0, -0.33], [0.17 * k, -0.32], [0.215 * k, -0.24], [0.232 * k, -0.13], [0.225, 0], [0.215, 0.1], [0.17, 0.18], [0.09, 0.225], [0, 0.23]], 0, 0, 0, o.shirt, cloth, 22, { s: [1, 1, 0.82] })
-  for (const s of [-1, 1]) b.ball(0.092, s * 0.215, 0.125, 0, o.shirt, cloth)
+  const b = new Batch()
+  shirt(b, o)
   switch (o.torso) {
     case 'office': {
       for (const s of [-1, 1]) b.box(0.1, 0.03, 0.07, s * 0.055, 0.215, 0.085, 0xe8ecea, LOOK.matte, 0.012, { rz: -s * 0.5, rx: 0.5 })
@@ -33,11 +34,14 @@ function chest(o: Outfit): THREE.Mesh {
       break
     }
     case 'cardigan': {
-      b.box(0.055, 0.5, 0.02, 0, -0.06, 0.182, o.accent, LOOK.matte, 0.01, { rx: 0.02 })
-      for (let i = 0; i < 5; i++) b.ball(0.018, 0.055, 0.11 - i * 0.085, 0.178 + (i > 1 ? 0.012 : 0), 0xe8b23c, LOOK.gloss)
+      b.pipe([[0, .17, .129], [0, .095, .169], [0, 0, .178], [0, -.132, .193], [0, -.2, .188], [0, -.24, .164]],
+        .023, o.accent, LOOK.matte, 15)
+      for (const [y, z] of [[.112, .166], [.035, .177], [-.042, .184], [-.119, .194], [-.196, .188]] as const) {
+        b.ball(.018, .049, y, z, 0xe8b23c, LOOK.gloss)
+      }
       for (let i = 0; i < 13; i++) {
         const a = -1.35 + (i / 12) * 2.7
-        b.ball(0.02, Math.sin(a) * 0.13, 0.165 - Math.cos(a) * 0.045, Math.cos(a) * 0.135, 0xefe9da, LOOK.gloss)
+        b.ball(0.02, Math.sin(a) * .145, .213 - Math.cos(a) * .066, .067 + Math.cos(a) * .114, 0xefe9da, LOOK.gloss)
       }
       break
     }
@@ -69,6 +73,7 @@ function hips(o: Outfit): THREE.Mesh {
   // the tops of the legs, or there is daylight when they swing
   for (const s of [-1, 1]) b.ball(0.119, s * 0.1, -0.055, 0, o.trousers, clothOf(o), { s: [1, 1, 1] })
   b.ring(0.212 * o.belly, 0.022, 0, 0.075, 0, o.torso === 'office' ? 0x4a2a1a : o.accent, LOOK.paint, { rx: Math.PI / 2, s: [1, 0.85, 1.2] })
+  pockets(b, o)
   b.box(0.07, 0.055, 0.03, 0, 0.075, 0.186 * o.belly, 0xd9b04a, LOOK.metal, 0.012)
   return b.mesh()
 }
@@ -81,34 +86,6 @@ function mitt(o: Outfit, s: number): THREE.Mesh {
   return b.mesh()
 }
 
-function shoe(o: Outfit): THREE.Mesh {
-  const b = new Batch()
-  b.ball(0.095, 0, -0.005, 0.075, o.shoes, LOOK.gloss, { s: [0.88, 0.66, 1.45] })
-  b.ball(0.08, 0, 0.018, -0.02, o.shoes, LOOK.gloss, { s: [0.92, 0.95, 1.05] })
-  b.box(0.165, 0.03, 0.32, 0, -0.056, 0.05, new THREE.Color(o.shoes).multiplyScalar(0.45), LOOK.rubber, 0.014)
-  for (let i = 0; i < 3; i++) b.box(0.075, 0.012, 0.014, 0, 0.055 - i * 0.012, 0.055 + i * 0.032, 0xe0d6c2, LOOK.matte, 0.004)
-  return b.mesh()
-}
-
-function briefcase(): THREE.Mesh {
-  const b = new Batch()
-  b.box(0.12, 0.33, 0.46, 0, -0.27, 0, 0x8a5227, LOOK.paint, 0.03)
-  b.box(0.126, 0.02, 0.466, 0, -0.2, 0, 0x5b3216, LOOK.paint, 0.006)
-  b.pipe([[0, -0.1, -0.08], [0, -0.04, -0.06], [0, -0.04, 0.06], [0, -0.1, 0.08]], 0.014, 0x3c2212, LOOK.paint, 10)
-  for (const z of [-0.14, 0.14]) b.box(0.134, 0.05, 0.05, 0, -0.17, z, 0xd9b04a, LOOK.metal, 0.012)
-  return b.mesh()
-}
-
-const armRings = (o: Outfit): RingSpec[] => {
-  const cloth = { color: o.shirt, look: clothOf(o) }, skin = { color: o.skin, look: LOOK.matte }
-  if (o.sleeve === 'long') return [[0, 0.088], [0.12, 0.085], [0.25, 0.078], [0.38, 0.073], [0.5, 0.072], [0.62, 0.068], [0.75, 0.064], [0.88, 0.066], [0.97, 0.07], [0.975, 0.04]].map(([t = 0, r = 0]) => ({ t, r, ...cloth }))
-  return [...[[0, 0.088], [0.1, 0.088], [0.2, 0.09], [0.3, 0.096], [0.36, 0.1], [0.361, 0.06]].map(([t = 0, r = 0]) => ({ t, r, ...cloth })), ...[[0.362, 0.058], [0.48, 0.057], [0.6, 0.055], [0.75, 0.053], [0.9, 0.047], [1, 0.045]].map(([t = 0, r = 0]) => ({ t, r, ...skin }))]
-}
-const legRings = (o: Outfit): RingSpec[] => {
-  const cloth = { color: o.trousers, look: clothOf(o) }, sock = { color: o.accent, look: LOOK.matte }
-  return [...[[0, 0.118], [0.12, 0.116], [0.26, 0.108], [0.4, 0.098], [0.52, 0.094], [0.64, 0.092], [0.76, 0.092], [0.86, 0.097], [0.861, 0.06]].map(([t = 0, r = 0]) => ({ t, r, ...cloth })), ...[[0.862, 0.055], [1, 0.056]].map(([t = 0, r = 0]) => ({ t, r, ...sock }))]
-}
-
 /** What the ragdoll looks like. Reads the bodies, never writes to them. */
 export class Doll {
   readonly root = new THREE.Group()
@@ -118,10 +95,11 @@ export class Doll {
   private readonly parts: [Part, THREE.Object3D][] = []
   private readonly limbs: { limb: NoodleLimb; upper: Part; lower: Part; from: number; mid: number; to: number }[] = []
   private readonly bag: THREE.Mesh
+  private readonly palm: THREE.Mesh
+  private readonly grasp: THREE.Mesh
   private readonly feet = { shinL: new THREE.Group(), shinR: new THREE.Group() }
   private readonly wounds = new Map<Part, { stage: Stage; group: THREE.Group }>()
-  private readonly tie: { p: THREE.Vector3; old: THREE.Vector3; mesh: THREE.Mesh | null }[] = []
-
+  private readonly tie?: Tie
   private readonly worn: Worn
   /** What is on each part that gauze has to go round. */
   private readonly layers: Partial<Record<Part, THREE.Mesh[]>>
@@ -152,7 +130,10 @@ export class Doll {
     hang('chest', torso, 0)
     hang('pelvis', seat, 0)
     hang('foreL', mitt(o, 1), -HAND_DROP)
-    hang('foreR', mitt(o, -1), -HAND_DROP)
+    this.palm = mitt(o, -1)
+    this.grasp = grip(o)
+    hang('foreR', this.palm, -HAND_DROP)
+    hang('foreR', this.grasp, -HAND_DROP)
     this.bag = briefcase()
     hang('foreR', this.bag, -HAND_DROP - 0.02)
     for (const part of ['shinL', 'shinR'] as const) {
@@ -183,13 +164,8 @@ export class Doll {
       this.limbs.push({ limb: arm, upper: `arm${s}`, lower: `fore${s}`, from: 0.12, mid: 0.16, to: -0.13 }, { limb: leg, upper: `thigh${s}`, lower: `shin${s}`, from: 0.16, mid: 0.21, to: -0.16 })
     }
     if (o.torso === 'office' && !buttonsUp(worn.body)) {
-      const widths = [0.05, 0.075, 0.09, 0.1]
-      this.tie = Array.from({ length: 5 }, (_, i) => {
-        const w = widths[i]
-        const mesh = w === undefined ? null : new Batch().box(w, 0.115, 0.02, 0, 0, 0, i % 2 ? 0xb92d28 : o.accent, LOOK.matte, 0.008).mesh()
-        if (mesh) this.root.add(mesh)
-        return { p: new THREE.Vector3(), old: new THREE.Vector3(), mesh }
-      })
+      this.tie = new Tie(o.accent)
+      this.root.add(this.tie.mesh)
     }
   }
 
@@ -240,14 +216,29 @@ export class Doll {
     return this.bag.visible
   }
 
-  update(r: Ragdoll, dt: number, lookX = 0, lookY = 0, ankles?: readonly [number, number]): void {
+  /** Put the case away in the car without replacing a case already lost. */
+  stow(riding: boolean): void {
+    this.bag.parent!.visible = !riding
+  }
+
+  update(r: Ragdoll, dt: number, lookX = 0, lookY = 0, ankles?: readonly [number, number], floor = -Infinity): void {
     this.fitting.next()
-    this.feet.shinL.rotation.x = ankles?.[0] ?? 0
-    this.feet.shinR.rotation.x = ankles?.[1] ?? 0
     for (const [part, obj] of this.parts) {
       const b = r.limbs[part].body
       obj.position.copy(b.translation() as THREE.Vector3)
       obj.quaternion.copy(b.rotation() as THREE.Quaternion)
+    }
+    for (const part of ['shinL', 'shinR'] as const) {
+      const shoe = this.feet[part], leg = shoe.parent!
+      const near = THREE.MathUtils.clamp((floor + 0.49 - leg.position.y) * 4, 0, 1)
+      shoe.rotation.x = ankles ? ankles[part === 'shinL' ? 0 : 1] : near ? levelFoot(leg.quaternion) * near : 0
+    }
+    this.grasp.visible = this.bag.visible && this.bag.parent!.visible
+    this.palm.visible = !this.grasp.visible
+    if (this.grasp.visible) {
+      carry(this.bag, this.bag.parent!, HAND_DROP + .02, floor, dt,
+        ankles ? Q.copy(r.limbs.pelvis.body.rotation() as THREE.Quaternion) : undefined)
+      this.grasp.quaternion.copy(this.bag.quaternion)
     }
     for (const l of this.limbs) {
       const up = r.limbs[l.upper].body, lo = r.limbs[l.lower].body
@@ -259,43 +250,15 @@ export class Doll {
       SIDE.set(1, 0, 0).applyQuaternion(Q)
       l.limb.update(A, M, B, SIDE)
     }
-    this.swingTie(r, dt)
+    if (this.tie) {
+      const chest = r.limbs.chest.body
+      this.tie.update(M.copy(chest.translation() as THREE.Vector3), Q.copy(chest.rotation() as THREE.Quaternion), dt, this.thickness)
+    }
     this.head.update(dt, lookX, lookY)
   }
 
-  /** A few points on a string, kept outside the shirt. */
-  private swingTie(r: Ragdoll, dt: number): void {
-    const first = this.tie[0]
-    if (!first || dt <= 0) return
-    const c = r.limbs.chest.body
-    Q.copy(c.rotation() as THREE.Quaternion)
-    const centre = M.copy(c.translation() as THREE.Vector3)
-    F.set(0, 0, 1).applyQuaternion(Q)
-    SIDE.set(1, 0, 0).applyQuaternion(Q)
-    first.p.set(0, 0.185, 0.165).applyQuaternion(Q).add(centre)
-    if (first.p.distanceTo(this.tie[1]?.p ?? first.p) > 1.5) this.tie.forEach((n, i) => { n.p.copy(first.p).y -= i * 0.11; n.old.copy(n.p) })
-    this.tie.forEach((n, i) => {
-      if (i === 0) return
-      A.subVectors(n.p, n.old).multiplyScalar(0.94)
-      n.old.copy(n.p)
-      n.p.add(A)
-      n.p.y -= 9 * dt * dt * 1.6
-      const prev = this.tie[i - 1]
-      if (!prev) return
-      B.subVectors(n.p, centre)
-      const depth = B.dot(F), want = 0.2 + (i > 1 ? 0.012 : 0) + ((this.wounds.get('chest')?.stage ?? 0) > 1 ? 0.03 : 0) + (this.worn.body ? 0.02 : 0)
-      if (depth < want && Math.abs(B.dot(SIDE)) < 0.25) n.p.addScaledVector(F, want - depth)
-      A.subVectors(n.p, prev.p).setLength(0.112)
-      n.p.copy(prev.p).add(A)
-      const mesh = prev.mesh
-      if (mesh) {
-        mesh.position.addVectors(prev.p, n.p).multiplyScalar(0.5)
-        A.normalize().negate()
-        const x = B.copy(SIDE).addScaledVector(A, -SIDE.dot(A)).normalize()
-        const z = new THREE.Vector3().crossVectors(x, A)
-        mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, A, z))
-      }
-    })
+  private get thickness(): number {
+    return ((this.wounds.get('chest')?.stage ?? 0) > 1 ? .03 : 0) + (this.worn.body ? .02 : 0)
   }
 
   /** Sitting for a photograph: everything on the head and chest where it belongs, and nothing below that. */
@@ -306,7 +269,7 @@ export class Doll {
       if (at) obj.position.set(...at)
     }
     for (const l of this.limbs) l.limb.mesh.visible = false
-    this.tie.forEach((t, i) => { t.mesh?.position.set(0, (BONES.find((b) => b.part === 'chest')?.at[1] ?? 0) + 0.12 - i * 0.11, 0.21) })
+    this.tie?.update(M.set(0, BONES.find(b => b.part === 'chest')!.at[1], 0), Q.identity(), 0, this.thickness)
     this.head.update(0.5, 0, 0)
     return this.root
   }

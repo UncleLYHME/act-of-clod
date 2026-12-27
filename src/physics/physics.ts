@@ -203,6 +203,10 @@ export class Physics {
       this.wakeful()
       // posed limbs go where they are told
       const steady = this.limbs[0]?.body.isDynamic() ? this.steady : null
+      // A fast hand can stop at a wall a whole forearm's length ahead of
+      // the elbow. Let the rest of the body catch the impact in the same
+      // step, before slow motion tries to close the gap all at once.
+      this.world.maxCcdSubsteps = steady && this.limbs.some((l) => l.before.lengthSq() * h * h > 0.14 ** 2) ? 3 : 1
       steady?.note()
       this.world.step(this.queue)
       this.turn++

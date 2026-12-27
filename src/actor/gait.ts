@@ -11,6 +11,8 @@ export interface Step {
   rise: number | null
   /** Blend out at takeoff and back in as the ground approaches. */
   air: number
+  /** The leading knee at takeoff, held until both feet return. */
+  leftLead?: boolean
   /** Seconds since the game started, for breathing. */
   t: number
   /** 0..1: how far the knees have given way after landing. */
@@ -46,7 +48,7 @@ const MANNERS: Record<PersonId, Manner> = {
   unit: { legs: 0.58, knees: 0.12, arms: 0.7, elbow: 0, waddle: 0.12, lean: 0, flat: 'zombie' },
 }
 /** Pivots match the ragdoll joints and the shoe hanging 20 cm below the shin. */
-const THIGH = 0.36, CALF = 0.41, HIP = 0.08, SOLE = 0.071, TURN = 2 * Math.PI
+const THIGH = 0.36, CALF = 0.41, REACH = THIGH + CALF - .001, HIP = 0.08, SOLE = 0.071, TURN = 2 * Math.PI
 const mix3 = (a: Triple, b: Triple, k: number): Triple => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]
 
 /** Metres covered by one cycle. At a sprint the feet spend less time on the road. */
@@ -56,9 +58,8 @@ export function strideOf(who: PersonId, pace: number): number {
 
 interface Foot { forward: number; lift: number; pitch: number }
 
-function foot(phase: number, stride: number, rush: number, bend: number, go: number, sore: number): Foot {
+function foot(phase: number, stride: number, support: number, rush: number, bend: number, go: number, sore: number): Foot {
   const u = wrap(phase - Math.PI) / TURN
-  const support = Math.min(lerp(0.198, 0.094, rush), 0.337 / stride)
   // While the sole is down, move the ankle back exactly as far as the body advances.
   if (Math.abs(u) <= support) return { forward: -u * stride, lift: 0, pitch: 0 }
   const t = ((u < 0 ? 1 + u : u) - support) / (1 - 2 * support)
@@ -77,21 +78,53 @@ function foot(phase: number, stride: number, rush: number, bend: number, go: num
 function leg(at: Foot, height: number): { thigh: number; knee: number; ankle: number } {
   // Extend the leading leg in the air. Pulling the whole pelvis down to meet
   // an outstretched foot makes the head dip twice in a single stride.
-  const x = at.forward, y = Math.min(height - at.lift, Math.sqrt(Math.max(0.01, 0.769 ** 2 - x ** 2)))
+  const x = at.forward, y = Math.min(height - at.lift, Math.sqrt(Math.max(0.01, REACH ** 2 - x ** 2)))
   const knee = Math.acos(clamp((x * x + y * y - THIGH ** 2 - CALF ** 2) / (2 * THIGH * CALF), Math.cos(2.33), 0.999))
   const thigh = -Math.atan2(x, y) - Math.atan2(CALF * Math.sin(knee), THIGH + CALF * Math.cos(knee))
   return { thigh, knee, ankle: at.pitch - thigh - knee }
 }
 
+const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)
+
+/** Draw the knees under the body first. Once the feet are down, solve
+ * both legs from the soles up as the hips rise and the shoulders follow. */
+export function getUp(to: Motion, progress: number): Motion & { roll: number } {
+  const roll = ease(progress / 0.62), stand = ease((progress - 0.32) / 0.68)
+  const hips = lerp(0.52, to.hips, stand), height = hips - HIP - SOLE, { pose } = to
+  // Leave one foot under the centre of mass. The other steps in from behind.
+  const step = ease((progress - 0.54) / 0.38), arc = Math.sin(step * Math.PI)
+  const l = leg({ forward: 0, lift: 0, pitch: 0 }, height)
+  const r = leg({ forward: -0.18 * (1 - step), lift: 0.068 * arc, pitch: 0.33 * arc }, height)
+  return {
+    hips, roll, ankles: [l.ankle * roll, r.ankle * roll],
+    pose: {
+      waist: mix3([0.69, -0.08, 0.09], pose.waist, stand),
+      neck: mix3([-0.4, 0, -0.08], pose.neck, stand),
+      arm: mix3([-0.87, 0, 0.32], pose.arm, stand), elbow: lerp(-0.78, pose.elbow, stand),
+      thigh: [l.thigh, 0, pose.thigh[2]], knee: l.knee,
+      right: {
+        arm: mix3([-0.34, 0, 0.72], pose.right?.arm ?? pose.arm, stand),
+        elbow: lerp(-0.81, pose.right?.elbow ?? pose.elbow, stand),
+        thigh: [r.thigh, 0, lerp(0.2, pose.right?.thigh?.[2] ?? pose.thigh[2], step)], knee: r.knee,
+      },
+    },
+  }
+}
+
 /** Somebody on their own two feet. The same angles the ragdoll uses, so they can fall over half way through a step. */
-export function gait(who: PersonId, s: Step): Motion {
+export function gait(who: PersonId, s: Step): Motion & { heel: number } {
   const m = MANNERS[who], go = Math.min(1, s.pace * 2), rush = clamp(s.pace - 1)
   const stride = strideOf(who, s.pace) * clamp(s.pace / 0.09)
-  const leftFoot = foot(s.phase, stride, rush, m.knees, go, s.limp[0])
-  const rightFoot = foot(s.phase + Math.PI, stride, rush, m.knees, go, s.limp[1])
+  const support = Math.min(lerp(.198, .094, rush), .337 / stride)
+  const leftFoot = foot(s.phase, stride, support, rush, m.knees, go, s.limp[0])
+  const rightFoot = foot(s.phase + Math.PI, stride, support, rush, m.knees, go, s.limp[1])
   const bounce = Math.sin(s.phase) ** 2
-  const stand = lerp(0.769, lerp(0.748 - 0.077 * bounce, 0.663 + 0.122 * bounce, rush), go)
+  const stand = lerp(REACH, lerp(0.748 - 0.077 * bounce, 0.663 + 0.122 * bounce, rush), go)
   const height = stand - s.squat * 0.18
+  // A straight leg can still be above the road. Delay the heel strike
+  // until the ankle can reach the floor at this hip height. Odd = left.
+  const reach = Math.sqrt(Math.max(0, REACH ** 2 - height ** 2))
+  const heel = Math.floor(s.phase / Math.PI + (stride ? 2 * Math.min(support, reach / stride) : 0))
   const l = leg(leftFoot, height), r = leg(rightFoot, height)
   const swing = Math.sin(s.phase) * m.arms * go, breath = Math.sin(s.t * 1.9) * (1 - go), glance = Math.sin(s.t * 0.55) * Math.sin(s.t * 0.23) * (1 - go)
   // the arm goes with the other leg
@@ -105,9 +138,9 @@ export function gait(who: PersonId, s: Step): Motion {
       break
     case 'handbag':
       // one arm never lets go of it
-      right = [-0.55 + wild * 0.05, 0, 0.18]
+      right = [0.08 + wild * 0.11, 0, 0.23]
       left = mix3(left, [-2.5 + wild * 0.5, 0, 0.5], rush)
-      bendR = -1.75
+      bendR = -1.23
       break
     case 'hero':
       bendL = bendR = lerp(bendL, -1.6, rush)
@@ -125,7 +158,7 @@ export function gait(who: PersonId, s: Step): Motion {
     arm: left, elbow: bendL, thigh: [l.thigh, 0, 0.03], knee: l.knee, right: { arm: right, elbow: bendR, thigh: [r.thigh, 0, 0.03], knee: r.knee },
   }
   const hips = HIP + height + SOLE
-  if (s.rise === null || s.air <= 0) return { pose, hips, ankles: [l.ankle, r.ankle] }
+  if (s.rise === null || s.air <= 0) return { pose, hips, heel, ankles: [l.ankle, r.ankle] }
   const k = s.air * s.air * (3 - 2 * s.air)
   const jump = aloft(m, s, s.rise)
   const mix = (a: Triple, b: Triple): Triple => mix3(a, b, k)
@@ -137,19 +170,41 @@ export function gait(who: PersonId, s: Step): Motion {
   })
   return {
     pose: { waist: mix(pose.waist, jump.waist), neck: mix(pose.neck, jump.neck), ...limb(pose, jump), right: limb(pose.right, jump.right) },
-    hips: lerp(hips, 0.88, k), ankles: [l.ankle * (1 - k), r.ankle * (1 - k)],
+    hips: lerp(hips, 0.88, k), heel,
+    ankles: [lerp(l.ankle, jump.ankles[0], k), lerp(r.ankle, jump.ankles[1], k)],
   }
 }
 
-/** Up: knees and hope. Down: windmills. */
-function aloft(m: Manner, s: Step, rise: number): Pose {
-  const down = clamp((1 - rise) / 8), up = 1 - down, spin = s.t * 17
-  const tuck = 1 - clamp(Math.abs(rise) / 7)
-  const wheel = (at: number): Triple => mix3([-1.65 - tuck * 0.8, 0, 0.38 + tuck * 0.32], [-1.9 + Math.sin(at) * 1.1, 0, 0.75 + Math.cos(at) * 0.45], down)
+/** One knee leads, with the opposite arm. Reach for the ground on the
+ * way down. The case has weight, so its arm stays lower than the free one. */
+function aloft(m: Manner, s: Step, rise: number): Pose & { ankles: [number, number] } {
+  const left = s.leftLead ?? true, run = ease(s.pace / 1.5)
+  const tuck = 1 - ease(Math.abs(rise) / 6.5), land = ease((1.6 - rise) / 6)
+  const lift = 0.64 + 0.36 * run, bend = Math.min(1, m.knees + 0.24)
+  const side = (lead: boolean, loaded: boolean) => {
+    const thigh = lead
+      ? lerp(-lift * (1.06 + 0.41 * tuck), -0.62, land)
+      : lerp(0.3 * run - 0.22 * tuck, -0.32, land)
+    const knee = lead
+      ? lerp(1.1 * bend, 0.48, land)
+      : lerp((0.88 + 0.48 * tuck) * bend, 0.76, land)
+    const pitch = lead ? lerp(0.12, -0.19, land) : lerp(0.86, 0.24, land)
+    const reach = loaded ? -1.22 : -1.83
+    const arm = lead
+      ? lerp(0.42 * run + 0.26 + 0.11 * tuck, -0.22, land)
+      : lerp(reach * lift - 0.14 * tuck, -0.74, land)
+    const elbow = m.flat === 'zombie' ? -0.14 : loaded ? -0.56 : -0.92
+    return {
+      thigh: [thigh, 0, 0.065] as const, knee, ankle: pitch - thigh - knee,
+      arm: [arm, 0, 0.29 + 0.16 * tuck + 0.48 * land] as const, elbow,
+    }
+  }
+  const l = side(left, false), r = side(!left, true)
+  const twist = (left ? -1 : 1) * 0.16 * run * (1 - land)
   return {
-    waist: [0.12 * up - 0.12 * down, 0, 0], neck: [-0.15, 0, 0], arm: wheel(spin), elbow: m.elbow * 0.4,
-    thigh: [-(0.78 + tuck * 0.65) * up - 0.35 * down, 0, 0.1], knee: 1.5 * up * Math.min(1, m.knees) + 0.6 * down,
-    right: { arm: wheel(spin + Math.PI), elbow: m.elbow * 0.4, thigh: [(0.4 - tuck * 0.7) * up - 0.6 * down, 0, 0.1], knee: 0.7 * up * Math.min(1, m.knees) + 0.85 * down },
+    waist: [lerp(0.1 + 0.15 * run, -0.08, land), twist, -0.45 * twist],
+    neck: [lerp(-0.23, 0.15, land), -twist, 0.45 * twist],
+    arm: l.arm, elbow: l.elbow, thigh: l.thigh, knee: l.knee, right: r, ankles: [l.ankle, r.ankle],
   }
 }
 

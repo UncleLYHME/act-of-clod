@@ -4,7 +4,8 @@ import { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Worn } from '../rules/shop.ts'
 import type { Outfit } from './outfits.ts'
-import { hair } from './hair.ts'
+import { combOver, hair } from './hair.ts'
+import { cut } from './clothing.ts'
 import { covers } from './wardrobe.ts'
 
 const EYE = { x: 0.088, y: 0.045, z: 0.185, r: 0.078 }
@@ -14,8 +15,13 @@ export type Mood = 'calm' | 'scream' | 'hurt' | 'smug' | 'out'
 function skull(o: Outfit, worn: Worn): THREE.Mesh {
   const b = new Batch()
   const dummy = o.head === 'dummy'
-  b.ball(0.235, 0, 0.03, 0, o.skin, dummy ? LOOK.paint : LOOK.matte, { s: [0.96, 1.05, 0.98] })
-  b.ball(0.185, 0, -0.105, 0.035, o.skin, dummy ? LOOK.paint : LOOK.matte, { s: [1.05, 0.78, 1] })
+  // The jaw and temples share one skin, with no seam across the cheeks.
+  b.put(cut([
+    [-.249, 0, .035, .035], [-.234, .091, -.044, .114], [-.209, .14, -.083, .164],
+    [-.161, .181, -.146, .206], [-.105, .198, -.193, .22], [-.042, .219, -.22, .222],
+    [.03, .226, -.23, .23], [.096, .218, -.222, .222], [.161, .192, -.195, .195],
+    [.217, .148, -.152, .152], [.258, .087, -.09, .09], [.277, 0, 0, 0],
+  ]), o.skin, dummy ? LOOK.paint : LOOK.matte)
   b.cyl(0.075, 0.09, 0.14, 0, -0.26, -0.01, o.skin, LOOK.matte)
   if (!dummy) {
     b.ball(0.062, 0, -0.035, 0.245, new THREE.Color(o.skin).lerp(new THREE.Color(0xd8553f), 0.35), LOOK.matte, { s: [1, 0.9, 1] })
@@ -30,7 +36,7 @@ function skull(o: Outfit, worn: Worn): THREE.Mesh {
   if (o.head === 'bun') {
       if (!worn.eyes) for (const s of [-1, 1]) {
         b.ring(0.088, 0.011, s * 0.09, 0.035, 0.258, 0xb3324f, LOOK.gloss, { ry: s * 0.12 })
-        b.pipe([[s * 0.17, 0.045, 0.24], [s * 0.235, 0.03, 0.02]], 0.009, 0xb3324f, LOOK.gloss, 3)
+        b.pipe([[s * 0.17, 0.045, 0.24], [s * 0.235, 0.03, 0.028], [s * 0.236, 0.025, -0.025]], 0.009, 0xb3324f, LOOK.gloss, 6)
       }
       if (!worn.eyes) b.pipe([[-0.02, 0.04, 0.272], [0.02, 0.04, 0.272]], 0.011, 0xb3324f, LOOK.gloss, 2)
   }
@@ -46,15 +52,7 @@ function skull(o: Outfit, worn: Worn): THREE.Mesh {
     return b.mesh()
   }
   switch (o.head) {
-    case 'combover': {
-      for (let i = 0; i < 7; i++) {
-        const z = 0.12 - i * 0.045
-        b.pipe([[-0.215, 0.1, z - 0.02], [-0.13, 0.262, z], [0.02, 0.292, z + 0.01], [0.16, 0.225, z - 0.01]], 0.021, o.hair, LOOK.gloss, 9)
-      }
-      for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.ball(0.05, s * (0.212 - i * 0.012), 0.045 - (i % 2) * 0.05, -0.05 - i * 0.034, o.hair, LOOK.matte, { s: [0.7, 1.2, 1] })
-      b.ball(0.13, 0, -0.03, -0.165, o.hair, LOOK.matte, { s: [1.35, 0.9, 0.7] })
-      break
-    }
+    case 'combover': combOver(b, o.hair); break
     case 'bun': {
       b.ball(0.245, 0, 0.075, -0.045, o.hair, LOOK.matte, { s: [1.02, 1, 1] })
       b.ball(0.115, 0, 0.33, -0.06, o.hair, LOOK.matte)

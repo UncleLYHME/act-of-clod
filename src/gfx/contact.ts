@@ -32,15 +32,23 @@ export class Contact {
     mesh.setMatrixAt(mesh.count++, m.compose(spot.set(p.x, floor + 0.026, p.z), q.setFromEuler(tilt), scale.set(w, l, 1)))
   }
 
-  draw(physics: Physics, town: Town, w: Walker, r: Ragdoll, riding: boolean, eye: THREE.Vector3): void {
+  /** Return the same support plane for the shoes and the case. */
+  draw(physics: Physics, town: Town, w: Walker, r: Ragdoll, riding: boolean, eye: THREE.Vector3): number {
     this.patches.count = 0
-    if (w.on && !riding) {
-      this.ray.origin = w.pos
+    let floor = -Infinity
+    if (!riding && (w.on || !r.held)) {
+      const centre = w.on ? w.pos : point.copy(r.limbs.pelvis.body.translation() as THREE.Vector3)
+      this.ray.origin = centre
       const hit = physics.world.castRay(this.ray, 4, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.ONLY_FIXED, FEET)
       if (hit) {
-        const floor = w.pos.y - hit.timeOfImpact
-        this.put(w.pos, floor, w.yaw, 1.04, 0.87)
-        if (w.grounded) for (const limb of [r.limbs.shinL, r.limbs.shinR]) {
+        floor = centre.y - hit.timeOfImpact
+        if (w.on || hit.timeOfImpact < 1) this.put(centre, floor, w.yaw, 1.04, 0.87)
+        if (!w.on || w.grounded) for (const limb of [r.limbs.chest, r.limbs.head]) {
+          point.copy(limb.body.translation() as THREE.Vector3)
+          const k = THREE.MathUtils.clamp(1 - (point.y - floor - 0.25) * 2, 0, 1)
+          if (k > 0) this.put(point, floor, w.yaw, 0.88 * k, 0.88 * k)
+        }
+        if (!w.on || w.grounded) for (const limb of [r.limbs.shinL, r.limbs.shinR]) {
           point.set(0, -0.2, 0).applyQuaternion(limb.body.rotation() as THREE.Quaternion).add(limb.body.translation() as THREE.Vector3)
           const k = THREE.MathUtils.clamp(1 - (point.y - floor - 0.08) * 5, 0, 1)
           if (k > 0) this.put(point, floor, w.yaw, 0.41 * k, 0.68 * k)
@@ -77,5 +85,6 @@ export class Contact {
       }
     }
     this.patches.instanceMatrix.needsUpdate = true
+    return floor
   }
 }

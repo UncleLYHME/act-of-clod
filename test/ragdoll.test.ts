@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
+import { gait } from '../src/actor/gait.ts'
 import { Ragdoll } from '../src/actor/ragdoll.ts'
 import { makeRng } from '../src/core/math.ts'
 import { GRAVITY, Physics, RAPIER } from '../src/physics/physics.ts'
@@ -26,6 +27,55 @@ const heavy = (physics: Physics, nature: 'loose' | 'bolted' | 'moved', half: rea
   physics.add(t)
   return t
 }
+
+test('a hand hitting a wall at full power stays on the near side through impact slow motion', () => {
+  for (const steps of [1, 0.5]) for (const i of [6, 7, 21, 37, 49, 62]) {
+    const { physics, doll } = scene(), { world } = physics
+    if (steps < 1) world.numSolverIterations = 4
+    // Vary the approach and the fraction of a step left at first contact.
+    const wall = 3 + i / 100, yaw = (i % 11 - 5) / 10
+    physics.add(new Thing(physics, { name: 'Studio wall', cover: 'building', value: 1, nature: 'fixed', bounce: 0.35, shapes: [{ kind: 'box', half: [100, 100, 2] }], at: [0, 0, wall + 2] }))
+    doll.place(new THREE.Vector3(0, 15, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(1.4, yaw, 0.1, 'YXZ')), 'fly')
+    world.step()
+    doll.launch(new THREE.Vector3(45 * Math.sin(yaw), 0, 45 * Math.cos(yaw)))
+    doll.tone = 0.9
+    let slow = 1
+    for (let n = 0; n < 12; n++) {
+      physics.step(steps === 1 ? 1 / 120 : 1 / 30, slow, { steps, tidy: steps < 1 }, (h) => doll.flex(h), () => { slow = 0.03 })
+      for (const { body, part } of doll.all) {
+        const gap = wall - body.translation().z
+        assert.ok(gap > 0, `${part} went ${(-gap * 100).toFixed(1)} cm through the wall at ${yaw}, steps ${steps}`)
+      }
+    }
+    assert.equal(slow, 0.03, 'missed the wall')
+    world.free()
+  }
+})
+
+test('a stumble at a sprint does not turn the head round or fold the legs behind the back', () => {
+  for (const phase of [0, 2, 5]) {
+    const { physics, doll, frame } = scene()
+    const m = gait('gary', { phase, pace: 2, rise: null, air: 0, t: 1.2, squat: 0, limp: [0, 0] })
+    doll.place(new THREE.Vector3(0, m.hips, 0), new THREE.Quaternion(), m.pose)
+    physics.world.step()
+    doll.launch(new THREE.Vector3(0, 0, 8.8))
+    doll.pose = 'limp'
+    for (let n = 0; n < 150; n++) {
+      doll.tone = n >= 44 && n < 65 ? 0.02 : 0.1
+      frame()
+      const parts = doll.stance(), hips = parts.get('pelvis')!.q
+      assert.ok(parts.get('head')!.q.angleTo(parts.get('chest')!.q) < 1.5, 'neck twisted')
+      assert.ok(parts.get('chest')!.q.angleTo(hips) < 1.5, 'spine folded')
+      for (const leg of ['thighL', 'thighR'] as const) {
+        const relative = hips.clone().invert().multiply(parts.get(leg)!.q)
+        const knee = new THREE.Vector3(0, -1, 0).applyQuaternion(relative)
+        assert.ok(knee.z > -0.94, 'leg folded backwards')
+      }
+    }
+    assert.ok(doll.velocity(new THREE.Vector3()).length() < 0.3, 'still bouncing')
+    physics.world.free()
+  }
+})
 
 test('nobody leaves the ground with more than they landed with', () => {
   // the ones out of ten thousand that used to: up to 82 times as much, and off through the sky
@@ -203,5 +253,32 @@ test('striking a pose in mid-air costs no speed', () => {
       const { z } = doll.velocity(new THREE.Vector3())
       assert.ok(z > 9.7, `${from} to ${to}: down to ${z.toFixed(2)} m/s`)
     }
+  }
+})
+
+test('changing pose in flight cannot whip a limb around at reduced physics rates', () => {
+  for (const [fps, steps] of [[60, 1], [40, 2 / 3], [30, 1 / 2]] as const) {
+    const { physics, doll } = scene(), tidy = steps === 1 / 2
+    physics.world.numSolverIterations = tidy ? 4 : 6
+    const frame = (): void => physics.step(1 / fps, 1, { steps, tidy }, (h) => doll.flex(h), () => {})
+    for (const pose of ['fly', 'star', 'desk', 'think', 'ball'] as const) {
+      doll.place(new THREE.Vector3(0, 25, 0), new THREE.Quaternion(), 'sit')
+      frame()
+      doll.launch(new THREE.Vector3(0, 0, 10))
+      doll.tone = .9
+      doll.pose = pose
+      const centre = new THREE.Vector3()
+      for (let n = 0; n < fps; n++) {
+        frame()
+        doll.velocity(centre)
+        for (const { body, part } of doll.all) {
+          const drift = centre.distanceTo(body.linvel() as THREE.Vector3)
+          assert.ok(drift < 7, `${part} swinging at ${drift.toFixed(1)} m/s in ${pose}, ${fps} fps`)
+        }
+        const parts = doll.stance()
+        assert.ok(parts.get('head')!.q.angleTo(parts.get('chest')!.q) < 1, 'neck twisted during ' + pose)
+      }
+    }
+    physics.world.free()
   }
 })

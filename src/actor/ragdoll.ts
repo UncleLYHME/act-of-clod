@@ -5,9 +5,18 @@ import { Steady } from '../physics/steady.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Part } from '../rules/claim.ts'
 import { BONES, JOINTS, POSES, target, type Pose, type PoseName } from './pose.ts'
+import { stance, type Rise, type Stance } from './stance.ts'
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Euler()
 const QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QT = new THREE.Quaternion(), QE = new THREE.Quaternion()
+const across = new THREE.Vector3()
+const inertia = new RAPIER.SdpMatrix3(new Float32Array(6))
+/** Angular response along an impulse, before dividing by its squared length. */
+function response(body: RigidBody, { x, y, z }: THREE.Vector3): number {
+  const m = body.effectiveWorldInvInertia(inertia)
+  return x * x * m.m11 + y * y * m.m22 + z * z * m.m33 + 2 * (x * y * m.m12 + x * z * m.m13 + y * z * m.m23)
+}
+
 const vec = (v: { x: number; y: number; z: number }, out: THREE.Vector3): THREE.Vector3 => out.set(v.x, v.y, v.z)
 const quat = (q: { x: number; y: number; z: number; w: number }, out: THREE.Quaternion): THREE.Quaternion => out.set(q.x, q.y, q.z, q.w)
 
@@ -17,9 +26,6 @@ const middle = (p: Part): readonly [number, number, number] => BONES.find((b) =>
 /** Limbs only touch the world, never each other. */
 const GROUPS = (0x0002 << 16) | 0x0001
 export const HAND_DROP = 0.17
-
-/** Where every part is. */
-type Stance = Map<Part, { p: THREE.Vector3; q: THREE.Quaternion }>
 
 interface Muscle {
   parent: Limb
@@ -97,28 +103,13 @@ export class Ragdoll {
   }
 
   /** Put the doll somewhere in an exact pose and hold it there. Used in the sling and on foot. `rise.k` of the way there from some other stance. */
-  place(origin: THREE.Vector3, facing: THREE.Quaternion, pose: PoseName | Pose, rise?: { from: Stance; k: number }): void {
+  place(origin: THREE.Vector3, facing: THREE.Quaternion, pose: PoseName | Pose, rise?: Rise): void {
     const shape = typeof pose === 'string' ? POSES[pose] : pose
     if (!this.held) for (const l of this.all) l.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true)
     this.held = true
     if (typeof pose === 'string') this.pose = pose
-    const at: Stance = new Map()
-    at.set('pelvis', { p: origin.clone(), q: facing.clone() })
-    const rest = (p: Part): THREE.Vector3 => new THREE.Vector3(...(BONES.find((b) => b.part === p)?.at ?? [0, 0, 0]))
-    for (const j of JOINTS) {
-      const from = at.get(j.parent)
-      if (!from) continue
-      const q = from.q.clone().multiply(QT.setFromEuler(E.set(...target(shape, j.child))))
-      const pivot = new THREE.Vector3(...j.at)
-      const p = pivot.clone().sub(rest(j.parent)).applyQuaternion(from.q).add(from.p).add(rest(j.child).sub(pivot).applyQuaternion(q))
-      at.set(j.child, { p, q })
-    }
-    for (const [part, t] of at) {
-      const b = this.limbs[part].body, was = rise?.from.get(part)
-      if (rise && was) {
-        t.p.lerpVectors(was.p, t.p, rise.k)
-        t.q.slerpQuaternions(was.q, t.q, rise.k)
-      }
+    for (const [part, t] of stance(origin, facing, shape, rise)) {
+      const b = this.limbs[part].body
       b.setTranslation(t.p, true)
       b.setRotation(t.q, true)
     }
@@ -209,7 +200,32 @@ export class Ragdoll {
       V.x -= (wb.x - wa.x) * c
       V.y -= (wb.y - wa.y) * c
       V.z -= (wb.z - wa.z) * c
-      V.multiplyScalar(m.inertia * h)
+      const hip = m.part === 'thighL' || m.part === 'thighR'
+      if (hip || m.part === 'head' || m.part === 'chest') {
+        // The safe range is independent of the chosen pose. Brake only
+        // motion pulling the joint farther out of range.
+        QE.copy(QA).multiply(QB)
+        const bend = 2 * Math.acos(Math.min(1, Math.abs(QE.w)))
+        W.set(QE.x, QE.y, QE.z).normalize().multiplyScalar(QE.w < 0 ? -1 : 1)
+        // A thigh can fold towards the chest much farther than it can
+        // swing back. Always pull it the short way back towards neutral.
+        const forward = hip ? W.dot(across.set(1, 0, 0).applyQuaternion(QA)) : 0
+        const limit = hip ? 1.1 + 0.86 * forward + 0.28 * forward ** 2 : m.part === 'head' ? 0.7 : 0.94
+        const excess = bend - limit
+        if (bend > 0.2) {
+          const away = W.x * (wa.x - wb.x) + W.y * (wa.y - wb.y) + W.z * (wa.z - wb.z)
+          // Slow a hard impact before the next few physics steps carry it
+          // through the stop. A slow stretch or an inward turn stays free.
+          const brake = Math.max(0, away - Math.max(0, -excess) * 18)
+          V.addScaledVector(W, Math.max(0, excess) * (hip ? 2600 : 1700) + brake * 56)
+        }
+      }
+      // Both sides turn. On a long physics step the damper could reverse
+      // a light arm's spin and amplify it on the next step. Limit it to
+      // cancelling the relative spin along this axis in a single step.
+      const inv = response(m.parent.body, V) + response(m.child.body, V)
+      if (inv <= 0) continue
+      V.multiplyScalar(Math.min(m.inertia * h, V.lengthSq() / (c * inv)))
       m.child.body.applyTorqueImpulse(V, true)
       m.parent.body.applyTorqueImpulse(V.negate(), true)
     }

@@ -1,6 +1,6 @@
 import type { Collider, KinematicCharacterController, RigidBody } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
-import { flaunt, gait, strideOf } from '../actor/gait.ts'
+import { flaunt, gait, getUp, strideOf } from '../actor/gait.ts'
 import { POSES, type PoseName } from '../actor/pose.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
 import { clamp, damp, wrap } from '../core/math.ts'
@@ -84,11 +84,13 @@ export class Walker {
   private early = 0
   private t = 0
   private phase = 0
+  private heel = 0
   private lean = 0
   private pace = 0
   private squat = 0
   private impact = 0
   private air = 0
+  private leftLead = false
   private readonly landing = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
   ankles: [number, number] = [0, 0]
   private rising = 1
@@ -144,7 +146,7 @@ export class Walker {
     this.normal.copy(UP)
     this.grounded = true
     this.lean = this.late = this.early = this.squat = this.stun = this.pace = this.jammed = 0
-    this.phase = this.impact = this.air = 0
+    this.heel = this.phase = this.impact = this.air = 0
     this.met.clear()
     this.inside.clear()
     this.rising = lying ? 0 : 1
@@ -433,33 +435,42 @@ export class Walker {
   }
 
   /** Put the body where the feet are. Once a frame, after physics. */
-  draw(dt: number, foot: (hard: number) => void = () => {}): void {
+  draw(dt: number, foot: (hard: number, at: THREE.Vector3) => void = () => {}): void {
     if (!this.on) return
-    const who = this.who(), v = Math.hypot(this.vel.x, this.vel.z), pace = v <= JOG ? v / JOG : 1 + (v - JOG) / (RUN - JOG), before = Math.floor(this.phase / Math.PI)
+    const who = this.who(), v = Math.hypot(this.vel.x, this.vel.z), pace = v <= JOG ? v / JOG : 1 + (v - JOG) / (RUN - JOG)
     this.pace = damp(this.pace, Math.min(2, pace), 14, dt)
     this.squat = damp(this.squat, this.impact, this.squat < this.impact ? 21 : 10, dt)
     this.impact = damp(this.impact, 0, 8, dt)
     const airborne = !this.grounded && this.late <= 0
+    // Choose the knee coming forward halfway through the takeoff blend.
+    if (airborne && !this.air) this.leftLead = Math.sin(this.phase + 0.65) >= 0
     this.air = airborne ? Math.min(1, this.air + dt * 9) : 0
     if (airborne && this.vel.y < 0) {
       this.landing.origin = this.pos
       const floor = this.physics.world.castRay(this.landing, 2, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, undefined, this.body)
       if (floor) this.air = Math.min(this.air, clamp((floor.timeOfImpact - TALL / 2 - 0.02) / 0.86))
     }
-    if (this.air < 1) {
-      this.phase += ((v * dt) / strideOf(who, this.pace)) * Math.PI * 2
-      if (this.grounded && Math.floor(this.phase / Math.PI) !== before && v > 0.5) foot(clamp(v / RUN))
-    }
+    if (this.air < 1) this.phase += ((v * dt) / strideOf(who, this.pace)) * Math.PI * 2
     // half a foot of nothing is a kerb, not a jump
-    const { pose, hips, ankles } = gait(who, { phase: this.phase, pace: this.pace, rise: airborne ? this.vel.y : null, air: this.air, t: this.t, squat: this.squat, limp: this.limp })
+    const moving = gait(who, { phase: this.phase, pace: this.pace, rise: airborne ? this.vel.y : null, air: this.air, leftLead: this.leftLead, t: this.t, squat: this.squat, limp: this.limp })
+    if (this.rising >= 1) this.lying = null
+    const recovery = this.lying ? getUp(moving, this.rising) : null
+    const { pose, hips, ankles } = recovery ?? moving
     this.ankles = ankles
     pose.waist = [pose.waist[0], pose.waist[1], pose.waist[2] - this.lean * clamp(v / RUN) * 0.42]
     pose.neck = [pose.neck[0], pose.neck[1] + this.lean * 0.36, pose.neck[2]]
-    const shown = this.wish.pose && this.grounded && v < 0.6 ? flaunt(pose, POSES[this.wish.pose]) : pose
+    const shown = !recovery && this.wish.pose && this.grounded && v < 0.6 ? flaunt(pose, POSES[this.wish.pose]) : pose
     P.copy(this.pos)
     P.y += hips - TALL / 2 - 0.02
-    const k = this.rising
-    if (k >= 1) this.lying = null
-    this.ragdoll.place(P, Q.setFromAxisAngle(UP, this.yaw), shown, this.lying ? { from: this.lying, k: k * k * (3 - 2 * k) } : undefined)
+    const rise = this.lying && recovery ? { from: this.lying, k: recovery.roll, floor: P.y - hips, ankles } : undefined
+    this.ragdoll.place(P, Q.setFromAxisAngle(UP, this.yaw), shown, rise)
+    const { heel } = moving
+    if (heel > this.heel) {
+      this.heel = heel
+      if (this.grounded && !recovery && v > .5) {
+        const leg = this.ragdoll.limbs[heel % 2 ? 'shinL' : 'shinR'].body
+        foot(clamp(v / RUN), P.set(0, -.2, 0).applyQuaternion(leg.rotation() as THREE.Quaternion).add(leg.translation() as THREE.Vector3))
+      }
+    }
   }
 }

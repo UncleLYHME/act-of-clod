@@ -380,6 +380,7 @@ export class Game {
     this.walker.stop()
     this.seat(1)
     this.town.reset()
+    this.dust = 0
     this.blame.clear()
   }
   private fly(start: Start, extras: ReadonlySet<Extra['id']>): void {
@@ -595,7 +596,7 @@ export class Game {
     // Culling, reflection patches and contact shadows use the camera we are about to draw.
     this.town.draw(dt * slow, this.camera)
     this.seals?.draw(fling?.strolling && fling.foot && !car ? this.guide : null)
-    this.contact.draw(this.physics, this.town, this.walker, this.ragdoll, !!car, this.camera.position)
+    const floor = this.contact.draw(this.physics, this.town, this.walker, this.ragdoll, !!car, this.camera.position)
     this.guide.heading = this.rig.heading
     // A dive through a doorway or off the bell tower starts at eye level, too.
     this.doll.reveal(fling?.strolling && !this.rig.filming ? this.rig.reveal : 1)
@@ -605,7 +606,7 @@ export class Game {
     if (fling?.foot) this.walker.grip = indoors && !car ? 1 : this.ragdoll.grip
     this.climate.draw(dt, this.camera.position, indoors)
     const gaze = this.state.kind === 'menu' ? Math.sin(this.t * 0.7) * 0.4 : fling?.foot?.drive.car ? -c.x * 0.48 : 0
-    this.doll.update(this.ragdoll, dt * slow, gaze, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0, fling?.foot && !car ? this.walker.ankles : undefined)
+    this.doll.update(this.ragdoll, dt * slow, gaze, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0, fling?.foot && !car ? this.walker.ankles : undefined, floor)
     this.sound.update({ speed, engine: car ? fling?.foot?.drive.revs : undefined, pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
     this.showHud(dt, fling, c.device)
     this.hud.follow(dt, (p, speech) => {

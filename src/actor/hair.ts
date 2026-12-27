@@ -2,6 +2,42 @@ import * as THREE from 'three'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 
+/** A receding hairline, cut close around the ears. The edge folds back
+ * into the skull so there are no gaps when seen from above. */
+export function combOver(b: Batch, colour: number): void {
+  const count = 52, position: number[] = [], index: number[] = []
+  const rows = [0, .06, .21, .52, .8, .95, 1]
+  for (const [i, t] of rows.entries()) for (let j = 0; j <= count; j++) {
+    const u = 2 * j / count - 1, a = u * (1.72 + .19 * t), ear = Math.abs(u) ** 3
+    const lo = -.145 + .083 * ear + .008 * Math.cos(a * 6)
+    const hi = .086 + .087 * ear + .011 * Math.sin(a * 5) + .006 * Math.cos(a * 11)
+    const y = lo + (hi - lo) * t
+    const lift = j === 0 || j === count || !t || t === 1 ? -.015 :
+      .013 + .012 * Math.sin(t * Math.PI) + .004 * Math.sin(31 * a + 2 * t)
+    const r = Math.sqrt(1 - ((y - .03) / .247) ** 2)
+    const turn = a + .037 * Math.sin(t * Math.PI)
+    position.push(Math.sin(turn) * (.226 * r + lift), y, -Math.cos(turn) * (.23 * r + lift))
+    if (!i || !j) continue
+    const v = i * (count + 1) + j
+    index.push(v, v - count - 2, v - 1, v, v - count - 1, v - count - 2)
+  }
+  const g = new THREE.BufferGeometry().setIndex(index)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.computeVertexNormals()
+  b.put(g, colour, LOOK.matte)
+  // Five unequal locks, combed from the temple in an arc over the brow.
+  for (let i = 0; i < 5; i++) {
+    const path: [number, number, number][] = []
+    for (let j = 0; j <= 10; j++) {
+      const t = j / 10, a = -1.32 + t * (2.31 - .071 * i)
+      const z = .118 - i * .036 - .059 * t + .038 * Math.sin(t * Math.PI)
+      const r = Math.sqrt(1 - (z / .23) ** 2) + .112 * Math.sin(t * Math.PI) - .05
+      path.push([.226 * r * Math.sin(a), .03 + .247 * r * Math.cos(a), z])
+    }
+    b.pipe(path, .024 - i * .0012, i === 1 ? new THREE.Color(colour).multiplyScalar(1.22) : colour, LOOK.matte, 15)
+  }
+}
+
 /** Hair for sale. Returns false for styles it does not know. */
 export function hair(b: Batch, id: string, color: number): boolean {
   const sides = (c: number): void => { for (const s of [-1, 1]) b.ball(0.09, s * 0.17, 0.09, -0.06, c, LOOK.matte, { s: [0.75, 1.3, 1.6] }) }

@@ -34,7 +34,7 @@ export class NoodleLimb {
         const v = i * (SIDES + 1) + k
         color.set([c.r, c.g, c.b], v * 3)
         look.set(ring.look, v * 4)
-        if (i && k) index.push(v, v - SIDES - 2, v - 1, v, v - SIDES - 1, v - SIDES - 2)
+        if (i && k) index.push(v, v - 1, v - SIDES - 2, v, v - SIDES - 2, v - SIDES - 1)
       }
     })
     const g = new THREE.BufferGeometry()

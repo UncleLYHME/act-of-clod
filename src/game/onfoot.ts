@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { TREAD } from '../audio/tread.ts'
 import { Drive } from './drive.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Controls } from '../core/input.ts'
@@ -157,19 +158,28 @@ export class OnFoot implements Encounters {
     this.then.topple(this.me.vel.clone(), false)
   }
   landed(on: Thing | null, fall: number): number {
-    const { sound, particles } = this.w, { pos } = this.me
+    const { particles } = this.w, { pos } = this.me
     if (on?.spec.spring && fall > 2.5) {
       on.spec.onStrike?.(on, { at: pos.clone(), v: new THREE.Vector3(0, -fall, 0), speed: fall, by: null })
       return clamp(fall * on.spec.spring * 1.12, 7.5, 15)
     }
     if (fall < 3) return 0
-    sound.play('step', { k: clamp(fall / 9, 0.4, 1), at: pos, step: this.surface })
-    if (fall > 6) particles.burst('puff', V.copy(pos).setY(pos.y - 0.8).clone(), { n: 5, speed: 2, size: 0.13, life: 0.45, color: 0xf5e6cf })
+    const surface = this.tread(V.copy(pos).setY(pos.y - .83), clamp(fall / 9, .4, 1))
+    if (fall > 6 && surface !== TREAD.pool) particles.burst('puff', V, {
+      n: 5, speed: 2, size: .13, life: .45, color: surface === TREAD.snow ? 0xf2f6ff : surface === TREAD.wet ? 0xadd9e3 : 0xf5e6cf,
+    })
     return 0
   }
   jumped(): void {
     this.w.sound.play('hop', { at: this.me.pos })
   }
-  private get surface(): number { return this.me.onStairs ? 2 : this.w.town.indoors(this.me.pos) ? 1 : 0 }
-  foot = (hard: number): void => this.w.sound.play('step', { k: 0.18 + hard * 0.3, at: this.me.pos, step: this.surface })
+  private tread(at: THREE.Vector3, k: number): number {
+    const { town, sound } = this.w
+    const step = this.me.onStairs ? TREAD.stairs : town.indoors(this.me.pos) ? TREAD.indoor
+      : town.spout.wade(at, .39 + k * 1.19) ? TREAD.pool
+      : this.me.grip < .2 ? TREAD.snow : this.me.grip < .8 ? TREAD.wet : TREAD.pavement
+    sound.play('step', { k, at, step })
+    return step
+  }
+  foot = (hard: number, at: THREE.Vector3): void => { this.tread(at, .18 + hard * .3) }
 }
