@@ -9,7 +9,7 @@ export type Effect = keyof typeof EFFECTS
 /** Minimum interval between repeats, and how long to quiet the band, in seconds. */
 const GAP: Partial<Record<Effect, number>> = {
   boom: 0.11, rumble: 0.85, creak: 0.6, bell: 0.35, glass: 0.08, cubes: 0.075,
-  crack: 0.065, oi: 0.18, yelp: 0.14, moo: 0.45, quack: 0.15, honk: 0.16,
+  crack: 0.065, oi: 0.18, yelp: 0.14, moo: 0.45, swarm: 0.4, quack: 0.15, honk: 0.16,
   horn: 0.25, coin: 0.02, adviser: 1.5, disco: 0.4, siren: 0.8, alarm: 0.9,
   whistle: 0.4, skid: 0.3, beep: 0.15, geyser: 2, trickle: 0.2,
 }

@@ -29,6 +29,16 @@ export const plea = (s: Synth, who: PersonId): void => {
 
 /** Bystanders, motorists and livestock. */
 export const CREATURES = {
+  /** A knock on hollow timber, then several wingbeats rising out of unison. */
+  swarm: (s, k) => {
+    s.noise({ hz: [1240, 410], dur: .11, vol: .7 * k })
+      .tone({ hz: [184, 96], dur: .12, vol: .42 * k })
+    for (let i = 0; i < 4; i++) {
+      const r = any(.94, 1.06), at = .032 + .043 * i
+      s.tone({ hz: [163 * r, 242 * r, (213 + 8 * i) * r, 226 * r, 183 * r], wave: 'sawtooth',
+        cut: [470, 1750, 760, 315], dur: .72 + i * .145, attack: .089, hold: .39, vol: .16 * k, at })
+    }
+  },
   yelp: (s) => { const p = any(330, 620); s.mouth({ hz: [p, p * 1.62, p * 1.28, p * 0.82], say: ['a', 'a', 'o'], dur: 0.3, vol: 0.5, attack: 0.01, breath: 0.25 }) },
   oi: (s) => { const p = any(135, 205); s.mouth({ hz: [p, p * 1.5, p * 0.95], say: ['o', 'o', 'e', 'i', 'i'], dur: 0.4, vol: 0.95, attack: 0.012, breath: 0.3 }) },
   meow: (s) => { const p = any(480, 720); s.mouth({ hz: [p, p * 1.35, p * 1.42, p * 0.92, p * 0.67], say: ['m', 'i', 'a', 'u'], dur: 0.55, vol: 0.5, wobble: [9, 14], breath: 0.1 }) },

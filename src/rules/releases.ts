@@ -17,6 +17,7 @@ export const RELEASES: readonly [Release, ...Release[]] = [
       { kind: 'new', text: 'Open a parked car, swing your legs in and shut the door behind you. The van has a sliding step and a grab rail.' },
       { kind: 'better', text: 'Gary swaps the briefcase between hands to reach a latch. Listen for the click as the handle turns.' },
       { kind: 'better', text: 'People step aside at entrances. A door waits for you to move before it swings shut.' },
+      { kind: 'better', text: 'The bees upstairs are coming and going. Knock over their hive and you’ll hear about it.' },
       { kind: 'fixed', text: 'Empty cars no longer flash their brake or reversing lights when you give them a shove.' },
       { kind: 'fixed', text: 'Running pedestrians can no longer launch a van across the street and put it on your claim.' },
     ],

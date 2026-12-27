@@ -7,6 +7,7 @@ import type { Building } from '../world/building.ts'
 import type { Site } from '../world/context.ts'
 import { Crowd } from './crowd.ts'
 import { Appliances } from './appliances.ts'
+import { Bees } from './bees.ts'
 import { Fish } from './fish.ts'
 import { Glaziers } from './glaziers.ts'
 import { Notices } from './notices.ts'
@@ -35,6 +36,7 @@ export class Life {
   wild = true
   private readonly indoors: Crowd
   private appliances!: Appliances
+  private bees!: Bees
   private fish!: Fish
   private readonly site: Site
   private time: TimeId = 'day'
@@ -53,6 +55,7 @@ export class Life {
     yield
     this.lights = new Switchboard(site, suites)
     this.appliances = new Appliances(site, buildings)
+    this.bees = new Bees(site, suites)
     this.fish = new Fish(site, suites)
     this.residents = new Residents(site, this.indoors, suites, this.lights, 620)
     yield
@@ -112,6 +115,7 @@ export class Life {
   draw(dt: number, camera: THREE.PerspectiveCamera): void {
     this.lights.update(dt, camera.position)
     this.appliances.draw(dt, camera.position, this.lights, this.time, this.weather)
+    this.bees.draw(dt, camera.position, this.lights)
     this.fish.draw(dt, camera.position, this.lights)
     this.residents.update(dt, camera)
     this.indoors.draw(camera)
