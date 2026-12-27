@@ -277,7 +277,7 @@ export default [
       buzz.click()
       document.querySelector('[data-quality=mid]').click()
       step(30, 1 / 60, false)
-      const now = JSON.stringify(save.settings), want = JSON.stringify({ volume: 0.25, music: 0.6, sensitivity: 2, invert: !JSON.parse(before).invert, rumble: !JSON.parse(before).rumble, quality: 'mid' })
+      const now = JSON.stringify(save.settings), want = JSON.stringify({ ...JSON.parse(before), volume: 0.25, music: 0.6, sensitivity: 2, invert: !JSON.parse(before).invert, rumble: !JSON.parse(before).rumble, quality: 'mid' })
       if (now !== want) throw new Error('set ' + now + ', wanted ' + want)
       if (input.sensitivity !== 2 || input.invert !== save.settings.invert || input.rumbles !== save.settings.rumble || post.quality !== 'mid') throw new Error('nobody was told')
       if (JSON.stringify(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.includes('clod')))).settings) !== want) throw new Error('not stored')

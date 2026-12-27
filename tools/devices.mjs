@@ -15,11 +15,34 @@ async function start(browser, o) {
   })
   await ready(page, '?manual&q=low&blank', errors)
   const step = (n = 2, draw = false) => page.evaluate(([n, draw]) => { clod.step(n, 1 / 60, false); if (draw) clod.step(1); return { kind: clod.game.state.kind, pull: clod.game.sling.pull, yaw: clod.game.sling.yaw, focus: document.activeElement?.textContent, title: document.querySelector('.sheet h2')?.textContent } }, [n, draw])
-  const shot = async (name) => { await step(1, true); await page.waitForTimeout(350); await page.screenshot({ path: `shots/${name}.png` }) }
+  const shot = async (name) => { await step(1, true); await page.waitForTimeout(350); await page.screenshot({ path: `${process.env.OUT ?? 'shots'}/${name}.png` }) }
   return { page, errors, step, shot, context }
 }
 
 const lit = (page) => page.evaluate("[...document.querySelectorAll('.part.lit')].map((e) => e.dataset.in).join()"), says = (page) => page.evaluate("document.querySelector('.says')?.textContent")
+/** Check DOM codes, including alternatives that the pictured keyboard groups together. */
+async function bindings(page) {
+  const read = () => page.evaluate(() => clod.input.read(1 / 60))
+  const keys = [
+    ['w ArrowUp', 'y', 1], ['s ArrowDown', 'y', -1], ['a ArrowLeft', 'x', -1], ['d ArrowRight', 'x', 1],
+    ['i', 'lookY', -1], ['k', 'lookY', 1], ['j', 'lookX', -1], ['l', 'lookX', 1],
+    ['ShiftLeft ShiftRight', 'grab'], ['Space', 'flop'], ['c', 'cancel'], ['f', 'tantrum'],
+    ['m', 'map'], ['Enter e', 'file'], ['p Escape', 'pause'], ['r', 'retry'],
+    ['1', 'stunt', 0], ['2', 'stunt', 1], ['3', 'stunt', 2], ['4', 'stunt', 3],
+  ]
+  const still = await read()
+  for (const [options, action, wanted = true] of keys) for (const key of options.split(' ')) {
+    await page.keyboard.down(key)
+    const down = await read(), held = await read()
+    await page.keyboard.up(key)
+    const released = await read()
+    const result = action.startsWith('look') ? Math.sign(down[action]) : down[action]
+    need(result === wanted && released[action] === still[action], key + ' to press and release ' + action)
+    if (key === 'Space') need(held.pull && !held.flop && !released.pull, 'one jump per press, steady braking while held')
+    if (wanted === true && action !== 'grab') need(!held[action], key + ' to trigger only once')
+  }
+}
+
 const runs = {
   async keys(browser) {
     const t = await start(browser, { viewport: { width: 1280, height: 720 } }), { page, step, shot } = t
@@ -34,7 +57,7 @@ const runs = {
     need(await page.evaluate("document.querySelector('.lcd output').textContent === '00:08'"), 'the clock to run')
     await shot('keys-hold')
     need((await hit('3')).title === 'Controls', '3 for the controls')
-    for (const [key, id, does] of [['f', 'KeyF', 'tantrum'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['g', 'KeyG', 'G does nothing']]) {
+    for (const [key, id, does] of [['f', 'KeyF', 'tantrum'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['j', 'KeyJ', 'look round'], ['g', 'KeyG', 'G does nothing']]) {
       await page.keyboard.down(key)
       await step(30)
       need(await lit(page) === id && (await says(page)).includes(does), `${key} to light up, got ${await lit(page)}: ${await says(page)}`)
@@ -69,6 +92,13 @@ const runs = {
     need((await step()).title === undefined, '1 to carry on')
     await hit('p')
     need((await hit('2')).kind === 'aim', '2 to start again')
+    const pitch = () => page.evaluate(() => clod.game.sling.pitch)
+    const aim = await pitch()
+    await page.keyboard.down('i'); await step(10); await page.keyboard.up('i')
+    need(await pitch() > aim + 0.05, 'I to aim higher')
+    await page.keyboard.down('k'); await step(10); await page.keyboard.up('k')
+    need(Math.abs(await pitch() - aim) < 0.001, 'K to aim lower')
+    await bindings(page)
     need((await hit('p')).title === 'On hold', 'P to pause on the sling')
     await step(200)
     await shot('keys-hold-sling')
@@ -162,6 +192,41 @@ const runs = {
     await tap(2)
     const off = await step(2)
     need(off.kind === 'aim', `X to go back to the sling, not to ${off.kind}`)
+    await page.evaluate("clod.game.town.life.wild = false; clod.game.toMenu(); clod.game.play('roam')")
+    await step(10)
+    need((await tap(8)).title === 'Field visits', 'the view button to open the map')
+    await tap(12)
+    await tap(0)
+    need(await page.evaluate('!!clod.game.guide.target'), 'A to pin an address')
+    await tap(1)
+    need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'B to board the car')
+    await stick(0.4, -1, 0, 0)
+    await step(24)
+    need(await page.evaluate('clod.game.guide.speed > 8'), 'left stick to accelerate')
+    await stick(0, 0, 0, 0)
+    await set(0, true)
+    await step(32)
+    need(await page.evaluate("clod.game.guide.gear === 'Brake' && clod.game.guide.speed < 2"), 'A to brake')
+    await set(0, false)
+    await set(4, true)
+    await step(4)
+    need(await page.evaluate('clod.camera.position.z < clod.game.walker.pos.z'), 'LB to look back')
+    await tap(5)
+    need(await page.evaluate('clod.game.state.fling.foot.drive.horn > 0'), 'RB to sound the horn')
+    await set(4, false)
+    await set(7, true)
+    await step(15)
+    await set(7, false)
+    need(await page.evaluate("clod.game.guide.gear === 'D' && clod.game.guide.speed > 5"), 'RT to drive')
+    await set(6, true)
+    await step(23)
+    await set(6, false)
+    need(await page.evaluate("clod.game.guide.gear === 'R' && clod.game.guide.speed > 4"), 'LT to brake and reverse')
+    await set(0, true)
+    await step(18)
+    await set(0, false)
+    await tap(1)
+    need(await page.evaluate('!clod.game.state.fling.foot.drive.car'), 'B to leave the car')
     return t
   },
   touch: (browser) => thumbs(browser, { width: 844, height: 390 }, 'touch'),
@@ -245,6 +310,54 @@ async function thumbs(browser, viewport, name) {
   need((await tap('.thumb.finish')).kind === 'aim', 'to go back to the sling')
   await page.evaluate('clod.game.toMenu(); clod.game.menus.shop(clod.save, "hat"); clod.step(60, 1 / 60, false); bot.pictures()')
   await shot(`${name}-store`)
+  await page.evaluate('clod.game.browse(null); clod.game.town.life.wild = false; clod.game.toMenu()')
+  await step(4)
+  await tap('.doors .main')
+  await tap('[data-choice=roam]')
+  await tap('.setup-page .main')
+  if (await page.locator('.turn .btn').count()) await tap('.turn .btn')
+  await step(6)
+  await tap('.thumb.stop')
+  await tap('[data-digit="6"]')
+  await shot(`${name}-map`)
+  await tap('.directory button')
+  need(await page.evaluate('!!clod.game.guide.target'), 'a tap to pin an address')
+  await tap('.thumb.board')
+  await step(6)
+  need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'Drive to board')
+  await down(5, viewport.width * 0.2, viewport.height * 0.74)
+  await move(5, viewport.width * 0.2, viewport.height * 0.74 - 68)
+  await step(24)
+  need(await page.evaluate('clod.game.guide.speed > 4'), 'the left thumb to accelerate')
+  await down(6, ...await middle('.thumb.flop'))
+  await step(35)
+  need(await page.evaluate("clod.game.guide.gear === 'Brake' && clod.game.guide.speed < 2"), 'Brake to stop with the stick held')
+  await shot(`${name}-brake`)
+  await up(5)
+  await up(6)
+  await down(7, ...await middle('.thumb.pose'))
+  await step(3)
+  need(await page.evaluate('clod.camera.position.z < clod.game.walker.pos.z'), 'Rear to look back')
+  await shot(`${name}-rear`)
+  await up(7)
+  await tap('.thumb.rage')
+  need(await page.evaluate('clod.game.state.fling.foot.drive.horn > 0'), 'Horn to honk')
+  await tap('.thumb.board')
+  need(await page.evaluate('!clod.game.state.fling.foot.drive.car'), 'Exit to get out')
+  // Use the pavement for the longer test. Running any further on the roof
+  // above would have taken us over the edge before testing Jump.
+  await step(10)
+  await down(8, viewport.width * 0.2, viewport.height * 0.7)
+  // A few pixels either side of the rim should no longer double the speed.
+  for (const reach of [48, 52, 56]) {
+    await move(8, viewport.width * 0.2, viewport.height * 0.7 - reach)
+    await page.waitForFunction(n => Math.abs(clod.input.stick.y - Math.min(1, n / 52)) < 0.03 &&
+      Math.abs(clod.input.stick.sprint - Math.max(0, n - 52) / 20) < 0.03, reach, { timeout: 2500 })
+    await step(8)
+    const speed = await page.evaluate('Math.hypot(clod.game.walker.vel.x, clod.game.walker.vel.z)')
+    need(speed > 3 && speed < 5.15, 'a controlled approach to a door, got ' + speed)
+  }
+  await up(8)
   return t
 }
 

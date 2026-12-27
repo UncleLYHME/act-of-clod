@@ -97,7 +97,9 @@ bot.clean = () => {
   game.town.life.wild = false
   game.toMenu()
   game.setting({ mode: 'single', time: 'day', weather: 'clear' })
-  Object.assign(save, { secrets: [], clauses: [], daresDone: 0, best: {}, lifetime: 0, dares: [] })
+  Object.assign(save, { secrets: [], visits: [], clauses: [], daresDone: 0, best: {}, lifetime: 0, dares: [] })
+  delete save.times
+  delete save.inspections
   save.hired = ['gary']
   for (const id of Object.keys(save.people)) save.people[id] = { cash: 0, owned: [], worn: {}, upgrades: {}, stock: {}, wear: {} }
   // these come with the rank

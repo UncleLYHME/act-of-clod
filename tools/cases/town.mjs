@@ -3,6 +3,89 @@ const HOTEL = `const hotel = clod.game.town.buildings.find((b) => b.spec.name ==
 
 export default [
   {
+    name: 'dust-light',
+    // Isolate the real puff shader. Keep size, tint and background
+    // constant so a different sky cannot hide daylight-coloured dust.
+    js: `(() => {
+      const { game, renderer, THREE: T } = clod
+      const mesh = game.particles.kinds.puff.mesh.clone(), camera = clod.camera.clone()
+      const scene = new T.Scene(), gl = renderer.getContext(), rgb = new Uint8Array(4)
+      scene.background = new T.Color(0)
+      scene.fog = game.scene.fog.clone()
+      scene.fog.color.set(0)
+      scene.add(mesh)
+      camera.position.set(0, 0, 5)
+      camera.quaternion.identity()
+      camera.clearViewOffset()
+      mesh.count = 1
+      mesh.visible = true
+      mesh.setMatrixAt(0, new T.Matrix4())
+      mesh.setColorAt(0, new T.Color(0xcbb8a4))
+      const sample = (time, far) => {
+        game.sky.set(time, 'clear')
+        scene.fog.near = 1
+        scene.fog.far = far
+        renderer.render(scene, camera)
+        gl.readPixels(gl.drawingBufferWidth / 2, gl.drawingBufferHeight / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgb)
+        return rgb[0] + rgb[1] + rgb[2]
+      }
+      try {
+        const day = sample('day', 200), night = sample('night', 200), fog = sample('day', 4)
+        if (day < 30 || night < 5 || night > day * .75 || fog > day * .05) throw new Error('dust RGB sums ' + [day, night, fog])
+        return { day, night, fog }
+      } finally {
+        game.sky.set('day', 'clear')
+        mesh.dispose()
+      }
+    })()`,
+  },
+  {
+    name: 'piano-room',
+    js: `(() => {
+      const { game, step } = clod
+      game.play('roam'); step(4, 1 / 60, false)
+      const hotel = game.town.buildings.find(b => b.spec.name === 'Hotel Precarious')
+      const suite = [...hotel.shell.rooms.values()].find(s => s.room.name === 'Pianist, left in a hurry')
+      const piano = suite.goods.find(g => g.put.key === 'upright').thing
+      if (suite.people.length) throw new Error('the pianist came back')
+      const paper = game.particles.kinds.paper
+      game.particles.clear()
+      const strike = () => game.state.fling.first(piano, 6)
+      strike()
+      const count = paper.items.filter(p => p.life > 0 && p.p.distanceTo(piano.home.p) < 1.1).length
+      if (count < 10) throw new Error('no sheet music')
+      const once = paper.next
+      strike()
+      if (paper.next !== once) throw new Error('more pages than the piano holds')
+      game.town.reset()
+      if (paper.items.some(p => p.life > 0) || paper.mesh.count) throw new Error('paper survived the rebuild')
+      return { count }
+    })()`,
+  },
+  {
+    name: 'shop-windows',
+    // Losing the glass must also clear the display, without taking the rest of the shop with it.
+    js: `(() => {
+      const { game } = clod
+      bot.fling({ pull: 0.3 })
+      const masonry = game.town.site.masonry, intact = masonry.tally().whole
+      let tested = 0
+      for (const b of game.town.buildings) if (b.spec.shop) {
+        const windows = b.shell.panes.filter(p => p.thing.name === b.spec.shop.name + ' window')
+        if (windows.length !== b.structure.grid.cols - 1) throw new Error('missing display at ' + b.spec.name)
+        for (const { thing } of windows) {
+          bot.hit(thing, 6)
+          if (thing.state !== 'gone' || masonry.tally().whole !== intact - 1) throw new Error('still in the way: ' + thing.name)
+          thing.reset()
+          if (!thing.body.isEnabled() || masonry.tally().whole !== intact) throw new Error('not put back: ' + thing.name)
+          tested++
+        }
+      }
+      if (!tested) throw new Error('no shops')
+      return tested
+    })()`,
+  },
+  {
     name: 'openings',
     // every window has a pane or a door in front of a room, and every one of them gives way
     js: `(() => {

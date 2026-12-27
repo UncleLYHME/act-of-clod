@@ -27,12 +27,12 @@ export default [
   {
     name: 'foot-walk',
     js: `(() => { ${NEED}
-      put(0, 1, 34)
+      put(-12, 1, 67, Math.PI / 2)
       const pace = (n) => { const a = w.pos.clone(); run(n); return a.distanceTo(w.pos) / (n / 60) }
       input.press('KeyW'); run(30); const jog = pace(40)
       input.press('ShiftLeft'); run(20); const sprint = pace(40)
       input.keys.clear(); run(30); const still = pace(20)
-      need(jog > 4.5 && jog < 5.5 && sprint > 8 && sprint < 9.5 && still < 0.05, [jog, sprint, still].join())
+      need(jog > 3.5 && jog < 3.9 && sprint > 8 && sprint < 9.5 && still < 0.05, [jog, sprint, still].join())
       const y = w.pos.y; let top = 0
       tap('Space'); for (let i = 0; i < 70; i++) { run(1); top = Math.max(top, w.pos.y - y) }
       need(top > 0.9 && top < 1.7 && w.grounded, 'jumped ' + top)
@@ -64,7 +64,12 @@ export default [
     name: 'foot-fall',
     // off the roof: they fall like anybody would, and get up again
     js: `(() => { ${NEED}
-      game.play('single'); run(3); tap('KeyE'); run(10)
+      game.play('single')
+      // Isolate the landing. Even a parked hatchback can roll back over
+      // them while they get up. Moving vehicles are covered by foot-struck.
+      for (const d of game.town.life.traffic.drivers) { d.car.leave(); d.due = 60 }
+      for (const car of game.town.parked) if (car.home.p.z > 30) car.remove()
+      run(3); tap('KeyE'); run(10)
       const f = game.state.fling
       input.press('KeyW'); let n = 0; while (f.foot && n++ < 400) run(1)
       need(n < 400 && bot.pos()[1] > 5, 'did not fall off')
@@ -79,6 +84,140 @@ export default [
     })()`,
   },
   {
+    name: 'foot-hall',
+    // Run a shoulder's width from each wall. Only a turn towards a door should open it.
+    js: `(() => { ${NEED}
+      const b = game.town.buildings.find(b => b.spec.name === 'Hotel Precarious')
+      const knocked = () => b.shell.doors.filter(d => d.thing.stirred || d.thing.state !== 'home')
+      for (const z of [6.51, 7.48]) {
+        put(...b.to(-6.75, 0.83, -z), -b.spec.ry)
+        input.press('ShiftLeft'); input.press('KeyD'); run(87); input.keys.clear()
+        need(b.local(w.pos).x > 4, 'did not pass the row of doors')
+        need(!knocked().length, 'opened or broke ' + knocked().length + ' doors in passing')
+      }
+      const target = b.shell.doors.find(d => d.thing.name === 'Hall door').thing
+      const x = b.local(target.home.p).x
+      put(...b.to(x, 0.83, -6.98), -b.spec.ry)
+      input.press('KeyW'); run(5)
+      need(target.stirred && knocked().length === 1, 'the latch did not move within reach')
+      run(33); input.keys.clear()
+      need(b.local(w.pos).z < -8.9 && target.state === 'home', 'stopped at the threshold')
+      put(...b.to(x, 0.83, -9.8), -b.spec.ry)
+      input.press('ShiftLeft'); input.press('KeyS'); run(19); input.keys.clear()
+      need(target.state !== 'home', 'a direct impact did not break the door')
+      return { passed: 2, opened: 1, broken: 1 }
+    })()`,
+  },
+  {
+    name: 'foot-passer-by',
+    // Someone ducking out of a shop entrance mustn't tow the player down the street.
+    js: `(() => { ${NEED}
+      const b = game.town.buildings.find(b => b.spec.name === '2 Excess Avenue')
+      const p = b.shell.doors.find(d => d.outside).thing.home.p
+      put(p.x - 1.12, 0.76, p.z, Math.PI / 2)
+      const streets = game.town.life.streets, before = streets.step
+      const { actor } = streets.people.find(c => c.actor.up)
+      actor.at.set(p.x - 0.64, 1, p.z + 0.29)
+      actor.yaw = 0
+      actor.place()
+      const z = w.pos.z
+      try {
+        streets.step = h => {
+          actor.thing.before.set(0, 0, 4.7)
+          actor.stride(4.7 * h)
+          actor.place(h)
+        }
+        input.press('KeyW')
+        run(83)
+        const drift = Math.abs(w.pos.z - z)
+        need(w.pos.x > p.x + 1.7 && drift < 0.35, 'carried away by a passer-by: ' + JSON.stringify(w.pos))
+        return { drift }
+      } finally { streets.step = before; input.keys.clear() }
+    })()`,
+  },
+  {
+    name: 'foot-shopfront',
+    // An ordinary shopper used to send bystanders sprinting along the wall,
+    // straight through the doorway as the player stepped back out.
+    js: `(() => { ${NEED}
+      const b = game.town.buildings.find(b => b.spec.name === '3 Excess Avenue')
+      const door = b.shell.doors.find(d => d.outside).thing, p = door.home.p
+      put(p.x + 2, 0.72, p.z, -Math.PI / 2)
+      const streets = game.town.life.streets, c = streets.people.find(c => c.actor.up)
+      for (const other of streets.people) if (other !== c) other.actor.leave()
+      const { actor } = c
+      c.mind = { kind: 'idle', act: 'stand', left: 8 }
+      actor.at.set(b.spec.x + 0.34, 1, p.z + 0.06)
+      actor.yaw = Math.PI / 2
+      actor.place()
+      const f = game.state.fling
+      let clearance = 99
+      const walk = k => {
+        input.press(k)
+        try {
+          for (let i = 0; i < 64; i++) {
+            run(1)
+            need(c.mind.kind !== 'flee', 'a jog started a panic')
+            need(actor.up && f.foot, 'collision at the door')
+            need(actor.at.x >= b.spec.x + 0.27, 'walked through the shopfront')
+            clearance = Math.min(clearance, actor.at.distanceTo(w.pos))
+          }
+        } finally { input.release(k) }
+      }
+      walk('KeyW')
+      need(w.pos.x < p.x - 1.1 && door.stirred, 'blocked entering the shop')
+      walk('KeyS')
+      need(w.pos.x > p.x + 1.4 && clearance > 0.55, 'blocked leaving the shop: ' + clearance)
+      return { clearance }
+    })()`,
+  },
+  {
+    name: 'foot-oncoming',
+    js: `(() => { ${NEED}
+      put(0, 1, 20)
+      const streets = game.town.life.streets, before = streets.step
+      const { actor } = streets.people.find(c => c.actor.up)
+      actor.at.copy(w.pos).add(new THREE.Vector3(0, 0, -1.9))
+      actor.yaw = 0
+      actor.place()
+      const f = game.state.fling
+      try {
+        streets.step = h => {
+          actor.thing.before.set(0, 0, 4.7)
+          actor.stride(4.7 * h)
+          actor.place(h)
+        }
+        run(5)
+        need(actor.up && f.foot, 'blocked approach to the player')
+        for (let i = 5; i < 35 && f.foot; i++) run(1)
+        need(!f.foot && f.claim.touched.has(actor.thing.id), 'oncoming runner passed through')
+        return f.claim.total
+      } finally { streets.step = before }
+    })()`,
+  },
+  {
+    name: 'foot-sprint-doors',
+    // A fast entrance used to leave a whole door jammed against the runner.
+    js: `(() => { ${NEED}
+      const b = game.town.buildings.find(b => b.spec.name === '2 Excess Avenue')
+      const front = b.shell.doors.find(d => d.outside).thing, p = front.home.p
+      const distances = []
+      for (const dt of [1 / 60, 1 / 30, 1 / 120]) {
+        put(p.x - 2.15, 0.76, p.z, Math.PI / 2)
+        for (const c of game.town.life.streets.people) c.actor.leave()
+        const doors = b.shell.doors.filter(d => Math.abs(d.thing.home.p.z - p.z) < 0.1 && d.thing.home.p.y < 2)
+        need(doors.length === 3 && doors.every(d => d.thing.state === 'home'), 'missing doors at the start')
+        input.press('ShiftLeft'); input.press('KeyW')
+        try { step(Math.round(3 / dt), dt, false) } finally { input.keys.clear() }
+        const at = b.local(w.pos)
+        need(!!game.state.fling?.foot && -at.z > b.spec.d + 0.6, 'stopped in the doorway at ' + JSON.stringify(at))
+        need(doors.every(d => d.thing.knocked && game.state.fling.claim.touched.has(d.thing.id)), 'missing door on the claim')
+        distances.push(+(-at.z).toFixed(2))
+      }
+      return distances
+    })()`,
+  },
+  {
     name: 'foot-break',
     // through a front door and a shop window, for a quarter of the money
     js: `(() => { ${NEED}
@@ -89,6 +228,7 @@ export default [
         let done = null
         for (const t of list.slice(0, 12)) {
           put(...face(t, 2.2)); if (Math.hypot(w.pos.x - face(t, 2.2)[0], w.pos.z - face(t, 2.2)[2]) > 0.6) continue
+          if (what === 'door') input.press('ShiftLeft')
           input.press('KeyW'); let n = 0; while (t.state === 'home' && n++ < 90) run(1); input.keys.clear()
           if (t.state === 'home') continue
           const line = game.state.fling.claim.lines.find((l) => l.text.endsWith(t.name)); need(line, 'not billed: ' + t.name)
@@ -120,6 +260,51 @@ export default [
     })()`,
   },
   {
+    name: 'foot-removals',
+    // A piano the crew dropped is theirs right down to the last flying key.
+    // Another one can go down on the very same walk, for a different reason.
+    js: `(() => { ${NEED}
+      put(-12, 1, 67)
+      const f = game.state.fling, { hoist } = game.town.life, { rubble } = game.town.site
+      const smash = () => {
+        const first = rubble.next
+        hoist.smash(hoist.thing.body.translation())
+        const keys = rubble.things.concat(rubble.things).slice(first, rubble.next + (rubble.next < first ? rubble.things.length : 0))
+        need(keys.length > 0, 'the piano left no pieces')
+        return keys
+      }
+      const crew = smash()
+      need(crew.every(t => !f.blame.mine(t)), 'the removal crew put their accident on the claim')
+      hoist.another()
+      f.foot.bump(hoist.thing, 9)
+      need(f.marks.has('piano') && smash().every(t => f.blame.mine(t)), 'a player hit left no trace')
+      hoist.another()
+      need(!f.blame.mine(hoist.thing) && smash().every(t => !f.blame.mine(t)), 'the replacement kept the old claim')
+      return { pieces: crew.length }
+    })()`,
+  },
+  {
+    name: 'foot-traffic',
+    // A long walk upstairs must not end with the street demolishing itself.
+    // The very same impact after the claimant sends the bin flying still counts.
+    js: `(() => { ${NEED}
+      put(-12, 1, 67)
+      const f = game.state.fling, things = game.physics.things
+      const bin = things.find(t => t.name === 'Council bin' && t.state === 'home')
+      const crate = things.find(t => t.name.includes('not TNT') && !t.knocked && t.state !== 'gone')
+      bin.loosen(); bin.body.setLinvel({ x: 11, y: 0, z: 0 }, true); bin.before.set(11, 0, 0)
+      crate.before.set(0, 0, 0)
+      const bang = () => f.hit({ kind: 'thing', thing: crate }, { kind: 'thing', thing: bin }, 10)
+      bang()
+      need(!crate.knocked && !f.blasts.length && crate.state !== 'gone', 'an unattended bin ignited the crate')
+      f.blame.on(bin, false); bang()
+      need(!crate.knocked && !f.blasts.length && crate.state !== 'gone', 'a passing vehicle ignited the crate')
+      f.blame.push(bin); bang(); run(8)
+      need(crate.knocked && f.blasted && crate.state === 'gone', 'claimant could not detonate the crate')
+      return { explosions: f.blasted }
+    })()`,
+  },
+  {
     name: 'foot-pay',
     // half a career must not be made of walking: no dares, no firsts, no best; and the books balance
     js: `(() => { ${NEED}
@@ -137,16 +322,44 @@ export default [
     })()`,
   },
   {
+    name: 'foot-receipt',
+    // Gary's 10% moves a small claim over the threshold. A fast restart can beat the two sound cues.
+    js: `(() => { ${NEED}
+      put(0, 1, 20)
+      const f = game.state.fling, timers = [], played = [], timeout = window.setTimeout, play = game.sound.play
+      f.claim.feat('Walkabout', 3650)
+      try {
+        window.setTimeout = (fn, ms, ...args) => {
+          if (ms === 650 || ms === 950) return timers.push(fn)
+          return timeout(fn, ms, ...args)
+        }
+        game.sound.play = cue => played.push(cue)
+        f.finish(); run(2)
+        const sum = document.querySelector('.form output').textContent, stamp = document.querySelector('.form .stamp').textContent
+        need(sum === '$4,015' && stamp === 'Settled', sum + ' stamped ' + stamp)
+        need(timers.length === 2, 'missing receipt sounds')
+        game.retry(); run(2)
+        played.length = 0
+        for (const cue of timers) cue()
+        need(played.length === 0, 'old receipt still audible: ' + played)
+        return { sum, stamp }
+      } finally { window.setTimeout = timeout; game.sound.play = play }
+    })()`,
+  },
+  {
     name: 'foot-after',
     // straight from the claim form, from wherever they ended up, in the town as they left it
     js: `(() => { ${NEED}
       bot.fling({ yaw: 0.1, pitch: 0.05 }); bot.finish(); run(2)
       need(bot.away() > 3, 'nothing to mend')
-      const at = bot.pos(), away = bot.away(), cash = bot.me().cash, b = [...document.querySelectorAll('.form button')].find((x) => x.textContent === 'Walk it off')
+      // Witnesses get up by themselves. Remember the actual damage, even if something else breaks next.
+      const broken = game.physics.things.filter(t => !t.spec.offstage && t.state !== 'home' && (t.spec.nature === 'glass' || t.spec.nature === 'bolted'))
+      need(broken.length, 'no damaged scenery')
+      const at = bot.pos(), cash = bot.me().cash, b = [...document.querySelectorAll('.form button')].find((x) => x.textContent === 'Walk it off')
       need(b, 'no such button'); b.click(); run(40)
       const f = game.state.fling; need(f?.foot && w.on, 'not on foot')
       need(Math.hypot(w.pos.x - at[0], w.pos.z - at[2]) < 4 || at[1] > 12, 'somewhere else: ' + w.pos.toArray() + ' from ' + at)
-      need(bot.away() >= away * 0.8, 'the town was mended')
+      for (const t of broken) need(t.state !== 'home', 'the town was mended: ' + t.name)
       need(f.claim.total === 0 || f.claim.total < 3000, 'paid for the fling again')
       tap('KeyE'); run(2); if (game.state.kind === 'claim') game.state.next(); run(2)
       need(game.state.kind === 'aim' && bot.away() === 0 && bot.me().cash >= cash, 'not back on the sling')

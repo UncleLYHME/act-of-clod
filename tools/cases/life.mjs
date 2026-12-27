@@ -120,6 +120,55 @@ export default [
     })()`,
   },
   {
+    name: 'life-standing',
+    // Use the same placement as the residents, even in vacant flats. The
+    // washer in Crumbs used to press its owner through the wall into the hall.
+    js: `(() => {
+      ${SETUP}
+      let working = 0, washer = false
+      for (const s of residents.suites) for (const g of s.goods) {
+        const { put } = g
+        if (!['washer', 'desk', 'cooler', 'fridge', 'coffee', 'whiteboard', 'oven'].includes(put.key)) continue
+        const stop = residents.at(s, g, [6, 16])
+        const laundry = s.room.name === 'Smart home, sulking' && put.key === 'washer'
+        if (laundry && (!stop || stop.z >= put.z || Math.cos(put.turn) < 0.99)) throw new Error('standing behind the washer')
+        if (!stop) continue
+        const { x, z, yaw } = stop, dx = put.x - x, dz = z - put.z, facing = yaw - s.yaw
+        if (Math.abs(x) > s.w / 2 - 0.61 || z < 0.61 || z > s.deep - 0.61 || !residents.floor(s).empty(x, z))
+          throw new Error('blocked at ' + s.name + ' ' + put.key)
+        if (dx * Math.sin(facing) + dz * Math.cos(facing) < Math.hypot(dx, dz) - 0.001)
+          throw new Error('looking away at ' + s.name)
+        working++
+        if (laundry) washer = true
+      }
+      if (!washer || working < 60) throw new Error('missing jobs')
+      return { working, washer }
+    })()`,
+  },
+  {
+    name: 'life-frontage',
+    // A frightened passer-by must turn along the shopfront, even between ray checks.
+    js: `(() => {
+      ${SETUP}
+      game.play('single'); step(4, 1 / 60, false)
+      const b = game.town.buildings.find(b => b.spec.name === '2 Excess Avenue')
+      const door = b.shell.doors.find(d => d.outside).thing.home.p
+      const c = streets.people.find(c => c.actor.up), { actor, feet } = c
+      actor.at.set(b.spec.x - 1.1, 1.01, door.z - 1.6)
+      actor.yaw = Math.PI / 2
+      actor.place()
+      feet.speed = 5
+      const origin = actor.at.clone()
+      const p = origin.clone().add(new THREE.Vector3(6, 0, 0.5))
+      for (let i = 0; i < 110; i++) {
+        feet.go(p.x, p.z, 5, 'flee', 1 / 60)
+        if (b.near(actor.at.x, actor.at.z, 0.17)) throw new Error('walked into a shop wall at ' + JSON.stringify(actor.at))
+      }
+      if (origin.distanceTo(actor.at) < 1) throw new Error('running on the spot')
+      return actor.at.toArray()
+    })()`,
+  },
+  {
     name: 'life-streets',
     // they get about, they get up again, and they do not hang around for a second helping
     js: `(() => {
@@ -311,6 +360,11 @@ export default [
     js: `(() => {
       ${SETUP}
       const { trees } = life.site
+      for (const tree of trees.all) for (const b of game.town.buildings) {
+        const p = b.local(tree.thing.home.p), { w, d } = b.spec
+        const gap = Math.hypot(Math.max(0, Math.abs(p.x) - w / 2), Math.max(0, Math.abs(p.z + d / 2) - d / 2))
+        if (gap < tree.size * 2.35) throw new Error('tree canopy in ' + b.spec.name + ' at ' + tree.thing.home.p.toArray())
+      }
       life.wild = true
       const under = (weather, secs) => {
         game.setting({ mode: 'single', time: 'day', weather }); life.reset()

@@ -5,7 +5,10 @@ import { borrow } from './spare.mjs'
 
 export const BASE = process.env.BASE ?? 'http://localhost:5260'
 
-export const ARGS = ['--mute-audio', '--ignore-gpu-blocklist', '--no-sandbox', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])]
+const graphics = process.env.CLOD_GPU === 'vulkan'
+  ? ['--enable-gpu', '--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface']
+  : process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+export const ARGS = ['--mute-audio', '--ignore-gpu-blocklist', '--no-sandbox', ...graphics]
 const BOT = new URL('./bot.js', import.meta.url)
 const listen = (page, errors) => {
   page.setDefaultTimeout(240000)
@@ -16,7 +19,8 @@ const listen = (page, errors) => {
 /** Goes to the game, waits until it is there and brings the bot along. Says how many milliseconds the game took. */
 export async function ready(page, query = '?manual', errors = []) {
   const t0 = Date.now()
-  await page.goto(`${BASE}/${query}`)
+  // Point the same walks and frame checks at the packaged browser file.
+  await page.goto(BASE.startsWith('file:') ? BASE + query : `${BASE}/${query}`)
   await page.waitForFunction('document.documentElement.dataset.ready', null, { timeout: 240000 }).catch((e) => { throw new Error([e.message, ...errors].join('\n')) })
   const took = Date.now() - t0
   await page.evaluate(readFileSync(BOT, 'utf8'))

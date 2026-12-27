@@ -19,13 +19,41 @@ const FULL = `(() => { const { game } = clod, c = game.hud
   c.tally.hidden = false; c.tally.textContent = 'Fling 3 of 5. $128,450 banked'
   c.news('Local man seen again. Residents ask who keeps firing him.'); c.root.querySelector('.chain').classList.add('on'); c.root.querySelector('.chain b').textContent = '×3.75'; c.root.querySelector('.chain span').textContent = '28 linked events' })()`
 const fling = "clod.game.toMenu(); clod.save.settings; bot.fling({ yaw: 0.05, pitch: 0.4 }); clod.step(40, 1 / 60, false); clod.game.town.life.notices; "
+const roam = "clod.game.toMenu(); clod.game.play('roam'); clod.step(12, 1 / 60, false); "
+const indoor = `(() => {
+  const { game, step, THREE } = clod
+  game.toMenu(); game.play('single'); step(3, 1 / 60, false)
+  const b = game.town.buildings.find(b => b.spec.tenants === 'hotel')
+  const bay = b.shell.bay(2 * b.structure.grid.cols)
+  game.stroll(new THREE.Vector3(...b.to(b.spec.w / 2 - 1.35, bay.y0 + 0.19, -6.98)), -b.spec.ry - Math.PI / 2, false, () => {})
+  step(38, 1 / 60, false)
+})()`
 const PAGES = {
   title: 'clod.game.toMenu()', play: "clod.game.toMenu(); document.querySelector('.doors .main').click()", goals: 'clod.game.toMenu(); clod.game.menus.goals(clod.save)', secrets: "clod.game.toMenu(); clod.game.menus.goals(clod.save, 'secrets')",
   news: "clod.game.toMenu(); document.querySelector('button.version').click()",
-  store: "clod.game.toMenu(); clod.game.menus.shop(clod.save, 'hat')", settings: 'clod.game.toMenu(); clod.game.menus.settings(clod.save, () => {})', aim: "clod.game.toMenu(); clod.game.play('annual'); clod.step(4, 1 / 60, false)",
+  store: "clod.game.toMenu(); clod.game.menus.shop(clod.save, 'hat')", settings: 'clod.game.toMenu(); clod.game.menus.settings(clod.save, () => {})',
+  preferences: "clod.game.toMenu(); clod.game.menus.settings(clod.save, () => {}, true); document.querySelector('.radio footer button:last-child').click()", aim: "clod.game.toMenu(); clod.game.play('annual'); clod.step(4, 1 / 60, false)",
   walk: "clod.game.toMenu(); clod.game.play('single'); clod.step(3, 1 / 60, false); clod.input.press('KeyE'); clod.input.release('KeyE'); clod.step(20, 1 / 60, false)",
+  roam,
+  indoor,
+  floorplan: indoor + "; clod.input.press('KeyM'); clod.input.release('KeyM')",
+  driving: roam + "clod.input.press('KeyC'); clod.input.release('KeyC'); clod.step(32, 1 / 60, false); clod.game.guide.target = clod.game.guide.addresses[0]",
+  map: roam + "clod.input.press('KeyM'); clod.input.release('KeyM')",
+  routes: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.routes-button').click()",
   flight: `${fling}${FULL}`, hold: `${fling}document.dispatchEvent(new Event('x')); clod.input.press('KeyP'); clod.step(2, 1 / 60, false); clod.input.release('KeyP')`, controls: "document.querySelector('[data-digit=\"3\"]').click()",
-  claim: "(() => { document.querySelector('[data-back]')?.click(); document.querySelector('[data-digit=\"1\"]')?.click(); if (clod.game.state.kind !== 'flight') { bot.fling({ yaw: 0.35, pitch: 0.1 }) } clod.step(420, 1 / 60, false); if (clod.game.state.kind === 'flight') { clod.input.press('Enter'); clod.step(2, 1 / 60, false); clod.input.release('Enter') } clod.step(70, 1 / 60, false) })()",
+  claim: `(() => {
+    const { game, step, input } = clod
+    document.querySelector('[data-back]')?.click()
+    document.querySelector('[data-digit="1"]')?.click()
+    // Walking and driving share the flight state, but Enter only ends a launch.
+    if (game.state.kind !== 'flight' || game.state.fling.strolling) {
+      game.toMenu()
+      bot.fling({ yaw: 0.35, pitch: 0.1 })
+    }
+    step(420, 1 / 60, false)
+    if (game.state.kind === 'flight') { input.press('Enter'); step(2, 1 / 60, false); input.release('Enter') }
+    step(70, 1 / 60, false)
+  })()`,
 }
 /** Runs in the page. Says what is wrong with it. */
 const AUDIT = (touch) => {
@@ -33,6 +61,14 @@ const AUDIT = (touch) => {
   const seen = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && r.width > 1 && r.height > 1 && s.pointerEvents !== undefined }
   const scroller = (e) => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY + getComputedStyle(p).overflowX) && (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1)) return p }
   const root = document.getElementById('ui')
+  const form = root.querySelector('.form')
+  if (form) {
+    const footer = form.querySelector('footer').getBoundingClientRect()
+    for (const item of form.querySelectorAll('output, .stamp')) {
+      const r = item.getBoundingClientRect()
+      if (r.bottom > footer.top || r.top < 0) bad.add(`scroll to read the result: ${say(item)}`)
+    }
+  }
   for (const e of root.querySelectorAll('*')) {
     if (!seen(e) || e.closest('svg') !== null && e.tagName !== 'svg') continue
     const r = e.getBoundingClientRect(), own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()), control = e.matches('button, input, select')
@@ -45,7 +81,7 @@ const AUDIT = (touch) => {
     }
     if (touch && control && !e.closest('.part')) { const t = e.closest('label') ?? e, b = t.getBoundingClientRect(); if (Math.min(b.width, b.height) < 40) bad.add(`hard to hit ${b.width.toFixed(0)}x${b.height.toFixed(0)}: ${say(e)}`) }
   }
-  const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .meters, .keys, .chain, .strip, .thumb, .fps')].filter(seen)
+  const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .meters:not(:has(.street:not([hidden]))), .street, .pin, .dials, .keys, .chain, .strip, .thumb, .stick.rest, .rest span, .fps')].filter(seen)
   for (const [i, a] of hud.entries()) for (const b of hud.slice(i + 1)) { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); const round = (e) => e.matches('.thumb') && getComputedStyle(e).borderRadius === '50%', apart = Math.hypot((p.left + p.right - q.left - q.right) / 2, (p.top + p.bottom - q.top - q.bottom) / 2); if (w > 3 && h > 3 && !(round(a) && round(b) && apart > (p.width + q.width) / 2 - 2)) bad.add(`${name(a)} on top of ${name(b)}`) }
   const controls = [...root.querySelectorAll('.menus button')].filter(seen), corner = controls.find((e) => e.matches('.version'))
   if (corner) {
@@ -73,7 +109,8 @@ mkdirSync('shots/sizes', { recursive: true })
 let wrong = 0
 /** How to tell that a page is really there: an audit of nothing finds nothing wrong. */
 const THERE = {
-  title: '.menus .logo', play: '.setup-page', goals: '.clause-list', secrets: '.clause-list', news: '.sheet.panel', store: '.shop-page', settings: '.radio', hold: '.phone', controls: '.uses', claim: '.form',
+  title: '.menus .logo', play: '.setup-page', goals: '.clause-list', secrets: '.clause-list', news: '.sheet.panel', store: '.shop-page', settings: '.radio', preferences: '.preferences', hold: '.phone', controls: '.uses', claim: '.form',
+  roam: '.hud .street', indoor: '.street.indoors canvas', floorplan: '.floor-plan', driving: '.street .dials', map: '.atlas', routes: '.routes',
   aim: () => clod.game.state.kind === 'aim', walk: () => clod.game.state.kind === 'flight' && !!clod.game.state.fling.foot, flight: () => clod.game.state.kind === 'flight' && !document.querySelector('.menus .sheet'),
 }
 const there = (name) => (typeof THERE[name] === 'string' ? `!!document.querySelector('${THERE[name]}')?.checkVisibility()` : `(${THERE[name]})()`)
@@ -141,6 +178,7 @@ await Promise.all(Array.from({ length: Math.min(Number(process.env.WORKERS ?? 5)
         if (bad.length) console.log(`${size} ${name}\n   ${bad.slice(0, 9).join('\n   ')}${bad.length > 9 ? `\n   and ${bad.length - 9} more` : ''}`)
         await page.screenshot({ path: `shots/sizes/${name}-${size}.png` })
         await page.evaluate('for (const a of held) a.play()')
+        if (['map', 'floorplan', 'routes'].includes(name)) await page.evaluate("document.querySelector('.atlas [data-back]').click(); clod.step(2, 1 / 60, false)")
       }
     } catch (e) {
       wrong++
