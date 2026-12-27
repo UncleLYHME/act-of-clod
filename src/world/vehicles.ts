@@ -1,5 +1,6 @@
 import { rolling } from './axles.ts'
 import * as THREE from 'three'
+import { column, RIM, TILT } from '../actor/steering.ts'
 import { nose, tail, TRIM, wings } from './bodywork.ts'
 import { where } from './bangs.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
@@ -25,10 +26,18 @@ function inside(b: Batch, o: { floor: number; from: number; to: number; w: numbe
   const { floor: y } = o
   b.box(o.w, 0.04, o.to - o.from, 0, y + 0.01, (o.from + o.to) / 2, DARK, LOOK.matte, 0)
   b.box(o.w - 0.08, 0.13, 0.2, 0, y + 0.08, o.to - 0.13, 0x3a3c4a, LOOK.matte, 0.04)
-  b.ring(0.125, 0.022, ...o.wheel, 0x1d1b2b, LOOK.rubber, { rx: -0.5 }, 14)
+  b.ring(RIM, 0.022, ...o.wheel, 0x1d1b2b, LOOK.rubber, { rx: TILT }, 20)
   for (const [x, z, w] of o.seats) {
+    if (w > 1) {
+      b.box(w, 0.25, 0.12, x, y + 0.123, z, SEAT, LOOK.matte, 0.045)
+      for (const e of [-1, 1]) {
+        b.box(0.244, 0.115, 0.094, e * 0.356, y + 0.293, z, SEAT, LOOK.matte, 0.039)
+        b.box(0.017, 0.198, 0.011, e * 0.321, y + 0.124, z - 0.059, DARK, LOOK.matte, 0)
+      }
+      continue
+    }
     b.box(w, 0.4, 0.12, x, y + 0.2, z, SEAT, LOOK.matte, 0.05)
-    if (w < 1) b.box(0.24, 0.15, 0.09, x, y + 0.46, z, SEAT, LOOK.matte, 0.04)
+    b.box(0.24, 0.15, 0.09, x, y + 0.46, z, SEAT, LOOK.matte, 0.04)
   }
 }
 
@@ -52,9 +61,12 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
   b.box(0.56, 0.036, 0.02, 0, 0.945, -1.11, 0xb22633, LOOK.gloss, 0.01)
   b.box(1.49, 0.035, 0.06, 0, 0.333, 0.93, TRIM, LOOK.rubber, 0.01)
   b.box(1.45, 0.041, 0.078, 0, 0.34, -1.391, TRIM, LOOK.rubber, 0.01)
-  b.box(0.6, 0.024, 0.028, -0.08, 0.427, -1.366, TRIM, LOOK.matte, 0.01, { rz: 0.09 })
-  b.ring(0.05, 0.012, 0, 0.159, -1.756, 0xdfe4e4, LOOK.metal, {}, 12)
-  inside(b, { floor: 0.31, from: -1.34, to: 0.897, w: 1.46, wheel: [0.36, 0.5, 0.3], seats: [[0.36, -0.3, 0.5], [-0.36, -0.3, 0.5], [0, -1.02, 1.3]] })
+  b.ring(0.048, 0.011, 0, 0.16, -1.756, 0xdfe4e4, LOOK.metal, {}, 16)
+  b.box(0.093, 0.014, 0.028, 0, 0.16, -1.751, 0xeab950, LOOK.metal, 0)
+  b.ball(0.06, 0, 1.091, -0.804, TRIM, LOOK.rubber, { s: [0.6, 0.5, 1.32] })
+  b.cyl(0.006, 0.012, 0.33, 0, 1.222, -0.899, TRIM, LOOK.rubber, 6, { rx: -0.62 })
+  b.ring(0.083, 0.005, -0.881, 0.145, -0.737, TRIM, LOOK.rubber, { ry: Math.PI / 2 }, 14)
+  inside(b, { floor: 0.31, from: -1.34, to: 0.897, w: 1.46, wheel: column(false), seats: [[0.36, -0.3, 0.5], [-0.36, -0.3, 0.5], [0, -1.02, 1.3]] })
   for (const e of [-1, 1]) {
     b.box(0.096, 0.89, 0.09, e * 0.72, 0.64, 0.655, color, LOOK.gloss, 0.02, { rx: -0.73 })
     b.box(0.125, 0.78, 0.12, e * 0.72, 0.64, -1.223, color, LOOK.gloss, 0.022, { rx: 0.505 })
@@ -94,7 +106,7 @@ function van(b: Batch, color: number, band: number): void {
   tail(b, true, tag)
   b.box(1.945, 0.945, 2.725, 0, 0.919, -0.55, color, LOOK.gloss, 0.143)
   b.box(1.86, 0.133, 0.958, 0, 1.314, 1.007, color, LOOK.gloss, 0.065)
-  inside(b, { floor: 0.645, from: 0.78, to: 1.76, w: 1.66, wheel: [0.42, 0.85, 1.4], seats: [[0.42, 0.88, 0.52], [-0.42, 0.88, 0.52]] })
+  inside(b, { floor: 0.645, from: 0.78, to: 1.76, w: 1.66, wheel: column(true), seats: [[0.42, 0.88, 0.52], [-0.42, 0.88, 0.52]] })
   b.box(1.973, 0.24, 2.666, 0, 0.277, -0.55, band, LOOK.paint, 0.025)
   b.box(1.76, 0.054, 0.095, 0, 0.629, 1.783, TRIM, LOOK.rubber, 0.012)
   for (const e of [-1, 1]) {

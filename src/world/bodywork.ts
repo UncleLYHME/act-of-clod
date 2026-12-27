@@ -76,15 +76,23 @@ export function wings(b: Batch, paint: number, truck: boolean): void {
   }
 }
 
+/** Each part follows the same axis, so the chrome surrounds the whole lens. */
+function lamp(profile: [number, number][]): THREE.BufferGeometry {
+  return new THREE.LatheGeometry(profile.map(([r, d]) => new THREE.Vector2(r, d)), 24).rotateX(Math.PI / 2)
+}
+const SOCKET = lamp([[0, -0.071], [0.16, -0.06], [0.16, 0.012], [0.15, 0.023], [0, 0.023]])
+const BEZEL = lamp([[0.144, 0.022], [0.145, 0.03], [0.135, 0.044], [0.12, 0.046], [0.116, 0.032]])
+const LENS = lamp([[0.122, 0.032], [0.12, 0.046], [0.1, 0.061], [0.055, 0.07], [0, 0.072]])
+
 /** Deep headlamp housings, a louvred grille, reflectors and a small enamel badge. */
 export function nose(b: Batch, truck: boolean, tag: string): void {
   const z = truck ? 1.985 : 1.785, y = truck ? 0.24 : 0.015, x = truck ? 0.698 : 0.592
   for (const e of [-1, 1]) {
-    const t = { s: [1.39, 0.81, 0.49] as const, rz: e * 0.22, ry: e * 0.36 }
-    b.ball(0.151, e * x, y, z - 0.04, TRIM, LOOK.rubber, t)
-    b.ball(0.133, e * x, y, z - 0.017, SILVER, LOOK.metal, t)
-    b.ball(0.117, e * x, y, z - 0.006, 0xffefc6, LOOK.glow, t)
-    b.box(0.14, 0.039, 0.045, e * (x + 0.024), y - 0.129, z - 0.012, 0xff9c35, LOOK.gloss, 0.016)
+    const t = { s: [1.09, 0.725, 1] as const, rz: e * 0.16, ry: e * 0.21 }
+    b.put(SOCKET, TRIM, LOOK.rubber, e * x, y, z + 0.006, t)
+    b.put(BEZEL, SILVER, LOOK.metal, e * x, y, z + 0.006, t)
+    b.put(LENS, 0xffefc6, LOOK.glow, e * x, y, z + 0.006, t)
+    b.box(0.144, 0.035, 0.045, e * (x + 0.035), y - 0.131, z - 0.005, 0xff9c35, LOOK.gloss, 0.015)
   }
   b.box(0.79, 0.168, 0.04, 0, y - 0.017, z, TRIM, LOOK.rubber, 0.028)
   for (const h of [-0.063, 0, 0.062]) b.box(0.738, 0.015, 0.021, 0, y + h - 0.017, z + 0.024, h ? SILVER : 0x586475, LOOK.metal, 0)
@@ -102,6 +110,15 @@ export function tail(b: Batch, truck: boolean, tag: string): void {
   b.box(0.596, 0.171, 0.047, 0, y - 0.1, z, TRIM, LOOK.rubber, 0.026)
   b.box(0.5, 0.12, 0.042, 0, y - 0.1, z - 0.028, 0xffce43, LOOK.paint, 0.01)
   registration(b, tag, y - 0.1, z - 0.049)
+  if (!truck) {
+    b.box(0.82, 0.012, 0.011, 0, -0.127, z - 0.003, TRIM, LOOK.matte, 0)
+    b.box(0.31, 0.029, 0.043, 0, 0.078, z - 0.019, SILVER, LOOK.metal, 0.009)
+    for (const e of [-1, 1]) {
+      b.box(0.013, 0.335, 0.011, e * 0.449, 0.037, z - 0.003, TRIM, LOOK.matte, 0, { rz: -e * 0.244 })
+      b.box(0.24, 0.061, 0.017, e * 0.599, -0.231, z - 0.061, 0x171626, LOOK.matte, 0.008)
+      b.box(0.186, 0.026, 0.01, e * 0.599, -0.231, z - 0.072, 0xb02b34, LOOK.gloss, 0)
+    }
+  }
   for (const e of [-1, 1]) {
     b.box(0.252, truck ? 0.43 : 0.226, 0.118, e * x, y, z + 0.013, 0x521f32, LOOK.gloss, 0.05)
     b.box(0.206, truck ? 0.29 : 0.12, 0.059, e * x, y + 0.03, z - 0.03, 0xd8282b, LOOK.glow, 0.023)

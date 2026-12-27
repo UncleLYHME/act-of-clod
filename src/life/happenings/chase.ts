@@ -46,9 +46,9 @@ export class Chase implements Happening {
       for (const e of [-1, 1]) for (let i = 0; i < 8; i++) b.box(0.02, 0.2, 0.42, e * 0.885, 0.04, -1.47 + i * 0.42, i % 2 ? 0xf2d23a : 0x2f5fbf, LOOK.paint, 0)
       b.box(1.3, 0.05, 0.4, 0, 1.09, -0.3, 0x2b2c38, LOOK.paint, 0.02)
     }), ...this.lamps)
-    if (car.object) body.add(car.object)
+    car.axles?.chassis.add(body)
     this.van = new Car(site, stage.traffic.fleet, site.add(combustible(site, { ...van, ...crew(van, ROBBERS), nature: 'moved', offstage: true, at: [0, van.at[1], -31], onKnock: (t) => { site.sound.play('horn', { at: t.body.translation() }); this.arrest() } }, () => {})), true)
-    this.police = new Car(site, stage.traffic.fleet, site.add(combustible(site, { ...car, ...crew(car, POLICE), name: 'The police car', value: 3000, object: body, nature: 'moved', offstage: true, at: [0, car.at[1], -32], onKnock: () => site.events.reward('Obstructing the police', 800) }, () => {})), false)
+    this.police = new Car(site, stage.traffic.fleet, site.add(combustible(site, { ...car, ...crew(car, POLICE), name: 'The police car', value: 3000, nature: 'moved', offstage: true, at: [0, car.at[1], -32], onKnock: () => site.events.reward('Obstructing the police', 800) }, () => {})), false)
   }
 
   begin(r: Rng): boolean {

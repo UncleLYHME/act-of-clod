@@ -45,6 +45,7 @@ import { Fling, type Start } from './fling.ts'
 import { MODES, type Mode, type ModeId } from './modes.ts'
 import { Walker } from './walker.ts'
 import type { Drive } from './drive.ts'
+import { DRIVER_SIZE } from '../actor/steering.ts'
 import { clear } from './overlook.ts'
 
 type State = { kind: 'menu' } | { kind: 'aim' } | { kind: 'flight'; fling: Fling } | { kind: 'claim'; next: () => void; driver?: Drive }
@@ -579,7 +580,8 @@ export class Game {
     else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot)
     const car = driver?.car
     // Match the scale of the other occupants, about the seated pelvis.
-    const scale = car ? 0.72 : 1
+    const scale = car ? DRIVER_SIZE : 1
+    this.doll.stow(!!car)
     this.doll.root.scale.setScalar(scale)
     if (car) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)
     else this.doll.root.position.setScalar(0)

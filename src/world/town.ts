@@ -8,6 +8,7 @@ import type { Tier } from '../gfx/tier.ts'
 import { piggy } from './piggy.ts'
 import { Doors } from './doors.ts'
 import { Panels } from './panels.ts'
+import { Tracks } from './tracks.ts'
 import { Blinds } from './blinds.ts'
 import { Building } from './building.ts'
 import type { Site } from './context.ts'
@@ -39,6 +40,7 @@ export class Town {
   readonly fuses: Fuses
   readonly grudges: Grudges
   readonly doors = new Doors()
+  readonly tracks: Tracks
   private panels!: Panels
   readonly parked: Thing[] = []
   readonly vehicles: Thing[] = []
@@ -60,6 +62,7 @@ export class Town {
 
   constructor(s: Site) {
     this.site = s
+    this.tracks = new Tracks(s.scene)
     this.grudges = new Grudges(s, this.doors)
     this.fuses = new Fuses(s)
   }
@@ -171,6 +174,7 @@ export class Town {
 
   private driven: Thing | null = null
   takeWheel(car: Thing | null): void {
+    this.tracks.leave()
     // The four rounded contacts roll freely while the driver supplies the tyre forces.
     // Handbrake back on before abandoning a car, even when a reset interrupts a drive.
     if (this.driven) {
@@ -260,6 +264,7 @@ export class Town {
     this.grudges.step(h)
     for (const b of this.buildings) b.step(h)
     this.life.step(h)
+    for (const car of this.vehicles) car.spec.axles?.settle(h)
     if (this.tower.board.step(this.tower.blocks[2], h)) {
       const pond = new THREE.Vector3(0, 3, BASIN_Z)
       this.spout.salute()
@@ -318,11 +323,12 @@ export class Town {
   draw(dt: number, camera: THREE.PerspectiveCamera): void {
     const cut = this.site.eye.distanceToSquared(camera.position) > 9
     this.site.eye.copy(camera.position)
+    this.tracks.age(dt)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw()
     this.panels.draw(camera)
     this.tower.draw(this.site, camera.position)
-    this.site.cabins.draw(dt, camera.position)
+    this.site.cabins.draw(dt, camera.position, this.life.wipers)
     this.blinds.update(camera.position, cut)
     this.life.draw(dt, camera)
     this.site.masonry.view(camera.position)
@@ -347,6 +353,7 @@ export class Town {
   /** The same, for whoever has other things to do. */
   *restore(): Generator<void> {
     this.takeWheel(null)
+    this.tracks.reset()
     this.site.forget()
     this.spout.reset()
     this.doors.reset()

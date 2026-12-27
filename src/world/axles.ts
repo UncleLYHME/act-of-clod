@@ -9,21 +9,25 @@ function rim(b: Batch, radius: number): void {
   // Rounded shoulders, a flat tread, and a rim recessed behind the sidewall.
   b.spin([[r * 0.61, -0.119], [r * 0.83, -0.119], [r * 0.956, -0.104], [r, -0.072],
     [r, 0.072], [r * 0.956, 0.104], [r * 0.83, 0.119], [r * 0.61, 0.119]],
-  0, 0, 0, 0x232532, LOOK.rubber, 24, flat)
-  b.cyl(r * 0.63, r * 0.63, 0.224, 0, 0, 0, 0x303546, LOOK.metal, 20, flat)
+  0, 0, 0, 0x343540, LOOK.tyre, 32, flat)
+  b.cyl(r * 0.63, r * 0.63, 0.206, 0, 0, 0, 0x333343, LOOK.rubber, 20, flat)
+  b.cyl(r * 0.46, r * 0.46, 0.209, 0, 0, 0, 0x636478, LOOK.metal, 20, flat)
   for (const e of [-1, 1]) {
-    b.ring(r * 0.594, 0.015, e * 0.112, 0, 0, alloy, LOOK.metal, { ry: Math.PI / 2 }, 18)
+    b.ring(r * 0.594, 0.015, e * 0.112, 0, 0, alloy, LOOK.metal, { ry: Math.PI / 2 }, 24)
     for (let i = 0; i < 5; i++) {
       const a = i * Math.PI * 0.4
-      b.box(0.028, r * 0.488, 0.049, e * 0.119, Math.cos(a) * r * 0.35, Math.sin(a) * r * 0.35, alloy, LOOK.metal, 0, { rx: a })
+      b.box(0.028, r * 0.454, 0.048, e * 0.119, Math.cos(a) * r * 0.359, Math.sin(a) * r * 0.359, alloy, LOOK.metal, 0, { rx: a })
+      b.cyl(0.009, 0.009, 0.012, e * 0.138, Math.cos(a) * r * 0.157, Math.sin(a) * r * 0.157, 0x343040, LOOK.metal, 6, flat)
     }
   }
-  b.cyl(r * 0.251, r * 0.251, 0.277, 0, 0, 0, alloy, LOOK.metal, 14, flat)
-  b.cyl(r * 0.147, r * 0.147, 0.282, 0, 0, 0, 0x484e63, LOOK.metal, 10, flat)
+  b.cyl(r * 0.215, r * 0.215, 0.277, 0, 0, 0, alloy, LOOK.metal, 16, flat)
+  b.cyl(r * 0.095, r * 0.095, 0.287, 0, 0, 0, 0x484e63, LOOK.metal, 12, flat)
 }
 
 /** Positive local Z is forwards. The wheels on the inside of a corner travel less far. */
 export class Axles {
+  readonly root = new THREE.Group()
+  readonly chassis: THREE.Object3D
   readonly contacts: Shape[] = []
   readonly base: number
   readonly truck: boolean
@@ -31,23 +35,26 @@ export class Axles {
   private readonly wheels: THREE.Mesh[] = []
   private readonly stop: THREE.Mesh
   private readonly reverse: THREE.Mesh
-  private readonly body: THREE.Object3D
+  private nose = 0
+  private sway = 0
+  private pitchRate = 0
+  private rollRate = 0
   private previous = 0
   private lit = 0
   private angle = 0
   private driver: number | null = null
 
-  constructor(body: THREE.Object3D, truck: boolean) {
-    this.body = body
+  constructor(chassis: THREE.Object3D, truck: boolean) {
+    this.chassis = chassis
     this.truck = truck
-    body.userData.stir = 0
+    this.root.userData.stir = 0
     this.radius = truck ? 0.38 : 0.34
     this.base = truck ? 2.5 : 2.2
     const y = truck ? -0.45 : -0.34
     for (const e of [-1, 1]) for (const z of truck ? [-1.25, 1.25] : [-1.08, 1.12]) {
       const tyre = prototype(`tyre${this.radius}`, b => rim(b, this.radius))
       tyre.position.set(e * (truck ? 0.902 : 0.812), y, z)
-      body.add(tyre)
+      this.root.add(tyre)
       this.wheels.push(tyre)
       // Rounded contacts inset from the sides keep the bumper clear of kerbs.
       this.contacts.push({ kind: 'ball', r: this.radius, at: [e * (truck ? 0.68 : 0.62), y, z] })
@@ -61,26 +68,58 @@ export class Axles {
       for (const e of [-1, 1]) b.box(0.176, 0.04, 0.021, e * (truck ? 0.795 : 0.63), truck ? 0.037 : 0.011, back - 0.061, 0xfffbdf, LOOK.lamp, 0.007)
     })
     this.stop.castShadow = this.reverse.castShadow = false
-    body.add(this.stop, this.reverse)
+    chassis.add(this.stop, this.reverse)
+    this.root.add(chassis)
     this.reset()
   }
 
   get braking(): boolean { return this.stop.visible }
   get backing(): boolean { return this.reverse.visible }
+  get occupied(): boolean { return this.driver !== null }
+  get steer(): number { return this.driver ?? this.angle }
   get tyres(): readonly THREE.Mesh[] { return this.wheels }
 
   reset(): void {
     this.previous = this.angle = this.lit = 0
+    this.nose = this.sway = this.pitchRate = this.rollRate = 0
+    this.chassis.rotation.set(0, 0, 0)
     this.driver = null
     this.stop.visible = this.reverse.visible = false
     for (const wheel of this.wheels) wheel.rotation.set(0, 0, 0, 'YXZ')
-    this.body.userData.stir++
+    this.root.userData.stir++
+  }
+
+  /** Acceleration in local +Z and +X, in m/s². Braking dips the nose,
+   * a turn loads the outer springs. Limit travel at the tightest wheel arch. */
+  load(forward: number, side: number): void {
+    const pitch = clamp(-forward * 0.0027, -0.039, 0.039)
+    const roll = clamp(side * (this.truck ? 0.0054 : 0.0046), -0.051, 0.051)
+    const k = Math.max(1, (Math.abs(pitch) * (this.base / 2 + 0.02) + Math.abs(roll)) / 0.055)
+    this.nose = pitch / k
+    this.sway = roll / k
+  }
+
+  /** Damped springs, at the physics rate. No fresh load (e.g. mid-air,
+   * parked or just abandoned) lets the suspension return to rest. */
+  settle(h: number): void {
+    const r = this.chassis.rotation
+    if (!(r.x || r.z || this.pitchRate || this.rollRate || this.nose || this.sway)) return
+    const w = this.truck ? 12 : 15
+    this.pitchRate += ((this.nose - r.x) * w * w - 1.36 * w * this.pitchRate) * h
+    this.rollRate += ((this.sway - r.z) * w * w - 1.36 * w * this.rollRate) * h
+    const x = r.x + this.pitchRate * h, z = r.z + this.rollRate * h
+    if (!this.nose && !this.sway && Math.abs(x) + Math.abs(z) + Math.abs(this.pitchRate) + Math.abs(this.rollRate) < 0.0001) {
+      r.set(0, 0, 0)
+      this.pitchRate = this.rollRate = 0
+    } else r.set(x, 0, z)
+    this.nose = this.sway = 0
+    this.root.userData.stir++
   }
 
   /** A parked front pair can turn before the car starts moving. */
   input(angle: number | null, brake = false, reverse = false): void {
     if (angle !== null) this.lit = 0
-    if (this.stop.visible !== brake || this.reverse.visible !== reverse) this.body.userData.stir++
+    if (this.stop.visible !== brake || this.reverse.visible !== reverse) this.root.userData.stir++
     this.stop.visible = brake
     this.reverse.visible = reverse
     this.driver = angle
@@ -105,10 +144,11 @@ export class Axles {
       const roll = (distance - x * turn) / (this.radius * Math.cos(angle))
       wheel.rotation.set((wheel.rotation.x + roll) % (Math.PI * 2), Math.abs(angle) < 0.0001 ? 0 : angle, 0, 'YXZ')
     }
-    this.body.userData.stir++
+    this.root.userData.stir++
   }
 }
 
-export function rolling(object: THREE.Object3D, truck: boolean): Pick<ThingSpec, 'object' | 'axles'> {
-  return { object, axles: new Axles(object, truck) }
+export function rolling(chassis: THREE.Object3D, truck: boolean): Pick<ThingSpec, 'object' | 'axles'> {
+  const axles = new Axles(chassis, truck)
+  return { object: axles.root, axles }
 }

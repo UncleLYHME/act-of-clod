@@ -6,6 +6,7 @@ import type { Figure } from '../life/crowd.ts'
 import { somebody, type Character, type Order } from '../life/looks.ts'
 import type { Strike, Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
+import { Dashboard } from './dashboard.ts'
 
 type Spot = readonly [number, number, number]
 /** `ry` is the way it faces and `lean` how far it leans back. A windscreen is two sheets with glue between them: it cracks, and stays. Everything else is toughened, and goes everywhere. */
@@ -17,7 +18,7 @@ export interface Cabin { panes: readonly Pane[]; seats: readonly Seat[]; /** Peo
 
 interface Window { id: number; pane: Pane; slot: number; local: THREE.Matrix4; back: THREE.Matrix4; /** 0 is whole, up to 1 is cracked, and 1 is gone. */ broken: number }
 interface Rider { seat: Seat; fig: Figure; who: Character | null; act: Act; t: number; /** Seconds until they come out from under their arms. */ fright: number; turn: number }
-interface Rig { thing: Thing; cabin: Cabin; windows: Window[]; riders: Rider[]; p: THREE.Vector3; q: THREE.Quaternion; stale: boolean; shown: boolean }
+interface Rig { thing: Thing; cabin: Cabin; windows: Window[]; riders: Rider[]; dashboard?: Dashboard; p: THREE.Vector3; axle: THREE.Quaternion; q: THREE.Quaternion; stale: boolean; shown: boolean }
 
 const MOST = 260
 /** Metres from which nobody can see who is in, and from which the windows might as well not be there. */
@@ -81,7 +82,8 @@ export class Cabins {
     })
     this.mesh.count = this.used
     const riders = cabin.seats.map((seat): Rider => ({ seat, fig: this.site.crowd.add(somebody(this.site.rng).look), who: null, act: 'sit', t: 0, fright: 0, turn: 0 }))
-    this.rigs.set(thing, { thing, cabin, windows, riders, p: new THREE.Vector3(), q: new THREE.Quaternion(), stale: true, shown: false })
+    const dashboard = thing.spec.axles ? new Dashboard(thing.spec.axles, windows) : undefined
+    this.rigs.set(thing, { thing, cabin, windows, riders, dashboard, p: new THREE.Vector3(), axle: new THREE.Quaternion(), q: new THREE.Quaternion(), stale: true, shown: false })
   }
 
   /** New windows, and somebody new behind the wheel. */
@@ -90,6 +92,7 @@ export class Cabins {
     if (!rig) return
     const { size, crew } = rig.cabin, odds = crew?.odds ?? (driving ? DRIVING : PARKED)
     rig.stale = true
+    rig.dashboard?.reset()
     thing.spec.axles?.reset()
     for (const w of rig.windows) {
       w.broken = 0
@@ -101,6 +104,7 @@ export class Cabins {
       r.t = rng.range(0, 9)
       r.who = rng.chance(odds[i] ?? odds.at(-1) ?? 0) ? somebody(rng, { hat: rng.pick(['none', 'none', 'none', 'glasses', 'headphones', 'cap'] as const), prop: 'none', ...crew?.order }) : null
       r.act = r.seat.drives ? (driving ? 'drive' : rng.pick(WAITING)) : rng.pick(driving ? RIDING : WAITING)
+      r.fig.face.react(r.act, r.t, 2)
       if (!r.who) return
       const { look } = r.who, k = size * rng.range(0.95, 1.02)
       // nothing that would go through the roof
@@ -142,7 +146,7 @@ export class Cabins {
     const rig = this.rigs.get(thing)
     if (!rig || s.speed < 3.5) return
     const reach = 0.3 + s.speed * 0.042 + (s.by?.spec.nature === 'fixed' ? 0.4 : 0)
-    M.compose(V.copy(thing.body.translation() as THREE.Vector3), Q.copy(thing.body.rotation() as THREE.Quaternion), ONE).invert()
+    M.compose(V.copy(thing.body.translation() as THREE.Vector3), bodyAngle(thing), ONE).invert()
     const at = V.copy(s.at).applyMatrix4(M).clone()
     let broke = false
     for (const w of rig.windows) if (w.broken < 1) {
@@ -176,7 +180,7 @@ export class Cabins {
     const { site } = this, { pane } = w, { particles, sound, rng } = site
     w.broken = 1
     rig.stale = true
-    W.compose(V.copy(rig.thing.body.translation() as THREE.Vector3), Q.copy(rig.thing.body.rotation() as THREE.Quaternion), ONE).multiply(w.local)
+    W.compose(V.copy(rig.thing.body.translation() as THREE.Vector3), bodyAngle(rig.thing), ONE).multiply(w.local)
     const at = new THREE.Vector3().setFromMatrixPosition(W), out = N.setFromMatrixColumn(W, 2), push = { x: out.x * 1.6 + v.x * 0.22, y: 1.2 + Math.max(0, v.y * 0.15), z: out.z * 1.6 + v.z * 0.22 }, big = pane.w * pane.h, spread = Math.min(pane.w, pane.h) * 0.62
     if (pane.screen) {
       // comes out in one sheet, more or less
@@ -191,7 +195,7 @@ export class Cabins {
   }
 
   /** Once a frame, before the crowd is drawn. */
-  draw(dt: number, eye: THREE.Vector3): void {
+  draw(dt: number, eye: THREE.Vector3, wipers: number): void {
     const you = this.site.events.claimant(), frame = this.frame++
     let moved = false, k = 0
     for (const rig of this.rigs.values()) {
@@ -200,36 +204,47 @@ export class Cabins {
       if (!o || !on) {
         if (!rig.shown) continue
         rig.shown = false
+        if (thing.spec.axles) rig.dashboard?.draw(thing.spec.axles, Infinity, 0, 0)
         moved = true
         for (const w of rig.windows) this.mesh.setMatrixAt(w.slot, HIDE)
         for (const r of rig.riders) r.fig.shown = false
         continue
       }
-      const still = rig.shown && !rig.stale && rig.p.equals(o.position) && rig.q.equals(o.quaternion)
-      if (thing.spec.axles && rig.shown && !rig.stale) {
-        const local = N.copy(o.position).sub(rig.p).applyQuaternion(Q.copy(rig.q).invert())
-        const turn = E.setFromQuaternion(Q.copy(rig.q).invert().multiply(o.quaternion), 'YXZ').y
-        if (local.lengthSq() < 16) thing.spec.axles.draw(local.z, turn, dt)
+      const { axles } = thing.spec
+      if (axles && rig.shown && !rig.stale) {
+        const local = N.copy(o.position).sub(rig.p).applyQuaternion(Q.copy(rig.axle).invert())
+        const turn = E.setFromQuaternion(Q.multiply(o.quaternion), 'YXZ').y
+        if (local.lengthSq() < 16) axles.draw(local.z, turn, dt)
       }
+      if (axles) {
+        const running = thing.state === 'home' && (axles.occupied || thing.spec.nature === 'moved')
+        rig.dashboard?.draw(axles, far, running ? wipers * (0.95 + (thing.id % 7) * 0.017) : 0, dt)
+      }
+      // Only tyre motion is measured on the unsprung frame. The windows
+      // and seats follow the body even as it settles after a complete stop.
+      rig.axle.copy(o.quaternion)
+      Q.copy(rig.axle)
+      if (axles) Q.multiply(axles.chassis.quaternion)
+      const still = rig.shown && !rig.stale && rig.p.equals(o.position) && rig.q.equals(Q)
       rig.shown = true
       if (!still) {
         rig.stale = false
         rig.p.copy(o.position)
-        rig.q.copy(o.quaternion)
+        rig.q.copy(Q)
         W.compose(rig.p, rig.q, ONE)
         for (const w of rig.windows) this.mesh.setMatrixAt(w.slot, w.broken >= 1 ? HIDE : M.multiplyMatrices(W, w.local).scale(S.set(w.pane.w, w.pane.h, 1)))
         moved = true
       }
       const near = far < FACES ** 2, often = far < 26 ** 2 || (frame + k) % 3 === 0
       for (const r of rig.riders) {
-        const { fig, seat, who } = r
+        const { fig, seat, who } = r, wasShown = fig.shown
         fig.shown = near && who !== null
         if (!fig.shown || !who) continue
         fig.q.copy(rig.q)
         fig.p.set(seat.at[0], seat.at[1] + 0.85 * (1 - fig.look.tall), seat.at[2]).applyQuaternion(rig.q).add(rig.p)
         r.t += dt
         r.fright -= dt
-        if (!often) continue
+        if (!often && wasShown) continue
         // anybody flying past gets a look
         let turn = 0
         if (you && V.copy(you).sub(fig.p).lengthSq() < 15 ** 2) {
@@ -237,9 +252,16 @@ export class Cabins {
           turn = clamp(Math.atan2(V.x, V.z), -1.3, 1.3)
         }
         r.turn += (turn - r.turn) * Math.min(1, dt * 8)
-        perform(fig.limbs, r.fright > 0 ? 'duck' : r.act, r.t, who.gait, 'none', 11, dt, { turn: r.turn, nod: 0 })
-        // the car hides whatever is below the windows
-        fig.limbs.up = 0
+        const act = r.fright > 0 ? 'duck' : r.act
+        fig.face.react(act, r.t, dt)
+        perform(fig.limbs, act, r.t, who.gait, 'none', 11, dt, { turn: r.turn, nod: 0 })
+        // Knees up and feet forward in the footwell even while texting
+        // or ducking. Hanging straight down puts shoes through the floor.
+        const l = fig.limbs
+        l.up = 0
+        l.legL = l.legR = 1.82 + l.lean
+        l.kneeL = l.kneeR = 0.91
+        fig.blink = Math.max(0, 1 - Math.abs(r.t % 4.19 - 2) * 12)
       }
     }
     if (moved) this.mesh.instanceMatrix.needsUpdate = true
@@ -250,4 +272,9 @@ export class Cabins {
     const all = [...this.rigs.values()].filter((r) => r.thing.state !== 'gone'), w = all.flatMap((r) => r.windows)
     return { rigs: all.length, windows: w.length, whole: w.filter((x) => x.broken === 0).length, cracked: w.filter((x) => x.broken > 0 && x.broken < 1).length, gone: w.filter((x) => x.broken >= 1).length, people: all.reduce((n, r) => n + r.riders.filter((x) => x.who).length, 0) }
   }
+}
+
+function bodyAngle(t: Thing): THREE.Quaternion {
+  Q.copy(t.body.rotation() as THREE.Quaternion)
+  return t.spec.axles ? Q.multiply(t.spec.axles.chassis.quaternion) : Q
 }

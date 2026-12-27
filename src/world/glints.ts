@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
+import { HOLLOWS } from '../gfx/rain.ts'
 import { surfaceUniforms } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import { KERB, paved } from './ground.ts'
@@ -39,6 +40,7 @@ export class Glints {
       fragmentShader: /* glsl */ `
         varying vec3 colour; varying vec2 q, ground; varying float beam;
         uniform sampler2D uGrain; uniform float uTime;
+        ${HOLLOWS}
         void main() {
           float shine;
           if (beam > .5) {
@@ -49,7 +51,7 @@ export class Glints {
           } else {
             // The same hollows as the road shader, broken by wind and drops of rain.
             vec4 g = texture2D(uGrain, ground * .11), h = texture2D(uGrain, ground * .9 + .3);
-            float depth = smoothstep(.49,.57,g.a + .08 * (h.r - .5));
+            float depth = standingWater(ground, g, h);
             float ripple = texture2D(uGrain, ground * 1.9 + vec2(.0,uTime*.08)).g - .5;
             float x = q.x + (h.b - .5) * .33 + ripple * .36;
             float core = 1. / (1. + 64. * x * x + q.y * q.y * 7.);
@@ -103,7 +105,7 @@ export class Glints {
       const front = dot > 0, c = front || axles.backing ? HEAD : TAIL
       const k = clamp(Math.abs(dot) * 1.8) * wet * (front ? 1.04 : axles.braking ? 1.67 : 0.59)
       for (let e = -1; e <= 1; e += 2) {
-        POINT.set(e * (van ? 0.74 : 0.61), van ? 0.2 : 0.06, (front ? 1 : -1) * (van ? 1.99 : 1.8)).applyQuaternion(q).add(p)
+        POINT.set(e * (van ? 0.74 : 0.61), van ? 0.2 : 0.06, (front ? 1 : -1) * (van ? 1.99 : 1.8)).applyQuaternion(axles.chassis.quaternion).applyQuaternion(q).add(p)
         this.reflect(eye, POINT, c, k, 0.39)
       }
     }

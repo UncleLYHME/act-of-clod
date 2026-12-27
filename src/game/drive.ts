@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { driving, SEAT_DROP } from '../actor/steering.ts'
 import type { Controls } from '../core/input.ts'
 import { clamp, damp } from '../core/math.ts'
 import { RAPIER } from '../physics/physics.ts'
@@ -55,7 +56,8 @@ export class Drive {
       }
       if (!c.cancel || !this.nearby) return false
       this.car = this.nearby
-      this.steer = this.revs = this.last = this.ratio = this.skid = this.spray = this.slip = 0
+      this.steer = (this.car.spec.axles?.steer ?? 0) / 0.57
+      this.revs = this.last = this.ratio = this.skid = this.spray = this.slip = 0
       walker.board()
       town.takeWheel(this.car)
       blame.on(this.car, true)
@@ -134,6 +136,7 @@ export class Drive {
     // velocity into line so quickly, especially on ice.
     const lateral = v.x * forward.z - v.z * forward.x
     const slide = damp(lateral, yaw * base * 0.5, 2.5 + 15.5 * this.world.walker.grip, h)
+    car.spec.axles?.load((next - speed) / h, (slide - lateral) / h)
     this.slip = Math.max(Math.abs(lateral - yaw * base * 0.5), stop ? Math.abs(speed) * 0.32 * pedal : 0)
     body.setLinvel({ x: forward.x * next + forward.z * slide, y: v.y, z: forward.z * next - forward.x * slide }, true)
     const spin = body.angvel()
@@ -157,6 +160,9 @@ export class Drive {
     if (this.ratio < 2 && speed > 7.8 + this.ratio * 6.7) this.ratio++
     if (this.ratio && speed < 5.6 + (this.ratio - 1) * 6.7) this.ratio--
     this.revs = damp(this.revs, clamp(speed / (10 + this.ratio * 7) + (this.brake ? 0 : Math.abs(this.gas) * 0.16)), 13, dt)
+    const axles = this.car?.spec.axles, { tracks } = this.world.town
+    if (this.grounded && axles) tracks.roll(axles, walker.pos, q, speed, this.slip, walker.grip)
+    else tracks.leave()
     if (!this.grounded || speed < 2.4) return
     const snow = walker.grip < 0.2, wet = walker.grip < 0.8 && !snow, sliding = this.slip > 2.6
     if (sliding && this.skid <= 0) {
@@ -182,6 +188,7 @@ export class Drive {
     walker.yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x ** 2 + q.y ** 2))
     if (dt > 0) this.feedback(dt, Math.hypot(walker.vel.x, walker.vel.z))
     const seat = car.spec.cabin?.seats[0]
-    if (seat) ragdoll.place(p.set(...seat.at).addScaledVector(down, 0.15).applyQuaternion(q).add(walker.pos), q, 'sit')
+    if (car.spec.axles) q.multiply(car.spec.axles.chassis.quaternion)
+    if (seat) ragdoll.place(p.set(...seat.at).addScaledVector(down, SEAT_DROP).applyQuaternion(q).add(walker.pos), q, driving(this.angle, seat.at, !!car.spec.axles?.truck))
   }
 }

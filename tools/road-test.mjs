@@ -22,6 +22,73 @@ try {
     assert.equal(await page.evaluate(() => clod.game.state.fling.foot.drive.car?.name), 'Family hatchback')
   }
 
+  await start('clear')
+  const suspension = await page.evaluate(() => {
+    const { game: g, step, input, THREE: T } = clod, car = g.state.fling.foot.drive.car
+    const { axles, object } = car.spec, cabins = g.town.site.cabins, rig = cabins.rigs.get(car)
+    const seat = new T.Vector3(...car.spec.cabin.seats[0].at)
+    seat.y -= 0.15
+    let drift = 0, lift = 0, pitch = 0, roll = 0, brake = 0, jump = 0
+    const r = axles.chassis.rotation, matrix = new T.Matrix4(), centre = new T.Vector3()
+    for (let i = 0; i < 160; i++) {
+      if (i === 0) input.press('KeyA')
+      if (i === 20) input.release('KeyA')
+      if (i === 25) input.press('KeyW')
+      if (i === 58) input.press('KeyA')
+      if (i === 75) { input.release('KeyA'); input.release('KeyW'); input.press('Space') }
+      if (i === 115) input.release('Space')
+      const x = r.x, z = r.z
+      step(1, 1 / 60, false)
+      if (i < 25 && (r.x || r.z)) throw new Error('stationary car leaned when steering')
+      jump = Math.max(jump, Math.abs(r.x - x), Math.abs(r.z - z))
+      pitch = Math.min(pitch, r.x)
+      brake = Math.max(brake, r.x)
+      roll = Math.max(roll, r.z)
+      axles.root.updateMatrixWorld(true)
+      const body = axles.chassis.matrixWorld
+      drift = Math.max(drift, seat.clone().applyMatrix4(body).distanceTo(g.ragdoll.limbs.pelvis.body.translation()))
+      for (const { slot, pane } of rig.windows) {
+        cabins.mesh.getMatrixAt(slot, matrix)
+        const at = new T.Vector3(...pane.at).applyMatrix4(body)
+        drift = Math.max(drift, centre.setFromMatrixPosition(matrix).distanceTo(at))
+      }
+      if (i > 40) for (const wheel of axles.tyres) {
+        lift = Math.max(lift, Math.abs(centre.setFromMatrixPosition(wheel.matrixWorld).y - axles.radius))
+      }
+    }
+    return { pitch, roll, brake, jump, drift, lift, rest: Math.hypot(r.x, r.z), caseStowed: !g.doll.bag.parent.visible, mounted: axles.root === object }
+  })
+  console.log('Suspension', suspension)
+  assert.ok(suspension.pitch < -0.02 && suspension.brake > 0.03 && suspension.roll > 0.02)
+  assert.ok(suspension.rest < 0.001 && suspension.jump < 0.012)
+  assert.ok(suspension.lift < 0.002 && suspension.drift < 0.00001 && suspension.caseStowed && suspension.mounted)
+  await tap('c')
+  assert.ok(await page.evaluate(() => clod.game.doll.bag.parent.visible))
+
+  await start('rain')
+  const sweep = await page.evaluate(() => {
+    const { game: g, step, THREE: T } = clod, car = g.state.fling.foot.drive.car
+    const { cabins } = g.town.site, { dashboard } = cabins.rigs.get(car)
+    const blades = dashboard.blades.map(b => b.arm)
+    const angles = () => blades.map(b => b.rotation.z)
+    const travel = [0, 0, 0]
+    for (let i = 0; i < 140; i++) {
+      step(1, 1 / 60, false)
+      angles().forEach((angle, j) => { travel[j] = Math.max(angle, travel[j]) })
+    }
+    g.town.life.lights.calm = true
+    step(75, 1 / 60, false)
+    const parked = angles()
+    g.town.life.lights.calm = false
+    const at = new T.Vector3(0, 0.64, -1.22).applyQuaternion(car.spec.object.quaternion).add(car.spec.object.position)
+    cabins.strike(car, { at, speed: 5, v: new T.Vector3(0, 0, 5), by: null })
+    step(2, 1 / 60, false)
+    return { travel, parked, left: blades.map(b => b.visible) }
+  })
+  assert.ok(sweep.travel[0] > 1.58 && sweep.travel[0] === sweep.travel[1] && sweep.travel[2] > 2.9)
+  assert.ok(sweep.parked.every(z => Math.abs(z - 0.07) < 1e-5))
+  assert.deepEqual(sweep.left, [true, true, false])
+
   const stops = []
   for (const weather of ['clear', 'rain', 'snow']) {
     await start(weather)
@@ -61,18 +128,38 @@ try {
   // A light touch on reverse should not squeal or smoke like a panic stop.
   await start('clear')
   const skid = await page.evaluate(() => {
-    const { game: g, input, step } = clod, drive = g.state.fling.foot.drive
+    const { game: g, input, step } = clod, drive = g.state.fling.foot.drive, tracks = g.town.tracks
     drive.car.body.setLinvel({ x: 0, y: 0, z: -12 }, true)
     input.stick.y = -0.1
     step(3, 1 / 60, false)
-    const light = [drive.slip, drive.skid, drive.spray]
+    const light = [drive.slip, drive.skid, drive.spray, tracks.mesh.visible]
     input.stick.y = -1
     step(2, 1 / 60, false)
+    const hard = [drive.slip, drive.skid, drive.spray]
+    step(6, 1 / 60, false)
     input.stick.y = 0
-    return { light, hard: [drive.slip, drive.skid, drive.spray] }
+    return { light, hard, strips: tracks.mesh.geometry.drawRange.count / 6 }
   })
-  assert.ok(skid.light[0] < 2.6 && skid.light[1] <= 0 && skid.light[2] <= 0, JSON.stringify(skid))
+  assert.ok(skid.light[0] < 2.6 && skid.light[1] <= 0 && skid.light[2] <= 0 && !skid.light[3], JSON.stringify(skid))
   assert.ok(skid.hard[0] > 2.6 && skid.hard[1] > 0 && skid.hard[2] > 0, JSON.stringify(skid))
+  assert.ok(skid.strips >= 4 && !(skid.strips % 2), JSON.stringify(skid))
+  await start('clear')
+  await keyboard.down('a')
+  await step(30)
+  await keyboard.up('a')
+  const wheels = await page.evaluateHandle(() => clod.game.state.fling.foot.drive.car.spec.axles)
+  const angle = () => wheels.evaluate(axles => axles.steer)
+  const lock = await angle()
+  await tap('c')
+  assert.ok(!(await wheels.evaluate(axles => axles.occupied)))
+  const parkedAngle = await angle()
+  await tap('c')
+  const back = await angle()
+  assert.ok(await wheels.evaluate(axles => axles.occupied))
+  assert.ok(lock > 0.5 && parkedAngle > 0.35 && back > 0.24 && back < parkedAngle, JSON.stringify({ lock, parkedAngle, back }))
+  await step(30)
+  assert.ok(Math.abs(await angle()) < 0.002)
+  await wheels.dispose()
   await start('clear')
   await step(40)
   const lens = () => page.evaluate(() => clod.camera.position.z - clod.game.walker.pos.z)
