@@ -6,6 +6,7 @@ import { PARTS } from '../rules/claim.ts'
 import { isDare, type Dare } from '../rules/dares.ts'
 import { ITEMS, shelf } from '../rules/catalogue.ts'
 import { isPerson, PERSON_IDS, type PersonId } from '../rules/people.ts'
+import { ROUTES, type Times } from '../rules/routes.ts'
 import { emptyWallet, EXTRAS, UPGRADES, type Wallet } from '../rules/shop.ts'
 import type { Wear } from '../rules/wear.ts'
 
@@ -16,7 +17,13 @@ export interface Settings {
   /** Up is down. */
   invert: boolean
   rumble: boolean
+  /** Follow the device until the player chooses. */
+  calm: boolean | null
+  hints: boolean
+  replay: boolean
   quality: Quality
+  /** Older files predate this switch and adapt by default. */
+  adaptive?: boolean
 }
 /** What was picked on the Play screen, for next time. */
 export interface Setup {
@@ -39,6 +46,12 @@ export interface Save {
   people: Record<PersonId, Person>
   /** Secrets and gnomes. */
   secrets: string[]
+  /** Ground-floor addresses inspected on foot. */
+  visits: string[]
+  /** Permanent room visits, independent of a particular fling. */
+  inspections?: string[]
+  /** A career exported before routes were introduced has no clock. */
+  times?: Times
   dares: Dare[]
   daresDone: number
   /** The last version whose release notes were opened. */
@@ -49,7 +62,7 @@ export interface Save {
 
 const KEY = 'act-of-clod.v1'
 const newcomer = (): Person => ({ ...emptyWallet(), wear: {} })
-const fresh = (): Save => ({ lifetime: 0, flings: 0, best: {}, clauses: [], outfit: 'gary', hired: ['gary'], people: { gary: newcomer(), nana: newcomer(), dusty: newcomer(), unit: newcomer() }, secrets: [], dares: [], daresDone: 0, read: '', setup: { mode: 'single', time: 'day', weather: 'clear' }, settings: { volume: 0.8, music: 0.35, sensitivity: 1, invert: false, rumble: true, quality: 'high' } })
+const fresh = (): Save => ({ lifetime: 0, flings: 0, best: {}, clauses: [], outfit: 'gary', hired: ['gary'], people: { gary: newcomer(), nana: newcomer(), dusty: newcomer(), unit: newcomer() }, secrets: [], visits: [], dares: [], daresDone: 0, read: '', setup: { mode: 'single', time: 'day', weather: 'clear' }, settings: { volume: 0.8, music: 0.35, sensitivity: 1, invert: false, rumble: true, calm: null, hints: true, replay: true, quality: 'high' } })
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const num = (v: unknown, or: number, lo = 0, hi = Number.MAX_SAFE_INTEGER): number => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : or)
@@ -92,6 +105,16 @@ export function parseSave(raw: string | null): Save {
   if (isRecord(v.best)) for (const m of ['single', 'annual', 'strike'] as const) if (m in v.best) s.best[m] = num(v.best[m], 0)
   if (Array.isArray(v.clauses)) s.clauses = v.clauses.filter((c): c is string => typeof c === 'string')
   if (Array.isArray(v.secrets)) s.secrets = [...new Set(v.secrets.filter((c): c is string => typeof c === 'string'))]
+  if (Array.isArray(v.visits)) s.visits = [...new Set(v.visits.filter((c): c is string => typeof c === 'string' && c.length > 0 && c.length < 80))]
+  if (Array.isArray(v.inspections)) s.inspections = [...new Set(v.inspections.filter((key): key is string =>
+    typeof key === 'string' && /^[^#]{1,80}#[1-9]\d{0,2}$/.test(key)))]
+  if (isRecord(v.times) && !Array.isArray(v.times)) {
+    s.times = {}
+    for (const { id } of ROUTES) {
+      const time = v.times[id]
+      if (typeof time === 'number' && Number.isSafeInteger(time) && time > 0) s.times[id] = time
+    }
+  }
   if (Array.isArray(v.dares)) s.dares = v.dares.filter(isDare).slice(0, 3)
   s.daresDone = num(v.daresDone, 0)
   if (typeof v.read === 'string') s.read = v.read
@@ -112,7 +135,7 @@ export function parseSave(raw: string | null): Save {
     d.music = num(o.music, d.music, 0, 1)
     d.sensitivity = num(o.sensitivity, d.sensitivity, 0.2, 3)
     if (typeof o.invert === 'boolean') d.invert = o.invert
-    if (typeof o.rumble === 'boolean') d.rumble = o.rumble
+    for (const key of ['rumble', 'calm', 'hints', 'replay', 'adaptive'] as const) if (typeof o[key] === 'boolean') d[key] = o[key]
     if (o.quality === 'high' || o.quality === 'mid' || o.quality === 'low') d.quality = o.quality
   }
   return s
@@ -137,6 +160,12 @@ export function mergeSave(s: Save, was: Save, theirs: Save): void {
   }
   s.clauses = both(theirs.clauses, s.clauses)
   s.secrets = both(theirs.secrets, s.secrets)
+  s.visits = both(theirs.visits, s.visits)
+  if (theirs.inspections) s.inspections = both(theirs.inspections, s.inspections ?? [])
+  for (const { id } of ROUTES) {
+    const time = theirs.times?.[id]
+    if (time) (s.times ??= {})[id] = Math.min(s.times?.[id] ?? Infinity, time)
+  }
   s.hired = PERSON_IDS.filter((id) => s.hired.includes(id) || theirs.hired.includes(id))
   if (same(s.dares, was.dares)) s.dares = theirs.dares
   if (s.read === was.read) s.read = theirs.read
@@ -158,24 +187,57 @@ export function mergeSave(s: Save, was: Save, theirs: Save): void {
 
 /** What was in storage when this tab last looked. */
 let seen: string | null = null
+type StorageState = 'ready' | 'temporary' | 'replaced'
+let writing: StorageState = 'ready'
+let status: ((state: StorageState) => void) | undefined
+export function saveStatus(listener: (state: StorageState) => void): void {
+  status = listener
+  listener(writing)
+}
+export const canSave = (): boolean => writing === 'ready'
+export const replacedSave = (): boolean => writing === 'replaced'
+const report = (state: StorageState): void => {
+  if (state === writing) return
+  writing = state
+  status?.(state)
+}
+
+// Only a deliberate replacement changes the generation. Ordinary simultaneous
+// play still adds the two tabs' earnings. Never export this browser-local number.
+let generation = 0
+function generationOf(raw: string | null): number {
+  try {
+    const n: unknown = raw && JSON.parse(raw)?.generation
+    if (typeof n === 'number' && n > 0 && Number.isSafeInteger(n)) return n
+  } catch { /* A damaged local save can still be recovered by parseSave. */ }
+  return 0
+}
 
 /** Catch up with what another tab has written. Before anything is bought, used up or found, or it happens twice. */
 export function refreshSave(s: Save): void {
+  if (replacedSave()) return
   try {
     const now = localStorage.getItem(KEY)
-    if (now === null || now === seen) return
+    if (now === seen) return
+    if (generationOf(now) !== generation) return report('replaced')
+    if (now === null) return
     mergeSave(s, parseSave(seen), parseSave(now))
     seen = now
   } catch {
-    // nothing to catch up with
+    report('temporary')
   }
 }
 
 export function loadSave(): Save {
   try {
     seen = localStorage.getItem(KEY)
+    generation = generationOf(seen)
+    report('ready')
     return parseSave(seen)
   } catch {
+    seen = null
+    generation = 0
+    report('temporary')
     return fresh()
   }
 }
@@ -184,12 +246,71 @@ export const firstVisit = (): boolean => seen === null
 
 export function storeSave(s: Save): void {
   refreshSave(s)
+  if (replacedSave()) return
   try {
-    const text = JSON.stringify(s)
+    const text = JSON.stringify(generation ? { ...s, generation } : s)
     localStorage.setItem(KEY, text)
     // not before: a full disk may have said no
     seen = text
+    report('ready')
   } catch {
-    // private windows may refuse storage; the game still works, it just forgets
+    // A temporary game can still be carried away in a file.
+    report('temporary')
   }
+}
+
+/** Keep the last career displaced by an import, even if the tab is closed immediately. */
+const PREVIOUS = KEY + '.previous'
+export function backup(s: Save): string {
+  return JSON.stringify({ game: 'Act of Clod', version: 1, career: s })
+}
+
+/** The tolerant local reader must not have to repair anything in an exported
+ * career. Purchases and hires can arrive in a different order from the shop. */
+function intact(raw: unknown, parsed: unknown): boolean {
+  if (raw === parsed) return true
+  if (Array.isArray(parsed)) {
+    if (!Array.isArray(raw) || raw.length !== parsed.length) return false
+    if (parsed.every(v => typeof v === 'string')) {
+      const items = new Set(raw)
+      return items.size === parsed.length && parsed.every(v => items.has(v))
+    }
+    return parsed.every((v, i) => intact(raw[i], v))
+  }
+  if (!isRecord(raw) || Array.isArray(raw) || !isRecord(parsed)) return false
+  const keys = Object.keys(parsed)
+  return keys.length === Object.keys(raw).length && keys.every(k => Object.hasOwn(raw, k) && intact(raw[k], parsed[k]))
+}
+
+/** A bad or incomplete file must never be offered as a new, empty career. */
+export function readBackup(text: string): Save | null {
+  try {
+    const file: unknown = JSON.parse(text)
+    if (!isRecord(file) || file.game !== 'Act of Clod' || file.version !== 1) return null
+    const s = parseSave(JSON.stringify(file.career))
+    if (!intact(file.career, s)) return null
+    const counts = [s.lifetime, s.flings, s.daresDone, ...Object.values(s.best), ...s.dares.map(d => d.n), ...PERSON_IDS.map(id => s.people[id].cash)]
+    return counts.every(Number.isSafeInteger) ? s : null
+  } catch { return null }
+}
+
+export function previousSave(): Save | null {
+  try { return readBackup(localStorage.getItem(PREVIOUS) ?? '') } catch { return null }
+}
+
+/** Only after confirmation. Keep the old career if storage filled up or another tab got there first. */
+export function replaceSave(current: Save, incoming: Save, previewed: string): 'ok' | 'changed' | 'full' {
+  try {
+    if (replacedSave() || localStorage.getItem(KEY) !== seen || backup(current) !== previewed) return 'changed'
+    const text = JSON.stringify({ ...incoming, generation: generation + 1 })
+    const previous = localStorage.getItem(PREVIOUS)
+    localStorage.setItem(PREVIOUS, previewed)
+    try { localStorage.setItem(KEY, text) } catch {
+      if (previous) localStorage.setItem(PREVIOUS, previous)
+      else localStorage.removeItem(PREVIOUS)
+      return 'full'
+    }
+    // Until reload this page still owns the old in-memory career.
+    return 'ok'
+  } catch { return 'full' }
 }
