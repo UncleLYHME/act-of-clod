@@ -1,18 +1,32 @@
+import { BASIN_Z, BEAK } from './basin.ts'
 import * as THREE from 'three'
 import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { notice } from '../gfx/signs.ts'
 import { board } from './signage.ts'
-import type { Thing } from '../physics/thing.ts'
+import type { Shape, Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
 import { KERB } from './ground.ts'
+import { boardroomAbove, FLIGHT, HALL_END, wellOf } from './interiors.ts'
+import { PLANS } from './plans.ts'
+import { baysOf } from './facade.ts'
 
 /** Third floor, no walls worth mentioning. The floors above and below are ordinary buildings (see `town.ts`): glass at both ends and a day's work in between. */
 export function office(s: Site): void {
-  const b = s.scenery, x = -16, w = 14, z0 = -14.2, z1 = -38, zc = (z0 + z1) / 2, d = z0 - z1, lo = 8.4, hi = 13
+  const spec = PLANS.find(boardroomAbove)
+  if (!spec) throw new Error('No office below the boardroom')
+  const { cols, floors } = baysOf(spec), well = wellOf(spec, cols, floors)
+  if (!well) throw new Error('No stairs to the boardroom')
+  const b = s.scenery, { x, w, d, z: z0, h: lo } = spec, z1 = z0 - d, hi = 13
   const trim = 0xefe0c4
-  b.box(w - 0.3, 0.04, d - 0.3, x, lo + 0.1, zc, 0x5f8f9a, LOOK.matte, 0)
-  for (const [px, pz] of [[-w / 2 + 0.4, z0 - 0.4], [w / 2 - 0.4, z0 - 0.4], [-w / 2 + 0.4, z1 + 0.4], [w / 2 - 0.4, z1 + 0.4], [w / 2 - 0.4, zc]] as const) {
+  const carpet = (left: number, right: number, start: number, end: number): void => {
+    b.box(right - left, 0.04, end - start, x + (left + right) / 2, lo + 0.1, z0 - (start + end) / 2, 0x5f8f9a, LOOK.matte, 0)
+  }
+  carpet(-w / 2, w / 2, 0, HALL_END)
+  carpet(-w / 2, well.x - FLIGHT, HALL_END, d)
+  carpet(well.x + FLIGHT, w / 2, HALL_END, d)
+  carpet(well.x - FLIGHT, well.x + FLIGHT, well.end, d)
+  for (const [px, pz] of [[-w / 2 + 0.4, z0 - 0.4], [w / 2 - 0.4, z0 - 0.4], [-w / 2 + 0.4, z1 + 0.4], [w / 2 - 0.4, z1 + 0.4], [w / 2 - 0.4, (z0 + z1) / 2]] as const) {
     b.box(0.7, hi - lo, 0.7, x + px, (lo + hi) / 2, pz, trim, LOOK.plaster, 0.08)
     s.add({ name: 'Load-bearing column', cover: 'building', value: 450, nature: 'fixed', at: [x + px, (lo + hi) / 2, pz], shapes: [{ kind: 'box', half: [0.35, (hi - lo) / 2, 0.35] }], debris: { bit: 'crumb', color: [trim], n: 14 } })
   }
@@ -32,7 +46,7 @@ export function office(s: Site): void {
 
   // furniture, all of it loose
   for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
-    const dx = x - 3.8 + c * 3.8, dz = z0 - 4 - r * 5.2, y = lo + 0.12
+    const dx = x + (c === 0 && r === 1 ? -5.42 : -3.8 + c * 3.8), dz = z0 - 4 - r * 5.2 - (r === 2 ? 0.68 : 0), y = lo + 0.12
     s.add({
       name: 'Desk of a colleague', cover: 'street', value: 240, nature: 'loose', at: [dx, y + 0.4, dz], ry: r % 2 ? Math.PI : 0, mass: 26,
       shapes: [{ kind: 'box', half: [0.8, 0.38, 0.4] }, { kind: 'box', half: [0.3, 0.22, 0.12], at: [0, 0.6, -0.1] }], debris: { bit: 'paper', color: [0xf5efe0, 0xe8e0cc, 0xf5d9c0], n: 22 },
@@ -57,7 +71,7 @@ export function office(s: Site): void {
     })
   }
   s.add({
-    name: 'Water cooler', cover: 'street', value: 260, nature: 'loose', at: [x - 5.8, lo + 0.82, z0 - 9], mass: 18, shapes: [{ kind: 'post', r: 0.22, h: 1.4 }], debris: { bit: 'crumb', color: [0x8fc6d8, 0xd5eef2], n: 26 },
+    name: 'Water cooler', cover: 'street', value: 260, nature: 'loose', at: [x - 5.8, lo + 0.82, z0 - 6.5], mass: 18, shapes: [{ kind: 'post', r: 0.22, h: 1.4 }], debris: { bit: 'crumb', color: [0x8fc6d8, 0xd5eef2], n: 26 },
     object: prototype('cooler', (b2) => b2.box(0.4, 0.95, 0.4, 0, -0.22, 0, 0xe8e4d8, LOOK.paint, 0.04).cyl(0.17, 0.17, 0.42, 0, 0.48, 0, 0x8fc6d8, LOOK.gloss, 16)),
   })
   s.physics.addZone({ name: 'office in', onEnter: () => s.events.mark('office in') }, [x, gy, z0 - 3], [w / 2, gh / 2, 0.5])
@@ -98,9 +112,11 @@ export function doughnutShop(s: Site): void {
 }
 
 export function fountain(s: Site): Thing {
-  const b = s.scenery, x = 0, z = -62
+  const b = s.scenery, x = 0, z = BASIN_Z
   b.spin([[4.6, 0], [4.7, 0.6], [4.5, 0.75], [4.15, 0.72], [4.1, 0.3], [0, 0.3]], x, KERB, z, 0xe0cdb0, LOOK.plaster, 36)
-  b.put(new THREE.CircleGeometry(4.15, 36), 0x4fb0b8, LOOK.water, x, KERB + 0.56, z, { rx: -Math.PI / 2 })
+  b.spin([[4.7, 0.02], [4.76, 0.09], [4.74, 0.17], [4.6, 0.21]], x, KERB, z, 0xab8a72, LOOK.plaster, 48)
+  b.spin([[4.69, 0.47], [4.73, 0.51], [4.73, 0.57], [4.68, 0.59]], x, KERB, z, 0x977b61, LOOK.metal, 48)
+  b.spin([[4.7, 0.58], [4.77, 0.65], [4.75, 0.73], [4.66, 0.78], [4.19, 0.78], [4.12, 0.7], [4.12, 0.49]], x, KERB, z, 0xe6d6c1, LOOK.plaster, 48)
   s.add({
     name: 'Fountain', cover: 'street', value: 420, nature: 'fixed', at: [x, KERB, z], shapes: [...Array.from({ length: 12 }, (_, i) => ({ kind: 'box' as const, half: [1.22, 0.38, 0.24] as const, at: [Math.sin(i * 0.5236) * 4.4, 0.38, Math.cos(i * 0.5236) * 4.4] as const, ry: i * 0.5236 })), { kind: 'post', r: 4.2, h: 0.4, at: [0, 0.2, 0] }],
     debris: { bit: 'crumb', color: [0x8fd5da, 0xd5f2f2], n: 34 }, onKnock: (t) => s.sound.play('splash', { at: t.body.translation() }),
@@ -108,16 +124,19 @@ export function fountain(s: Site): Thing {
   // where the water comes from; `Spout` does the rest
   for (let i = 0; i < 12; i++) b.cyl(0.07, 0.1, 0.16, x + Math.sin((i / 12) * Math.PI * 2) * 3.75, KERB + 0.6, z + Math.cos((i / 12) * Math.PI * 2) * 3.75, 0xb9bcc0, LOOK.metal, 8)
   return s.add({
-    name: 'Municipal duck', cover: 'street', value: 1600, nature: 'fixed', at: [x, KERB + 2.1, z], ry: 0.3, mark: 'duck', bounce: 0.7, spring: 1, shapes: [{ kind: 'ball', r: 1.85 }, { kind: 'ball', r: 1.05, at: [0, 2.05, 0.75] }],
+    name: 'Municipal duck', cover: 'street', value: 1600, nature: 'fixed', at: [x, KERB + 2.1, z], ry: BEAK, mark: 'duck', bounce: 0.7, spring: 1, shapes: [{ kind: 'ball', r: 1.85 }, { kind: 'ball', r: 1.05, at: [0, 2.05, 0.75] }],
     debris: { bit: 'crumb', color: [0x8fd5da, 0xf2c23a], n: 20 }, onKnock: (t) => s.sound.play('boing', { at: t.body.translation() }),
     object: prototype('duck', (b2) => {
       b2.ball(1.8, 0, -0.1, -0.1, 0xf2bf33, LOOK.gloss, { s: [0.95, 0.82, 1.15] })
       b2.put(new THREE.ConeGeometry(0.7, 1.3, 14), 0xf2bf33, LOOK.gloss, 0, 0.75, -1.9, { rx: -0.9 })
       b2.ball(1.08, 0, 2, 0.75, 0xf2bf33, LOOK.gloss)
-      b2.ball(0.55, 0, 1.8, 1.85, 0xe8702a, LOOK.gloss, { s: [1.15, 0.42, 1] })
+      b2.ball(0.54, 0, 1.75, 1.85, 0xbc481c, LOOK.gloss, { s: [1.13, 0.21, 1] })
+      b2.ball(0.55, 0, 1.87, 1.85, 0xf58226, LOOK.gloss, { s: [1.2, 0.28, 1.04] })
       for (const e of [-1, 1]) {
         b2.ball(0.24, e * 0.5, 2.3, 1.58, 0xf5efe0, LOOK.gloss, { s: [0.8, 1.2, 0.6] })
         b2.ball(0.13, e * 0.52, 2.3, 1.72, 0x1d1b2b, LOOK.gloss)
+        b2.ball(0.04, e * 0.52 - 0.037, 2.35, 1.85, 0xfffcec, LOOK.lamp)
+        b2.ball(0.035, e * 0.21, 2, 2.04, 0x973822, LOOK.matte, { s: [1, 0.5, 1.4] })
         b2.ball(0.95, e * 1.45, 0.1, -0.35, 0xe5ac22, LOOK.gloss, { s: [0.38, 0.65, 1.2], rx: 0.25 })
       }
       b2.ring(0.98, 0.05, 0, 2, 0.75, 0xd9a01f, LOOK.gloss, { ry: Math.PI / 2 }, 30)
@@ -149,9 +168,15 @@ export function crane(s: Site): void {
 
 export const CASTLE = { x: 22, z: -85.5, ry: -0.35 } as const
 export function bouncyCastle(s: Site, x: number, z: number, ry: number): void {
+  const corners = [-3.8, 3.8].flatMap(u => [-3.8, 3.8].map(v => [u, v] as const)), turrets: Shape[] = []
+  for (const [u, v] of corners) {
+    const points = Array.from({ length: 12 }, (_, i) => new THREE.Vector3(u + Math.cos(i * Math.PI / 6) * 0.95, 4.4, v + Math.sin(i * Math.PI / 6) * 0.95))
+    points.push(new THREE.Vector3(u, 6.1, v))
+    turrets.push({ kind: 'post', r: 0.75, h: 4.4, at: [u, 2.2, v] }, { kind: 'hull', points }, { kind: 'ball', r: 0.2, at: [u, 6.05, v] })
+  }
   s.add({
     name: 'Bouncy castle', cover: 'street', value: 650, nature: 'fixed', at: [x, KERB, z], ry, bounce: 0.7, spring: 0.95, friction: 0.3, onKnock: (t) => s.sound.play('boing', { at: t.body.translation() }), debris: { bit: 'puff', color: [0xf0a8b8, 0x8fd0c0], n: 8 },
-    shapes: [{ kind: 'box', half: [4, 0.5, 4], at: [0, 0.5, 0] }, { kind: 'box', half: [4, 1.6, 0.5], at: [0, 2, -3.6] }, { kind: 'box', half: [0.5, 1.2, 4], at: [-3.6, 1.6, 0] }, { kind: 'box', half: [0.5, 1.2, 4], at: [3.6, 1.6, 0] }],
+    shapes: [...turrets, { kind: 'box', half: [4, 0.5, 4], at: [0, 0.5, 0] }, { kind: 'box', half: [4, 1.6, 0.5], at: [0, 2, -3.6] }, { kind: 'box', half: [0.5, 1.2, 4], at: [-3.6, 1.6, 0] }, { kind: 'box', half: [0.5, 1.2, 4], at: [3.6, 1.6, 0] }],
     object: prototype('castle', (b) => {
       const A = 0xe8707f, B = 0x5fb8a8, C = 0xf2c23a
       for (let i = 0; i < 8; i++) b.put(new THREE.CapsuleGeometry(0.52, 7.2, 5, 12), i % 2 ? A : C, LOOK.gloss, -3.6 + i * 1.03, 0.5, 0, { rx: Math.PI / 2 })
@@ -159,10 +184,10 @@ export function bouncyCastle(s: Site, x: number, z: number, ry: number): void {
         b.put(new THREE.CapsuleGeometry(0.5, 7, 5, 12), i % 2 ? B : A, LOOK.gloss, 0, 1.3 + i * 0.7, -3.7, { rz: Math.PI / 2 })
         if (i < 3) for (const e of [-1, 1]) b.put(new THREE.CapsuleGeometry(0.45, 7, 5, 12), i % 2 ? A : B, LOOK.gloss, e * 3.7, 1.2 + i * 0.65, 0, { rx: Math.PI / 2 })
       }
-      for (const cx of [-1, 1]) for (const cz of [-1, 1]) {
-        b.put(new THREE.CapsuleGeometry(0.75, 3.4, 6, 16), B, LOOK.gloss, cx * 3.8, 2.2, cz * 3.8)
-        b.put(new THREE.ConeGeometry(0.95, 1.6, 16), A, LOOK.gloss, cx * 3.8, 5.2, cz * 3.8)
-        b.ball(0.2, cx * 3.8, 6.05, cz * 3.8, C, LOOK.gloss)
+      for (const [u, v] of corners) {
+        b.put(new THREE.CapsuleGeometry(0.75, 3.4, 6, 16), B, LOOK.gloss, u, 2.2, v)
+        b.put(new THREE.ConeGeometry(0.95, 1.6, 16), A, LOOK.gloss, u, 5.2, v)
+        b.ball(0.2, u, 6.05, v, C, LOOK.gloss)
       }
     }),
   })

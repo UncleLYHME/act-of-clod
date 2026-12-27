@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { TAU } from '../core/math.ts'
 import { build } from './tier.ts'
-import { LOOK, plain, surface, type Look } from './surface.ts'
+import { LOOK, plain, surface, surfaceUniforms, type Look } from './surface.ts'
 
+const view = new THREE.Vector3(), offset = new THREE.Vector3()
 export type Bit = 'star' | 'shard' | 'puff' | 'paper' | 'crumb' | 'cash' | 'cube'
 interface Kind {
   mesh: THREE.InstancedMesh
@@ -51,10 +52,10 @@ function shapes(): Record<Bit, THREE.BufferGeometry> {
   return {
     star: new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }),
     shard: new THREE.TetrahedronGeometry(1).scale(1, 1, 0.12),
-    puff: new THREE.IcosahedronGeometry(1, build.coarse ? 1 : 2),
+    puff: new THREE.PlaneGeometry(2, 2),
     paper: new THREE.BoxGeometry(1.5, 0.02, 2.1),
     cash: new THREE.BoxGeometry(2.3, 0.03, 1.1),
-    crumb: new THREE.DodecahedronGeometry(1),
+    crumb: new THREE.BoxGeometry(1.78, 0.74, 1.08),
     cube: new THREE.BoxGeometry(1.7, 1.5, 1.6),
   }
 }
@@ -62,14 +63,44 @@ function shapes(): Record<Bit, THREE.BufferGeometry> {
 const POOL = 300
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), C = new THREE.Color()
 
-/** Fixed pools of little solid bits. Nothing here is transparent: things shrink instead of fading. */
+/** Face the camera and feather the rim so the street stays visible through the dust. */
+function dust(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), dim: surfaceUniforms.uLit },
+    vertexShader: `
+      #include <fog_pars_vertex>
+      uniform float dim;
+      varying vec2 point;
+      varying vec3 tint;
+      void main() {
+        point = position.xy;
+        tint = instanceColor * mix(1., .28, smoothstep(1.5, 2.5, dim));
+        vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
+        mvPosition.xy += point * length(instanceMatrix[0].xyz);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <fog_pars_fragment>
+      varying vec2 point;
+      varying vec3 tint;
+      void main() {
+        float haze = 1. - smoothstep(.02, 1., dot(point, point));
+        gl_FragColor = vec4(tint, .29 * haze);
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  })
+}
+
 export class Particles {
   private readonly kinds: Record<Bit, Kind>
 
   constructor(scene: THREE.Scene) {
     const geo = shapes()
     const make = (bit: Bit): Kind => {
-      const mesh = new THREE.InstancedMesh(plain(geo[bit], PHYS[bit].look), surface(), POOL)
+      const mesh = new THREE.InstancedMesh(plain(geo[bit], PHYS[bit].look), bit === 'puff' ? dust() : surface(), POOL)
       mesh.frustumCulled = false
       mesh.castShadow = bit !== 'puff' && !build.coarse
       M.makeScale(0, 0, 0)
@@ -85,6 +116,13 @@ export class Particles {
       }
     }
     this.kinds = { star: make('star'), shard: make('shard'), puff: make('puff'), paper: make('paper'), crumb: make('crumb'), cash: make('cash'), cube: make('cube') }
+  }
+
+  clear(): void {
+    for (const k of Object.values(this.kinds)) {
+      k.next = k.mesh.count = 0
+      for (const it of k.items) it.life = 0
+    }
   }
 
   burst(bit: Bit, at: { x: number; y: number; z: number }, b: Burst): void {
@@ -109,7 +147,7 @@ export class Particles {
     }
   }
 
-  update(dt: number): void {
+  update(dt: number, eye?: THREE.Vector3, target?: THREE.Vector3): void {
     for (const bit of ['star', 'shard', 'puff', 'paper', 'crumb', 'cash', 'cube'] as const) {
       const k = this.kinds[bit], ph = PHYS[bit]
       // only the ones in the air go to the graphics card
@@ -127,8 +165,18 @@ export class Particles {
         }
         it.angle += it.spin * dt
         const age = 1 - it.life / it.max
-        const size = it.life <= 0 ? 0 : it.size * (1 + ph.grow * age) * Math.min(1, (1 - age) * 3)
+        let size = it.life <= 0 ? 0 : it.size * (1 + ph.grow * age) * Math.min(1, (1 - age) * 3)
         k.mesh.setColorAt(live, it.color)
+        if ((bit === 'puff' || bit === 'crumb') && eye && target) {
+          const d = view.subVectors(target, eye)
+          const t = offset.subVectors(it.p, eye).dot(d) / Math.max(0.01, d.lengthSq())
+          if (t >= 0 && t < 1.2) {
+            const clearance = offset.addScaledVector(d, -t).length()
+            size *= THREE.MathUtils.smoothstep(clearance, 0.5, size + 1.5)
+          }
+          const distance = it.p.distanceTo(eye)
+          size = Math.min(size, distance * (bit === 'puff' ? 0.085 : 0.055))
+        }
         k.mesh.setMatrixAt(live++, M.compose(it.p, Q.setFromAxisAngle(it.axis, it.angle), S.setScalar(size)))
       }
       k.mesh.count = live

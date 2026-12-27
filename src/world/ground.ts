@@ -1,7 +1,10 @@
 import { LOOK } from '../gfx/surface.ts'
+import { lanes } from './backyards.ts'
 import type { Site } from './context.ts'
 
 export const KERB = 0.14
+/** The patch of pavement beside the purple hatchback, kept clear on the first frame. */
+export const STREET_START = { x: 5.93, z: 38.55, heading: 0.145 }
 
 type Slab = readonly [name: string, x0: number, x1: number, z0: number, z1: number, color: number]
 /** Everything that is paved. */
@@ -21,6 +24,7 @@ export const paved = (x: number, z: number): boolean => SLABS.some(([, x0, x1, z
 /** Roads, pavements, the plaza, and the rest of the world pretending to be further away. */
 export function ground(s: Site): void {
   const b = s.scenery
+  lanes(b)
   b.box(260, 0.5, 300, 0, -0.27, -20, 0x6f7f58, LOOK.grass, 0)
   b.box(10.4, 0.1, 90, 0, -0.03, 3, 0x8a8086, LOOK.asphalt, 0)
   b.box(150, 0.1, 8.4, 0, -0.029, -8, 0x8a8086, LOOK.asphalt, 0)

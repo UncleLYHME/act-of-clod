@@ -29,9 +29,9 @@ export class Blinds {
     return (s.front ? out : -out) > s.deep / 2 - 1 || s.ends.some((e) => along * e > s.w / 2 - 1)
   }
 
-  update(eye: THREE.Vector3): void {
+  update(eye: THREE.Vector3, cut = false): void {
     this.turn = (this.turn + 1) % LAP
-    for (let i = this.turn; i < this.rooms.length; i += LAP) {
+    for (let i = cut ? 0 : this.turn; i < this.rooms.length; i += cut ? 1 : LAP) {
       const r = this.rooms[i]
       if (!r) continue
       const shut = !this.open(r.suite, eye)

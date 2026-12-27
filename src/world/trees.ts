@@ -1,14 +1,16 @@
 import * as THREE from 'three'
 import type { Rng } from '../core/math.ts'
-import { prototype, type Batch } from '../gfx/batch.ts'
+import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { WeatherId } from '../rules/conditions.ts'
 import type { Site } from './context.ts'
+import { branches, trunk } from './branches.ts'
+import { canopy, snowcaps } from './canopy.ts'
 import { KERB } from './ground.ts'
 
 const LEAF = {
-  summer: [0x7fa04a, 0xd98a3a, 0x5f8f4f, 0xc9a23c], autumn: [0xd9762a, 0xc9483a, 0xe0a83a, 0xb8602a], blossom: [0xf0b0c8, 0xf5cfd8, 0xe88fb0, 0xf7ead8],
+  summer: [0x73994a, 0x97aa49, 0x498667, 0x578e46], autumn: [0xd9762a, 0xc9483a, 0xe0a83a, 0xb8602a], blossom: [0xf0b0c8, 0xf5cfd8, 0xe88fb0, 0xf7ead8],
 } as const
 type Season = keyof typeof LEAF
 const SNOW = 0xf6f9fc
@@ -54,16 +56,27 @@ export class Trees {
   }
 
   plant(x: number, z: number, size = 1): Thing {
-    const s = this.site, kind = s.rng.int(0, 3), h = 2.4 * size, bits: number[] = [LEAF.summer[kind] ?? LEAF.summer[0]]
-    s.scenery.box(1.5, 0.1, 1.5, x, KERB + 0.03, z, 0x6a5348, LOOK.matte, 0.03)
+    const s = this.site, kind = s.rng.int(0, 3), h = 2.85 * size, bits: number[] = [LEAF.summer[kind] ?? LEAF.summer[0]]
+    s.scenery.box(1.5, 0.09, 1.5, x, KERB + 0.03, z, 0x594436, LOOK.matte, 0.03)
+    // Cast iron grate with a round cut-out at the roots.
+    s.scenery.ring(0.38, 0.025, x, KERB + 0.091, z, 0x454145, LOOK.metal, { rx: Math.PI / 2 }, 17)
+    for (const e of [-1, 1]) {
+      s.scenery.box(1.5, 0.05, 0.058, x, KERB + 0.096, z + e * 0.72, 0x48494a, LOOK.metal, 0)
+      for (let i = -6; i <= 6; i++) {
+        const off = i * 0.112, start = Math.sqrt(Math.max(0, 0.38 ** 2 - off ** 2))
+        s.scenery.box(0.074, 0.043, 0.705 - start, x + off, KERB + 0.086, z + e * (start + 0.705) / 2, 0x48494a, LOOK.metal, 0)
+      }
+    }
     const object = new THREE.Group(), bend = new THREE.Group(), crown = new THREE.Group(), key = `${kind}|${size}`
-    const foliage = (c: Season): THREE.Object3D => prototype(`tree${c}${key}`, (b) => blobs(b, LEAF[c][kind] ?? LEAF[c][0], size))
+    const foliage = (c: Season): THREE.Object3D => prototype(`tree${c}${key}`, (b) => canopy(b, LEAF[c][kind] ?? LEAF[c][0], size, kind))
     const leaves = { summer: foliage('summer'), autumn: foliage('autumn'), blossom: foliage('blossom') }
-    const caps = prototype(`treecaps${size}`, (b) => snowcaps(b, size)), bare = prototype(`treebare${size}`, (b) => branches(b, size, 0x7a5540, 0)), icing = prototype(`treeicing${size}`, (b) => branches(b, size, SNOW, 0.05 * size))
+    const caps = prototype(`treecaps${size}`, (b) => snowcaps(b, size, SNOW))
+    const bare = prototype(`treebare${key}`, (b) => branches(b, size, kind))
+    const icing = prototype(`treeicing${key}`, (b) => branches(b, size, kind, SNOW))
     bend.position.y = -h
     crown.position.y = h
     crown.add(...Object.values(leaves), caps)
-    bend.add(prototype(`treetrunk${size}`, (b) => b.pipe([[0, 0, 0], [0.12, h * 0.5, 0.05], [-0.08, h, 0]], 0.17 * size, 0x7a5540, LOOK.wood, 6)), crown, bare, icing)
+    bend.add(prototype(`treetrunk${size}`, (b) => trunk(b, size)), crown, bare, icing)
     bare.position.y = icing.position.y = h
     object.add(bend)
     object.userData.stir = 0
@@ -97,7 +110,7 @@ export class Trees {
     const cold = this.weather === 'snow', leafy = t.full > 0.12
     for (const [k, o] of Object.entries(t.leaves)) o.visible = leafy && k === t.season
     t.caps.visible = cold && leafy
-    t.bare.visible = t.full < 0.75
+    t.bare.visible = true
     t.icing.visible = cold && !leafy
     t.crown.scale.setScalar(0.5 + 0.5 * t.full)
     stir(t)
@@ -163,28 +176,5 @@ export class Trees {
     const seasons: Record<string, number> = {}
     for (const t of this.all) seasons[t.season] = (seasons[t.season] ?? 0) + 1
     return { bare: this.all.filter((t) => t.full <= 0.12).length, seasons, lean: Math.max(...this.all.map((t) => Math.abs(t.bend.rotation.z))) }
-  }
-}
-
-const each = (size: number, put: (x: number, y: number, z: number, r: number, i: number) => void): void => {
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 6) * Math.PI * 2, k = i === 6 ? 0 : 0.75 * size
-    put(Math.sin(a) * k, 0.7 * size + (i === 6 ? 0.7 : ((i * 5) % 9) * 0.05 - 0.2) * size, Math.cos(a) * k, (0.82 + ((i * 37) % 10) * 0.024) * size, i)
-  }
-}
-const blobs = (b: Batch, leaf: number, size: number): void => each(size, (x, y, z, r, i) => {
-  b.gem(r, 2, x, y, z, new THREE.Color(leaf).offsetHSL(((i * 7) % 5) * 0.006 - 0.012, 0, ((i * 3) % 7) * 0.01 - 0.03), LOOK.matte, { s: [1, 0.88, 1] })
-})
-const snowcaps = (b: Batch, size: number): void => each(size, (x, y, z, r) => { b.gem(r * 0.9, 2, x * 1.02, y + r * 0.42, z * 1.02, SNOW, LOOK.matte, { s: [1, 0.6, 1] }) })
-/** What is left in winter. `lift` puts the same thing in white along the top. */
-function branches(b: Batch, size: number, color: number, lift: number): void {
-  const thick = lift ? 0.062 : 0.075
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3, x = Math.sin(a), z = Math.cos(a), up = 1 + ((i * 5) % 4) * 0.16, far = 0.85 + ((i * 3) % 4) * 0.1
-    b.pipe([[-0.08 * size, -0.25 * size + lift, 0], [x * 0.4 * size, 0.45 * size + lift, z * 0.4 * size], [x * far * size, up * size + lift, z * far * size]], thick * size, color, lift ? LOOK.matte : LOOK.wood, 5)
-    for (const e of [-1, 1]) {
-      const c = a + e * 0.7
-      b.pipe([[x * 0.5 * size, 0.6 * size + lift, z * 0.5 * size], [x * 0.6 * size + Math.sin(c) * 0.42 * size, (0.95 + e * 0.08) * size + lift, z * 0.6 * size + Math.cos(c) * 0.42 * size]], thick * 0.55 * size, color, lift ? LOOK.matte : LOOK.wood, 4)
-    }
   }
 }

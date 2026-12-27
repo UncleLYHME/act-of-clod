@@ -1,0 +1,114 @@
+import * as THREE from 'three'
+import { clamp } from '../core/math.ts'
+import { surfaceUniforms } from '../gfx/surface.ts'
+import type { Thing } from '../physics/thing.ts'
+import { KERB, paved } from './ground.ts'
+
+const LIGHTS = 256, AXIS = new THREE.Vector3(), POINT = new THREE.Vector3()
+const WARM = new THREE.Color(0xffc177), HEAD = new THREE.Color(0xd9ebff), TAIL = new THREE.Color(0xff4021)
+
+/** Streaks on the ground below lights, drawn together. A lamp has no reflection once knocked down. */
+export class Glints {
+  private readonly patches: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>
+  private readonly source = new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * 4), 4)
+  private readonly tint = new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * 4), 4)
+  private readonly axis = new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * 4), 4)
+  private n = 0
+
+  constructor(scene: THREE.Scene) {
+    const g = new THREE.InstancedBufferGeometry(), rect = new THREE.PlaneGeometry(2, 2)
+    g.setAttribute('position', rect.getAttribute('position'))
+    g.setIndex(rect.index)
+    g.setAttribute('anchor', this.source)
+    g.setAttribute('tint', this.tint)
+    g.setAttribute('axis', this.axis)
+    const { uGrain, uTime } = surfaceUniforms
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uGrain, uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      vertexShader: /* glsl */ `
+        attribute vec4 anchor, tint, axis;
+        varying vec3 colour; varying vec2 q, ground; varying float beam;
+        void main() {
+          colour = tint.rgb * tint.w;
+          beam = anchor.w;
+          q = position.xy;
+          ground = anchor.xz + axis.xy * axis.w * q.y + vec2(axis.y,-axis.x) * axis.z * q.x;
+          gl_Position = projectionMatrix * viewMatrix * vec4(ground.x,anchor.y,ground.y,1.);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec3 colour; varying vec2 q, ground; varying float beam;
+        uniform sampler2D uGrain; uniform float uTime;
+        void main() {
+          float shine;
+          if (beam > .5) {
+            // A broad fan under each pair of headlights.
+            float y = q.y * .5 + .5;
+            float cut = 1. - smoothstep(.52,1.,abs(q.x) / (.27 + y * .77));
+            shine = cut * (1. - smoothstep(.18,1.,y)) * smoothstep(.01,.21,y);
+          } else {
+            // The same hollows as the road shader, broken by wind and drops of rain.
+            vec4 g = texture2D(uGrain, ground * .11), h = texture2D(uGrain, ground * .9 + .3);
+            float depth = smoothstep(.49,.57,g.a + .08 * (h.r - .5));
+            float ripple = texture2D(uGrain, ground * 1.9 + vec2(.0,uTime*.08)).g - .5;
+            float x = q.x + (h.b - .5) * .33 + ripple * .36;
+            float core = 1. / (1. + 64. * x * x + q.y * q.y * 7.);
+            float edge = 1. - smoothstep(.48,1.,dot(q,q));
+            float light = .13 + 1.27 * depth;
+            shine = edge * core * light * clamp(.64 + ripple * 1.54 + (h.a - .5) * 1.9,.06,1.3);
+          }
+          gl_FragColor = vec4(colour * shine, 1.);
+        }`,
+    })
+    m.forceSinglePass = true
+    this.patches = new THREE.Mesh(g, m)
+    this.patches.frustumCulled = false
+    this.patches.visible = false
+    scene.add(this.patches)
+  }
+
+  private patch(x: number, z: number, dx: number, dz: number, width: number, long: number, c: THREE.Color, k: number, beam = false): void {
+    if (this.n >= LIGHTS || k < 0.01) return
+    const i = this.n++
+    this.source.setXYZW(i, x, paved(x, z) ? KERB + 0.009 : 0.029, z, beam ? 1 : 0)
+    this.tint.setXYZW(i, c.r, c.g, c.b, k)
+    this.axis.setXYZW(i, dx, dz, width, long)
+  }
+
+  private reflect(eye: THREE.Vector3, p: THREE.Vector3, colour: THREE.Color, k: number, size: number): void {
+    const dx = p.x - eye.x, dz = p.z - eye.z, far = Math.hypot(dx, dz)
+    if (far > 72 || far < 0.1 || eye.y < 0.14) return
+    const portion = eye.y / (eye.y + p.y)
+    const sizeX = size * 0.61 + 0.012 * far, sizeZ = size * 1.15 + far * 0.28
+    this.patch(eye.x + dx * portion, eye.z + dz * portion, dx / far, dz / far, sizeX, sizeZ,
+      colour, k * clamp((72 - far) / 36) * clamp(6 / eye.y))
+  }
+
+  draw(eye: THREE.Vector3, lamps: readonly Thing[], cars: readonly Thing[], night: boolean, rain: boolean): void {
+    this.n = 0
+    const wet = night ? 0.91 : 0.23
+    if (rain) for (const t of lamps) if (t.state === 'home') {
+      POINT.copy(t.home.p).y += 2.4
+      this.reflect(eye, POINT, WARM, wet * 0.87, 0.72)
+    }
+    if (rain || night) for (const t of cars) {
+      const { axles, object } = t.spec
+      if (t.state !== 'home' || !axles || !object?.visible || object.position.distanceToSquared(eye) > 58 ** 2) continue
+      const { position: p, quaternion: q } = object, van = axles.truck
+      if (p.y < 0.3 || p.y > 1.6 || AXIS.set(0, 1, 0).applyQuaternion(q).y < 0.83) continue
+      AXIS.set(0, 0, 1).applyQuaternion(q).setY(0).normalize()
+      const dot = ((eye.x - p.x) * AXIS.x + (eye.z - p.z) * AXIS.z) / Math.max(0.1, Math.hypot(eye.x - p.x, eye.z - p.z))
+      if (night) this.patch(p.x + AXIS.x * 5.1, p.z + AXIS.z * 5.1, AXIS.x, AXIS.z, 2.5, 3.95, HEAD, 0.071)
+      if (!rain) continue
+      const front = dot > 0, c = front || axles.backing ? HEAD : TAIL
+      const k = clamp(Math.abs(dot) * 1.8) * wet * (front ? 1.04 : axles.braking ? 1.67 : 0.59)
+      for (let e = -1; e <= 1; e += 2) {
+        POINT.set(e * (van ? 0.74 : 0.61), van ? 0.2 : 0.06, (front ? 1 : -1) * (van ? 1.99 : 1.8)).applyQuaternion(q).add(p)
+        this.reflect(eye, POINT, c, k, 0.39)
+      }
+    }
+    this.patches.visible = this.n > 0
+    this.patches.geometry.instanceCount = this.n
+    if (this.n) this.source.needsUpdate = this.tint.needsUpdate = this.axis.needsUpdate = true
+  }
+}

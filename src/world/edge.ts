@@ -7,6 +7,7 @@ import { skyDome, SUN } from '../gfx/sky.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Shape, Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
+import { mural, paintedStreet } from './skyline.ts'
 
 /** The whole town is indoors. This is the studio: an oval wall with the sky painted on it, and a ceiling with more sky. */
 export const STUDIO = { z: -20, rx: 74, rz: 122, wall: 34, top: 80 } as const
@@ -89,7 +90,7 @@ export function studio(s: Site): () => void {
     chunks.push(s.add({ name: 'Piece of sky', cover: 'building', value: 300, nature: 'loose', offstage: true, rubble: true, at: [0, -30, i * 3], mass: 30, shapes: [{ kind: 'box', half: [0.8, 0.6, 0.13] }], object: b.mesh() }))
   }
   s.add({
-    name: 'The sky', cover: 'building', value: 700, nature: 'fixed', at: [0, 0, 0], shapes: [...shapes, ...mural(s)], bounce: 0.35, debris: { bit: 'crumb', color: [0x86c5d8, 0xf5ead2, 0xffd3a1], n: 26 },
+    name: 'The sky', cover: 'building', value: 700, nature: 'fixed', at: [0, 0, 0], shapes: [...shapes, ...mural(s.scenery, oval)], bounce: 0.35, debris: { bit: 'crumb', color: [0x86c5d8, 0xf5ead2, 0xffd3a1], n: 26 },
     onStrike: (_, hit) => {
       if (hit.speed < 6 || (hit.by && hit.by.mass < 20) || s.time < rest) return 0
       rest = s.time + 0.3
@@ -124,33 +125,18 @@ export function studio(s: Site): () => void {
   }
 }
 
-/** A flat: a street, seen from the front, two centimetres deep. */
-function flat(b: Batch, r: ReturnType<typeof makeRng>, w: number, h: number): void {
-  const tones = [0xc98f6f, 0xd9b48a, 0xb97a6a, 0xa99aa8, 0xc9a27a, 0x9f8fa0] as const, n = r.int(2, 3)
-  let x = -w / 2
-  for (let i = 0; i < n; i++) {
-    const bw = i === n - 1 ? w / 2 - x : (w / n) * r.range(0.8, 1.2), bh = h * r.range(0.72, 1), c = r.pick(tones)
-    b.box(bw, bh, 0.12, x + bw / 2, bh / 2, 0, c, LOOK.towers, 0).box(bw + 0.3, 0.5, 0.22, x + bw / 2, bh, 0, 0xd9c4a5, LOOK.matte, 0)
-    if (r.chance(0.5)) b.box(bw * 0.3, 2.4, 0.12, x + bw * 0.4, bh + 1.2, 0, 0x8a5a40, LOOK.wood, 0)
-    x += bw
-  }
-  // the side nobody was supposed to see
-  for (const y of [1, h * 0.35, h * 0.66]) b.box(w, 0.14, 0.1, 0, y, -0.12, 0xc79a62, LOOK.wood, 0)
-  for (const e of [-1, 0, 1]) b.box(0.14, h * 0.7, 0.1, e * w * 0.42, h * 0.35, -0.12, 0xc79a62, LOOK.wood, 0)
-  for (const e of [-1, 1]) b.box(0.12, h * 0.55, 0.12, e * w * 0.3, h * 0.24, -h * 0.1, 0xc79a62, LOOK.wood, 0, { rx: 0.4 })
-}
-
 /** The rest of the city. Plywood. Goes over if you lean on it and through if you do not stop. */
 export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => boolean): void {
   const r = makeRng(31)
   for (let i = 0; i < 46; i++) {
     const t = (i / 46) * Math.PI * 2, p = oval(t, 0.93), w = r.range(9, 12), h = r.range(13, 25)
     if (Math.abs(p.z + 8) < 9 || busy(p.x, p.z, 5)) continue
-    const id = s.goods.of(`flat${i}`, (k) => flat(k, r, w, h), [p.x, 0, p.z], p.ry)
+    const shapes: Shape[] = []
+    const id = s.goods.of(`flat${i}`, k => shapes.push(...paintedStreet(k, r, w, h)), [p.x, 0, p.z], p.ry)
     // the mesh is built from the ground up, the body has its origin in the middle
     const pivot = new THREE.Vector3()
     s.add({
-      name: 'Skyline, plywood', cover: 'building', value: 520, nature: 'bolted', at: [p.x, h / 2, p.z], ry: p.ry, mass: 55, grip: 130, friction: 0.8, bounce: 0.05, shapes: [{ kind: 'box', half: [w / 2, h / 2 - 0.05, 0.14] }],
+      name: 'Skyline, plywood', cover: 'building', value: 520, nature: 'bolted', at: [p.x, h / 2, p.z], ry: p.ry, mass: 55, grip: 130, friction: 0.8, bounce: 0.05, shapes,
       debris: { bit: 'crumb', color: [0xc79a62, 0xd9b48a, 0xb97a6a], n: 44 }, skin: { place: (q, rot) => s.goods.place(id, pivot.set(0, -h / 2, 0).applyQuaternion(rot).add(q), rot), show: (on) => s.goods.show(id, on) },
       onKnock: (t) => s.sound.play('snap', { at: t.body.translation() }),
       onStrike: (me, hit) => {
@@ -166,29 +152,16 @@ export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => b
   }
 }
 
-/** The far side of town is paint on the wall. Returns something solid to put behind every brush stroke. */
-function mural(s: Site): Shape[] {
-  const r = makeRng(47), b = s.scenery, shapes: Shape[] = [], DEEP = 1.6
-  for (let i = 0; i < 64; i++) {
-    const t = (i / 64) * Math.PI * 2 + 0.03, p = oval(t, 0.988), w = r.range(8, 13), h = r.range(17, 32), c = new THREE.Color(r.pick([0xb9a5b8, 0xc9b4a8, 0xa99cb8, 0xd0b59a]))
-    b.at(p.x, 0, p.z, p.ry, () => b.box(w, h, 0.1, 0, h / 2, 0, c, LOOK.towers, 0).box(w * 0.5, h * 0.22, 0.1, w * 0.1, h * 1.1, 0, c, LOOK.towers, 0))
-    for (const [hw, hh, x, y] of [[w / 2, h / 2, 0, h / 2], [w / 4, h * 0.11, w * 0.1, h * 1.1]] as const) {
-      const back = 0.05 - DEEP
-      shapes.push({ kind: 'box', half: [hw, hh, DEEP], at: [p.x + Math.cos(p.ry) * x + Math.sin(p.ry) * back, y, p.z - Math.sin(p.ry) * x + Math.cos(p.ry) * back], ry: p.ry })
-    }
-  }
-  return shapes
-}
-
 /** Where the crossing leaves town. The traffic knows something you do not. */
 export function tunnels(s: Site): void {
   const x = 67.5, half = 5.4, tall = 6.6
   for (const e of [-1, 1] as const) {
-    const b = new Batch(), rock = 0x9a8578
+    const b = new Batch(), rock = 0x9a8578, arch: Shape[] = []
     b.box(1.4, 11, 5, 0, 5.5, -half - 2.5, rock, LOOK.brick, 0.2).box(1.4, 11, 5, 0, 5.5, half + 2.5, rock, LOOK.brick, 0.2).box(1.4, 4.6, half * 2, 0, tall + 2.2, 0, rock, LOOK.brick, 0.2)
     for (let i = 0; i <= 10; i++) {
-      const a = (i / 10) * Math.PI
-      b.box(1.7, 1, 1.5, 0, 1.4 + Math.sin(a) * 5.2, Math.cos(a) * 5.3, 0xe5d2b5, LOOK.plaster, 0.1, { rx: -a })
+      const a = (i / 10) * Math.PI, at = [0, 1.4 + Math.sin(a) * 5.2, Math.cos(a) * 5.3] as const
+      b.box(1.7, 1, 1.5, ...at, 0xe5d2b5, LOOK.plaster, 0.1, { rx: -a })
+      arch.push({ kind: 'box', half: [0.85, 0.5, 0.75], at, rx: -a })
     }
     b.box(0.1, tall, half * 2, 0.3 * e, tall / 2, 0, 0x14121f, LOOK.matte, 0)
     const g = new THREE.Group(), text = sign(['TUNNEL', 'PLEASE DO NOT CHECK'], 7.4, 1.5, { bg: '#24345c', ink: '#f6ecd2' })
@@ -196,7 +169,7 @@ export function tunnels(s: Site): void {
     text.rotation.y = (-e * Math.PI) / 2
     g.add(b.mesh(), text)
     const slab = (z: number, y: number, hz: number, hy: number): Shape => ({ kind: 'box', half: [0.7, hy, hz], at: [0, y, z] })
-    s.add({ name: 'Tunnel, painted on', cover: 'building', value: 900, nature: 'fixed', at: [e * x, 0, -8], object: g, shapes: [slab(-half - 2.5, 5.5, 2.5, 5.5), slab(half + 2.5, 5.5, 2.5, 5.5), slab(0, tall + 2.2, half, 2.3), { kind: 'box', half: [0.3, tall / 2, half], at: [e * 0.35, tall / 2, 0] }], bounce: 0.5, debris: { bit: 'star', color: [0xf2c23a, 0xe5d2b5], n: 24 }, onStrike: (_, hit) => {
+    s.add({ name: 'Tunnel, painted on', cover: 'building', value: 900, nature: 'fixed', at: [e * x, 0, -8], object: g, shapes: [...arch, slab(-half - 2.5, 5.5, 2.5, 5.5), slab(half + 2.5, 5.5, 2.5, 5.5), slab(0, tall + 2.2, half, 2.3), { kind: 'box', half: [0.3, tall / 2, half], at: [e * 0.35, tall / 2, 0] }], bounce: 0.5, debris: { bit: 'star', color: [0xf2c23a, 0xe5d2b5], n: 24 }, onStrike: (_, hit) => {
       if (!hit.by && hit.at.y < tall && Math.abs(hit.at.z + 8) < half) s.events.secret('tunnel', hit.at.clone(), new THREE.Vector3(-e, 0, 0))
       return 0
     } })
@@ -232,7 +205,7 @@ function prototypeCloud(kind: number): THREE.Mesh {
   const r = makeRng(kind + 3), b = new Batch()
   for (let k = 0; k < 9; k++) {
     const t = (k / 8) * 2 - 1, q = 1.1 + (1 - t * t) * 1.5 * r.range(0.8, 1.15)
-    b.gem(q, 3, t * 4.6, q * 0.35 - 0.5, r.range(-0.6, 0.6), 0xfff3e2, LOOK.glow, { s: [1, 0.75, 1] })
+    b.gem(q, 3, t * 4.6, q * 0.35 - 0.5, r.range(-0.6, 0.6), 0xfff3e2, LOOK.matte, { s: [1, 0.75, 1] })
   }
   return b.mesh()
 }

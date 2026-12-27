@@ -35,6 +35,7 @@ export class Pool {
   private readonly scene: THREE.Scene
   private readonly tubs: Tub[] = []
   private frame = 0
+  private readonly eye = new THREE.Vector3(Infinity, 0, 0)
   /** Metres within which everything has all its corners. */
   fine = 90
 
@@ -104,12 +105,13 @@ export class Pool {
   }
 
   private sync(eye: THREE.Vector3): void {
-    const frame = this.frame++
+    const frame = this.frame++, cut = this.eye.distanceToSquared(eye) > 9
+    this.eye.copy(eye)
     for (const { all, members, material } of this.tubs) for (let i = members.length - 1; i >= 0; i--) {
       const m = members[i]
       if (!m) continue
       // nothing new, and the distance to it can wait a moment
-      if (m.rest && m.rest.news === m.news && (frame + i) % 6) continue
+      if (!cut && m.rest && m.rest.news === m.news && (frame + i) % 6) continue
       if (m.rest) m.news = m.rest.news
       const { mesh } = m
       // somebody was given a new face: from now on they are drawn by themselves

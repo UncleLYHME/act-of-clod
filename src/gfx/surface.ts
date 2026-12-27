@@ -2,10 +2,12 @@ import * as THREE from 'three'
 import { clamp, damp, makeRng } from '../core/math.ts'
 
 /** Surface patterns drawn in the shader, in the local space of the mesh. */
-export const PATTERN = { none: 0, brick: 1, plaster: 2, paving: 3, asphalt: 4, towers: 5, wood: 6, grass: 7, tiles: 8, water: 9, cobbles: 10, stripes: 11, checks: 12, dots: 13, diamonds: 14, waves: 15, panels: 16, squares: 17, zigzag: 18, stars: 19, bricks: 20 } as const
+export const PATTERN = { none: 0, brick: 1, plaster: 2, paving: 3, asphalt: 4, towers: 5, wood: 6, grass: 7, tiles: 8, setts: 9, cobbles: 10, stripes: 11, checks: 12, dots: 13, diamonds: 14, waves: 15, panels: 16, squares: 17, zigzag: 18, stars: 19, bricks: 20 } as const
 
 /** [roughness, metalness, glow, pattern] */
 export type Look = readonly [number, number, number, number]
+/** The upper half of the 11-bit room index is reserved for halls and landings. */
+export const PUBLIC_LIGHT = 1024
 export const LOOK = {
   paint: [0.5, 0, 0, 0],
   matte: [0.88, 0, 0, 0],
@@ -18,11 +20,10 @@ export const LOOK = {
   plaster: [0.88, 0, 0, PATTERN.plaster],
   paving: [0.86, 0, 0, PATTERN.paving],
   asphalt: [0.94, 0, 0, PATTERN.asphalt],
-  towers: [0.7, 0, 0, PATTERN.towers],
   wood: [0.75, 0, 0, PATTERN.wood],
   grass: [0.95, 0, 0, PATTERN.grass],
   tiles: [0.7, 0, 0, PATTERN.tiles],
-  water: [0.08, 0, 0, PATTERN.water],
+  setts: [0.82, 0, 0, PATTERN.setts],
   cobbles: [0.85, 0, 0, PATTERN.cobbles],
 } as const satisfies Record<string, Look>
 
@@ -118,8 +119,36 @@ const COLOUR = /* glsl */ `
   #ifdef CLOD_CRACKS
   if (room > 0) {
     vec4 on = texelFetch(uRooms, ivec2(room % 64, room / 64 * 2), 0), spot = texelFetch(uRooms, ivec2(room % 64, room / 64 * 2 + 1), 0);
-    roomLight = on.rgb; roomLamp = on.a;
-    if (spot.w > 0.) { float k = 1. - smoothstep(.0, 1., length(vLP - spot.xyz) / spot.w); roomLight *= .05 + 1.1 * k * k; }
+    if (room >= ${PUBLIC_LIGHT}) {
+      // Shared, always-on lights. Repeat one fitting down the hall. The
+      // stairwell instead has a sconce opposite each turn, above the railing.
+      vec3 delta = vLP - spot.xyz;
+      if (spot.w > 0.) {
+        float across = dot(delta.xz, on.xy);
+        float along = abs(dot(delta.xz, vec2(-on.y, on.x)));
+        float fromLight = abs(fract(across / spot.w + .5) - .5);
+        float down = clamp(-delta.y / on.z, 0., 1.);
+        float pool = 1. - smoothstep(.0, .51, fromLight * (1.16 - down * .26));
+        float edge = 1. - .38 * smoothstep(.55, 1., along) * smoothstep(.78, 1., down);
+        roomLight = (vec3(.42, .46, .57) + vec3(1.27, .96, .55) * pool * (1. - .29 * down)) * edge;
+      } else {
+        float pool = 1. - smoothstep(.0, 3.25, length(delta));
+        roomLight = vec3(.57, .60, .71) + vec3(1.45, .98, .51) * pool;
+      }
+    } else {
+      roomLight = on.rgb; roomLamp = on.a;
+      if (spot.w > 0.) { float k = 1. - smoothstep(.0, 1., length(vLP - spot.xyz) / spot.w); roomLight *= .05 + 1.1 * k * k; }
+      // A soft pool directly beneath each ceiling fitting. The corners stay
+      // cool, and an unlit room keeps the colour of the street outside.
+      if (spot.w < 0. && far < 36.) {
+        vec3 delta = vLP - spot.xyz;
+        float radius = max(2.8, -spot.w * .89);
+        float pool = 1. - smoothstep(.1, radius, length(delta.xz));
+        float warm = pool * (.79 + .21 * smoothstep(-2., .8, delta.y));
+        float fade = 1. - smoothstep(22., 36., far);
+        roomLight *= mix(vec3(1.), vec3(.69, .67, .72) + warm * vec3(.89, .73, .47), fade);
+      }
+    }
   }
   #endif
   float upright = 1. - smoothstep(.5, .7, an.y);
@@ -136,8 +165,8 @@ const COLOUR = /* glsl */ `
     float run = texture2D(uGrain, vec2(q.x * .21, q.y * .018)).b;
     c *= 1. - .24 * upright * smoothstep(.5, .78, run);
     float patchy = smoothstep(.66, .71, g1.a + (g2.r - .5) * .1); c = mix(c, c * .8 + vec3(.05, .03, .02), patchy * .6 * upright);
-  } else if (pat == ${PATTERN.paving} && an.y > .6) {
-    vec2 b = q / vec2(1.5, 1.); b.x += mod(floor(b.y), 2.) * .5; vec2 f = fract(b), w = fwidth(b) + .001;
+  } else if ((pat == ${PATTERN.paving} || pat == ${PATTERN.setts}) && an.y > .6) {
+    vec2 b = q / (pat == ${PATTERN.setts} ? vec2(.48,.29) : vec2(1.5, 1.)); b.x += mod(floor(b.y), 2.) * .5; vec2 f = fract(b), w = fwidth(b) + .001;
     float joint = max(smoothstep(.02 + w.x, .02, min(f.x, 1. - f.x)), smoothstep(.03 + w.y, .03, min(f.y, 1. - f.y)));
     float tone = fract(sin(dot(floor(b), vec2(12.98, 78.2))) * 4375.5);
     c *= mix(1., .88 + tone * .2, 1. - smoothstep(40., 110., far)); c *= 1. - joint * .34 * (1. - smoothstep(25., 80., far));
@@ -149,20 +178,43 @@ const COLOUR = /* glsl */ `
   } else if (pat == ${PATTERN.asphalt}) {
     c *= 1. + (g2.b - .5) * .35 * near; float crack = 1. - smoothstep(.0, .018, abs(g1.g - .5)); c *= 1. - crack * .3 * near;
     c = mix(c, c * .75, smoothstep(.62, .68, g1.a) * .7);
-  } else if (pat == ${PATTERN.towers} && upright > .5) {
-    vec2 b = q / vec2(2.1, 3.1), f = fract(b); float on = step(.24, f.x) * step(f.x, .76) * step(.26, f.y) * step(f.y, .82);
-    float id = fract(sin(dot(floor(b), vec2(7.13, 157.3))) * 4375.5);
-    id = fract(id + floor(uTime * .06 + id * 9.) * .37); vec3 pane = mix(vec3(.16, .25, .36), vec3(.95, .68, .36), step(.72, id));
-    float ff = 1. - smoothstep(180., 420., far); c = mix(c, pane, on * .72 * ff); localRough -= on * .3; localGlow += on * step(.72, id) * .25;
+  } else if (pat == ${PATTERN.towers}) {
+    // These walls carry an exact bay count rather than a world-space
+    // projection. Filter the fine bars away before they can shimmer.
+    vec2 f = fract(vLook.xy), k = floor(vLook.xy), w = .68 * fwidth(vLook.xy) + .001;
+    vec3 seed = fract(vec3(k, floor(vLook.z * 100. + .5)) * vec3(.1031,.103,.0973));
+    seed += dot(seed, seed.yzx + 33.33);
+    float id = fract((seed.x + seed.y) * seed.z);
+    float phase = uTime * (.017 + id * .017) + id * 13.413;
+    float choice = fract(floor(phase) * .38197 + id * 34.377);
+    float dusk = smoothstep(1.35, 2.65, uLit);
+    float threshold = .81 - dusk * .31;
+    float lit = mix(smoothstep(threshold - .02, threshold + .02, fract(choice - .38197)),
+      smoothstep(threshold - .02, threshold + .02, choice), smoothstep(0., .019, fract(phase)));
+    vec2 d = abs(f - vec2(.5, .49));
+    vec2 trim = 1. - smoothstep(vec2(.30,.317) - w, vec2(.30,.317) + w, d);
+    vec2 inner = 1. - smoothstep(vec2(.255,.281) - w, vec2(.255,.281) + w, d);
+    float sill = (1. - smoothstep(.35 - w.x, .35 + w.x, d.x)) * (1. - smoothstep(.036 - w.y, .036 + w.y, abs(f.y - .172)));
+    float frame = 1. - smoothstep(.023, .063, max(w.x,w.y));
+    float bars = min(smoothstep(.01 - w.x, .01 + w.x, d.x), smoothstep(.014 - w.y, .014 + w.y, abs(f.y - .594)));
+    float glass = inner.x * inner.y * mix(1., bars, frame);
+    vec3 cool = mix(vec3(.057,.072,.129),vec3(.204,.31,.41), f.y * (.66 + .34 * id));
+    vec3 warm = mix(vec3(.96,.38,.107),vec3(.98,.83,.52), fract(id * 8.1));
+    float blind = smoothstep(.43 - w.y, .43 + w.y, f.y - .67 * fract(id * 3.871));
+    vec3 windowColor = mix(cool * (1. - dusk * .66), warm * (.58 + .39 * f.y), lit);
+    windowColor = mix(windowColor, mix(c, warm, .36 * lit), blind * .74);
+    c *= 1. - .17 * smoothstep(.86,.99,f.y);
+    c = mix(c, c * .53 + vec3(.025,.024,.03), trim.x * trim.y);
+    c = mix(c, windowColor, glass * .9);
+    c += sill * vec3(.19,.155,.114);
+    finish = vec3(.78 - glass * .29, 0., 0.);
+    localGlow += glass * lit * (.20 + .24 * dusk) * (1. - .72 * blind);
   } else if (pat == ${PATTERN.wood}) {
     vec2 b = an.y > .6 ? q.yx : q; float fibre = texture2D(uGrain, vec2(b.x * 1.1, b.y * .09)).r; c *= .78 + fibre * .45;
   } else if (pat == ${PATTERN.grass}) {
     c *= .8 + g2.r * .42; c = mix(c, c * vec3(1.18, 1.05, .6), smoothstep(.55, .7, g1.b) * .6);
   } else if (pat == ${PATTERN.tiles}) {
     vec2 b = vec2(q.x / .5, length(vLP.xz) * 1.7 + vLP.y * 2.6); b.x += mod(floor(b.y), 2.) * .5; float s = fract(b.y); c *= mix(1., .72 + .4 * s, near);
-  } else if (pat == ${PATTERN.water}) {
-    float r = texture2D(uGrain, vLP.xz * .16 + uTime * vec2(.02, .013)).r + texture2D(uGrain, vLP.xz * .23 - uTime * vec2(.017, .02)).g;
-    c = mix(c, vec3(.86, .95, .95), smoothstep(1.14, 1.2, r) * .8);
   } else if (pat >= ${PATTERN.stripes}) {
     // wallpaper: one shape, in a lighter or darker shade of whatever the wall is
     float s = 0., sh = .66, w = fwidth(q.x) + fwidth(q.y) + .004;
@@ -179,9 +231,19 @@ const COLOUR = /* glsl */ `
     c = mix(c, sh > 1. ? mix(c * sh, vec3(.95), .35) : c * sh, s * (1. - smoothstep(35., 90., far)));
   }
   #ifdef CLOD_CRACKS
-  // whatever has the lights on is indoors, and stays dry
-  float open = step(vLook.z, .05) * smoothstep(.55, .85, vWN.y);
-  if (uWet > 0.) { float pool = smoothstep(.5, .56, g1.a + (g2.r - .5) * .08); c *= 1. - uWet * open * (.26 + .16 * pool); localRough -= uWet * open * (.34 + .6 * pool); }
+  // Indoor metal and wood stay dry too, even with the lights off.
+  float open = float(room == 0) * step(finish.z, .05) * smoothstep(.55, .85, vWN.y);
+  if (uWet > 0. && open > 0.) {
+    float pool = smoothstep(.5, .56, g1.a + (g2.r - .5) * .08);
+    c *= 1. - uWet * open * (.29 + .19 * pool);
+    localRough -= uWet * open * (.34 + .6 * pool);
+    if (pat == ${PATTERN.asphalt} || pat == ${PATTERN.paving} || pat == ${PATTERN.cobbles} || pat == ${PATTERN.setts}) {
+      // A cool, broken reflection of the sky remains between the pools of lamplight.
+      float glance = 1. - clamp((cameraPosition.y - vLP.y) / max(.1,far),0.,1.);
+      float shade = smoothstep(1.6,2.5,uLit);
+      c += uWet * open * (.09 + .76 * pool) * (.15 + glance * glance) * mix(vec3(.06,.094,.13), vec3(.052,.12,.25), shade);
+    }
+  }
   if (uSnow > 0.) { float lie = uSnow * open * smoothstep(.3, .46, g1.r + (g2.g - .5) * .16); c = mix(c, vec3(.86, .9, .97) * (.94 + g2.r * .1), lie * .95); }
   vec4 g3 = texture2D(uGrain, q * .55); float px = length(fwidth(q));
   for (int i = 0; i < ${CRACKS}; i++) {
@@ -205,7 +267,7 @@ const COLOUR = /* glsl */ `
   #endif
   // sun-bleached corners and soot under ledges keep plain colours from looking like plastic
   float bend = length(fwidth(vLN)) / (length(fwidth(vLP)) + 1e-5);
-  c = mix(c, min(c * 1.35 + .05, vec3(.88)), smoothstep(9., 30., bend) * near * (.25 + g2.b * .6) * step(.3, vLook.x));
+  c = mix(c, min(c * 1.35 + .05, vec3(.88)), smoothstep(9., 30., bend) * near * (.25 + g2.b * .6) * step(.3, finish.x));
   c *= 1. - .22 * clamp(-normalize(vLN).y, 0., 1.);
   c *= mix(vec3(.3, .31, .36), vec3(1.), min(roomLight, 1.));
   diffuseColor.rgb = max(c, 0.);
@@ -338,12 +400,14 @@ export function surface(cracked = false): THREE.MeshStandardMaterial {
       .replace('#include <lights_physical_pars_fragment>', BRISK)
       .replace('#include <lights_fragment_end>', SHINE)
       .replace('#include <opaque_fragment>', PANE)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${COLOUR}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(vLook.x + localRough, .05, 1.);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vLook.y;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\nvec3 finish = vLook.xyz;\n${COLOUR}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(finish.x + localRough, .05, 1.);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = finish.y;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * (vLook.z + localGlow) * (vLook.z > 1. ? vec3(roomLamp) : uLit * roomLight);
-        { float edge = 1. - saturate(dot(normalize(normal), normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .86, .68) * pow(edge, 4.) * .28 * (1. - smoothstep(20., 60., length(vViewPosition))); }`)
+        totalEmissiveRadiance += diffuseColor.rgb * (finish.z + localGlow) * (finish.z > 1. ? vec3(roomLamp) : uLit * roomLight);
+        { float edge = 1. - saturate(dot(normalize(normal), normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .86, .68) * pow(edge, 4.) * .28 * (1. - smoothstep(20., 60., length(vViewPosition)));
+          float rim = smoothstep(1.5, 2.5, uLit) * (1. - smoothstep(5., 13., length(vViewPosition)));
+          totalEmissiveRadiance += vec3(1., .52, .19) * rim * (.24 * edge * edge + .19 * diffuseColor.rgb); }`)
   }
   if (brisk) m.defines = { ...m.defines, BRISK: '' }
   peepers.add(m)

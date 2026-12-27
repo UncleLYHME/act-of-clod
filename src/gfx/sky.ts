@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { TimeId, WeatherId } from '../rules/conditions.ts'
 import { surfaceUniforms } from './surface.ts'
+import { LAYER } from './layers.ts'
 
 /** Which way the studio lamp is. It moves with the time of day, so ask every time. */
 export const SUN = new THREE.Vector3(-0.52, 0.56, 0.5).normalize()
@@ -10,7 +11,7 @@ const TOP = surfaceUniforms.uTop.value, MID = surfaceUniforms.uMid.value, HORIZO
 interface Hour { top: number; mid: number; horizon: number; warm: number; haze: number; sun: readonly [number, number, number]; beam: number; power: number; above: number; below: number; fill: number; lit: number; dim: number }
 const HOURS: Record<TimeId, Hour> = {
   morning: { top: 0x5a9fdc, mid: 0xa9d6ea, horizon: 0xffe9cf, warm: 0xfff0c4, haze: 0xf3e2d4, sun: [0.76, 0.42, 0.26], beam: 0xfff0d2, power: 3.3, above: 0xdce8f6, below: 0xc9ab94, fill: 1.05, lit: 1, dim: 1 },
-  day: { top: 0x2f86c4, mid: 0x86c5d8, horizon: 0xffd3a1, warm: 0xffdfae, haze: 0xf3cfae, sun: [-0.52, 0.56, 0.5], beam: 0xffe2b4, power: 3.5, above: 0xd6d4de, below: 0xd09a74, fill: 1.05, lit: 1, dim: 1 },
+  day: { top: 0x216ac1, mid: 0x79c9ef, horizon: 0xffdfbe, warm: 0xffdfae, haze: 0xe4d6cb, sun: [-0.52, 0.56, 0.5], beam: 0xffe2b4, power: 3.85, above: 0xb9d6fa, below: 0xce9579, fill: 0.94, lit: 1, dim: 1 },
   sunset: { top: 0x3f4f9a, mid: 0xd97f86, horizon: 0xffa857, warm: 0xff9c4a, haze: 0xec9c80, sun: [-0.5, 0.3, -0.72], beam: 0xff9d57, power: 3.6, above: 0xc6a4c8, below: 0xb87860, fill: 1.15, lit: 1.5, dim: 0.75 },
   night: { top: 0x0b1236, mid: 0x1d2d66, horizon: 0x4c4384, warm: 0xc2d2ff, haze: 0x34346a, sun: [0.44, 0.6, -0.56], beam: 0xa9bdff, power: 1.15, above: 0x6474b8, below: 0x413a66, fill: 1, lit: 2.5, dim: 0.13 },
 }
@@ -95,6 +96,8 @@ export class Sky {
     scene.environmentIntensity = 0.45
     scene.fog = this.fog
     const { sun } = this
+    sun.layers.enable(LAYER.portrait)
+    this.fill.layers.enable(LAYER.portrait)
     sun.castShadow = true
     const cam = sun.shadow.camera
     cam.left = cam.bottom = -58
@@ -104,7 +107,7 @@ export class Sky {
     // three only does this for a map it has made itself
     cam.updateProjectionMatrix()
     sun.shadow.bias = -0.0004
-    sun.shadow.radius = 3
+    sun.shadow.radius = 2.2
     scene.add(this.fill, sun, sun.target)
     this.set('day', 'clear')
   }
