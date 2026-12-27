@@ -1,0 +1,46 @@
+import { any, scatter, type Sfx } from './synth.ts'
+
+export const TREAD = { pavement: 0, indoor: 1, stairs: 2, wet: 3, snow: 4, pool: 5 } as const
+
+/** One footfall per heel strike. A wet road still has the hard attack
+ * of the shoe underneath the spray. The pool swallows it entirely. */
+export const tread: Sfx = (s, k, surface) => {
+  if (surface === TREAD.pool || surface === TREAD.wet) {
+    const deep = surface === TREAD.pool, r = any(.86, 1.14)
+    s.noise({ hz: [940, 3600 * r, 1500], q: .72, dur: deep ? .245 : .13, vol: (deep ? .83 : .39) * k, attack: .014, hold: .18 })
+    scatter(deep ? 4 : 2, .02, deep ? .18 : .08, at => {
+      const hz = any(490, 1400)
+      s.tone({ hz: [hz, hz * 1.74], at, dur: .046, hold: .21, vol: (deep ? .17 : .068) * k })
+    })
+    if (deep) {
+      s.noise({ hz: [380, 820 * r, 480], q: .54, dur: .23, vol: 1.14 * k, hold: .23 })
+        .tone({ hz: [185 * r, 88], dur: .087, vol: .5 * k })
+      return
+    }
+  }
+  if (surface === TREAD.snow) {
+    const r = any(.86, 1.14)
+    s.noise({ hz: [810 * r, 230], q: .8, dur: .134, vol: 1.22 * k, attack: .009, hold: .12 })
+      .noise({ hz: [1910, 2600 * r, 980], q: 1.33, dur: .184, vol: .56 * k, attack: .035, hold: .15 })
+    scatter(5, .009, .079, at => s.noise({ hz: any(2900, 5500), q: 3.7, dur: .026, vol: .54 * k, at }))
+    return
+  }
+  // A hollow tread sounds through the stairwell. The runner absorbs the heel.
+  if (surface === TREAD.stairs) {
+    const r = any(0.91, 1.1)
+    s.noise({ hz: [1040, 400], q: 1.4, dur: 0.07, vol: 0.88 * k })
+     .tone({ hz: [165 * r, 122 * r], dur: 0.145, vol: 0.62 * k, wave: 'triangle' })
+     .noise({ hz: [690, 370], q: 2.8, dur: 0.075, at: 0.042, vol: 0.39 * k })
+    return
+  }
+  if (surface === TREAD.indoor) {
+    s.noise({ hz: [680, 175], q: 0.7, dur: 0.084, vol: 0.76 * k })
+     .tone({ hz: [120, 62], dur: 0.075, vol: 0.49 * k })
+     .noise({ hz: [2500, 1250], q: 0.7, at: 0.035, dur: 0.08, vol: 0.21 * k })
+    return
+  }
+  // Heel first. The toe lands sooner under a hard landing.
+  s.noise({ hz: [1450, 510], q: 1.4, dur: 0.075, vol: 0.65 * k, at: 0.07 - 0.036 * k, hold: 0.12 })
+  const r = any(0.85, 1.2)
+  s.noise({ hz: [620 * r, 210], q: 0.9, dur: 0.06, vol: 1.1 * k }).tone({ hz: [150 * r, 70], dur: 0.05, vol: 0.55 * k }).noise({ hz: 2700 * r, q: 2, dur: 0.012, vol: 0.4 * k })
+}

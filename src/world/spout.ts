@@ -1,6 +1,7 @@
 import { surfaceUniforms } from '../gfx/surface.ts'
 import * as THREE from 'three'
 import { basin, BASIN_Z, BEAK, WATER } from './basin.ts'
+import { Ripples } from './ripples.ts'
 import { makeRng } from '../core/math.ts'
 import type { Site } from './context.ts'
 
@@ -43,6 +44,12 @@ vec3 fly(float age, vec3 drift, out vec3 v, out float size) {
   v += drift * (.23 + big * .63); p += v * age + vec3(0., -4.5 * age * age, 0.); v.y -= 9. * age;
   return p;
 }
+// Positive root of the same parabola, at water level.
+float contact(float age, vec3 p, vec3 v) {
+  float up = v.y + 9. * age;
+  float start = p.y - ${WET} - up * age + 4.5 * age * age;
+  return (up + sqrt(max(0., up * up + 18. * start))) / 9.;
+}
 float shore(vec3 p) { return length(p.xz) < ${RIM} ? ${WET} : .16; }`
 
 /** A ribbon turns to face the eye, with spray on both sides following the same ballistic path.
@@ -73,6 +80,19 @@ function spray(time: THREE.IUniform<number>, peal: THREE.IUniform<THREE.Vector2>
         #ifdef DROPS
           float age = fract(uT / aJet.w + aJet.z) * aJet.w;
           vec3 p = fly(age, aOwn, v, width);
+          if (p.y < ${WET} && v.y < 0.) {
+            float since = age - contact(age, p, v);
+            vec2 strike = p.xz - since * v.xz;
+            // The tallest jets can clear the lip. Those drops keep
+            // falling to the pavement instead of bouncing on thin air.
+            if (length(strike) < ${RIM}) {
+              float rebound = min(1.9, .84 - .117 * (v.y + 9. * since)) * (.78 + .44 * aOwn.y);
+              v.xz = v.xz * .31 + aOwn.xz * .74;
+              p.xz = strike + since * v.xz;
+              p.y = ${WET} + since * (rebound - 4.5 * since);
+              v.y = rebound - 9. * since;
+            }
+          }
           width *= (.2 + .34 * abs(aOwn.y)) * smoothstep(.015, .19, age);
         #else
           float age = uv.y * aJet.w;
@@ -122,10 +142,12 @@ export class Spout {
   private readonly site: Site
   private readonly time = { value: 0 }
   private readonly peal = { value: new THREE.Vector2(-20, -10) }
+  private readonly ripples: Ripples
   private diving = 0
   private rest = 0
   private drip = 0
   private was = false
+  private immersed = false
 
   constructor(site: Site) {
     this.site = site
@@ -141,26 +163,19 @@ export class Spout {
     for (let i = 0; i < 16; i++) jet(1, ((i + 0.5) / 16) * Math.PI * 2, 26, 1.65)
     for (let i = 0; i < 7; i++) jet(2, (i / 7) * Math.PI * 2 + 0.2, 120, 3.2)
     jet(3, 0, 130, 1.6)
-    site.scene.add(basin(this.time), spray(this.time, this.peal, streams, null), spray(this.time, this.peal, jets, own), this.rings())
+    this.ripples = new Ripples(this.time, this.peal, streams, TRAJECTORY)
+    site.scene.add(basin(this.time), spray(this.time, this.peal, streams, null), spray(this.time, this.peal, jets, own), this.ripples.mesh)
   }
 
-  /** Where all of that lands. */
-  private rings(): THREE.InstancedMesh {
-    const r = makeRng(8), n = 44, g = new THREE.RingGeometry(0.905, 1, 24).rotateX(-Math.PI / 2), at: number[] = []
-    for (let i = 0; i < n; i++) {
-      const a = r() * Math.PI * 2, d = i % 3 ? r.range(2.3, 2.9) : r.range(3, 3.8)
-      at.push(Math.sin(a) * d, Math.cos(a) * d, r(), r.range(0.7, 1.3))
-    }
-    g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4))
-    const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uT: this.time, uPeal: this.peal },
-      vertexShader: `attribute vec4 aAt; varying float vA; ${SHOW} void main() { float k = fract(uT / aAt.w + aAt.z), big = blow(uT); vA = (1. - k) * (.32 + big * .3); vec3 p = position * (.06 + k * (.34 + big * .3)); p.xz += aAt.xy; p.y = ${WET - 0.005}; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }`,
-      fragmentShader: 'varying float vA; void main() { gl_FragColor = vec4(.93, 1., 1., vA); }',
-    }), mesh = new THREE.InstancedMesh(g, m, n), one = new THREE.Matrix4()
-    for (let i = 0; i < n; i++) mesh.setMatrixAt(i, one)
-    mesh.position.set(X, 0, Z)
-    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, WET, 0), 4.6)
-    return mesh
+  /** The lip is dry. A heel or a body below it sends out a wave. */
+  wade(at: THREE.Vector3, force: number): boolean {
+    if (at.y > WATER + .066 || at.y < WATER - .28 || at.x ** 2 + (at.z - Z) ** 2 >= RIM ** 2) return false
+    this.ripples.disturb(at.x, at.z, this.time.value, force)
+    this.site.particles.burst('crumb', { x: at.x, y: WET, z: at.z }, {
+      n: Math.ceil(7 * force), speed: 1.4 * force, size: .039, life: .34,
+      color: [0x8cd7e4, 0xc9f7ff, 0xf0ffff], spread: .16, push: { x: 0, y: 1.03 * force, z: 0 },
+    })
+    return true
   }
 
   /** A second cue for the jets. Never restart the water already in the air. */
@@ -171,6 +186,8 @@ export class Spout {
     if (dive) this.diving = 4
   }
   reset(): void {
+    this.ripples.reset()
+    this.immersed = false
     this.peal.value.set(-20, -10)
     this.rest = this.diving = 0
   }
@@ -198,7 +215,16 @@ export class Spout {
       sound.play('trickle', { at, k: now ? 1.6 : 1 })
     }
     const you = events.claimant()
-    if (!you || !now || this.rest > 0 || you.y > 7 || Math.hypot(you.x - X, you.z - Z) > RIM - 0.3) return
+    // Track the chest. Rolling over in the shallows can lift it a
+    // little above the entry height without taking it out of the pool.
+    const inPool = !!you && you.y >= WATER - .28 && you.y < WATER + (this.immersed ? .51 : .3)
+      && you.x ** 2 + (you.z - Z) ** 2 < RIM ** 2
+    if (you && inPool && !this.immersed && !events.pedestrian()) {
+      this.wade(new THREE.Vector3(you.x, WATER, you.z), 1.86)
+      if (!now && this.rest <= 0) sound.play('splash', { at: you })
+    }
+    this.immersed = inPool
+    if (!you || !now || this.rest > 0 || you.y < WATER - .28 || you.y > 7 || Math.hypot(you.x - X, you.z - Z) > RIM - 0.3) return
     this.rest = 1
     if (this.diving > 0) {
       this.diving = 0

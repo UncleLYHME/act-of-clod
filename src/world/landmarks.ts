@@ -82,8 +82,9 @@ export function doughnutShop(s: Site): void {
   const b = s.scenery, x = 16.2, w = 14, z0 = -14.2, z1 = -38, zc = (z0 + z1) / 2, h = 6.2, cream = 0xf5e2c2
   b.box(w + 0.6, 0.5, z0 - z1 + 0.6, x, h, zc, cream, LOOK.gloss, 0.2)
   for (let i = 0; i < 24; i++) b.ball(0.36, x - w / 2 - 0.25, h - 0.35 - (i % 3) * 0.14, z0 - 0.5 - i, cream, LOOK.gloss, { s: [0.6, 1.3, 1.35] })
-  board(s, { name: 'Doughnut sign', lines: ['GLAZED & CONFUSED'], w: 11, h: 1.2, bg: '#7a2f3f', ink: '#ffe9c4', at: [x - w / 2 - 0.2, 4.6, zc], ry: -Math.PI / 2 })
-  board(s, { name: 'Doughnut sign', lines: ['GLAZED & CONFUSED'], w: 11, h: 1.3, bg: '#7a2f3f', ink: '#ffe9c4', at: [x, 4.6, z0 + 0.2] })
+  const lettering = { name: 'Doughnut sign', lines: ['GLAZED & CONFUSED'], w: 11, bg: '#7a2f3f', ink: '#ffe9c4', trade: 'doughnuts' } as const
+  board(s, { ...lettering, h: 1.2, at: [x - w / 2 - 0.2, 4.6, zc], ry: -Math.PI / 2 })
+  board(s, { ...lettering, h: 1.3, at: [x, 4.6, z0 + 0.2] })
 
   // the ring itself: collision and picture share the same torus
   const y = h + 4.7, z = -23, R = 3.05, r = 1.2
@@ -119,10 +120,17 @@ export function fountain(s: Site): Thing {
   b.spin([[4.7, 0.58], [4.77, 0.65], [4.75, 0.73], [4.66, 0.78], [4.19, 0.78], [4.12, 0.7], [4.12, 0.49]], x, KERB, z, 0xe6d6c1, LOOK.plaster, 48)
   s.add({
     name: 'Fountain', cover: 'street', value: 420, nature: 'fixed', at: [x, KERB, z], shapes: [...Array.from({ length: 12 }, (_, i) => ({ kind: 'box' as const, half: [1.22, 0.38, 0.24] as const, at: [Math.sin(i * 0.5236) * 4.4, 0.38, Math.cos(i * 0.5236) * 4.4] as const, ry: i * 0.5236 })), { kind: 'post', r: 4.2, h: 0.4, at: [0, 0.2, 0] }],
-    debris: { bit: 'crumb', color: [0x8fd5da, 0xd5f2f2], n: 34 }, onKnock: (t) => s.sound.play('splash', { at: t.body.translation() }),
+    debris: { bit: 'crumb', color: [0x8fd5da, 0xd5f2f2], n: 34 },
   })
-  // where the water comes from; `Spout` does the rest
-  for (let i = 0; i < 12; i++) b.cyl(0.07, 0.1, 0.16, x + Math.sin((i / 12) * Math.PI * 2) * 3.75, KERB + 0.6, z + Math.cos((i / 12) * Math.PI * 2) * 3.75, 0xb9bcc0, LOOK.metal, 8)
+  // A water-stained plinth and a bronze collar under the statue.
+  b.spin([[1.21, .38], [1.21, .645], [1.14, .69], [1.09, .804], [1.14, .85], [1.13, .927], [0, .927]], x, KERB, z, 0x76918b, LOOK.plaster, 36)
+  b.spin([[1.22, .53], [1.22, .61], [1.2, .628]], x, KERB, z, 0x36545c, LOOK.matte, 36)
+  b.spin([[1.145, .822], [1.18, .846], [1.18, .891], [1.12, .918]], x, KERB, z, 0xb48643, LOOK.metal, 36)
+  // Where the water comes from. Spout does the rest.
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6
+    b.spin([[.154, .47], [.15, .598], [.103, .637], [.086, .708], [.052, .708], [.04, .602]], x + Math.sin(a) * 3.75, KERB, z + Math.cos(a) * 3.75, 0x839d9c, LOOK.metal, 10)
+  }
   return s.add({
     name: 'Municipal duck', cover: 'street', value: 1600, nature: 'fixed', at: [x, KERB + 2.1, z], ry: BEAK, mark: 'duck', bounce: 0.7, spring: 1, shapes: [{ kind: 'ball', r: 1.85 }, { kind: 'ball', r: 1.05, at: [0, 2.05, 0.75] }],
     debris: { bit: 'crumb', color: [0x8fd5da, 0xf2c23a], n: 20 }, onKnock: (t) => s.sound.play('boing', { at: t.body.translation() }),

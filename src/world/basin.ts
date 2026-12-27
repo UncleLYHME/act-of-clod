@@ -49,9 +49,16 @@ export function basin(time: THREE.IUniform<number>): THREE.Mesh {
         // Shallow tiles and light gathered in the folds of the water.
         float ripple = 1. - smoothstep(.006, .047, abs(a.b + b.g - .96 + c.b * .22));
         float glint = smoothstep(.355, .5, (a.g - b.a) + .45 * (c.a - .52));
-        vec3 floor = mix(vec3(.028,.248,.26), vec3(.13,.54,.51), smoothstep(1.55,3.45,r));
+        vec3 floor = mix(vec3(.023,.164,.208), vec3(.078,.462,.475), smoothstep(1.3,3.45,r));
         floor *= (1. - smoothstep(3.77,4.22,r) * .53) * (.82 + .35 * b.b);
-        floor += vec3(.07,.18,.15) * ripple * near + vec3(.013,.046,.075);
+        // Distort the grout on the bottom independently of the highlights
+        // on top. Lose the fine lines before they turn into moire.
+        vec2 tile = (q + tilt * .43 - v.xz * .19) * 3.76;
+        vec2 joint = abs(fract(tile + .5) - .5);
+        float footprint = length(fwidth(tile));
+        float grout = (1. - smoothstep(.009,.018 + footprint * .39,min(joint.x,joint.y))) * (1. - smoothstep(.07,.29,footprint));
+        floor *= 1. - grout * .21;
+        floor += vec3(.076,.152,.144) * ripple * near + vec3(.011,.036,.059);
         vec3 from = vec3(q.x,0.,q.y);
         vec3 beak = vec3(sin(${BEAK}),0.,cos(${BEAK}));
         float belly = duck(from, ray, vec3(0.,1.44,0.), vec3(1.79,1.45,1.85));
@@ -60,6 +67,10 @@ export function basin(time: THREE.IUniform<number>): THREE.Mesh {
         sky = mix(sky, mix(vec3(.67,.31,.025), vec3(.72,.12,.018), bill) * light, max(max(belly,head),bill));
         vec3 colour = mix(floor * light, sky, .28 + .58 * fresnel);
         colour += light * vec3(.76,.96,1.) * glint * (.36 + .66 * fresnel);
+        // Contact with stone: a dark band and the thin meniscus above it.
+        float shore = min(r - 1.21, 4.12 - r) + (c.g - .5) * .07;
+        colour *= .43 + .57 * smoothstep(.0,.36,shore);
+        colour += vec3(.23,.54,.55) * light * (1. - smoothstep(.004,.034,abs(shore - .044))) * near;
         gl_FragColor = vec4(colour, 1.);
         #include <fog_fragment>
       }`,

@@ -1,3 +1,4 @@
+import { tread } from './tread.ts'
 import { any, scatter, type Sfx } from './synth.ts'
 
 
@@ -88,27 +89,7 @@ export const HITS = {
     s.tone({ hz: [240, 60], dur: 0.2, vol: 0.7 }).noise({ hz: [500, 1500, 700], q: 0.5, dur: 0.7, vol: 1.1 }).noise({ hz: [3600, 2000], q: 0.6, dur: 0.6, vol: 0.4, at: 0.05 })
     scatter(9, 0.18, 0.95, (at) => { const hz = any(420, 1100); s.tone({ hz: [hz, hz * 1.9], dur: 0.055, hold: 0.29, vol: 0.11, at }) })
   },
-  // a cheap shoe on an expensive pavement
-  step: (s, k, surface) => {
-    // A hollow tread sounds through the stairwell. The runner absorbs the heel.
-    if (surface === 2) {
-      const r = any(0.91, 1.1)
-      s.noise({ hz: [1040, 400], q: 1.4, dur: 0.07, vol: 0.88 * k })
-       .tone({ hz: [165 * r, 122 * r], dur: 0.145, vol: 0.62 * k, wave: 'triangle' })
-       .noise({ hz: [690, 370], q: 2.8, dur: 0.075, at: 0.042, vol: 0.39 * k })
-      return
-    }
-    if (surface === 1) {
-      s.noise({ hz: [680, 175], q: 0.7, dur: 0.084, vol: 0.76 * k })
-       .tone({ hz: [120, 62], dur: 0.075, vol: 0.49 * k })
-       .noise({ hz: [2500, 1250], q: 0.7, at: 0.035, dur: 0.08, vol: 0.21 * k })
-      return
-    }
-    // Heel first. The toe lands sooner under a hard landing.
-    s.noise({ hz: [1450, 510], q: 1.4, dur: 0.075, vol: 0.65 * k, at: 0.07 - 0.036 * k, hold: 0.12 })
-    const r = any(0.85, 1.2)
-    s.noise({ hz: [620 * r, 210], q: 0.9, dur: 0.06, vol: 1.1 * k }).tone({ hz: [150 * r, 70], dur: 0.05, vol: 0.55 * k }).noise({ hz: 2700 * r, q: 2, dur: 0.012, vol: 0.4 * k })
-  },
+  step: tread,
   hop: (s) => {
     s.noise({ hz: [1600, 650], dur: 0.11, vol: 0.36, hold: 0.15, at: 0.012 })
     s.tone({ hz: [185, 420, 480], dur: 0.14, hold: 0.42, vol: 0.23, wave: 'triangle' }).noise({ hz: [500, 1300], q: 0.8, dur: 0.09, vol: 0.4 })

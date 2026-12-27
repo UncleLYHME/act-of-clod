@@ -3,9 +3,11 @@
 // node tools/sounds.mjs same [name ...]   the effects the game keeps recordings of (takes.ts): do they still sound like the ones made on the spot?
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { open } from './browser.mjs'
+import { TREAD } from '../src/audio/tread.ts'
 
 const RATE = 48000, same = process.argv[2] === 'same', only = process.argv.slice(same ? 3 : 2)
-mkdirSync('shots/sounds', { recursive: true })
+const output = process.env.OUT ?? 'shots/sounds'
+mkdirSync(output, { recursive: true })
 
 const wav = (l, r) => {
   const b = Buffer.alloc(44 + l.length * 4)
@@ -59,7 +61,9 @@ const spectrum = (l, r) => {
 
 const { browser, page, errors } = await open('?manual&q=low&blank', { width: 160, height: 90 })
 const names = await page.evaluate('audition.effects')
-const jobs = [...names.map((n) => [n, `audition.effect('${n}')`]), ['boom-far', "audition.effect('boom', 4.5, { at: { x: 80, y: 0, z: -40 } })"], ...['gary', 'nana', 'dusty', 'unit'].map((w) => [`fling-${w}`, `audition.fling('${w}')`]), ['fling-feeble', "audition.fling('gary', 0.15)"], ['fling-music', "audition.fling('gary', 1, 0.35)"]]
+const footsteps = Object.entries(TREAD).filter(([, step]) => step).map(([name, step]) =>
+  ['step-' + name, `audition.effect('step', 1.2, { step: ${step} })`])
+const jobs = [...names.map((n) => [n, `audition.effect('${n}')`]), ...footsteps, ['boom-far', "audition.effect('boom', 4.5, { at: { x: 80, y: 0, z: -40 } })"], ...['gary', 'nana', 'dusty', 'unit'].map((w) => [`fling-${w}`, `audition.fling('${w}')`]), ['fling-feeble', "audition.fling('gary', 0.15)"], ['fling-music', "audition.fling('gary', 1, 0.35)"]]
   .filter(([n]) => !only.length || only.includes(n))
 const unknown = only.filter((n) => !jobs.some(([name]) => name === n))
 if (unknown.length) {
@@ -73,7 +77,7 @@ const record = async ([name, js]) => {
   const [l, r] = await play(js), m = measure(l, r), ok = m.bad === 0 && m.peak > 0.02 && m.peak < 0.99 && m.loud > -38
   if (!ok) failed++
   console.log(ok ? 'PASS' : 'FAIL', name.padEnd(14), JSON.stringify(m))
-  writeFileSync(`shots/sounds/${name}.wav`, wav(l, r))
+  writeFileSync(`${output}/${name}.wav`, wav(l, r))
 }
 /** How hard the game hits them, if not all the way from soft to hard. */
 const HARD = { glass: [0.5, 1], boom: [0.65, 1], thud: [0.15, 0.4, 0.5, 1], cubes: [1], door: [1], creak: [1], paper: [1], fizz: [1] }
