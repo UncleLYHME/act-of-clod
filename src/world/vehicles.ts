@@ -1,4 +1,6 @@
+import { rolling } from './axles.ts'
 import * as THREE from 'three'
+import { nose, tail, TRIM, wings } from './bodywork.ts'
 import { where } from './bangs.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
@@ -30,29 +32,42 @@ function inside(b: Batch, o: { floor: number; from: number; to: number; w: numbe
   }
 }
 
-/** Toy hatchback, nose towards +z. */
+// Each paint job shares one mesh in storage and on the road.
+const tags: Record<number, string> = {
+  0xd9583f: 'D3NT', 0x3f7f9f: 'GL1DE', 0x5f9a8a: 'G0G0', 0xe0c9a0: 'EX1T', 0x7a5f8f: 'CL0D',
+  0xf4f4f0: '911', 0x4f8f9f: 'F1X1T', 0xe8e0d0: 'L1VE', 0x3f3a7a: 'L1T',
+  0xf0d9b5: '1C1NG', 0xf7e3ea: '1CE', 0x5f7f3f: 'L1FT', 0x2f313c: 'G0NE',
+}
+
+/** A two-tone city car, nose towards +z. */
 function hatch(b: Batch, color: number, taxi: boolean): void {
-  b.box(1.75, 0.62, 3.5, 0, 0, 0, color, LOOK.gloss, 0.22)
-  b.box(1.56, 0.12, 1.5, 0, 1.02, -0.35, color, LOOK.gloss, 0.06)
-  b.box(1.85, 0.2, 3.62, 0, -0.27, 0, 0x4b4e5e, LOOK.rubber, 0.08)
-  inside(b, { floor: 0.31, from: -1.24, to: 0.62, w: 1.46, wheel: [0.36, 0.5, 0.3], seats: [[0.36, -0.3, 0.5], [-0.36, -0.3, 0.5], [0, -1.02, 1.3]] })
+  const tag = taxi ? 'T4XI' : tags[color] ?? 'L8'
+  wings(b, color, false)
+  nose(b, false, tag)
+  tail(b, false, tag)
+  const roof = color === 0x3f7f9f || color === 0xd9583f ? 0xf6e7c9 : color
+  b.box(1.54, 0.14, 1.54, 0, 1.018, -0.33, roof, LOOK.gloss, 0.07)
+  b.box(1.5, 0.057, 0.175, 0, 0.989, -1.112, roof, LOOK.gloss, 0.026)
+  b.box(1.43, 0.05, 0.075, 0, 0.94, -1.064, TRIM, LOOK.rubber, 0.02)
+  b.box(0.56, 0.036, 0.02, 0, 0.945, -1.11, 0xb22633, LOOK.gloss, 0.01)
+  b.box(1.49, 0.035, 0.06, 0, 0.333, 0.93, TRIM, LOOK.rubber, 0.01)
+  b.box(1.45, 0.041, 0.078, 0, 0.34, -1.391, TRIM, LOOK.rubber, 0.01)
+  b.box(0.6, 0.024, 0.028, -0.08, 0.427, -1.366, TRIM, LOOK.matte, 0.01, { rz: 0.09 })
+  b.ring(0.05, 0.012, 0, 0.159, -1.756, 0xdfe4e4, LOOK.metal, {}, 12)
+  inside(b, { floor: 0.31, from: -1.34, to: 0.897, w: 1.46, wheel: [0.36, 0.5, 0.3], seats: [[0.36, -0.3, 0.5], [-0.36, -0.3, 0.5], [0, -1.02, 1.3]] })
   for (const e of [-1, 1]) {
-    b.box(0.09, 0.74, 0.08, e * 0.72, 0.64, 0.51, color, LOOK.gloss, 0.02, { rx: -0.427 })
-    b.box(0.09, 0.72, 0.1, e * 0.72, 0.64, -1.17, color, LOOK.gloss, 0.02, { rx: 0.322 })
-    b.box(0.07, 0.68, 0.11, e * 0.745, 0.64, -0.34, color, LOOK.gloss, 0.02)
-    gusset(b, e * 0.745, 0.3, 0.97, 0.36, 0.66, color)
-    gusset(b, e * 0.745, 0.3, 0.97, -1.06, -1.28, color)
-    for (const z of [-1.08, 1.12]) {
-      b.cyl(0.42, 0.42, 0.1, e * 0.86, -0.22, z, 0x2b2c38, LOOK.rubber, 16, { rz: Math.PI / 2 })
-      wheel(b, e * 0.82, -0.34, z, 0.34)
-    }
-    b.ball(0.17, e * 0.57, 0.05, 1.72, 0xfff0c4, LOOK.lamp, { s: [1, 1, 0.45] })
-    b.box(0.3, 0.13, 0.06, e * 0.58, 0.05, -1.75, 0xcf3a2f, LOOK.glow, 0.03)
-    b.box(0.14, 0.14, 0.2, e * 0.95, 0.36, 0.55, color, LOOK.gloss, 0.05)
-    b.box(0.03, 0.05, 0.2, e * 0.885, 0.14, -0.15, 0xd0ccc0, LOOK.metal, 0.01)
+    b.box(0.096, 0.89, 0.09, e * 0.72, 0.64, 0.655, color, LOOK.gloss, 0.02, { rx: -0.73 })
+    b.box(0.125, 0.78, 0.12, e * 0.72, 0.64, -1.223, color, LOOK.gloss, 0.022, { rx: 0.505 })
+    b.box(0.07, 0.68, 0.098, e * 0.745, 0.64, -0.34, TRIM, LOOK.rubber, 0.02)
+    gusset(b, e * 0.745, 0.312, 0.95, 0.36, 0.94, 0x374f63)
+    gusset(b, e * 0.745, 0.312, 0.95, -1.06, -1.4, color)
+    b.box(0.04, 0.04, 2.37, e * 0.754, 0.327, -0.225, TRIM, LOOK.rubber, 0.01)
+    b.box(0.02, 0.02, 2.33, e * 0.77, 0.351, -0.225, 0xe1e0d6, LOOK.metal, 0)
+    b.box(0.028, 0.075, 1.29, e * 0.874, -0.17, 0, 0x3e4952, LOOK.rubber, 0.01)
+    b.box(0.155, 0.046, 0.055, e * 0.817, 0.392, 0.553, TRIM, LOOK.rubber, 0.01)
+    b.box(0.212, 0.134, 0.133, e * 0.944, 0.435, 0.535, roof, LOOK.gloss, 0.062)
+    b.box(0.153, 0.082, 0.025, e * 0.95, 0.438, 0.471, 0x7d91a6, LOOK.metal, 0.012)
   }
-  b.box(0.75, 0.15, 0.05, 0, -0.06, 1.76, 0x2b2c38, LOOK.metal, 0.02)
-  b.box(0.5, 0.13, 0.03, 0, -0.24, 1.82, 0xf0ead8, LOOK.paint, 0.01)
   if (taxi) {
     b.box(0.72, 0.2, 0.26, 0, 1.17, -0.3, 0xfff0c4, LOOK.glow, 0.05)
     for (let i = 0; i < 12; i++) for (const e of [-1, 1]) b.box(0.02, 0.09, 0.14, e * 0.885, 0.02 + (i % 2) * 0.09, -0.8 + i * 0.14, i % 2 ? 0x2b2c38 : 0xf0ead8, LOOK.paint, 0)
@@ -66,25 +81,43 @@ const SIDE = Math.PI / 2
 const HATCH: Cabin = {
   size: 0.85,
   panes: [
-    { at: [0, 0.64, 0.51], w: 1.36, h: 0.72, ry: 0, lean: 0.427, screen: true }, { at: [0, 0.64, -1.17], w: 1.36, h: 0.69, ry: Math.PI, lean: 0.322 },
+    { at: [0, 0.64, 0.655], w: 1.38, h: 0.89, ry: 0, lean: 0.73, screen: true }, { at: [0, 0.64, -1.223], w: 1.36, h: 0.76, ry: Math.PI, lean: 0.505 },
     ...[-1, 1].flatMap((e): Pane[] => [{ at: [e * 0.75, 0.64, 0.035], w: 0.65, h: 0.66, ry: e * SIDE }, { at: [e * 0.75, 0.64, -0.73], w: 0.67, h: 0.66, ry: e * SIDE }]),
   ],
   seats: [{ at: [0.36, 0.2, -0.06], drives: true }, { at: [-0.36, 0.2, -0.06] }, { at: [0.36, 0.2, -0.76] }, { at: [-0.36, 0.2, -0.76] }],
 }
 
 function van(b: Batch, color: number, band: number): void {
-  b.box(1.95, 1.75, 2.7, 0, 0.5, -0.55, color, LOOK.gloss, 0.16)
-  b.box(1.9, 1.05, 1.4, 0, 0.12, 1.25, color, LOOK.gloss, 0.24)
-  b.box(1.86, 0.12, 0.8, 0, 1.31, 1.04, color, LOOK.gloss, 0.05)
+  const tag = tags[color] ?? 'L8'
+  wings(b, color, true)
+  nose(b, true, tag)
+  tail(b, true, tag)
+  b.box(1.945, 0.945, 2.725, 0, 0.919, -0.55, color, LOOK.gloss, 0.143)
+  b.box(1.86, 0.133, 0.958, 0, 1.314, 1.007, color, LOOK.gloss, 0.065)
   inside(b, { floor: 0.645, from: 0.78, to: 1.76, w: 1.66, wheel: [0.42, 0.85, 1.4], seats: [[0.42, 0.88, 0.52], [-0.42, 0.88, 0.52]] })
-  b.box(1.99, 0.34, 2.72, 0, 0.25, -0.55, band, LOOK.paint, 0.04)
-  b.box(2, 0.2, 4.1, 0, -0.4, 0, 0x4b4e5e, LOOK.rubber, 0.08)
+  b.box(1.973, 0.24, 2.666, 0, 0.277, -0.55, band, LOOK.paint, 0.025)
+  b.box(1.76, 0.054, 0.095, 0, 0.629, 1.783, TRIM, LOOK.rubber, 0.012)
   for (const e of [-1, 1]) {
-    b.box(0.09, 0.72, 0.08, e * 0.86, 0.947, 1.6, color, LOOK.gloss, 0.02, { rx: -0.537 })
-    gusset(b, e * 0.885, 0.62, 1.25, 1.42, 1.78, color)
-    for (const z of [-1.25, 1.25]) wheel(b, e * 0.88, -0.45, z, 0.38)
-    b.ball(0.17, e * 0.65, 0, 1.94, 0xfff0c4, LOOK.lamp, { s: [1, 1, 0.45] })
+    b.box(0.09, 0.74, 0.095, e * 0.86, 0.947, 1.6, color, LOOK.gloss, 0.02, { rx: -0.537 })
+    gusset(b, e * 0.885, 0.62, 1.25, 1.42, 1.78, 0x3b5269)
+    b.box(0.066, 0.73, 0.109, e * 0.869, 0.953, 0.8, TRIM, LOOK.rubber, 0.02)
+    b.box(0.172, 0.3, 0.12, e * 1.026, 0.793, 1.514, TRIM, LOOK.rubber, 0.047)
+    b.box(0.12, 0.24, 0.027, e * 1.026, 0.8, 1.46, 0x7c93a2, LOOK.metal, 0.013)
+    b.box(0.24, 0.052, 0.05, e * 0.973, 0.702, 1.494, TRIM, LOOK.rubber, 0.01)
+    // Sliding door runners and pressings in the cargo bay.
+    b.box(0.034, 0.047, 2.37, e * 0.971, 0.512, -0.525, TRIM, LOOK.rubber, 0.012)
+    b.box(0.056, 0.37, 2.02, e * 0.954, 0.942, -0.506, new THREE.Color(color).multiplyScalar(0.82), LOOK.gloss, 0.025)
+    for (const z of [-1.49, 0.49]) b.box(0.038, 0.31, 0.052, e * 0.972, 0.942, z, color, LOOK.gloss, 0.014)
+    b.box(0.032, 0.085, 2.035, e * 0.972, 0.039, -0.22, TRIM, LOOK.rubber, 0.015)
+    b.box(0.065, 0.17, 0.046, e * 0.983, 0.811, 0.641, TRIM, LOOK.metal, 0.012)
+    b.box(0.759, 0.69, 0.055, e * 0.394, 0.916, -1.907, TRIM, LOOK.rubber, 0.027)
+    b.box(0.689, 0.62, 0.038, e * 0.394, 0.916, -1.926, 0x374e62, LOOK.gloss, 0.016)
+    b.box(0.592, 0.052, 0.056, e * 0.394, 0.744, -1.93, 0x48637a, LOOK.gloss, 0.001)
+    for (const y of [0.465, 1.19]) b.box(0.133, 0.069, 0.057, e * 0.803, y, -1.918, 0x687183, LOOK.metal, 0.022)
   }
+  b.box(0.019, 1.06, 0.028, 0, 0.784, -1.925, TRIM, LOOK.matte, 0)
+  b.box(0.236, 0.062, 0.073, 0.17, 0.46, -1.925, TRIM, LOOK.rubber, 0.02)
+  b.box(0.544, 0.041, 0.034, 0, 1.286, -1.91, 0xb72d39, LOOK.gloss, 0.015)
 }
 const CAB: Cabin = {
   size: 0.8,
@@ -98,7 +131,7 @@ export function carSpec(at: readonly [number, number, number], ry: number, color
   return {
     name: taxi ? 'Taxi (meter running)' : 'Family hatchback', cover: 'motor', value: taxi ? 1500 : 1200, nature: 'loose', at: [at[0], at[1] + 0.68, at[2]], ry, mass: 340, bounce: 0.3, friction: 0.5,
     shapes: [{ kind: 'box', half: [0.87, 0.42, 1.75], at: [0, -0.1, 0] }, { kind: 'box', half: [0.76, 0.4, 0.92], at: [0, 0.68, -0.33] }], cabin: HATCH,
-    debris: { bit: 'shard', color: [0xbfe3ea, color, 0xd0ccc0], n: 16 }, object: prototype(`car${color}${taxi}`, (b) => hatch(b, color, taxi)),
+    debris: { bit: 'shard', color: [0xbfe3ea, color, 0xd0ccc0], n: 16 }, ...rolling(prototype(`car${color}${taxi}`, (b) => hatch(b, color, taxi)), false),
   }
 }
 
@@ -106,7 +139,7 @@ export function vanSpec(at: readonly [number, number, number], ry: number, o: { 
   return {
     name: o.name, cover: 'motor', value: o.value, nature: 'loose', at: [at[0], at[1] + 0.83, at[2]], ry, mass: 520, bounce: 0.25, friction: 0.5,
     shapes: [{ kind: 'box', half: [0.97, 0.92, 1.35], at: [0, 0.44, -0.55] }, { kind: 'box', half: [0.94, 0.6, 0.7], at: [0, 0.1, 1.25] }, { kind: 'box', half: [0.9, 0.34, 0.42], at: [0, 1.02, 1.16] }], cabin: CAB,
-    debris: { bit: 'crumb', color: [o.color, o.band, 0xd0ccc0], n: 14 }, object: prototype(`van${o.color}`, (b) => van(b, o.color, o.band)),
+    debris: { bit: 'crumb', color: [o.color, o.band, 0xd0ccc0], n: 14 }, ...rolling(prototype(`van${o.color}${o.band}`, (b) => van(b, o.color, o.band)), true),
   }
 }
 
@@ -124,7 +157,7 @@ export function fireworksVan(s: Site, at: readonly [number, number, number], ry:
     for (const e of [-1, 1]) for (let i = 0; i < 3; i++) b.put(new THREE.TetrahedronGeometry(0.2), 0xe8b23c, LOOK.glow, e * 0.99, 0.82, -1.4 + i * 0.75, { s: [0.15, 1, 1] })
   })
   s.add({
-    ...vanSpec(at, ry, { name: 'Fireworks van', color: 0x3f3a7a, band: 0xe8b23c, value: 2600 }), object, cover: 'hazard', nature: 'bolted', grip: 60, touchy: 7,
+    ...vanSpec(at, ry, { name: 'Fireworks van', color: 0x3f3a7a, band: 0xe8b23c, value: 2600 }), ...rolling(object, true), cover: 'hazard', nature: 'bolted', grip: 60, touchy: 7,
     onKnock: (t) => {
       s.events.mark('fireworks')
       s.events.explode(where(t), 1)

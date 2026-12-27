@@ -66,6 +66,12 @@ export const HITS = {
     // hinges
     s.tone({ hz: [620, 900, 520], dur: 0.17, vol: 0.09, wave: 'sawtooth', cut: 2400, at: 0.07 }).noise({ hz: 2600, q: 4, dur: 0.03, vol: 0.5 * k, at: 0.3 })
   },
+  // The pallet of a clock striking the escape wheel.
+  tick: (s, k) => {
+    s.noise({ hz: [3000, 1270], dur: 0.041, q: 2.8, vol: 0.87 * k })
+      .tone({ hz: [1030, 847], dur: 0.042, vol: 0.36 * k, wave: 'triangle' })
+      .tone({ hz: 302, dur: 0.106, vol: 0.37 * k, at: 0.019 })
+  },
   snap: (s) => {
     s.noise({ hz: [1800, 3300], q: 2, dur: 0.08, vol: 0.55, hold: 0.16, at: 0.016 })
     const r = any(0.9, 1.1)
@@ -83,7 +89,21 @@ export const HITS = {
     scatter(9, 0.18, 0.95, (at) => { const hz = any(420, 1100); s.tone({ hz: [hz, hz * 1.9], dur: 0.055, hold: 0.29, vol: 0.11, at }) })
   },
   // a cheap shoe on an expensive pavement
-  step: (s, k) => {
+  step: (s, k, surface) => {
+    // A hollow tread sounds through the stairwell. The runner absorbs the heel.
+    if (surface === 2) {
+      const r = any(0.91, 1.1)
+      s.noise({ hz: [1040, 400], q: 1.4, dur: 0.07, vol: 0.88 * k })
+       .tone({ hz: [165 * r, 122 * r], dur: 0.145, vol: 0.62 * k, wave: 'triangle' })
+       .noise({ hz: [690, 370], q: 2.8, dur: 0.075, at: 0.042, vol: 0.39 * k })
+      return
+    }
+    if (surface === 1) {
+      s.noise({ hz: [680, 175], q: 0.7, dur: 0.084, vol: 0.76 * k })
+       .tone({ hz: [120, 62], dur: 0.075, vol: 0.49 * k })
+       .noise({ hz: [2500, 1250], q: 0.7, at: 0.035, dur: 0.08, vol: 0.21 * k })
+      return
+    }
     // Heel first. The toe lands sooner under a hard landing.
     s.noise({ hz: [1450, 510], q: 1.4, dur: 0.075, vol: 0.65 * k, at: 0.07 - 0.036 * k, hold: 0.12 })
     const r = any(0.85, 1.2)

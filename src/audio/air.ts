@@ -8,6 +8,7 @@ export class Air {
   private readonly desk: Desk
   private readonly rush: Draught
   private readonly whistle: Draught
+  private readonly motor: Draught & { rpm: OscillatorNode }
   private readonly rain: Draught
   private readonly flap: Draught & { rate: OscillatorNode }
 
@@ -24,6 +25,13 @@ export class Air {
       src.connect(filter).connect(level).connect(into)
       return { level, filter }
     }
+    const rpm = ctx.createOscillator(), filter = ctx.createBiquadFilter(), level = ctx.createGain()
+    rpm.type = 'sawtooth'
+    level.gain.value = 0
+    filter.type = 'lowpass'
+    rpm.connect(filter).connect(level).connect(desk.town)
+    rpm.start()
+    this.motor = { rpm, filter, level }
     this.rush = draught(0.6, desk.town)
     this.whistle = draught(24, desk.town)
     this.rain = draught(0.35, desk.town)
@@ -40,9 +48,13 @@ export class Air {
   }
 
   /** `rain` from 0 to 1, as heard from where you are. */
-  update(speed: number, slow: number, rain: number): void {
+  update(speed: number, slow: number, rain: number, engine?: number): void {
     const t = this.desk.ctx.currentTime, thick = 0.4 + slow * 0.6
     const set = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, t, 0.08) }
+    const revs = clamp(engine ?? 0)
+    set(this.motor.level.gain, engine === undefined ? 0 : 0.046 + revs * 0.042)
+    set(this.motor.rpm.frequency, (43 + revs * 83 + Math.sin(t * 13) * 1.4) * thick)
+    set(this.motor.filter.frequency, 150 + revs * 420)
     set(this.rush.level.gain, clamp((speed - 6) / 40) * 0.36)
     set(this.rush.filter.frequency, (260 + speed * 26) * thick)
     set(this.rain.level.gain, rain * 0.12)

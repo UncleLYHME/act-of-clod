@@ -1,3 +1,4 @@
+import type { Axles } from '../world/axles.ts'
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { Insured } from '../rules/claim.ts'
@@ -7,7 +8,7 @@ import type { Cover } from '../rules/cover.ts'
 import { RAPIER, type Physics } from './physics.ts'
 
 export type Shape =
-  | { kind: 'box'; half: readonly [number, number, number]; at?: readonly [number, number, number]; ry?: number }
+  | { kind: 'box'; half: readonly [number, number, number]; at?: readonly [number, number, number]; ry?: number; rx?: number; massless?: boolean }
   | { kind: 'ball'; r: number; at?: readonly [number, number, number] }
   | { kind: 'post'; r: number; h: number; at?: readonly [number, number, number]; axis?: 'x' | 'y' | 'z' }
   | { kind: 'mesh'; geometry: THREE.BufferGeometry }
@@ -40,6 +41,10 @@ export interface ThingSpec {
   value: number
   nature: Nature
   shapes: readonly Shape[]
+  /** The walking surface follows a flight of wooden treads. */
+  stairs?: boolean
+  /** A door beside a stair opening always swings into the room. */
+  inward?: boolean
   object?: THREE.Object3D
   skin?: Skin
   /** Bits of a building: worth something to land on, not worth a claim every time two of them touch. */
@@ -74,6 +79,11 @@ export interface ThingSpec {
   indoors?: boolean
   /** Windows, and people behind them. */
   cabin?: Cabin
+  axles?: Axles
+  /** Width and depth of the soft patch where a street prop meets the ground. */
+  footprint?: readonly [number, number]
+  /** Time between the first sparks and the fuel tank going up. */
+  burning?: () => boolean
   /** Reported to the clauses when it is knocked. */
   mark?: string
   /** Runs once per fling, the first time it takes a real knock. */
@@ -128,9 +138,11 @@ export class Thing implements Insured {
     const desc = spec.nature === 'loose' ? RAPIER.RigidBodyDesc.dynamic().setSleeping(true) : spec.nature === 'moved' ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.fixed()
     desc.setTranslation(...spec.at).setRotation(this.home.q).setAngularDamping(spec.damping ?? 0.35).setLinearDamping((spec.damping ?? 0.35) / 7)
     this.body = physics.world.createRigidBody(desc)
+    // Paper signs and canvas hems take a hit without shifting the centre of gravity.
+    const parts = spec.shapes.reduce((n, s) => s.kind === 'box' && s.massless ? n : n + 1, 0)
     this.colliders = spec.shapes.map((s) => {
       const c = shapeDesc(s)
-      c.setMass(this.mass / spec.shapes.length).setFriction(spec.friction ?? 0.6).setRestitution(spec.bounce ?? 0.25)
+      c.setMass(s.kind === 'box' && s.massless ? 0 : this.mass / parts).setFriction(spec.friction ?? 0.6).setRestitution(spec.bounce ?? 0.25)
       if (spec.bounce !== undefined) c.setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max)
       c.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
       if (this.brittle) c.setSensor(true)
@@ -277,7 +289,7 @@ function shapeDesc(s: Shape): InstanceType<typeof RAPIER.ColliderDesc> {
     case 'box': {
       const d = RAPIER.ColliderDesc.cuboid(...s.half)
       if (s.at) d.setTranslation(...s.at)
-      if (s.ry) d.setRotation(Q.setFromAxisAngle(UP, s.ry))
+      if (s.ry || s.rx) d.setRotation(Q.setFromEuler(new THREE.Euler(s.rx ?? 0, s.ry ?? 0, 0, 'YXZ')))
       return d
     }
     case 'ball': {
