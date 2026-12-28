@@ -124,6 +124,8 @@ export class Street {
       if (inside.area === 'Office') return 'Boardroom · Regional head office'
       return `${inside.area} · ${g.here.name}`
     }
+    const wheel = !drive.car && g.town.wheel.hint(g.at)
+    if (wheel) return wheel
     const match = !drive.car && g.town.pitch.hint(g.at)
     if (match) return match
     const beacon = !drive.car && g.town.harbour.light.hint(g.at)

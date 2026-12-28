@@ -3,6 +3,16 @@ import { any, type Sfx } from './synth.ts'
 /** The small catch sounds at the hand. The weight of the panel is heard
  * separately, only once the door actually meets the frame. */
 export const LATCHES = {
+  // A rim joint running over the drive tyre, then a squeak at its bearing.
+  roller: (s, k) => {
+    const r = any(.89, 1.17)
+    s.noise({ hz: [175, 344 * r, 146], q: .92, attack: .125, hold: .54, dur: .926, vol: .59 * k })
+      .tone({ hz: [70, 79, 74], wave: 'triangle', dur: .86, attack: .133, hold: .49, vol: .154 * k })
+      .noise({ hz: [661, 278], dur: .162, vol: .61 * k, at: .132 })
+      .tone({ hz: [174 * r, 91], dur: .244, vol: .35 * k, at: .125 })
+      .noise({ hz: [930, 677], dur: .093, q: 1.4, vol: .46 * k, at: .196 })
+      .tone({ hz: [548 * r, 637 * r, 613 * r], wave: 'triangle', dur: .303, at: .183, attack: .067, hold: .29, vol: .081 * k })
+  },
   latch: (s, k) => {
     const r = any(.94, 1.06)
     s.noise({ hz: [3300, 1250], q: 2.1, dur: .053, vol: .59 * k })

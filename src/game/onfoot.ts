@@ -140,7 +140,7 @@ export class OnFoot implements Encounters {
     const plant = boot && facing !== undefined
     this.me.want(boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
-    this.me.step(h, this)
+    this.me.step(h, this, this.w.town.wheel.carrier(this.me.pos))
     if (this.me.on && !this.doorway.busy) this.smack.step(h, this.w, this.then.smack)
   }
 

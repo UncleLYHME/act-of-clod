@@ -1,0 +1,159 @@
+import * as THREE from 'three'
+import { clamp } from '../../core/math.ts'
+import type { Site } from '../context.ts'
+import { Gondola } from './gondola.ts'
+import { passengers } from './passengers.ts'
+import { platform } from './platform.ts'
+import { Wheelwork } from './wheelwork.ts'
+import { AXLE, Revolution, SPACING, WHEEL } from './revolution.ts'
+
+const { floor, z, radius, hanger } = WHEEL
+const axis = new THREE.Vector3(0, 0, 1)
+const { cos, sin, abs } = Math
+
+/** The carriage is a moving room. Its sill doubles as a walkable floor
+ * and retains normal collision and jump controls throughout the ride. */
+export class Skywheel {
+  private readonly s: Site
+  private readonly wheel: Wheelwork
+  private readonly cars: Gondola[]
+  private readonly first: Gondola
+  private readonly seats: (dt: number) => void
+  private readonly run = new Revolution()
+  private readonly at = new THREE.Vector3()
+  private readonly tilt = new THREE.Quaternion()
+  private last = -1
+  private crashed = false
+  private damaged = false
+  private aboard = false
+
+  constructor(s: Site) {
+    this.s = s
+    this.wheel = new Wheelwork(s)
+    platform(s)
+    this.cars = Array.from({ length: WHEEL.pods }, (_, i) => new Gondola(s, i, () => this.press()))
+    this.first = this.cars[0]!
+    this.seats = passengers(s, this.cars)
+  }
+
+  reset(): void {
+    this.run.reset()
+    this.last = -1
+    this.crashed = this.damaged = this.aboard = false
+    this.first.panel(0, 0)
+    for (const { body } of this.cars) body.before.setScalar(0)
+    this.wheel.draw(0, this.s.time)
+  }
+
+  inside(p: THREE.Vector3): boolean {
+    if (abs(p.z - z) > 1.14 || this.first.body.state !== 'home') return false
+    const q = this.first.body.body.translation()
+    return abs(q.x - p.x) < 1.4 && p.y > q.y + .53 && p.y < q.y + 2.18
+  }
+
+  carrier(p: THREE.Vector3) {
+    return this.inside(p) ? this.first.body : undefined
+  }
+
+  incline(p: THREE.Vector3, yaw: number): number | null {
+    if (!this.inside(p)) return null
+    const front = clamp(-cos(yaw) * 2 - 1)
+    return this.run.phase === 'ready' ? -clamp((p.z - z + .31) * 1.17) * front : 0
+  }
+
+  heading(p: THREE.Vector3): number | undefined {
+    if (this.run.phase === 'rolling' && this.inside(p)) return 0
+  }
+
+  hint(p: THREE.Vector3): string | undefined {
+    if (abs(p.z - z) > 12.4 || abs(p.x) > radius + 2) return
+    if (this.crashed) return 'Skywheel out of service'
+    if (this.inside(p)) {
+      if (this.run.phase === 'closing') return 'Stand clear of the bar'
+      if (this.run.phase === 'rolling') return 'Skywheel · ' + Math.round(this.run.height + floor) + ' m'
+      if (this.run.phase === 'opening') return 'Mind the step'
+      return p.z > z - .011 && abs(p.x) < .47 ? 'Smack the red button to ride' : 'Walk up to the red button'
+    }
+    if (p.z < z && abs(p.x) < 4.862 && p.y < 3.25) return this.run.phase === 'ready' ? 'Skywheel · Walk aboard' : 'Wait for the wheel to stop'
+  }
+
+  private clear(): boolean {
+    const foot = this.s.events.pedestrian()
+    return !!foot?.grounded && abs(foot.pos.x) < .78 && foot.pos.z > z - .526 && foot.pos.z < z + .761 &&
+      abs(foot.pos.y - (floor + .88)) < .15
+  }
+
+  private press(): void {
+    if (this.crashed || !this.clear() || !this.run.start()) return
+    this.last = this.s.time
+    this.s.sound.play('tick', { at: this.first.body.home.p })
+    this.s.sound.play('ding', { at: this.first.body.home.p })
+    this.s.sound.play('hinge', { at: this.first.body.home.p, k: .5 })
+  }
+
+  private stop(): void {
+    this.crashed = true
+    this.run.phase = 'halted'
+    for (const { body } of this.cars) if (body.state === 'home') {
+      body.before.setScalar(0)
+      body.body.setNextKinematicTranslation(body.body.translation())
+      body.body.setNextKinematicRotation(body.body.rotation())
+    }
+    this.s.sound.play('snap', { at: this.first.body.body.translation() })
+  }
+
+  step(h: number): void {
+    const { run, cars, s } = this
+    if (this.crashed) return
+    // With a damaged neighbour, finish bringing an occupied car down.
+    // A carriage that has broken loose is under gravity from here on.
+    this.damaged ||= cars.some(c => c.body.state !== 'home')
+    if (this.damaged && (run.phase === 'ready' || this.first.body.state !== 'home')) return this.stop()
+    if (run.phase === 'ready') return
+    const person = s.events.pedestrian()
+    const was = run.angle
+    const change = run.step(h, run.phase !== 'closing' || !this.damaged && this.clear())
+    const dt = s.time - this.last
+    this.first.panel(run.bar, clamp(Math.min(dt / .054, 1 - (dt - .054) / .163)))
+    const at = this.first.body.body.translation()
+    if (change === 'dispatch') {
+      this.aboard = true
+      s.sound.play('latch', { at, k: .78 })
+    }
+    if (change === 'cancel' || change === 'open') s.sound.play('tick', { at })
+    if (this.aboard && (!person || !this.inside(person.pos))) this.aboard = false
+    if (change === 'arrive') {
+      s.sound.play('ding', { at })
+      s.sound.play('hinge', { at, k: .58 })
+      if (this.aboard && !this.damaged && !s.events.marked('skywheel')) {
+        s.events.mark('skywheel')
+        s.events.reward('Full circle', 1500)
+      }
+      this.aboard = false
+    }
+    if (run.phase !== 'rolling' && !change) return
+    const spin = change === 'open' ? 0 : (run.angle - was) / h
+    // Four drive-tyre joints per sector. Their cadence and weight
+    // follow the speed of the rim, slowing to silence at the platform.
+    const joint = SPACING / 4
+    if (Math.floor(run.angle / joint) > Math.floor(was / joint) && spin > .042) {
+      s.sound.play('roller', { at, k: spin * 1.35 })
+    }
+    for (let i = 0; i < cars.length; i++) {
+      const t = cars[i]!.body, a = run.angle + SPACING * i
+      if (t.state !== 'home') continue
+      // The counterweighted accessible cabin stays level. The others
+      // swing from their roof bearings under centripetal acceleration.
+      const lean = i && run.phase === 'rolling' ? sin(a) * radius * spin ** 2 / 9.81 : 0
+      this.at.set(sin(a) * radius + sin(lean) * hanger, AXLE - cos(a) * radius - cos(lean) * hanger, z)
+      t.before.copy(this.at).sub(t.body.translation()).multiplyScalar(1 / h)
+      t.body.setNextKinematicTranslation(this.at)
+      t.body.setNextKinematicRotation(this.tilt.setFromAxisAngle(axis, lean))
+    }
+  }
+
+  draw(dt: number): void {
+    this.seats(dt)
+    this.wheel.draw(this.run.angle, this.s.time)
+  }
+}

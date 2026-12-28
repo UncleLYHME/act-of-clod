@@ -8,6 +8,7 @@ import { clamp, damp, wrap } from '../core/math.ts'
 import { FEET, GRAVITY, RAPIER, type Physics, type Zone } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { PersonId } from '../rules/people.ts'
+import { carry } from '../physics/carry.ts'
 import { Rebound, support } from '../physics/rebound.ts'
 import { plant } from './kick.ts'
 import { clear } from './overlook.ts'
@@ -195,7 +196,7 @@ export class Walker {
     this.stun = seconds
   }
 
-  step(h: number, meet: Encounters): void {
+  step(h: number, meet: Encounters, carrier?: Thing): void {
     if (!this.on) return
     const { vel, wish, legs, pos } = this, busy = this.rising < 1 || this.stun > 0
     this.t += h
@@ -238,7 +239,7 @@ export class Walker {
     else legs.enableSnapToGround(0.28)
 
     // whatever they are standing on takes them with it
-    const lift = this.floor && this.floor.state === 'home' && this.floor.spec.nature === 'moved' ? this.floor.before : null
+    const lift = carrier?.before ?? (this.floor && this.floor.state === 'home' && this.floor.spec.nature === 'moved' ? this.floor.before : null)
     V.copy(vel).multiplyScalar(h)
     if (this.grounded && this.onStairs && this.normal.y < 0.995) {
       // Ask the controller to follow the rake. Projecting a horizontal stride
@@ -275,6 +276,11 @@ export class Walker {
     this.shrug(m, h)
     const was = this.grounded, fall = -vel.y
     this.grounded = (grounded || legs.computedGrounded()) && vel.y <= 0
+    if (carrier && carry(carrier, h, pos.y - TALL / 2 - .02, was && this.floor === carrier, vel.y > 0, W, m)) {
+      this.grounded = true
+      this.floor = carrier
+      this.normal.copy(UP)
+    }
     // Rapier adds a tiny downhill separation at every contact, even at rest.
     // Keep the feet planted on a solid stair. A shove or a lost floor still wins.
     if (was && this.grounded && this.onStairs && !vel.x && !vel.z && Math.hypot(m.x, m.y, m.z) < 0.001) m.x = m.y = m.z = 0

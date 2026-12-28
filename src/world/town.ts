@@ -15,6 +15,7 @@ import type { Site } from './context.ts'
 import { PLANS } from './plans.ts'
 import { deal } from './rooms/deal.ts'
 import { inLight } from './harbour/spiral.ts'
+import { Skywheel } from './fair/skywheel.ts'
 import { Harbour } from './harbour/harbour.ts'
 import { Spout } from './spout.ts'
 import { BASIN_Z } from './basin.ts'
@@ -55,6 +56,7 @@ export class Town {
   /** Traffic. There is none until the roads are in. */
   movers!: Movers
   harbour!: Harbour
+  wheel!: Skywheel
   gardens!: Gardens
   pitch!: Pitch
   spout!: Spout
@@ -116,6 +118,7 @@ export class Town {
     this.pitch = new Pitch(s)
     await breathe()
     this.harbour = new Harbour(s)
+    this.wheel = new Skywheel(s)
     this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds], this.gardens.glazed)
     await report(0.57, 'Painting the sky')
     this.sky = studio(s, face => this.harbour.water.reflection.add(face))
@@ -300,6 +303,7 @@ export class Town {
     }
     this.pitch.step(h)
     this.harbour.step(this.site.time, h, !!this.driven)
+    this.wheel.step(h)
     this.spout.step(h)
   }
   /** A building that is making up its mind, or coming down. */
@@ -321,8 +325,12 @@ export class Town {
   later(seconds: number, act: () => void): void {
     this.site.later(seconds, act)
   }
+  sheltered(p: THREE.Vector3): boolean {
+    return this.wheel.inside(p) || this.harbour.market.underRoof(p) || this.gardens.inside(p) || inLight(p)
+  }
+
   indoors(p: THREE.Vector3): boolean {
-    return this.harbour.market.underRoof(p) || this.gardens.inside(p) || inLight(p) || !!this.tower?.locate(p) || this.buildings.some((b) => b.locate(p) !== null)
+    return this.sheltered(p) || !!this.tower?.locate(p) || this.buildings.some((b) => b.locate(p) !== null)
   }
   /** Where to watch somebody indoors from. For the camera only: it remembers the answer, so that the next one is not the other side for no good reason. */
   outlook(p: THREE.Vector3): ReturnType<Building['outlook']> {
@@ -354,6 +362,7 @@ export class Town {
     this.pitch.lights()
     this.gardens.draw(this.life.wipers)
     this.harbour.draw(dt, camera.position)
+    this.wheel.draw(dt)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)
     this.panels.draw(camera)
@@ -398,6 +407,7 @@ export class Town {
     this.movers.cast(this.life.wild)
     this.pitch.reset()
     this.harbour.reset()
+    this.wheel.reset()
     yield
     yield* this.site.physics.hush()
     yield* this.life.deal()
