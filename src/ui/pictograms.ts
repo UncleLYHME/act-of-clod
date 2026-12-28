@@ -3,6 +3,7 @@ import { svg } from './dom.ts'
 
 /** One set of printing plates for the fold-out and its key. */
 const paths: Record<Symbol, string> = {
+  train: 'M3 16V5h7v5h8l2 6H3ZM2 5h9m4 5V6h3M6 9v2m2 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m9 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0m3-2 2 4',
   wash: 'M3 18v-5l2-2 2-4h10l2 4 2 2v5H3ZM5 11h14M6 18v3m12-3v3M6 14.5h2m8 0h2M12 1v3M6 2l1 2m11-2-1 2',
   ramp: 'M2 19h13v-5L2 19ZM4 12l-1-3 6-4 4 1 4-1 4 3m-10 2 5-2M6 12a2 2 0 1 1 4-1 2 2 0 1 1-4 1M17 8a2 2 0 1 1 4-1 2 2 0 1 1-4 1',
   clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 6v6l4 2M9 1h6',
@@ -23,7 +24,7 @@ export const ink = (symbol: Symbol): string => {
   switch (symbol) {
     case 'fish': case 'light': case 'ferry': return '#116380'
     case 'garden': case 'apple': case 'ball': return '#176449'
-    case 'hammer': case 'tins': case 'wheel': return '#a93739'
+    case 'train': case 'hammer': case 'tins': case 'wheel': return '#a93739'
     default: return '#383e7e'
   }
 }

@@ -211,6 +211,7 @@ export class Guide {
     if (a === this.lookout) return this.town.tower.standing
     if (a.symbol === 'ferry') return this.town.harbour.ferry.boat.state === 'home'
     if (a.symbol === 'wheel') return this.town.wheel.inService
+    if (a.symbol === 'train') return this.town.railway.run.phase !== 'halted'
     return true
   }
 

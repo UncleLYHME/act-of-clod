@@ -1,5 +1,6 @@
 import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, TRAMPOLINE } from '../world/layout.ts'
 import { NORTH, SOUTH, EAST, LIGHT, WHARF } from '../world/harbour/chart.ts'
+import { RAIL, WEST } from '../world/rail/line.ts'
 import { FIELD } from '../world/football.ts'
 import type { Address, Destination, Guide } from '../game/guide.ts'
 import type { Landmark, Symbol } from '../game/places.ts'
@@ -18,7 +19,7 @@ const bounds = ({ building: { spec } }: Address): [number, number] =>
 // short leader back to the approach used by the pin and the pocket map.
 const keyPoints: Record<Symbol, [number, number]> = {
   ramp: [STUNT.x, STUNT.start], wash: [WASH.x, WASH.start],
-  wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
+  train: [33, RAIL.stop + 9], wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
   ferry: [9, -165], fish: [7, -214],
@@ -183,13 +184,30 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   }
   for (const e of [-1, 1]) path(`M${WASH.x - 3.75} ${WASH.z + e * WASH.gate}h7.5`, '', '#116380', 2.35)
   for (let j = 0; j < 2; j++) path(`M${STUNT.x - 3} ${STUNT.lip + 4 * j}l3 -2 3 2`, '', STAMP, 1.7)
+  if (!local || x > WEST - 51 && z > RAIL.north - RAIL.radius - 51 && z < RAIL.south + RAIL.radius + 51) {
+    const { north: n, south: s, radius: r } = RAIL
+    const track = `M${WEST} ${s}V${n}a${r} ${r} 0 0 1 ${2 * r} 0V${s}a${r} ${r} 0 0 1 ${-2 * r} 0Z`
+    path(track, '', '#685463', 2.3)
+    c.setLineDash([1.33, 1.76])
+    path(track, '', PAPER, 1.09)
+    c.setLineDash([])
+    c.fillStyle = GREEN
+    c.fillRect(WEST - 4.39, RAIL.stop - 5.45, 3.6, 10.9)
+    if (local) {
+      const { loco, van, coach } = g.town.railway
+      for (const { body: car } of [loco, van, coach]) if (car.state === 'home') {
+        const p = car.body.translation()
+        dot(p.x, p.z, 1.33, car === van.body ? GOLD : STAMP, INK, .44)
+      }
+    }
+  }
   dot(0, -62, 10.9, '#eac89f')
   dot(0, -62, 4.9, '#55bfc6', INK)
   dot(0, -62, 1.6, PAPER)
   if (wide) {
     label('HARBOUR', -98, -220, 9.7, '#235979')
     label('FOLLY FAIR', 0, 181.4, 8.6, '#762a32')
-    label('CENTRE', -52, 10, 7.8, '#38513e')
+    label('CENTRE', -58.5, 8.4, 6.8, '#38513e')
     label('N', 111, -213, 12)
     path('M111 -205l-7 21 7 -5 7 5Z', INK, '', 0)
     path('M111 -205v16l7 5Z', STAMP, '', 0)
