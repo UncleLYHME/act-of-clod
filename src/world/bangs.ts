@@ -57,6 +57,9 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
   return {
     ...spec,
     burning: () => lit && !spent,
+    onSmack: (t, { at }) => {
+      if (!lit && t.spec.axles?.warn()) s.sound.play('alarm', { at })
+    },
     onStrike: (t, hit) => {
       if (!hit.by && hit.speed > 4.5 && !seen) {
         seen = true

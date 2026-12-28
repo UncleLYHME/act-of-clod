@@ -64,3 +64,20 @@ test('entering during a high dive pays once and does not double the jet splash',
   assert.equal(splashes(), 1)
   assert.equal(spout.highDive, false)
 })
+
+test('a quack leaves the geyser on its own clock and does not spend a dive', () => {
+  const { tick, marks, spout } = fountain()
+  for (let i = 0; i < 8 * 60; ++i) {
+    if (i % 31 === 0) spout.squirt()
+    tick(.6)
+    assert.equal(spout.erupting, false)
+  }
+  assert.deepEqual(marks, [])
+  for (let i = 0; i < 120; ++i) tick(.6)
+  assert.deepEqual(marks, ['geyser'])
+  spout.reset()
+  spout.salute(true)
+  spout.squirt()
+  for (let i = 0; i < 25; i++) tick(.6)
+  assert.deepEqual(marks, ['geyser', 'plunge', 'geyser'])
+})

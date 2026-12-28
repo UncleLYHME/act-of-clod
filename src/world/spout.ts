@@ -12,7 +12,7 @@ const EVERY = 13, LASTS = 3.4
 
 const SHOW = /* glsl */ `
 uniform float uT;
-uniform vec2 uPeal;
+uniform vec4 uPeal;
 const float EVERY = ${EVERY.toFixed(1)}, LASTS = ${LASTS.toFixed(1)};
 /** 0 most of the time, 1 when it goes off. */
 float blow(float t) {
@@ -38,7 +38,11 @@ vec3 fly(float age, vec3 drift, out vec3 v, out float size) {
   } else if (kind < 2.5) {
     v = vec3(out2.x * .55, 1.2 + .6 * sin(e * 5. + a) + big * 12.5, out2.y * .55); p = vec3(out2.x * 2.25, ${WET}, out2.y * 2.25); size = .023 + big * .05;
   } else {
-    // the duck has opinions
+    // Separate valve for the beak. Keep the previous squirt while
+    // that water is still in flight. Ripples use the same shot times.
+    vec2 ago = e - uPeal.zw;
+    vec2 tap = smoothstep(vec2(0.), vec2(.075), ago) * (1. - smoothstep(vec2(.26), vec2(.48), ago));
+    big = max(big, max(tap.x, tap.y));
     float spit = 1.5 + .25 * sin(e * 7.) + big * 3.6; v = vec3(sin(${BEAK}) * spit, 1.4 + big * 1.6, cos(${BEAK}) * spit); p = vec3(sin(${BEAK}) * 2.35, 4.02, cos(${BEAK}) * 2.35); size = .048 + big * .018;
   }
   v += drift * (.23 + big * .63); p += v * age + vec3(0., -4.5 * age * age, 0.); v.y -= 9. * age;
@@ -54,7 +58,7 @@ float shore(vec3 p) { return length(p.xz) < ${RIM} ? ${WET} : .16; }`
 
 /** A ribbon turns to face the eye, with spray on both sides following the same ballistic path.
  * Drawing without a depth write keeps the ink pass from making a black outline round each drop. */
-function spray(time: THREE.IUniform<number>, peal: THREE.IUniform<THREE.Vector2>, streams: number[], scatter: number[] | null): THREE.Mesh {
+function spray(time: THREE.IUniform<number>, peal: THREE.IUniform<THREE.Vector4>, streams: number[], scatter: number[] | null): THREE.Mesh {
   const drops = !!scatter
   const shape = new THREE.PlaneGeometry(2, 1, 1, drops ? 1 : 58)
   const g = new THREE.InstancedBufferGeometry()
@@ -141,7 +145,7 @@ function spray(time: THREE.IUniform<number>, peal: THREE.IUniform<THREE.Vector2>
 export class Spout {
   private readonly site: Site
   private readonly time = { value: 0 }
-  private readonly peal = { value: new THREE.Vector2(-20, -10) }
+  private readonly peal = { value: new THREE.Vector4(-20, -10, -20, -10) }
   private readonly ripples: Ripples
   private diving = 0
   private rest = 0
@@ -178,6 +182,14 @@ export class Spout {
     return true
   }
 
+  /** Open just the beak, without arming the paid geyser. */
+  squirt(): void {
+    const p = this.peal.value
+    if (this.time.value - p.z < .97) return
+    p.w = p.z
+    p.z = this.time.value
+  }
+
   /** A second cue for the jets. Never restart the water already in the air. */
   salute(dive = false): void {
     const at = this.time.value, p = this.peal.value
@@ -188,7 +200,7 @@ export class Spout {
   reset(): void {
     this.ripples.reset()
     this.immersed = false
-    this.peal.value.set(-20, -10)
+    this.peal.value.set(-20, -10, -20, -10)
     this.rest = this.diving = 0
   }
 

@@ -140,6 +140,7 @@ export function smack(f: Fling, w: FlingWorld, { thing: t, at, dir }: Contact): 
   const bell = spec.mark === 'bell'
   w.sound.play(door ? 'door' : spec.spring ? 'boing' : loose || light || bell ? 'slap' : 'thud', { at, k: speed * .101 })
   w.particles.burst('star', at, { n: 4, speed: 1.6, size: .046, life: .21, color: [0xffdf67, 0xfff3d4] })
+  spec.onSmack?.(t, { at, v, speed, by: null })
   if (!loose && !light && !bell) return
   f.blame.on(t, true)
   if (bell) spec.onStrike?.(t, { at, v, speed, by: null })

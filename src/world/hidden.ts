@@ -55,6 +55,7 @@ export function phones(s: Site, spots: readonly (readonly [number, number, numbe
     }
     return s.add({
       name: 'Telephone box', cover: 'street', value: 700, nature: 'fixed', at: [x, KERB + 1.25, z], ry, touchy: 5, shapes: [{ kind: 'box', half: [0.52, 1.35, 0.52] }], object: g, debris: { bit: 'shard', color: [0xbfe3ea, 0xcf2f26], n: 18 },
+      onSmack: (_, { at }) => s.sound.play('ring', { at }),
       onKnock: (t) => {
         s.sound.play('ring', { at: t.home.p })
         const others = boxes.filter((o) => o !== t && !o.knocked), out = others[(i + Math.floor(s.rng() * others.length)) % Math.max(1, others.length)]

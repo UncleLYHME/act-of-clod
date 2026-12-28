@@ -35,6 +35,8 @@ interface Tree {
   /** Share of its leaves still on. */
   full: number
   phase: number
+  jolt: number
+  direction: number
 }
 const V = new THREE.Vector3()
 
@@ -81,10 +83,17 @@ export class Trees {
     object.add(bend)
     object.userData.stir = 0
     const tree: Tree = {
-      size, kind, bend, crown, leaves, caps, bare, icing, bits, season: 'summer', full: 1, phase: s.rng() * 9,
+      jolt: 0, direction: 0, size, kind, bend, crown, leaves, caps, bare, icing, bits, season: 'summer', full: 1, phase: s.rng() * 9,
       thing: s.add({
         name: 'Protected tree', cover: 'street', value: 360, nature: 'bolted', at: [x, h, z], ry: s.rng() * 6, bounce: 0.1, friction: 1, mass: 70 * size, grip: 640 * size,
         shapes: [{ kind: 'post', r: 0.18 * size, h, at: [0, -h / 2, 0] }, { kind: 'post', r: 1.6 * size, h: 1.6 * size, at: [0, 0.62 * size, 0] }, { kind: 'ball', r: 1.05 * size, at: [0, 1.35 * size, 0] }], debris: { bit: 'paper', color: bits, n: 26 }, object,
+        onSmack: (t, { v, at }) => {
+          if (t.state !== 'home') return
+          tree.jolt = 1
+          tree.direction = Math.atan2(v.x, v.z) - (t.spec.ry ?? 0)
+          s.sound.play('creak', { at, k: .39 })
+          if (this.weather !== 'snow' || tree.caps.visible || tree.icing.visible) this.shake(tree, .52)
+        },
         onKnock: (t) => { s.sound.play('snap', { at: t.body.translation() }); this.shake(tree, 1) },
       }),
     }
@@ -100,6 +109,7 @@ export class Trees {
     this.season = cold ? 'summer' : season
     for (const t of this.all) {
       // one of them always gets it wrong
+      t.jolt = 0
       t.season = cold ? 'summer' : r.chance(0.12) ? 'autumn' : season
       t.full = cold ? (r.chance(0.65) ? 0 : 1) : season === 'autumn' ? r.range(0.45, 1) : 1
       t.bits.splice(0, t.bits.length, ...(cold ? [SNOW, 0xe4edf5] : [LEAF[t.season][t.kind] ?? LEAF.summer[0]]))
@@ -149,6 +159,13 @@ export class Trees {
       // leaning with the wind, and shivering on top of that
       t.bend.rotation.set(Math.sin(a) * lean * 0.7, 0, lean * 0.6 + Math.sin(a * 0.8 + 1) * lean * 0.6)
       t.crown.rotation.set(Math.sin(a * 2.3) * lean * 0.9, Math.sin(a * 0.9) * lean, Math.cos(a * 1.9) * lean * 0.9)
+      if (t.jolt > 0) {
+        t.jolt = Math.max(0, t.jolt - dt)
+        const flick = Math.sin((1 - t.jolt) * 24) * t.jolt ** 3 / t.size
+        t.bend.rotation.x += Math.cos(t.direction) * flick * .046
+        t.bend.rotation.z -= Math.sin(t.direction) * flick * .046
+        t.crown.rotation.y += flick * .088
+      }
       t.bare.rotation.copy(t.crown.rotation)
       t.icing.rotation.copy(t.crown.rotation)
       stir(t)

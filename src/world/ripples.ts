@@ -12,7 +12,7 @@ export class Ripples {
   private readonly at: THREE.InstancedBufferAttribute
   private next = 0
 
-  constructor(time: THREE.IUniform<number>, peal: THREE.IUniform<THREE.Vector2>, streams: number[], trajectory: string) {
+  constructor(time: THREE.IUniform<number>, peal: THREE.IUniform<THREE.Vector4>, streams: number[], trajectory: string) {
     const jets = new Array<number>(FOOTPRINTS * 4).fill(-10)
     for (let i = 0; i < streams.length; i += 4) {
       const life = (streams[i + 3] ?? 0) + .84, n = Math.ceil(life * 6)

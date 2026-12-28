@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { where } from './bangs.ts'
+export { sodaMachine } from './vending.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
@@ -42,10 +42,24 @@ export function postbox(s: Site, [x, z, ry = 0]: Spot): Thing {
   return s.add({
     name: 'Postbox', footprint: [1.36, 1.36], cover: 'street', value: 350, nature: 'bolted', at: [x, KERB + 0.75, z], ry, mass: 45, grip: 150,
     shapes: [{ kind: 'post', r: 0.34, h: 1.5 }], debris: { bit: 'paper', color: [0xf0ead8, 0xd9d0f0, 0xf5d9c0], n: 26 },
+    onSmack: t => {
+      if (t.state !== 'home') return
+      const p = new THREE.Vector3(0, .321, .41).applyQuaternion(t.home.q).add(t.home.p)
+      const push = new THREE.Vector3(0, 1.51, 1.32).applyQuaternion(t.home.q)
+      s.sound.play('paper', { at: p })
+      s.particles.burst('paper', p, { n: 8, speed: 1.44, size: .142, life: 2.53, color: [0xfff3ce, 0xcadcf3, 0xffebbe], push })
+    },
     object: prototype('postbox', (b) => {
       b.spin([[0.38, -0.75], [0.38, -0.6], [0.32, -0.56], [0.32, 0.45], [0.38, 0.5], [0.37, 0.6], [0.2, 0.72], [0, 0.75]], 0, 0, 0, 0xcf3a2f, LOOK.gloss, 20)
+      b.cyl(.34, .378, .26, 0, -.615, 0, 0x232b36, LOOK.matte, 20)
+      for (const y of [.469, .572]) b.ring(.365, .023, 0, y, 0, 0x982821, LOOK.paint, { rx: Math.PI / 2 })
+      b.box(.354, .086, .047, 0, .325, .309, 0x94211b, LOOK.paint, .014)
       b.box(0.3, 0.05, 0.05, 0, 0.32, 0.31, 0x2a2333, LOOK.matte, 0.01)
+      b.box(.235, .293, .03, 0, .043, .308, 0x922e25, LOOK.paint, .012)
       b.box(0.22, 0.26, 0.02, 0, 0.04, 0.32, 0xf0ead8, LOOK.matte, 0.01)
+      for (let j = 0; j < 5; j++) b.box(j % 4 ? .149 : .101, .011, .007, 0, .122 - j * .04, .332, 0x5c5b5b, LOOK.matte, 0)
+      b.ring(.072, .01, 0, -.221, .32, 0xce5b44, LOOK.paint, {}, 12)
+      b.ball(.024, .15, -.04, .29, 0xf5b35e, LOOK.metal)
     }),
   })
 }
@@ -156,24 +170,3 @@ export function melon(s: Site, [x, z]: Spot, y: number): Thing {
 
 /** Protected, as in there is a sign about it. Comes down like any other tree if you ask it firmly. */
 export const tree = (s: Site, [x, z]: Spot, size = 1): Thing => s.trees.plant(x, z, size)
-
-/** A soft drinks machine that takes being shaken personally. */
-export function sodaMachine(s: Site, [x, z, ry = 0]: Spot): Thing {
-  return s.add({
-    name: 'Fizzo machine', cover: 'hazard', value: 800, nature: 'bolted', at: [x, KERB + 1, z], ry, mass: 110, grip: 70, touchy: 7,
-    shapes: [{ kind: 'box', half: [0.55, 1, 0.42] }], debris: { bit: 'puff', color: [0xe8792a, 0xf5c08a, 0xfbe9cf], n: 26 },
-    onKnock: (t) => {
-      s.sound.play('fizz', { at: t.home.p })
-      s.events.explode(where(t), 0.5)
-    },
-    object: prototype('soda', (b) => {
-      b.box(1.1, 2, 0.84, 0, 0, 0, 0x2f7f9a, LOOK.gloss, 0.09)
-      b.box(0.72, 1.25, 0.04, -0.12, 0.25, 0.42, 0x1f2a44, LOOK.gloss, 0.02)
-      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) b.cyl(0.06, 0.06, 0.2, -0.38 + c * 0.175, 0.72 - r * 0.3, 0.42, [0xe8792a, 0xcf3a2f, 0x7fae4a, 0xf0c23a][(r + c) % 4] ?? 0, LOOK.gloss, 10)
-      b.box(0.16, 0.5, 0.03, 0.4, 0.35, 0.42, 0xc0c4c8, LOOK.metal, 0.01)
-      b.box(0.8, 0.22, 0.06, 0, -0.68, 0.41, 0x1f2a44, LOOK.matte, 0.02)
-      b.ball(0.3, 0, 1.12, 0, 0xe8792a, LOOK.gloss, { s: [1, 0.9, 1] })
-      b.ball(0.07, 0.12, 1.34, 0.1, 0xfbe9cf, LOOK.gloss)
-    }),
-  })
-}

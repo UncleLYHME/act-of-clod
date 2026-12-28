@@ -49,6 +49,8 @@ export class Axles {
   private rollRate = 0
   private previous = 0
   private lit = 0
+  private alarm = 0
+  private readonly hazards: THREE.Mesh
   private angle = 0
   private driver: number | null = null
 
@@ -75,7 +77,14 @@ export class Axles {
     this.reverse = prototype(`reverse${truck}`, b => {
       for (const e of [-1, 1]) b.box(0.176, 0.04, 0.021, e * (truck ? 0.795 : 0.63), truck ? 0.037 : 0.011, back - 0.061, 0xfffbdf, LOOK.lamp, 0.007)
     })
-    this.stop.castShadow = this.reverse.castShadow = false
+    this.hazards = prototype(`hazards${truck}`, b => {
+      for (const e of [-1, 1]) {
+        b.box(.161, .07, .033, e * (truck ? .795 : .63), truck ? .399 : .197, back - .062, 0xffac24, LOOK.lamp, .012)
+        b.box(.145, .063, .043, e * (truck ? .794 : .699), truck ? .02 : .04, truck ? 1.953 : 1.79, 0xffbd3a, LOOK.lamp, .012)
+      }
+    })
+    this.stop.castShadow = this.reverse.castShadow = this.hazards.castShadow = false
+    chassis.add(this.hazards)
     chassis.add(this.stop, this.reverse)
     this.root.add(chassis)
     this.reset()
@@ -89,6 +98,8 @@ export class Axles {
 
   reset(): void {
     for (const door of this.doors) door.pose(0)
+    this.alarm = 0
+    this.hazards.visible = false
     this.previous = this.angle = this.lit = 0
     this.nose = this.sway = this.pitchRate = this.rollRate = 0
     this.chassis.rotation.set(0, 0, 0)
@@ -108,9 +119,24 @@ export class Axles {
     this.sway = roll / k
   }
 
+  /** A short alarm. Flashers are independent of the actual brake lights. */
+  warn(): boolean {
+    if (this.alarm > 0 || this.occupied) return false
+    this.alarm = 1.26
+    return true
+  }
+
   /** Damped springs, at the physics rate. No fresh load (e.g. mid-air,
    * parked or just abandoned) lets the suspension return to rest. */
   settle(h: number): void {
+    if (this.alarm > 0) {
+      this.alarm = this.occupied ? 0 : Math.max(0, this.alarm - h)
+      const on = this.alarm % .42 > .218
+      if (this.hazards.visible !== on) {
+        this.hazards.visible = on
+        this.root.userData.stir++
+      }
+    }
     const r = this.chassis.rotation
     if (!(r.x || r.z || this.pitchRate || this.rollRate || this.nose || this.sway)) return
     const w = this.truck ? 12 : 15

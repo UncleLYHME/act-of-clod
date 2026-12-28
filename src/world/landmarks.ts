@@ -112,7 +112,7 @@ export function doughnutShop(s: Site): void {
   s.physics.addZone({ name: 'doughnut', onEnter: () => s.events.mark('doughnut') }, [x - 1, y, z], [1.05, 1.05, 0.12])
 }
 
-export function fountain(s: Site): Thing {
+export function fountain(s: Site, spray: () => void): Thing {
   const b = s.scenery, x = 0, z = BASIN_Z
   b.spin([[4.6, 0], [4.7, 0.6], [4.5, 0.75], [4.15, 0.72], [4.1, 0.3], [0, 0.3]], x, KERB, z, 0xe0cdb0, LOOK.plaster, 36)
   b.spin([[4.7, 0.02], [4.76, 0.09], [4.74, 0.17], [4.6, 0.21]], x, KERB, z, 0xab8a72, LOOK.plaster, 48)
@@ -134,6 +134,11 @@ export function fountain(s: Site): Thing {
   return s.add({
     name: 'Municipal duck', cover: 'street', value: 1600, nature: 'fixed', at: [x, KERB + 2.1, z], ry: BEAK, mark: 'duck', bounce: 0.7, spring: 1, shapes: [{ kind: 'ball', r: 1.85 }, { kind: 'ball', r: 1.05, at: [0, 2.05, 0.75] }],
     debris: { bit: 'crumb', color: [0x8fd5da, 0xf2c23a], n: 20 }, onKnock: (t) => s.sound.play('boing', { at: t.body.translation() }),
+    onSmack: (_, { at }) => {
+      s.sound.play('quack', { at })
+      s.particles.burst('puff', at, { n: 5, speed: 2, size: .085, life: .38, color: [0xd8f3ff, 0x99dbed] })
+      spray()
+    },
     object: prototype('duck', (b2) => {
       b2.ball(1.8, 0, -0.1, -0.1, 0xf2bf33, LOOK.gloss, { s: [0.95, 0.82, 1.15] })
       b2.put(new THREE.ConeGeometry(0.7, 1.3, 14), 0xf2bf33, LOOK.gloss, 0, 0.75, -1.9, { rx: -0.9 })

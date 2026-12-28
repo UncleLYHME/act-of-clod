@@ -370,6 +370,10 @@ export class Shell {
       groups: CONTENTS, name: it.name, cover: it.cover ?? 'contents', value: it.value, nature: 'loose', at, ry, mass: it.mass, friction: 0.5, spring: it.spring, bounce: Math.min(LIVELY, it.bounce ?? 0.2), shapes: [{ kind: 'box', half: [hx, hy, hz] }],
       ...(it.debris ? { debris: it.debris } : {}), ...(it.mark ? { mark: it.mark } : {}),
       skin: { place: (p, q) => s.goods.place(id, p, q), show: (on) => s.goods.show(id, on) },
+      // First contact is voiced by onKnock. A second push can still
+      // hit the keys, strike the brass or thump the leather.
+      onSmack: it.sound && ['gong', 'clock', 'upright', 'punchbag'].includes(key)
+        ? (t, { at }) => { if (t.knocked && it.sound) s.sound.play(it.sound, { at }) } : undefined,
       onStrike: it.spring ? (_, hit) => {
         if (!hit.by && hit.v.y < -2.5) s.sound.play(it.sound ?? 'boing', { at: hit.at, k: Math.min(1, hit.speed / 9) })
         return 0

@@ -11,7 +11,8 @@ import { cone, type Spot, tree } from './props.ts'
 function cow(s: Site, [x, z, ry = 0]: Spot): void {
   s.add({
     name: 'Cow, uninsured', cover: 'people', value: 650, nature: 'loose', at: [x, 0.98, z], ry, mass: 70, bounce: 0.7, friction: 0.7, shapes: [{ kind: 'box', half: [0.42, 0.42, 0.85], at: [0, 0.1, 0] }, { kind: 'box', half: [0.34, 0.34, 0.6], at: [0, -0.62, 0] }, { kind: 'ball', r: 0.3, at: [0, 0.5, 1.1] }],
-    debris: { bit: 'star', color: [0xf5f2ea, 0x2b2c38], n: 12 }, onKnock: (t) => s.sound.play('moo', { at: t.body.translation() }),
+    debris: { bit: 'star', color: [0xf5f2ea, 0x2b2c38], n: 12 }, onSmack: (t, { at }) => { if (t.knocked) s.sound.play('moo', { at }) },
+    onKnock: (t) => s.sound.play('moo', { at: t.body.translation() }),
     object: prototype('cow', (b) => {
       b.ball(0.5, 0, 0.1, -0.05, 0xf5f2ea, LOOK.matte, { s: [0.95, 0.95, 1.85] })
       for (const [px, py, pz, r] of [[0.36, 0.3, 0.2, 0.26], [-0.38, 0.1, -0.4, 0.3], [0.2, 0.42, -0.5, 0.24], [-0.25, 0.42, 0.35, 0.2]] as const) b.ball(r, px, py, pz, 0x2b2c38, LOOK.matte, { s: [0.7, 0.7, 1] })

@@ -93,6 +93,8 @@ export interface ThingSpec {
   /** Runs once per fling, the first time it takes a real knock. */
   onKnock?: (t: Thing, speed: number) => void
   onReset?: (t: Thing) => void
+  /** Reaction to the free hand, including gentle knocks that do no damage. */
+  onSmack?: (t: Thing, s: Strike) => void
   /** Every hit, however often. Returns the share of its speed the striker keeps because this gave way, or 0. */
   onStrike?: (t: Thing, s: Strike) => number
   /** Glass colour, or what flies off when it is hit. */

@@ -93,7 +93,7 @@ export class Town {
     }
     this.tower = clockTower(s)
     await breathe()
-    fountain(s)
+    fountain(s, () => this.spout.squirt())
     await breathe()
     this.spout = new Spout(s)
     banner(s)
