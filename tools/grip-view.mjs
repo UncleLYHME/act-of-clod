@@ -1,5 +1,39 @@
 // Run after handles.mjs has installed the same doorway setup in the page.
+async function checkOpening(page) {
+  await page.setViewportSize({ width: 844, height: 390 })
+  const frames = await page.evaluate(() => {
+    const { game, step, input, camera, THREE, post } = clod
+    post.resize()
+    const point = new THREE.Vector3()
+    let total = 0
+    for (const hz of [30, 60, 120]) for (const side of [-1, 1]) {
+      const { d, swing } = visit.start(2, side)
+      step(hz, 1 / hz, false)
+      const heading = game.rig.heading
+      visit.tap()
+      let pressed = 0
+      for (let i = 0; i < hz && !swing(); i++) {
+        // The slightest mouse motion hands the view back to the player.
+        input.look(i % 2 ? -.1 : .1, 0)
+        step(1, 1 / hz, false)
+        const hand = game.ragdoll.reach
+        if (d.touch?.phase !== 'press' || hand?.weight !== 1) continue
+        const palm = game.doll.hands[hand.side]
+        palm.getWorldPosition(point).project(camera)
+        if (!palm.visible || point.z >= 1 || Math.max(Math.abs(point.x), Math.abs(point.y)) > .8) throw Error('manual press out of shot')
+        if (Math.abs(heading - game.rig.heading) > .002) throw Error('latch took over manual steering')
+        pressed++
+      }
+      if (pressed < hz * .07 || !swing()) throw Error('manual opening missed the lever')
+      total += pressed
+    }
+    return total
+  })
+  console.log('Manual opening while looking round, visible press frames', frames)
+}
+
 export async function checkReturns(page) {
+  await checkOpening(page)
   await page.setViewportSize({ width: 390, height: 844 })
   const report = await page.evaluate(() => {
     const { game, post, step, input, camera, THREE: T } = clod

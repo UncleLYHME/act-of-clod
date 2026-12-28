@@ -199,7 +199,8 @@ export class Rig {
 
   /** Look along the stairs when nobody is aiming the camera up or down.
    * Use the capsule rather than the animated head so footsteps cannot rock the view. */
-  private walkInside({ at, slope, panorama, recovering }: FootView, chest: THREE.Vector3, dt: number): void {
+  private walkInside(walk: FootView, chest: THREE.Vector3, dt: number): void {
+    const { at, slope, panorama, recovering } = walk
     const cam = this.cam.position
     this.view = null
     this.hole(null, 0)
@@ -215,6 +216,7 @@ export class Rig {
       this.threshold = 0
       this.indoors = true
     }
+    this.shoulder.frameLatch(walk, P, this.yaw, this.pitch, this.calm, dt)
     if (this.threshold < 1) {
       // Follow the moving eye line all the way through the doorway, without
       // snapping the last metre when the actor leaves the frame.

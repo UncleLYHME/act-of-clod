@@ -4,6 +4,7 @@ import { clamp, damp, wrap } from '../core/math.ts'
 import { FEET, RAPIER, type Physics } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import { GROUPS } from './overlook.ts'
+import { LatchView } from './latch-view.ts'
 
 const STILL = { x: 0, y: 0, z: 0, w: 1 }, UP = new THREE.Vector3(0, 1, 0)
 const LENS = new RAPIER.Ball(.32), EYE = new RAPIER.Ball(.23), BODY = new RAPIER.Ball(.39)
@@ -24,6 +25,7 @@ export interface FootView {
   sidestep?: number
   panorama?: boolean
   hand?: THREE.Vector3
+  atLatch?: boolean
   workingHand?: 'L' | 'R'
   turnTo?: number
   gate?: Thing
@@ -134,6 +136,7 @@ export class Shoulder {
   dip = 0
   private jambYaw = 0
   private leverYaw = 0
+  private readonly latch = new LatchView()
   offset = 0
   private detail = 0
   private manual = false
@@ -233,6 +236,12 @@ export class Shoulder {
   // shoulder view needs the extra lean towards the open jamb.
   get glanceYaw(): number { return this.jambYaw + this.leverYaw }
 
+  frameLatch(walk: FootView, eye: THREE.Vector3, yaw: number, pitch: number, calm: boolean, dt: number): void {
+    this.latch.update(walk, yaw, pitch, calm, dt)
+    if (!this.latch.lean.lengthSq()) return
+    this.clip(walk.at, eye.add(this.latch.lean))
+  }
+
   /** See both the instep and the goal without rotating the direction
    * of the stick. Back up further in portrait so both posts fit. */
   pitchView(focus: THREE.Vector3, aspect: number, yaw: number, dist: number, orbit?: FootView['orbit']): number {
@@ -265,6 +274,7 @@ export class Shoulder {
   /** Blend away the offset from looking over a shoulder. Input continues
    * to turn the view even during the move to eye height. */
   enter(cam: THREE.PerspectiveCamera, yaw: number, pitch: number): void {
+    this.latch.lean.setScalar(0)
     cam.getWorldDirection(D)
     this.turn = wrap(Math.atan2(D.x, -D.z) - yaw)
     this.tilt = Math.asin(clamp(D.y, -1, 1)) - pitch

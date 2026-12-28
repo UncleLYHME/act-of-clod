@@ -74,6 +74,7 @@ export class Doorway {
   }
 
   get drawingShut(): boolean { return !!this.touch?.draw }
+  get atLatch(): boolean { return this.touch?.phase === 'reach' || this.touch?.phase === 'press' }
 
   get busy(): boolean {
     return !!this.touch && (this.touch.phase !== 'through' || !this.nearby && this.touch.time < .6)
@@ -89,7 +90,7 @@ export class Doorway {
     const s = this.touch
     if (s?.draw) return this.grip.at
     if (s?.manual && (s.phase === 'catch' || s.phase === 'release' && this.grip.weight > 0)) return this.lock
-    return s && (s.phase === 'reach' || s.phase === 'press' || s.phase === 'push') ? this.lock : undefined
+    return this.atLatch || s?.phase === 'push' ? this.lock : undefined
   }
 
   get workingHand(): 'L' | 'R' | undefined {

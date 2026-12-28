@@ -6,7 +6,7 @@ import { open } from './browser.mjs'
 const { page, browser, errors } = await open('?manual&q=low&blank', { width: 896, height: 504 })
 try {
   const result = await page.evaluate(() => {
-    const { game: g, step, input } = clod
+    const { game: g, step, input, THREE, camera } = clod
     const { guide, town, walker, physics } = g
     const tick = (n = 1) => step(n, 1 / 60, false)
     const tap = key => { input.press(key); input.release(key); tick() }
@@ -77,7 +77,8 @@ try {
     through.lost = false
     guide.pin(garden)
     const walk = back => {
-      const rooms = new Set(), doors = new Set()
+      const rooms = new Set(), doors = new Set(), grips = new Set()
+      const point = new THREE.Vector3(), last = camera.position.clone()
       let hall = false
       input.press('KeyW')
       for (let i = 0; i < 1150; ++i) {
@@ -97,11 +98,25 @@ try {
         const turn = trig(Math.atan2(aim.x - p.x, p.z - aim.z) - g.rig.yaw)
         input.look(Math.max(-.16, Math.min(.16, turn)) / .0022, 0)
         tick()
+        // Small corrections while following directions used to leave the
+        // camera staring at the spyhole through the entire latch stroke.
+        const touch = g.state.fling.foot.doorway.touch, hand = g.ragdoll.reach
+        if (touch?.phase === 'press' && hand?.weight === 1 && g.rig.reveal === 0) {
+          const palm = g.doll.hands[hand.side]
+          palm.getWorldPosition(point).project(camera)
+          need(palm.visible && point.z < 1 && Math.max(Math.abs(point.x), Math.abs(point.y)) < .72, 'lost the lever on ' + touch.door.name)
+          grips.add(touch.door)
+        }
+        if (touch?.phase === 'through' && grips.has(touch.door)) {
+          need(last.distanceTo(camera.position) < .135, 'camera jumped going through ' + touch.door.name)
+        }
+        last.copy(camera.position)
       }
       input.release('KeyW')
       tick(8)
       need(hall && rooms.size === 2 && doors.size === 3, 'hall, rooms, doors ' + [back, hall, rooms.size, walker.pos.toArray(), ...[...doors].map(t => t.name)])
       need([...doors].every(d => d.state === 'home'), 'door broken')
+      need(grips.size >= 2, 'missing indoor grip on the shortcut')
     }
     walk(false)
     need(!guide.target && guide.metres(garden) < 4, 'missed the greenhouse')
