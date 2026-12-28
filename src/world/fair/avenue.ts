@@ -67,10 +67,10 @@ function avenue(s: Site): void {
   s.scene.add(mesh)
 }
 
-export function grounds(s: Site): void {
+export function grounds(s: Site) {
   avenue(s)
   marquee(s)
-  festoon(s)
+  const bunting = festoon(s)
   // Keep a gap to the road, the wheel fence and the flats at the
   // edge of the set. The wider specimens go along the back row.
   for (const e of [-1, 1]) {
@@ -90,4 +90,5 @@ export function grounds(s: Site): void {
       [19.643, 152.071, 1.4], [16.171, 122.47, 1.4], [16.718, 138.333, 1.6],
     ] as const) tree(s, [x * e, z + e * .784], size)
   }
+  return bunting
 }

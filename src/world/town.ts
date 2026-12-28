@@ -63,6 +63,7 @@ export class Town {
   movers!: Movers
   harbour!: Harbour
   wheel!: Skywheel
+  bunting!: ReturnType<typeof grounds>
   striker!: Strongman
   tins!: Tins
   gardens!: Gardens
@@ -129,7 +130,7 @@ export class Town {
     await breathe()
     this.harbour = new Harbour(s)
     await breathe()
-    grounds(s)
+    this.bunting = grounds(s)
     this.wheel = new Skywheel(s)
     this.striker = new Strongman(s)
     this.tins = new Tins(s)
@@ -329,6 +330,7 @@ export class Town {
     this.pitch.step(h)
     if (this.driven) this.stunts.step(this.driven, h)
     this.harbour.step(this.site.time, h, !!this.driven)
+    this.bunting.step()
     this.wheel.step(h)
     this.striker.step(h)
     this.wash.step(h, this.driven)
@@ -445,6 +447,7 @@ export class Town {
     this.pitch.reset()
     this.stunts.reset()
     this.harbour.reset()
+    this.bunting.reset()
     this.wheel.reset()
     this.striker.reset()
     this.tins.reset()
