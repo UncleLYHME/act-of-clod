@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { column, steering, TILT } from '../actor/steering.ts'
+import { STROKE } from '../actor/horn.ts'
 import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { BLADE } from './windscreen.ts'
@@ -14,6 +15,7 @@ const TRIM = 0x262536
 export class Dashboard {
   private readonly parts = new THREE.Group()
   private readonly spokes: THREE.Mesh
+  private readonly button: THREE.Mesh
   private readonly instruments?: Instruments
   private readonly blades: { glass: Window; arm: THREE.Mesh; rear: boolean }[] = []
   /** Keep the first pair of strokes distinct from later pairs so
@@ -27,11 +29,15 @@ export class Dashboard {
       b.box(0.027, 0.125, 0.02, 0, -0.062, 0, TRIM, LOOK.rubber, 0)
       b.cyl(.045, .045, .045, 0, 0, 0, 0x464151, LOOK.rubber, 24, { rx: Math.PI / 2 })
       b.ring(.036, .0027, 0, 0, -.023, 0xc7c3ba, LOOK.metal, undefined, 28)
-      b.cyl(.031, .031, .006, 0, 0, -.024, 0x212332, LOOK.gloss, 24, { rx: Math.PI / 2 })
-      b.ring(.013, .0026, 0, 0, -.027, 0xf4bf63, LOOK.metal, undefined, 22)
-      b.box(.052, .006, .003, 0, 0, -.029, 0xe4b360, LOOK.metal, .001)
       for (const s of [-1, 1]) b.box(.042, .006, .005, s * .067, -.001, -.009, 0xadacb1, LOOK.metal, .001)
     })
+    this.button = prototype('horn badge', b => {
+      b.cyl(.031, .031, .012, 0, 0, -.028, 0x212332, LOOK.gloss, 24, { rx: Math.PI / 2 })
+      b.ring(.013, .0026, 0, 0, -.034, 0xf4bf63, LOOK.metal, undefined, 22)
+      b.box(.052, .006, .003, 0, 0, -.036, 0xe4b360, LOOK.metal, .001)
+    })
+    this.button.castShadow = false
+    this.spokes.add(this.button)
     this.spokes.position.set(...column(axles.truck))
     this.spokes.rotation.x = TILT
     this.spokes.castShadow = false
@@ -64,7 +70,7 @@ export class Dashboard {
     axles.chassis.add(this.parts)
   }
 
-  reset(): void { this.phase = 0; this.parked = 1 }
+  reset(): void { this.phase = 0; this.parked = 1; this.button.position.z = 0 }
 
   draw(axles: Axles, distanceSq: number, rate: number, dt: number): void {
     const show = distanceSq < (this.parts.visible ? 26 : 23) ** 2
@@ -74,6 +80,11 @@ export class Dashboard {
       const driving = axles.occupied
       if (this.instruments?.draw(driving || distanceSq < 64, driving ? axles.kph : 0, driving ? .84 + 6.24 * axles.revs : 0)) changed = true
       const turn = steering(axles.steer)
+      const depth = axles.horn * STROKE
+      if (this.button.position.z !== depth) {
+        this.button.position.z = depth
+        changed = true
+      }
       if (this.spokes.rotation.z !== turn) {
         this.spokes.rotation.z = turn
         changed = true

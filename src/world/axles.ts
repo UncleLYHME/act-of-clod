@@ -57,6 +57,7 @@ export class Axles {
   /** Driver's instruments, read alongside the wheel angle. */
   kph = 0
   revs = 0
+  horn = 0
   private readonly hazards: THREE.Mesh
   private angle = 0
   private driver: number | null = null
@@ -106,7 +107,7 @@ export class Axles {
 
   reset(): void {
     for (const door of this.doors) door.pose(0)
-    this.wet = this.alarm = this.kph = this.revs = 0
+    this.wet = this.alarm = this.kph = this.revs = this.horn = 0
     this.hazards.visible = false
     this.previous = this.angle = this.lit = 0
     this.nose = this.sway = this.pitchRate = this.rollRate = 0
@@ -163,6 +164,7 @@ export class Axles {
   /** A parked front pair can turn before the car starts moving. */
   input(angle: number | null, brake = false, reverse = false): void {
     if (angle !== null) this.lit = 0
+    else this.horn = 0
     if (this.stop.visible !== brake || this.reverse.visible !== reverse) this.root.userData.stir++
     this.stop.visible = brake
     this.reverse.visible = reverse

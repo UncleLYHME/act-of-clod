@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
 import { POSES, type Pose } from './pose.ts'
 import { HAND_DROP } from './ragdoll.ts'
+import { STROKE, type HornPress } from './horn.ts'
 
 export const DRIVER_SIZE = 0.72, SEAT_DROP = 0.15
 // The column rises towards the driver. Leave enough bend in the
@@ -16,9 +17,13 @@ const WAIST = POSES.sit.waist[0], UPPER = 0.28, LOWER = 0.16 + HAND_DROP
 
 /** Meet the rim at nine and three. Aim the elbow plane at each hand
  * before solving the two bone lengths within that plane. */
-function reach(turn: number, side: number, up: number, ahead: number): Pick<Pose, 'arm' | 'elbow'> {
-  const lift = Math.sin(turn) * RIM * side
-  V.set(RIM * Math.cos(turn) * side, up + lift * Math.cos(TILT), ahead + lift * Math.sin(TILT))
+function reach(turn: number, side: number, up: number, ahead: number, horn?: HornPress): Pick<Pose, 'arm' | 'elbow'> {
+  const press = horn?.reach ?? 0
+  const grip = RIM * side * (1 - press)
+  const lift = Math.sin(turn) * grip + .04 * press
+  const depth = (-.05 + STROKE * (horn?.down ?? 0)) * press - .048 * Math.sin(press * Math.PI)
+  V.set(Math.cos(turn) * grip - .025 * press, up + lift * Math.cos(TILT) - depth * Math.sin(TILT),
+    ahead + lift * Math.sin(TILT) + depth * Math.cos(TILT))
     .divideScalar(DRIVER_SIZE)
   V.y -= 0.11
   V.applyEuler(E.set(-WAIST, 0, 0))
@@ -31,11 +36,11 @@ function reach(turn: number, side: number, up: number, ahead: number): Pick<Pose
   return { arm: [E.x, E.y, E.z], elbow: -bend }
 }
 
-export function driving(angle: number, seat: readonly [number, number, number], van: boolean): Pose {
+export function driving(angle: number, seat: readonly [number, number, number], van: boolean, horn?: HornPress): Pose {
   const [, y, z] = column(van), up = y - seat[1] + SEAT_DROP, ahead = z - seat[2], turn = steering(angle)
   return {
     ...POSES.sit, neck: [-0.1, angle * 0.47, -angle * 0.085],
     thigh: [-1.64, 0, 0.13], knee: 0.83,
-    ...reach(turn, 1, up, ahead), right: reach(turn, -1, up, ahead),
+    ...reach(turn, 1, up, ahead), right: reach(turn, -1, up, ahead, horn),
   }
 }

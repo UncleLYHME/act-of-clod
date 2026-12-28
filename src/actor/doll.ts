@@ -35,6 +35,12 @@ const palms = {
   L: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, Math.PI / 2, 'ZXY')).multiply(gripRoll),
   R: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, -Math.PI / 2, 'ZXY')).multiply(gripRoll),
 }
+const flat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+  new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0)))
+// The heel bears on the badge. Turn the fingertips clear of the hand
+// still on the rim and roll the opposed thumb away from the chrome.
+const button = new THREE.Quaternion().setFromEuler(new THREE.Euler(TILT, .18, .155, 'XZY')).multiply(flat)
+const press = new THREE.Quaternion()
 
 function chest(o: Outfit): THREE.Mesh {
   const b = new Batch()
@@ -260,6 +266,7 @@ export class Doll {
   private caseTurn?: number
   private slot?: CaseSlot
   wheel?: number
+  horn = 0
   stow(slot: CaseSlot | undefined, left = false, turn?: number): void {
     this.caseLeft = left
     this.caseTurn = turn
@@ -298,7 +305,13 @@ export class Doll {
       // Follow the actual spokes even while the suspension is leaning.
       const column = Q.copy(r.limbs.pelvis.body.rotation() as THREE.Quaternion)
         .multiply(rim.setFromEuler(tilt.set(TILT, 0, steering(this.wheel))))
-      for (const s of ['L', 'R'] as const) this.hands[s].pose(rim.copy(column).multiply(palms[s]), 1, 1)
+      this.hands.L.pose(rim.copy(column).multiply(palms.L), 1, 1)
+      rim.copy(column).multiply(palms.R)
+      if (this.horn) {
+        press.copy(r.limbs.pelvis.body.rotation() as THREE.Quaternion).multiply(button)
+        rim.slerp(press, this.horn)
+      }
+      this.hands.R.pose(rim, 1, 1 - .8 * THREE.MathUtils.smoothstep(this.horn, 0, .58))
     } else {
       for (const s of ['L', 'R'] as const) {
         const grip = gripFor(s)

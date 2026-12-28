@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CaseSlot } from '../actor/boarding.ts'
+import { HornPress } from '../actor/horn.ts'
 import type { Handover } from '../actor/reach.ts'
 import { driving, DRIVER_SIZE, SEAT_DROP } from '../actor/steering.ts'
 import type { Controls } from '../core/input.ts'
@@ -53,6 +54,7 @@ export class Drive {
   private wash = 0
   private afloat = false
   private horn = 0
+  readonly honk = new HornPress()
   private quiet = 0
   private last = 0
   private ratio = 0
@@ -114,7 +116,8 @@ export class Drive {
       this.warning = 0
       this.leaving = true
     }
-    if (this.leaving && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
+    if (this.leaving) this.honk.release()
+    if (this.leaving && !this.honk.reach && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
       this.leaving = false
       const { body } = this.car
       q.copy(body.rotation() as THREE.Quaternion)
@@ -133,8 +136,9 @@ export class Drive {
       this.warning = 1.6
     }
     this.horn -= dt
-    if (c.tantrum && this.horn <= 0) {
-      this.horn = 0.55
+    const tap = !this.leaving && c.tantrum && this.horn <= 0
+    if (tap) this.horn = .55
+    if (this.honk.step(dt, tap)) {
       sound.play('horn', { at: walker.pos })
       town.life.streets.scare(walker.pos, 8)
     }
@@ -152,6 +156,7 @@ export class Drive {
   }
 
   stop(): void {
+    this.honk.reset()
     this.transfer?.stop()
     this.transfer = null
     this.leaving = false
@@ -174,6 +179,7 @@ export class Drive {
       walker.start(at, walker.yaw, false)
       sound.play('carShut', { at })
       this.world.town.takeWheel(null)
+      this.honk.reset()
       this.car = this.nearby = null
       this.leaving = false
       return true
@@ -190,6 +196,8 @@ export class Drive {
       this.transfer = null
       const { town, blame } = this.world
       if (result === 'driving') {
+        this.honk.reset()
+        this.horn = 0
         this.car = change.car
         this.steer = this.angle / .57
         this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = 0
@@ -336,8 +344,9 @@ export class Drive {
     if (car.spec.axles) {
       car.spec.axles.kph = 3.6 * Math.hypot(walker.vel.x, walker.vel.z)
       car.spec.axles.revs = this.revs
+      car.spec.axles.horn = this.honk.down
       q.multiply(car.spec.axles.chassis.quaternion)
     }
-    if (seat) ragdoll.place(p.set(...seat.at).addScaledVector(down, SEAT_DROP).applyQuaternion(q).add(walker.pos), q, driving(this.angle, seat.at, !!car.spec.axles?.truck))
+    if (seat) ragdoll.place(p.set(...seat.at).addScaledVector(down, SEAT_DROP).applyQuaternion(q).add(walker.pos), q, driving(this.angle, seat.at, !!car.spec.axles?.truck, this.honk))
   }
 }

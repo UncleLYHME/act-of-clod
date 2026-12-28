@@ -2,10 +2,44 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { HAND_DROP } from '../src/actor/ragdoll.ts'
+import { HornPress, STROKE } from '../src/actor/horn.ts'
 import { lowest, stance } from '../src/actor/stance.ts'
 import { column, driving, DRIVER_SIZE, RIM, SEAT_DROP, steering, TILT } from '../src/actor/steering.ts'
 import { Axles } from '../src/world/axles.ts'
 import { carSpec, vanSpec } from '../src/world/vehicles.ts'
+
+test('a tap starts one double blast, with a full release between the notes', () => {
+  for (const hz of [30, 60, 120]) {
+    const horn = new HornPress()
+    let cues = 0, pushes = 0, down = false
+    for (let i = 0; i < hz; ++i) {
+      if (horn.step(1 / hz, i === 0)) {
+        assert.equal(horn.reach, 1)
+        assert.ok(horn.down > .8)
+        cues++
+      }
+      if (!down && horn.down > .8) { pushes++; down = true }
+      if (horn.down < .1) down = false
+    }
+    assert.equal(cues, 1)
+    assert.equal(pushes, 2)
+    assert.equal(horn.reach + horn.down, 0)
+  }
+})
+
+test('an interrupted reach returns from the current position without a late horn', () => {
+  for (const frame of [2, 4, 8, 11, 33, 50]) {
+    const horn = new HornPress()
+    for (let i = 0; i < frame; i++) horn.step(1 / 60, i === 0)
+    for (let i = 0; i < 15; i++) {
+      const from = horn.reach
+      horn.release()
+      assert.equal(horn.step(1 / 60, false), false)
+      assert.ok(horn.reach <= from && from - horn.reach < .16)
+    }
+    assert.equal(horn.reach + horn.down, 0)
+  }
+})
 
 for (const van of [false, true]) {
   const spec = van ? vanSpec([0, 0, 0], 0, { name: 'Test van', color: 0xf7e3ea, band: 0, value: 0 }) : carSpec([0, 0, 0], 0, 0x7a5f8f)
@@ -49,6 +83,26 @@ for (const van of [false, true]) {
         assert.ok(hand.distanceTo(grip) < 1e-6)
       }
       assert.ok(lowest(at, [0, 0]) * DRIVER_SIZE + base.y > (van ? -0.41 : -0.31))
+    }
+  })
+
+  test(`${spec.name} can press the horn without losing the steering hand`, () => {
+    const horn = new HornPress()
+    for (let i = 0; i < 120; ++i) {
+      horn.step(1 / 120, !i)
+      const angle = Math.sin(i / 8) * .57
+      const at = stance(new THREE.Vector3(), new THREE.Quaternion(), driving(angle, seat, van, horn))
+      for (const side of ['L', 'R'] as const) {
+        const { p, q } = at.get(`fore${side}`)!
+        const hand = new THREE.Vector3(0, -HAND_DROP, 0).applyQuaternion(q).add(p).multiplyScalar(DRIVER_SIZE).add(base)
+        hand.sub(new THREE.Vector3(...column(van))).applyAxisAngle(new THREE.Vector3(1, 0, 0), -TILT)
+        if (side === 'R' && horn.reach === 1) {
+          assert.ok(hand.distanceTo(new THREE.Vector3(-.025, .04, -.05 + STROKE * horn.down)) < .00001)
+        } else if (side === 'L' || !horn.reach) {
+          hand.applyAxisAngle(new THREE.Vector3(0, 0, 1), -steering(angle))
+          assert.ok(hand.distanceTo(new THREE.Vector3(side === 'L' ? RIM : -RIM, 0, 0)) < .00001)
+        }
+      }
     }
   })
 
