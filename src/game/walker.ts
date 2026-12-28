@@ -13,6 +13,8 @@ import { Rebound, support } from '../physics/rebound.ts'
 import { plant } from './kick.ts'
 import { clear } from './overlook.ts'
 
+export type Footfall = (hard: number, at: THREE.Vector3, left: boolean) => void
+
 /** Metres from sole to scalp, and half as wide as a door allows. */
 const TALL = 1.72, WIDE = 0.29, HALF = TALL / 2 - WIDE
 const SLOPE = 0.95, SUPPORT = Math.cos(SLOPE)
@@ -465,7 +467,7 @@ export class Walker {
   }
 
   /** Put the body where the feet are. Once a frame, after physics. */
-  draw(dt: number, foot: (hard: number, at: THREE.Vector3) => void = () => {}, reach?: Reach, tuck = 0, pass?: Handover): void {
+  draw(dt: number, foot: Footfall = () => {}, reach?: Reach, tuck = 0, pass?: Handover): void {
     if (!this.on) return
     const who = this.who(), v = Math.hypot(this.vel.x, this.vel.z), pace = v <= JOG ? v / JOG : 1 + (v - JOG) / (RUN - JOG)
     this.pace = damp(this.pace, Math.min(2, pace), 14, dt)
@@ -502,8 +504,9 @@ export class Walker {
     if (heel > this.heel) {
       this.heel = heel
       if (this.grounded && !recovery && v > .5) {
-        const leg = this.ragdoll.limbs[heel % 2 ? 'shinL' : 'shinR'].body
-        foot(clamp(v / RUN), P.set(0, -.2, 0).applyQuaternion(leg.rotation() as THREE.Quaternion).add(leg.translation() as THREE.Vector3))
+        const left = heel % 2 === 1
+        const leg = this.ragdoll.limbs[left ? 'shinL' : 'shinR'].body
+        foot(clamp(v / RUN), P.set(0, -.2, 0).applyQuaternion(leg.rotation() as THREE.Quaternion).add(leg.translation() as THREE.Vector3), left)
       }
     }
   }

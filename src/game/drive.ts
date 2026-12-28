@@ -12,7 +12,7 @@ import { paved } from '../world/ground.ts'
 import { handleCost } from './doorway.ts'
 import type { FlingWorld } from './fling.ts'
 import { BOARD_UP, Transfer } from './transfer.ts'
-import type { Encounters } from './walker.ts'
+import type { Encounters, Footfall } from './walker.ts'
 import { clear } from './overlook.ts'
 
 const p = new THREE.Vector3(), q = new THREE.Quaternion(), forward = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0)
@@ -316,7 +316,7 @@ export class Drive {
     }
   }
 
-  draw(dt: number, foot?: (hard: number, at: THREE.Vector3) => void): void {
+  draw(dt: number, foot?: Footfall): void {
     if (this.transfer) {
       if (this.transfer.approaching) this.world.walker.draw(dt, foot, undefined, this.transfer.tuck, this.pass)
       else this.transfer.draw()

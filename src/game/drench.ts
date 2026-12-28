@@ -32,6 +32,7 @@ export function drench(g: Game, p: Vector3, shelter: boolean, driving: boolean) 
   const rain = shelter || driving || !g.climate.noise || covered(g, p) ? 0 : g.climate.noise
   const basin = p.x ** 2 + (p.z - BASIN_Z) ** 2 < RIM ** 2
   const line = !driving && p.y < 2.19 ? (basin ? WATER : shallows(p.x, p.z) ? TIDE : 0) : 0
+  if (line) town.footprints.immerse(g.ragdoll, line)
   const fountain = basin && town.spout.erupting && p.y < 7 && p.y > WATER - .28
   const arch = Math.abs(p.x - WASH.x) < 2.16 && Math.abs(Math.abs(p.z - WASH.z) - WASH.gate) < .734 && p.y < 3.93
   const spray = driving ? 0 : fountain ? 1 : arch ? town.wash.cycle.spray : 0

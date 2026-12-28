@@ -12,6 +12,7 @@ import { Railway } from './rail/train.ts'
 import { Carts } from './franks.ts'
 import { Wash, courtesyCar } from './wash/wash.ts'
 import { stuntCar, Stunts } from './stunts.ts'
+import { Footprints } from './footprints.ts'
 import { Tracks } from './tracks.ts'
 import { Blinds } from './blinds.ts'
 import { Building } from './building.ts'
@@ -55,6 +56,7 @@ export class Town {
   readonly grudges: Grudges
   readonly doors: Doors
   readonly tracks: Tracks
+  readonly footprints: Footprints
   private panels!: Panels
   readonly parked: Thing[] = []
   readonly vehicles: Thing[] = []
@@ -88,6 +90,7 @@ export class Town {
   constructor(s: Site) {
     this.site = s
     this.tracks = new Tracks(s.scene)
+    this.footprints = new Footprints(s)
     this.doors = new Doors(s)
     this.grudges = new Grudges(s, this.doors)
     this.fuses = new Fuses(s)
@@ -403,6 +406,7 @@ export class Town {
     const cut = this.site.eye.distanceToSquared(camera.position) > 9
     this.site.eye.copy(camera.position)
     this.tracks.age(dt)
+    this.footprints.age(dt)
     this.pitch.lights()
     this.gardens.draw(this.life.wipers)
     this.harbour.draw(dt, camera.position)
@@ -442,6 +446,7 @@ export class Town {
   *restore(): Generator<void> {
     this.takeWheel(null)
     this.tracks.reset()
+    this.footprints.reset()
     this.site.forget()
     this.spout.reset()
     this.doors.reset()
