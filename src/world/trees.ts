@@ -7,7 +7,8 @@ import type { WeatherId } from '../rules/conditions.ts'
 import type { Site } from './context.ts'
 import { branches, trunk } from './branches.ts'
 import { canopy, snowcaps } from './canopy.ts'
-import { KERB } from './ground.ts'
+import { bed, canopyShape, Crop } from './orchard.ts'
+import { KERB, paved } from './ground.ts'
 
 const LEAF = {
   summer: [0x73994a, 0x97aa49, 0x498667, 0x578e46], autumn: [0xd9762a, 0xc9483a, 0xe0a83a, 0xb8602a], blossom: [0xf0b0c8, 0xf5cfd8, 0xe88fb0, 0xf7ead8],
@@ -20,6 +21,7 @@ const WIND: Record<WeatherId, { lean: number; rate: number; leaves: number }> = 
 }
 interface Tree {
   thing: Thing
+  crop?: Crop
   size: number
   kind: number
   /** Leans from the root, and the crown a bit more. */
@@ -59,14 +61,17 @@ export class Trees {
 
   plant(x: number, z: number, size = 1): Thing {
     const s = this.site, kind = s.rng.int(0, 3), h = 2.85 * size, bits: number[] = [LEAF.summer[kind] ?? LEAF.summer[0]]
-    s.scenery.box(1.5, 0.09, 1.5, x, KERB + 0.03, z, 0x594436, LOOK.matte, 0.03)
-    // Cast iron grate with a round cut-out at the roots.
-    s.scenery.ring(0.38, 0.025, x, KERB + 0.091, z, 0x454145, LOOK.metal, { rx: Math.PI / 2 }, 17)
-    for (const e of [-1, 1]) {
-      s.scenery.box(1.5, 0.05, 0.058, x, KERB + 0.096, z + e * 0.72, 0x48494a, LOOK.metal, 0)
-      for (let i = -6; i <= 6; i++) {
-        const off = i * 0.112, start = Math.sqrt(Math.max(0, 0.38 ** 2 - off ** 2))
-        s.scenery.box(0.074, 0.043, 0.705 - start, x + off, KERB + 0.086, z + e * (start + 0.705) / 2, 0x48494a, LOOK.metal, 0)
+    if (!paved(x, z)) bed(s.scenery, x, z, size)
+    else {
+      s.scenery.box(1.5, 0.09, 1.5, x, KERB + 0.03, z, 0x594436, LOOK.matte, 0.03)
+      // Cast iron grate with a round cut-out at the roots.
+      s.scenery.ring(0.38, 0.025, x, KERB + 0.091, z, 0x454145, LOOK.metal, { rx: Math.PI / 2 }, 17)
+      for (const e of [-1, 1]) {
+        s.scenery.box(1.5, 0.05, 0.058, x, KERB + 0.096, z + e * 0.72, 0x48494a, LOOK.metal, 0)
+        for (let i = -6; i <= 6; i++) {
+          const off = i * 0.112, start = Math.sqrt(Math.max(0, 0.38 ** 2 - off ** 2))
+          s.scenery.box(0.074, 0.043, 0.705 - start, x + off, KERB + 0.086, z + e * (start + 0.705) / 2, 0x48494a, LOOK.metal, 0)
+        }
       }
     }
     const object = new THREE.Group(), bend = new THREE.Group(), crown = new THREE.Group(), key = `${kind}|${size}`
@@ -82,19 +87,23 @@ export class Trees {
     bare.position.y = icing.position.y = h
     object.add(bend)
     object.userData.stir = 0
+    const crop = Math.abs(x) > 37 && z < -44 && z > -107 ? new Crop(s, crown, size, kind) : undefined
     const tree: Tree = {
+      crop,
       jolt: 0, direction: 0, size, kind, bend, crown, leaves, caps, bare, icing, bits, season: 'summer', full: 1, phase: s.rng() * 9,
       thing: s.add({
         name: 'Protected tree', cover: 'street', value: 360, nature: 'bolted', at: [x, h, z], ry: s.rng() * 6, bounce: 0.1, friction: 1, mass: 70 * size, grip: 640 * size,
-        shapes: [{ kind: 'post', r: 0.18 * size, h, at: [0, -h / 2, 0] }, { kind: 'post', r: 1.6 * size, h: 1.6 * size, at: [0, 0.62 * size, 0] }, { kind: 'ball', r: 1.05 * size, at: [0, 1.35 * size, 0] }], debris: { bit: 'paper', color: bits, n: 26 }, object,
+        shapes: [{ kind: 'post', r: 0.18 * size, h, at: [0, -h / 2, 0] }, canopyShape(size, kind)], debris: { bit: 'leaf', color: bits, n: 26 }, object,
         onSmack: (t, { v, at }) => {
           if (t.state !== 'home') return
           tree.jolt = 1
+          crop?.drop(t)
           tree.direction = Math.atan2(v.x, v.z) - (t.spec.ry ?? 0)
           s.sound.play('creak', { at, k: .39 })
           if (this.weather !== 'snow' || tree.caps.visible || tree.icing.visible) this.shake(tree, .52)
         },
-        onKnock: (t) => { s.sound.play('snap', { at: t.body.translation() }); this.shake(tree, 1) },
+        onReset: () => { crop?.reset(); stir(tree) },
+        onKnock: (t) => { crop?.drop(t, true); s.sound.play('snap', { at: t.body.translation() }); this.shake(tree, 1) },
       }),
     }
     this.all.push(tree)
@@ -113,16 +122,25 @@ export class Trees {
       t.season = cold ? 'summer' : r.chance(0.12) ? 'autumn' : season
       t.full = cold ? (r.chance(0.65) ? 0 : 1) : season === 'autumn' ? r.range(0.45, 1) : 1
       t.bits.splice(0, t.bits.length, ...(cold ? [SNOW, 0xe4edf5] : [LEAF[t.season][t.kind] ?? LEAF.summer[0]]))
+      // Only the initial canopy determines this season's harvest. A
+      // blast strips foliage before its impact reaches the trunk.
+      t.crop?.show(!cold && t.season !== 'blossom' && t.full > .76)
       this.dress(t)
     }
   }
   private dress(t: Tree): void {
     const cold = this.weather === 'snow', leafy = t.full > 0.12
-    for (const [k, o] of Object.entries(t.leaves)) o.visible = leafy && k === t.season
+    // Scale only the foliage. Stems stay attached to the same branches
+    // and outside the collision hull even on a defoliated tree.
+    const size = .5 + .5 * t.full
+    for (const [k, o] of Object.entries(t.leaves)) {
+      o.visible = leafy && k === t.season
+      o.scale.setScalar(size)
+    }
     t.caps.visible = cold && leafy
     t.bare.visible = true
     t.icing.visible = cold && !leafy
-    t.crown.scale.setScalar(0.5 + 0.5 * t.full)
+    t.caps.scale.setScalar(size)
     stir(t)
   }
 
@@ -133,7 +151,7 @@ export class Trees {
       particles.burst('puff', at, { n: Math.ceil(14 * k), speed: 2.4, size: 0.34, life: 1.3, color: SNOW, spread: 1.2 * t.size, push: { x: 0, y: -3, z: 0 } })
       t.icing.visible = t.caps.visible = false
       stir(t)
-    } else if (t.full > 0.12) particles.burst('paper', at, { n: Math.ceil(16 * k), speed: 2.5, size: 0.11, life: 3.5, color: t.bits, spread: 1.3 * t.size })
+    } else if (t.full > 0.12) particles.burst('leaf', at, { n: Math.ceil(16 * k), speed: 2.5, size: 0.11, life: 3.5, color: t.bits, spread: 1.3 * t.size })
   }
   /** A bang nearby takes some leaves with it. */
   scare(at: THREE.Vector3, radius: number): void {
@@ -179,7 +197,7 @@ export class Trees {
       V.set(p.x, p.y + 0.8 * t.size, p.z)
       if (this.weather === 'snow') particles.burst('puff', V, { n: 3, speed: 0.6, size: 0.16, life: 1, color: SNOW, spread: t.size, push: { x: 0, y: -2.4, z: 0 } })
       else if (t.full > 0.12) {
-        particles.burst('paper', V, { n: this.weather === 'storm' ? 3 : 1, speed: 1, size: 0.11, life: 4.5, color: t.bits, spread: 1.2 * t.size, push: { x: -blow, y: 0, z: blow * 0.3 } })
+        particles.burst('leaf', V, { n: this.weather === 'storm' ? 3 : 1, speed: 1, size: 0.11, life: 4.5, color: t.bits, spread: 1.2 * t.size, push: { x: -blow, y: 0, z: blow * 0.3 } })
         if (this.weather !== 'storm') continue
         // a round is long enough to see them go
         t.full = Math.max(0, t.full - 0.1)

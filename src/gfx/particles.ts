@@ -4,7 +4,7 @@ import { build } from './tier.ts'
 import { LOOK, plain, surface, surfaceUniforms, type Look } from './surface.ts'
 
 const view = new THREE.Vector3(), offset = new THREE.Vector3()
-export type Bit = 'star' | 'shard' | 'puff' | 'paper' | 'crumb' | 'cash' | 'cube'
+export type Bit = 'star' | 'shard' | 'puff' | 'paper' | 'leaf' | 'crumb' | 'cash' | 'cube'
 interface Kind {
   mesh: THREE.InstancedMesh
   next: number
@@ -37,9 +37,26 @@ const PHYS: Record<Bit, { gravity: number; drag: number; grow: number; look: Loo
   shard: { gravity: 13, drag: 0.4, grow: 0, look: LOOK.gloss },
   puff: { gravity: -0.6, drag: 3.2, grow: 1.6, look: LOOK.matte },
   paper: { gravity: 1.6, drag: 1.9, grow: 0, look: LOOK.matte },
+  leaf: { gravity: 2.64, drag: 1.8, grow: 0, look: LOOK.matte },
   cash: { gravity: 2.2, drag: 1.5, grow: 0, look: LOOK.matte },
   crumb: { gravity: 14, drag: 0.5, grow: 0, look: LOOK.matte },
   cube: { gravity: 13, drag: 0.25, grow: 0, look: LOOK.gloss },
+}
+
+// A folded blade, raised midrib and stem. Keep the underside visible
+// through the roll, without averaging opposing normals into zero.
+function leaf(): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, .08, -.71, -.5, .21, -.32, -.54, .14, .24, -.32, .12, .61,
+    .04, .02, 1.1, .34, .21, .53, .56, .24, .04, .41, .13, -.45,
+    0, -.07, .03, -.038, .08, -.66, .038, .08, -.66, .14, .14, -1.06,
+  ], 3))
+  const face = [0, 1, 8, 1, 2, 8, 2, 3, 8, 3, 4, 8, 8, 4, 5, 8, 5, 6, 8, 6, 7, 8, 7, 0, 8, 9, 10, 11]
+  g.setIndex(face)
+  g.computeVertexNormals()
+  g.setIndex([...face, ...face.reverse()])
+  return g
 }
 
 function shapes(): Record<Bit, THREE.BufferGeometry> {
@@ -54,6 +71,7 @@ function shapes(): Record<Bit, THREE.BufferGeometry> {
     shard: new THREE.TetrahedronGeometry(1).scale(1, 1, 0.12),
     puff: new THREE.PlaneGeometry(2, 2),
     paper: new THREE.BoxGeometry(1.5, 0.02, 2.1),
+    leaf: leaf(),
     cash: new THREE.BoxGeometry(2.3, 0.03, 1.1),
     crumb: new THREE.BoxGeometry(1.78, 0.74, 1.08),
     cube: new THREE.BoxGeometry(1.7, 1.5, 1.6),
@@ -61,6 +79,7 @@ function shapes(): Record<Bit, THREE.BufferGeometry> {
 }
 
 const POOL = 300
+const tilt = new THREE.Euler(0, 0, 0, 'YXZ')
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), C = new THREE.Color()
 
 /** Face the camera and feather the rim so the street stays visible through the dust. */
@@ -115,7 +134,7 @@ export class Particles {
         items: Array.from({ length: POOL }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), axis: new THREE.Vector3(0, 1, 0), color: new THREE.Color(), angle: 0, spin: 0, size: 0, life: 0, max: 1 })),
       }
     }
-    this.kinds = { star: make('star'), shard: make('shard'), puff: make('puff'), paper: make('paper'), crumb: make('crumb'), cash: make('cash'), cube: make('cube') }
+    this.kinds = { star: make('star'), shard: make('shard'), puff: make('puff'), paper: make('paper'), leaf: make('leaf'), crumb: make('crumb'), cash: make('cash'), cube: make('cube') }
   }
 
   clear(): void {
@@ -148,7 +167,7 @@ export class Particles {
   }
 
   update(dt: number, eye?: THREE.Vector3, target?: THREE.Vector3): void {
-    for (const bit of ['star', 'shard', 'puff', 'paper', 'crumb', 'cash', 'cube'] as const) {
+    for (const bit of ['star', 'shard', 'puff', 'paper', 'leaf', 'crumb', 'cash', 'cube'] as const) {
       const k = this.kinds[bit], ph = PHYS[bit]
       // only the ones in the air go to the graphics card
       let live = 0
@@ -182,7 +201,15 @@ export class Particles {
           const limit = bit === 'puff' ? 0.085 : bit === 'crumb' ? 0.055 : 0.066
           size = Math.min(size, distance * limit) * THREE.MathUtils.smoothstep(distance, 0.28, 1.5)
         }
-        k.mesh.setMatrixAt(live++, M.compose(it.p, Q.setFromAxisAngle(it.axis, it.angle), S.setScalar(size)))
+        if (bit === 'leaf') {
+          // Bank into the next change of direction. Settle flat on landing.
+          const sway = (it.max - it.life) * (6 + it.axis.x) + it.axis.y * TAU
+          const bank = Math.sin(sway) * THREE.MathUtils.smoothstep(it.p.y, .05, .48)
+          it.p.x += dt * bank * it.axis.z
+          it.p.z += dt * bank * it.axis.x
+          Q.setFromEuler(tilt.set(bank * .71, it.angle * .56, bank * 1.19))
+        } else Q.setFromAxisAngle(it.axis, it.angle)
+        k.mesh.setMatrixAt(live++, M.compose(it.p, Q, S.setScalar(size)))
       }
       k.mesh.count = live
       k.mesh.visible = live > 0

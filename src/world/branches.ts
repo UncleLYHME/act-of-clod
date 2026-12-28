@@ -51,6 +51,14 @@ export function trunk(b: Batch, size: number): void {
   wood.grow([new Vector3(), new Vector3(0.02, 0.32, 0), new Vector3(0.06, 0.69, 0.02), new Vector3(0.09, 1.44, 0.037),
     new Vector3(-0.015, 2.18, 0), new Vector3(-0.056, 2.66, 0), new Vector3(-0.08, 2.95, 0)],
   [0.345, 0.239, 0.186, 0.154, 0.145, 0.17, 0], 9)
+  // Small buttress roots emerge from the trunk and taper into the soil.
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6, x = Math.sin(a), z = Math.cos(a)
+    const length = .502 + Math.sin(i * 5) * .093
+    wood.grow([new Vector3(x * .112, .356, z * .112), new Vector3(x * .279, .112, z * .279),
+      new Vector3(x * length, .027, z * length), new Vector3(x * (length + .19), -.026, z * (length + .19))],
+    [.092, .101, .04, 0], 5)
+  }
   b.put(wood.geometry(), 0x775341, LOOK.wood, 0, 0, 0, { s: size })
 }
 

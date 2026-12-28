@@ -72,7 +72,7 @@ try {
     need(heard.includes('ring') && !hits[0].knocked && actor.on, 'Phone did not ring or the shortcut was spent')
     start(-15, -70.25)
     sms(14)
-    need(heard.includes('creak') && pieces.includes('paper') && hits[0]?.state === 'home', 'Tree did not shake')
+    need(heard.includes('creak') && pieces.includes('leaf') && hits[0]?.state === 'home', 'Tree did not shake')
     const tree = g.town.site.trees.all.find(t => t.thing === hits[0])
     need(tree.jolt > .7, 'No kick in branches')
     wait(65)

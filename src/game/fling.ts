@@ -618,7 +618,7 @@ export class Fling implements Shaken {
     this.first(t, 10)
     const at = new THREE.Vector3().copy(t.body.translation() as THREE.Vector3)
     const d = t.spec.debris
-    if (d) this.w.particles.burst(d.bit, at, { n: d.n ?? 14, speed: 4, size: d.bit === 'paper' ? 0.2 : 0.17, life: d.bit === 'paper' ? 3 : 1.5, color: d.color, spread: 1.1, push: { x: v.x * 0.45, y: v.y * 0.3, z: v.z * 0.45 } })
+    if (d) this.w.particles.burst(d.bit, at, { n: d.n ?? 14, speed: 4, size: d.bit === 'paper' ? 0.2 : 0.17, life: d.bit === 'leaf' ? 4.5 : d.bit === 'paper' ? 3 : 1.5, color: d.color, spread: 1.1, push: { x: v.x * 0.45, y: v.y * 0.3, z: v.z * 0.45 } })
     this.w.sound.play(d?.bit === 'paper' ? 'paper' : 'glass', { at })
     t.remove()
     this.w.rig.kick(0.4)
@@ -626,7 +626,7 @@ export class Fling implements Shaken {
 
   private debris(t: Thing, at: THREE.Vector3, k: number): void {
     const d = t.spec.debris
-    if (d) this.w.particles.burst(d.bit, at, { n: Math.round((d.n ?? 10) * k), speed: 5, size: d.bit === 'puff' ? 0.3 : 0.1, life: d.bit === 'paper' ? 3 : 1.2, color: d.color, spread: 0.4 })
+    if (d) this.w.particles.burst(d.bit, at, { n: Math.round((d.n ?? 10) * k), speed: 5, size: d.bit === 'puff' ? 0.3 : 0.1, life: d.bit === 'leaf' ? 4.5 : d.bit === 'paper' ? 3 : 1.2, color: d.color, spread: 0.4 })
   }
 
   bruise(): void {

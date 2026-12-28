@@ -11,7 +11,7 @@ test('a burst stays small as it crosses the camera and keeps its size in the wor
   const scene = new THREE.Scene(), particles = new Particles(scene)
   const at = new THREE.Vector3(3, 4, 5), eye = new THREE.Vector3(), target = at.clone().setZ(0)
   const matrix = new THREE.Matrix4()
-  for (const bit of ['star', 'shard', 'paper', 'cash', 'cube'] satisfies Bit[]) {
+  for (const bit of ['star', 'shard', 'paper', 'leaf', 'cash', 'cube'] satisfies Bit[]) {
     particles.clear()
     particles.burst(bit, at, { n: 1, size: .22, speed: 0, spread: 0, life: 1, color: 0xffffff })
     const scale = (distance: number) => {

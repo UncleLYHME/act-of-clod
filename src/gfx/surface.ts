@@ -228,7 +228,19 @@ const COLOUR = /* glsl */ `
   } else if (pat == ${PATTERN.wood}) {
     vec2 b = an.y > .6 ? q.yx : q; float fibre = texture2D(uGrain, vec2(b.x * 1.1, b.y * .09)).r; c *= .78 + fibre * .45;
   } else if (pat == ${PATTERN.grass}) {
-    c *= .8 + g2.r * .42; c = mix(c, c * vec3(1.18, 1.05, .6), smoothstep(.55, .7, g1.b) * .6);
+    // Break up the turf at three scales. The fine blades disappear
+    // before their spacing can shimmer under a moving chase camera.
+    vec3 meadow = texture2D(uGrain, mat2(.016, .007, -.007, .016) * q).rgb;
+    vec2 field = mat2(.202, -.127, .127, .202) * q + meadow.bg * .44;
+    vec3 tuft = texture2D(uGrain, field).rgb;
+    float dry = smoothstep(.43, .74, meadow.r * .68 + .32 * tuft.b);
+    c *= .84 + meadow.g * .28 + .32 * (tuft.r - .5);
+    c *= mix(vec3(.92, 1.09, .96), vec3(1.17, 1.04, .75), dry);
+    if (near > .0) {
+      vec2 grass = mat2(1.4, .52, -.42, 2.83) * q + g2.rg * .35;
+      float fleck = texture2D(uGrain, grass).a;
+      c *= 1. + near * ((g2.g - .5) * .36 + (fleck - .5) * .49);
+    }
   } else if (pat == ${PATTERN.tiles}) {
     vec2 b = vec2(q.x / .5, length(vLP.xz) * 1.7 + vLP.y * 2.6); b.x += mod(floor(b.y), 2.) * .5; float s = fract(b.y); c *= mix(1., .72 + .4 * s, near);
   } else if (pat == ${PATTERN.tyre}) {

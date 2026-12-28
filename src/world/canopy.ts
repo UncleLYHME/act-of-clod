@@ -14,7 +14,7 @@ export function bough(i: number, variety: number): { angle: number; reach: numbe
   return { angle, reach, height }
 }
 type Bough = (x: number, y: number, z: number, r: number, i: number) => void
-const boughs = (size: number, variety: number, visit: Bough): void => {
+export const boughs = (size: number, variety: number, visit: Bough): void => {
   for (let i = 0; i < 7; i++) {
     const { angle, reach, height } = bough(i, variety)
     visit(Math.sin(angle) * reach * size, height * size, Math.cos(angle) * reach * size, (0.78 + ((i * 37) % 10) * 0.02) * size, i)
