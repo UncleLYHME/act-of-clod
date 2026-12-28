@@ -7,19 +7,32 @@ import { launch, ready } from './browser.mjs'
 const SIZES = {
   'tiny-upright': [320, 568, true], 'tiny-side': [568, 320, true], 'small-upright': [360, 640, true], 'small-side': [667, 375, true],
   'phone-upright': [402, 874, true, true], 'phone-side': [874, 402, true, true], 'large-upright': [440, 956, true, true], 'large-side': [956, 440, true, true],
-  'fold-upright': [716, 1000, true], 'fold-side': [1000, 716, true], 'tablet-upright': [820, 1180, true], 'tablet-side': [1180, 820, true],
+  'compact-side': [720, 540, true], 'fold-upright': [716, 1000, true], 'fold-side': [1000, 716, true], 'tablet-upright': [820, 1180, true], 'tablet-side': [1180, 820, true],
   laptop: [1280, 720, false], desktop: [1920, 1080, false], big: [2560, 1440, false], ultrawide: [3440, 1440, false],
 }
 const FULL = `(() => { const { game } = clod, c = game.hud
   for (const [text, amount, cover] of [['Crumbs, front wall', 1240, 'building'], ['Family hatchback, somewhat used', 12850, 'motor'], ['Grand piano from the fourth floor', 128500, 'contents'], ['Portable toilet', 1100, 'street'], ['Upstairs window', 190, 'building'], ['Bystander, with hot dog', 900, 'people']]) c.line({ kind: 'cover', text, amount, cover, linked: true, chain: 9 })
   c.follow(0, () => null)
-  c.root.querySelector('.total').textContent = '$1,284,500'
+  Object.assign(game.state.fling.claim, { total: 1284500, chain: 12, bestChain: 12, chainLeft: 1.2 })
   // the longest there are, dealt for real, or the next step puts back whatever came up
   clod.save.dares = [{ what: 'street', n: 16 }, { what: 'rooms', n: 6 }, { what: 'people', n: 9 }]
   c.tally.hidden = false; c.tally.textContent = 'Fling 3 of 5. $128,450 banked'
-  c.news('Local man seen again. Residents ask who keeps firing him.'); c.root.querySelector('.chain').classList.add('on'); c.root.querySelector('.chain b').textContent = '×3.75'; c.root.querySelector('.chain span').textContent = '28 linked events' })()`
+  c.news('Local man seen again. Residents ask who keeps firing him.') })()`
 const fling = "clod.game.toMenu(); clod.save.settings; bot.fling({ yaw: 0.05, pitch: 0.4 }); clod.step(40, 1 / 60, false); clod.game.town.life.notices; "
 const roam = "clod.game.toMenu(); clod.game.play('roam'); clod.step(12, 1 / 60, false); "
+const drive = roam + "clod.input.press('KeyC'); clod.input.release('KeyC'); bot.transfer(true); clod.step(32, 1 / 60, false); clod.game.guide.target = clod.game.guide.addresses[0]"
+// A room payment can start a chain while the news and map are visible.
+const linked = `(() => {
+  const g = clod.game
+  const claim = g.state.fling.claim
+  g.hud.line(claim.feat('Inspection', 250))
+  g.hud.line(claim.feat('Room', 170))
+  Object.assign(claim, { chain: 4, chainLeft: 1.2 })
+  g.hud.news("Police in pursuit of a van full of other people's money")
+  clod.step(1, 1 / 60, false)
+  const total = document.querySelector('.hud .total').textContent
+  if (total !== '$' + claim.total.toLocaleString('en-US')) throw Error('total behind the receipt: ' + total + ' vs ' + claim.total)
+})()`
 const indoor = `(() => {
   const { game, step, THREE } = clod
   game.toMenu(); game.play('single'); step(3, 1 / 60, false)
@@ -36,8 +49,10 @@ const PAGES = {
   walk: "clod.game.toMenu(); clod.game.play('single'); clod.step(3, 1 / 60, false); clod.input.press('KeyE'); clod.input.release('KeyE'); clod.step(20, 1 / 60, false)",
   roam,
   indoor,
+  linked: indoor + ';' + linked,
   floorplan: indoor + "; clod.input.press('KeyM'); clod.input.release('KeyM')",
-  driving: roam + "clod.input.press('KeyC'); clod.input.release('KeyC'); bot.transfer(true); clod.step(32, 1 / 60, false); clod.game.guide.target = clod.game.guide.addresses[0]",
+  driving: drive,
+  traffic: drive + ';' + linked,
   places: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.atlas .places-button').click()",
   map: roam + "clod.input.press('KeyM'); clod.input.release('KeyM')",
   routes: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.routes-button').click()",
@@ -112,6 +127,8 @@ let wrong = 0
 const THERE = {
   title: '.menus .logo', play: '.setup-page', goals: '.clause-list', secrets: '.clause-list', news: '.sheet.panel', store: '.shop-page', settings: '.radio', preferences: '.preferences', hold: '.phone', controls: '.uses', claim: '.form',
   roam: '.hud .street', indoor: '.street.indoors canvas', floorplan: '.floor-plan', driving: '.street .dials', map: '.atlas', places: '.atlas .map-symbol', routes: '.routes',
+  linked: '.hud.roaming .chain.on ~ .live.on',
+  traffic: '.hud.roaming:has(.dials:not([hidden]) + .pin:not([hidden])) .chain.on ~ .live.on',
   aim: () => clod.game.state.kind === 'aim', walk: () => clod.game.state.kind === 'flight' && !!clod.game.state.fling.foot, flight: () => clod.game.state.kind === 'flight' && !document.querySelector('.menus .sheet'),
 }
 const there = (name) => (typeof THERE[name] === 'string' ? `!!document.querySelector('${THERE[name]}')?.checkVisibility()` : `(${THERE[name]})()`)

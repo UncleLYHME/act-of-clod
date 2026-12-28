@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three'
-import { clamp, damp, money } from '../core/math.ts'
+import { clamp, money } from '../core/math.ts'
 import { CHAIN_AWARDS, CHAIN_WINDOW, chainMultiplier, type Claim, type Line } from '../rules/claim.ts'
 import { h, replay, within } from './dom.ts'
 import type { Hint } from './hints.ts'
@@ -63,8 +63,8 @@ export class Hud {
   constructor(parent: HTMLElement) {
     this.chain.append(this.chainCount, this.chainName, h('div', {}, this.chainBar))
     const jobs = h('div', { class: 'right' }, this.tally, this.list)
-    // on an upright screen the news goes under the dares, however many lines they take
-    new ResizeObserver(() => this.live.style.setProperty('--under', `${jobs.offsetTop + jobs.offsetHeight + 8}px`)).observe(jobs)
+    // The multiplier and news share the space below the directions on a phone.
+    new ResizeObserver(() => this.root.style.setProperty('--under', `${jobs.offsetTop + jobs.offsetHeight + 8}px`)).observe(jobs)
     this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox, this.directory.node)), jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
     this.root.prepend(this.directory.marker)
     parent.append(this.root)
@@ -114,6 +114,7 @@ export class Hud {
     this.shown = this.strongest = 0
     this.impact.classList.remove('on')
     this.total.textContent = '$0'
+    this.total.classList.remove('large')
     this.chain.classList.remove('on')
     this.strip.replaceChildren()
     this.told.clear()
@@ -320,9 +321,13 @@ export class Hud {
         this.impact.textContent = claim.hardest > 36 ? 'KRAK!' : 'WHUMP!'
         replay(this.impact, 'on')
       }
-      const gap = claim.total - this.shown
-      this.shown = gap < 1 ? claim.total : damp(this.shown, claim.total, 11, dt)
-      this.total.textContent = money(this.shown)
+      // The floating payment already animates. The printed total must
+      // agree with the lines on the receipt on the very same frame.
+      if (this.shown !== claim.total) {
+        this.shown = claim.total
+        this.total.classList.toggle('large', this.shown >= 100000)
+        this.total.textContent = money(this.shown)
+      }
       const on = claim.chain > 1
       this.chain.classList.toggle('on', on)
       this.strip.classList.toggle('over', claim.chain === 0)

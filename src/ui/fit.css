@@ -46,8 +46,12 @@
   .tally { max-width: 44cqw; padding: 5px 9px; font-size: 14px; line-height: 1.2; }
   .live { left: var(--edge) !important; right: var(--edge); top: max(226px, var(--under, 0px)) !important; width: auto; max-width: none; transform: translate(0, -14px); }
   .live.on { transform: none; }
-  .chain { bottom: auto; top: 42cqh; }
-  .strip { bottom: auto; top: calc(42cqh + 100px); }
+  /* Keep the middle of the screen free for the person in flight. */
+  .chain { bottom: auto; left: max(24%, 91px); top: 42cqh; }
+  .chain b { font-size: 31px; -webkit-text-stroke-width: 6px; }
+  .chain div { width: 116px; }
+  .strip { bottom: auto; left: max(24%, 91px); top: calc(42cqh + 77px); }
+  .strip svg:nth-last-child(n + 6) { display: none; }
   .note { width: 94cqw; text-align: center; font-size: min(32px, 8.5cqw); top: 34%; }
   .toast { padding-inline: 12px; }
   .panel { padding: 18px 16px 0; }
@@ -111,6 +115,9 @@
 
 /* a phone on its side */
 @media (max-height: 560px) and (orientation: landscape) {
+  [data-device='touch'] .chain, [data-device='touch'] .strip { left: 27%; }
+  [data-device='touch'] .chain { bottom: 49px; }
+  [data-device='touch'] .chain b { font-size: 32px; -webkit-text-stroke-width: 6px; }
   #ui { --slip: clamp(150px, 27cqw, 210px); }
   .title { gap: 7px; padding-block: 8px; }
   .logo { font-size: clamp(26px, 9.5cqh, 40px); margin: 0; }

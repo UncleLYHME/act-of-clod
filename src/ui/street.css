@@ -80,6 +80,9 @@
 }
 .slip:empty { margin: 0; }
 .roaming .total { font-size: clamp(21px, 4.2cqh, 34px); }
+@media (max-width: 900px), (max-height: 560px) {
+  .hud .total.large { font-size: clamp(15px, calc((var(--slip) - 26px) / 7.6), 24px); }
+}
 .roaming .chain {
   top: auto;
   bottom: 4cqh;
@@ -92,6 +95,9 @@
 .roaming .chain b { font-size: clamp(23px, 5cqh, 42px); -webkit-text-stroke-width: 6px; }
 .roaming .chain span { font-size: clamp(14px, 2.4cqh, 18px); }
 .roaming .chain div { grid-column: 1 / -1; width: 100%; height: 7px; margin: 0; }
+/* Keep the multiplier legible for its whole lifetime, including the
+   first frame. A short rise of the whole group already marks a link. */
+.roaming .chain.on b { animation: none; }
 .roaming .keys div { transition: opacity .22s; }
 .roaming .keys .keep { order: 1; }
 .glance .keys div:not(.keep) { opacity: 0; }
@@ -115,12 +121,32 @@
   .roaming .chain { grid-template-columns: 1fr; min-width: 78px; }
 }
 @media (max-width: 599px) and (orientation: portrait) {
-  .roaming .chain { top: 25cqh; bottom: auto; left: 74%; }
+  .roaming .chain {
+    top: max(116px, var(--under, 116px));
+    left: auto;
+    right: var(--edge);
+    bottom: auto;
+    transform: translateY(6px);
+  }
+  .roaming .chain.on { transform: none; }
+  .roaming .chain b { font-size: 26px; }
+  /* On a short screen the bulletin usually replaces the dares. During
+     a walk, leave the directions and multiplier together above it. */
+  .hud.roaming:has(.live.on) .right { opacity: 1; }
+  .hud.roaming .live {
+    left: var(--edge) !important;
+    top: max(208px, calc(var(--under, 0px) + 56px)) !important;
+    width: auto;
+  }
   .hud.roaming .slip { display: none; }
 }
 @media (max-height: 450px) {
   .roaming .keys div:not(.keep) { display: none; }
   .roaming .chain { bottom: 14px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  /* Between the resting stick and the leftmost action button. */
+  [data-device='touch'] .roaming .chain { left: 40%; }
 }
 [data-device='touch'] .street {
   --map: min(110px, 27cqw, 20cqh);
@@ -137,9 +163,13 @@
 @media (max-height: 519px) and (min-width: 600px) {
   .games > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .games .choice strong { font-size: 14px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
   [data-device='touch'] .street > span { display: none; }
   [data-device='touch'] .street.filed > span { display: block; font-size: 12px; line-height: 1.1; }
   [data-device='touch'] .hud:has(.street:not([hidden])) .slip { display: none; }
+  [data-device='touch'] .roaming .live { top: 5px !important; font-size: 12px; }
+  [data-device='touch'] .roaming .live span { padding: 4px 8px; }
 }
 @media (max-width: 880px) and (min-height: 520px) {
   .street .pin { display: grid; grid-template-columns: auto 1fr; gap: 1px 6px; }
@@ -155,8 +185,23 @@
   .pin strong { max-width: 30cqw; }
   :root:not([data-device='touch']) .street { margin-bottom: 80px; }
 }
+@media (max-width: 599px) and (orientation: portrait) {
+  /* Put the route card beside the map. The narrow row below is for
+     speed, leaving the windscreen clear even with a destination set. */
+  [data-device='touch'] .street {
+    --map: clamp(78px, 21cqw, 102px);
+    &:has(.dials:not([hidden])):not(.filed) > span { display: none; }
+    .pin, .dials:not([hidden]) + .pin {
+      top: 15px;
+      left: calc(100% + 9px);
+      width: calc(62cqw - var(--map) - 30px);
+    }
+    .pin strong { max-width: none; }
+  }
+}
 @media (max-height: 519px) and (orientation: landscape) {
-  [data-device='touch'] .street .dials { top: 31px; bottom: auto; }
+  [data-device='touch'] .street .pin { top: 1px; }
+  [data-device='touch'] .street .dials { top: 34px; bottom: auto; }
 }
 
 /* The full street index, with every entry reachable on a keyboard or pad. */
