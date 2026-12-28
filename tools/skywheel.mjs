@@ -40,6 +40,13 @@ try {
       }
     }
     spoke()
+    // The tapered leg itself should stop a throw. The space on either
+    // side, previously filled in by the old truss, must be clear.
+    const frame = g.physics.things.find(t => t.name === 'Skywheel')
+    for (const side of [-1, 1]) for (const face of [-1, 1]) {
+      const inside = x => frame.colliders.some(c => c.containsPoint(new THREE.Vector3(x, 9.015, start.z + face * 2.324)))
+      need(inside(side * 3.805) && !inside(side * 3.356) && !inside(side * 4.254), 'leg and collision disagree')
+    }
     for (const i of [1, 11]) {
       const loose = cars[i].body
       loose.loosen()
@@ -82,7 +89,15 @@ try {
     tap('KeyQ')
     let top = 0, shift = 0, drift = 0
     const last = camera.position.clone(), at = new THREE.Vector3()
-    let riding = 0
+    let riding = 0, apex = 0
+    const paused = () => {
+      const pos = camera.position.clone(), q = camera.quaternion.clone(), time = run.elapsed
+      tap('KeyP')
+      wait(hz)
+      need(run.elapsed === time && camera.position.distanceTo(pos) < 1e-5 && q.angleTo(camera.quaternion) < 1e-5, 'camera moved on pause')
+      tap('KeyP')
+      wait()
+    }
     for (let frame = 0; frame < 2080; frame++) {
       wait()
       if (run.phase === 'rolling') {
@@ -92,6 +107,13 @@ try {
         shift = Math.max(shift, camera.position.distanceTo(last))
         need(wheel.aboard && w.grounded && w.floor === first.body && drift < .01 && !g.rig.reveal, 'slid off')
         if (!(riding % 90)) { sealed(true); spoke() }
+        if (run.height > 26.4) {
+          if (!apex++) paused()
+          const eye = camera.position.clone().sub(p)
+          const dir = camera.getWorldDirection(at)
+          need(eye.z < -.56 && eye.z > -.81 && eye.y > 1.55 && eye.y < 1.68 &&
+            dir.y < -.42 && dir.y > -.55 && dir.z < -.8, 'missed the skyline')
+        }
         need(run.bar === 1 && Math.abs(first.guard.position.y - .946) < .001, 'unlatched')
         if (run.elapsed > 3) need(Math.cos(g.rig.yaw) > .99, 'facing away from the town')
         riding++
@@ -100,7 +122,7 @@ try {
       if (riding && run.phase === 'ready') break
     }
     sealed(false)
-    need(riding > 1800 && top > 26.79 && shift < .1 && run.phase === 'ready', 'did not complete a smooth revolution')
+    need(riding > 1800 && apex > 100 && top > 26.79 && shift < .1 && run.phase === 'ready', 'did not complete a smooth revolution')
     need(bonuses.join() === '1500' && ['ding', 'roller', 'latch'].every(e => heard.includes(e)), 'no reward or bell')
     input.press('KeyW')
     wait(176)
@@ -132,9 +154,19 @@ try {
       if (frame === 642) input.press('KeyS')
       if (frame === 695) input.release('KeyS')
       if (frame === 702) input.release('ShiftLeft')
+      if (frame === 730) {
+        const dir = camera.getWorldDirection(at).clone()
+        input.look(.34 / (.0022 * input.sensitivity), .093 / (.0022 * input.sensitivity))
+        wait()
+        const aimed = camera.getWorldDirection(at).clone()
+        wait(82)
+        need(aimed.y < dir.y - .064 && aimed.x > .26 && aimed.angleTo(camera.getWorldDirection(at)) < .002, 'fought manual aim')
+      }
       wait()
       if (run.phase !== 'rolling') continue
       if (!w.grounded) air++
+      const eye = camera.position.clone().sub(body.translation())
+      need(eye.y < 1.99 && eye.y > 1.45 && eye.z > -.81 && eye.z < .71, 'lens through roof or bar')
       const offset = at.copy(w.pos).sub(body.translation())
       peak = Math.max(peak, offset.y - .88)
       forward = Math.max(forward, -offset.z)
@@ -153,8 +185,11 @@ try {
     wait()
     need(run.phase === 'ready' && !run.bar && first.guard.position.y > 2.1, 'stuck bar after reset')
     board()
+    g.rig.calm = true
     tap('KeyQ')
     wait(326)
+    need(Math.cos(g.rig.yaw) < -.99 && Math.abs(w.pos.z - camera.position.z) < .01, 'automatic lean on calm')
+    g.rig.calm = false
     need(run.phase === 'rolling' && w.pos.y > 14, 'missed high point')
     cars[7].body.loosen()
     wait(717)
@@ -201,6 +236,7 @@ try {
       alpha = g.doll.opacity
       peakOpacity = Math.max(peakOpacity, alpha)
       if (!w.on) {
+        if (i === 28) paused()
         down++
         const eye = camera.position.clone().sub(body.translation())
         need(Math.abs(eye.x) < 1.17 && Math.abs(eye.z) < .9 && eye.y > 1 && eye.y < 2.07, 'camera outside the car')

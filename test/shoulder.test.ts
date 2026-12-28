@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { Physics, RAPIER } from '../src/physics/physics.ts'
-import { cabinView, Shoulder } from '../src/game/shoulder.ts'
+import { cabinView } from '../src/game/cabin-view.ts'
+import { Shoulder } from '../src/game/shoulder.ts'
 import { Rig } from '../src/game/camera.ts'
 
 await RAPIER.init()

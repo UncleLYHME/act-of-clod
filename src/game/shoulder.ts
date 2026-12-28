@@ -4,6 +4,7 @@ import { clamp, damp, wrap } from '../core/math.ts'
 import { FEET, RAPIER, type Physics } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import { GROUPS } from './overlook.ts'
+import { leanToGlass, type Lookout } from './cabin-view.ts'
 import { LatchView } from './latch-view.ts'
 
 const STILL = { x: 0, y: 0, z: 0, w: 1 }, UP = new THREE.Vector3(0, 1, 0)
@@ -22,6 +23,7 @@ export interface FootView {
   orbit?: { x: number; z: number; weight: number }
   striker?: number
   railPitch?: number
+  lookout?: Lookout
   sidestep?: number
   panorama?: boolean
   hand?: THREE.Vector3
@@ -37,28 +39,6 @@ export interface FootView {
 export function tumbleFade(previous: number, wanted: number, gap: number, dt: number): number {
   const fade = clamp(wanted, previous - dt * 6, previous + dt * 6)
   return Math.min(fade, THREE.MathUtils.smoothstep(gap, .36, .61))
-}
-
-/** In a glazed carriage a normal chase boom would be pressed against
- * the rider. Lift the camera into the upper corner behind the rider
- * instead, moving in the frame of the cabin even at the top of its arc. */
-export function cabinView(cam: THREE.Vector3, floor: THREE.Vector3Like, yaw: number, dt: number, ramp = false): void {
-  cam.sub(floor)
-  if (ramp) {
-    // A dive through the door can end with the walker getting up on
-    // either side. Keep the lens outside until we know which way to go.
-    cam.z += clamp(damp(cam.z, -2.68, 9, dt) - cam.z, -8.6 * dt, 8.6 * dt)
-    cam.x = damp(cam.x, 0, 12, dt)
-    cam.y = damp(cam.y, 1.62, 12, dt)
-    cam.add(floor)
-    return
-  }
-  P.set(-1.06 * Math.sin(yaw + .56), 1.95, .74 * Math.cos(yaw + .56))
-  cam.lerp(P, 1 - Math.exp(-8 * dt))
-  cam.x = clamp(cam.x, -1.1, 1.1)
-  cam.y = clamp(cam.y, 1.3, 1.98)
-  cam.z = clamp(cam.z, -.77, .77)
-  cam.add(floor)
 }
 
 /** Room bounds end on different sides of the wall at the front and rear
@@ -140,6 +120,7 @@ export class Shoulder {
   offset = 0
   private detail = 0
   private manual = false
+  private window = 0
   private holdSide = false
   private panning = 0
   private orbitLeft = 0
@@ -153,6 +134,7 @@ export class Shoulder {
     this.duck = 0
     this.orbitLeft = 0
     this.manual = false
+    this.window = 0
     this.holdSide = false
   }
 
@@ -169,6 +151,9 @@ export class Shoulder {
     if (walk?.turnTo === undefined) this.manual = false
     else if (idle === 0) this.manual = true
     const turn = walk?.turnTo !== undefined && !this.manual && !calm && idle > .12
+    const ride = walk?.lookout
+    const forward = ride && !calm && !walk.recovering ? THREE.MathUtils.smoothstep(Math.cos(yaw), .16, .82) : 0
+    this.window = ride ? damp(this.window, ride.weight * forward, 4.6, dt) : 0
     this.railway = damp(this.railway, turn && walk.railPitch !== undefined ? 1 : 0, 3, dt)
     if (walk?.railPitch !== undefined) {
       this.railPitch = this.railway < .09 ? walk.railPitch : damp(this.railPitch, walk.railPitch, 4.631, dt)
@@ -236,7 +221,14 @@ export class Shoulder {
   // shoulder view needs the extra lean towards the open jamb.
   get glanceYaw(): number { return this.jambYaw + this.leverYaw }
 
-  frameLatch(walk: FootView, eye: THREE.Vector3, yaw: number, pitch: number, calm: boolean, dt: number): void {
+  // Take over at the actual angle when the player looks around.
+  restPitch(pitch: number, view?: Lookout): number {
+    if (!view) return -.16
+    return this.manual ? pitch : -.16 - view.down * this.window
+  }
+
+  frameEye(walk: FootView, eye: THREE.Vector3, yaw: number, pitch: number, calm: boolean, dt: number): void {
+    if (walk.lookout) leanToGlass(eye, walk.lookout, this.window)
     this.latch.update(walk, yaw, pitch, calm, dt)
     if (!this.latch.lean.lengthSq()) return
     this.clip(walk.at, eye.add(this.latch.lean))

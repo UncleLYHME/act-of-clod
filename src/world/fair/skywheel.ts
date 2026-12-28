@@ -82,8 +82,13 @@ export class Skywheel {
     return this.run.phase === 'ready' ? -clamp((p.z - z + .31) * 1.17) * front : 0
   }
 
-  heading(p: THREE.Vector3): number | undefined {
-    if (this.run.phase === 'rolling' && this.inside(p)) return 0
+  /** Turn first, then lean to the glass. Ease back before the bar opens. */
+  lookout(p: THREE.Vector3) {
+    const { phase, height, elapsed } = this.run
+    if (phase !== 'rolling' || !this.inside(p)) return
+    const weight = THREE.MathUtils.smoothstep(Math.min(elapsed, WHEEL.seconds - elapsed), .9, 2.62)
+    const near = THREE.MathUtils.smoothstep(height, 1, 8)
+    return { weight, sill: z - .38 - .42 * near, ceiling: this.first.ceiling, down: .034 + .0116 * height }
   }
 
   hint(p: THREE.Vector3): string | undefined {

@@ -115,6 +115,8 @@ export class Gondola {
     })
   }
 
+  get ceiling(): number { return this.body.body.translation().y + ROOF }
+
   /** With the bar down, the benches and the rail run the full length
    * of each side. Round the two corners where the button sticks out. */
   enclose(p: THREE.Vector3, radius: number, half: number): boolean {

@@ -7,7 +7,8 @@ import { behind, CameraBounds } from './camera-bounds.ts'
 import { clear, overlook } from './overlook.ts'
 import { DriverView } from './driver-view.ts'
 import { AirView, followTurn, lineUp } from './air-view.ts'
-import { Shoulder, cabinView, crossing, room, tumbleFade, type FootView } from './shoulder.ts'
+import { cabinView } from './cabin-view.ts'
+import { Shoulder, crossing, room, tumbleFade, type FootView } from './shoulder.ts'
 
 const T = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3()
 const previous = new THREE.Quaternion()
@@ -219,7 +220,7 @@ export class Rig {
     this.peep = 0
     const want = this.idle > 0.32 && !this.calm && slope ? slope * (slope > 0 ? 0.37 : 0.56) : 0
     this.incline = damp(this.incline, want, 6, dt)
-    if (!this.calm && this.idle > 1.3) this.pitch = damp(this.pitch, -0.16, 2, dt)
+    if (!this.calm && this.idle > 1.3) this.pitch = damp(this.pitch, this.shoulder.restPitch(this.pitch, walk.lookout), walk.lookout ? 5 : 2, dt)
     const pitch = clamp(this.pitch + this.incline - this.shoulder.dip, -1.32, 0.87)
     P.copy(at).y += 0.68
     if (!this.indoors) {
@@ -228,7 +229,7 @@ export class Rig {
       this.threshold = 0
       this.indoors = true
     }
-    this.shoulder.frameLatch(walk, P, this.yaw, this.pitch, this.calm, dt)
+    this.shoulder.frameEye(walk, P, this.yaw, this.pitch, this.calm, dt)
     if (this.threshold < 1) {
       // Follow the moving eye line all the way through the doorway, without
       // snapping the last metre when the actor leaves the frame.

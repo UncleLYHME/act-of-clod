@@ -112,6 +112,34 @@ export class Wheelwork {
   }
 }
 
+/** A tubular leg and five bolted collars. A deep lattice across the
+ * loading window blocked the street for most of the first floor. */
+function leg(b: Batch, shapes: Shape[], x: number, z: number, side: number): void {
+  const height = AXLE - 1, length = hypot(x, height), rz = atan2(x, height)
+  const points: THREE.Vector3[] = [], radius = (u: number) => .281 - .095 * u
+  b.cyl(radius(1), radius(0), length, x / 2, 1 + height / 2, z, IVORY, LOOK.gloss, 16, { rz })
+  for (const u of [0, 1]) for (let i = 0; i < 12; i++) {
+    const a = i * TAU / 12, r = radius(u), across = cos(a) * r
+    points.push(new THREE.Vector3(x * (1 - u) + across * cos(rz), 1 + height * u + across * sin(rz), z + sin(a) * r))
+  }
+  shapes.push({ kind: 'hull', points })
+  for (const u of [.017, .224, .475, .726, .928]) {
+    const r = radius(u), cx = x * (1 - u), y = 1 + height * u
+    b.cyl(r + .024, r + .026, .224, cx, y, z, OCEAN, LOOK.gloss, 16, { rz })
+    for (const end of [-1, 1]) {
+      b.cyl(r + .048, r + .048, .046, cx - end * .096 * sin(rz), y + end * .096 * cos(rz), z, GOLD, LOOK.metal, 16, { rz })
+    }
+    for (let j = 0; j < 8; j++) {
+      const a = j * PI / 4, across = (r + .026) * cos(a)
+      b.gem(.023, 0, cx + across * cos(rz), y + across * sin(rz), z + (r + .026) * sin(a), IRON, LOOK.metal)
+    }
+  }
+  for (let j = 1; j < 20; j++) {
+    const u = j / 21
+    b.gem(.073, 1, x * (1 - u), 1 + height * u, z + radius(u) * side, BULB, tube)
+  }
+}
+
 /** Riveted A frames, concrete feet and the hub enamel. */
 function bearings(s: Site, shapes: Shape[]): void {
   const b = new Batch(), g = new THREE.Group()
@@ -124,22 +152,7 @@ function bearings(s: Site, shapes: Shape[]): void {
       b.box(2.23, .93, 1.75, x, .465, at, 0x817d74, LOOK.paving, .039)
       b.box(2.35, .167, 1.83, x, .968, at, INK, LOOK.paint, .039)
       shapes.push({ kind: 'box', half: [1.16, .52, .93], at: [x, .52, at] })
-      const points = []
-      for (const u of [-1, 1]) {
-        beam(b, at, x + u * .679, 1, u * .261, AXLE, .212, .53, OCEAN)
-        beam(b, at + .27 * e, x + u * .679, .977, u * .261, AXLE, .102, .041, IVORY)
-        for (const v of [-1, 1]) {
-          points.push(new THREE.Vector3(x + u * .749, 1, at + v * .267), new THREE.Vector3(u * .34, AXLE, at + v * .267))
-        }
-      }
-      shapes.push({ kind: 'hull', points })
-      for (let j = 0; j < 15; j++) {
-        const t = j / 15, q = (j + 1) / 15, d = j % 2 ? 1 : -1
-        const x1 = x * (1 - t) + d * (.679 - .418 * t), y1 = 1 + t * (AXLE - 1)
-        const x2 = x * (1 - q) - d * (.679 - .418 * q), y2 = 1 + q * (AXLE - 1)
-        beam(b, at, x1, y1, x2, y2, .119, .32, OCEAN)
-        b.gem(.09, 1, x1, y1, at + e * .312, BULB, tube)
-      }
+      leg(b, shapes, x, at, e)
     }
     const hub = e * 2.84
     b.cyl(1.76, 1.76, .49, 0, AXLE, hub, OCEAN, LOOK.gloss, 42, facing)
