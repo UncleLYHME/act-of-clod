@@ -5,6 +5,7 @@ import type { Thing } from '../../physics/thing.ts'
 import { perform } from '../../life/acts.ts'
 import { somebody } from '../../life/looks.ts'
 import type { Site } from '../context.ts'
+import { FloralClock } from './clock.ts'
 import { halt } from './halt.ts'
 import { CROSSINGS, Journey, LAP, nearest, railAt, RAIL, round, WEST } from './line.ts'
 import { Signals } from './signals.ts'
@@ -50,6 +51,7 @@ export class Railway {
   readonly van: Van
   readonly coach: Stock
   readonly signals: Signals
+  readonly clock: FloralClock
   private readonly steam: Steam
   private readonly seats: (dt: number) => void
   private readonly s: Site
@@ -71,6 +73,7 @@ export class Railway {
     this.van = new Van(s, () => this.press())
     this.coach = new Stock(s, false)
     this.steam = new Steam(s, this.loco.body)
+    this.clock = new FloralClock(s)
     this.seats = passengers(s, this.loco.body, this.coach.body)
   }
   reset(): void {
@@ -81,6 +84,7 @@ export class Railway {
     this.run.reset()
     this.steam.reset()
     this.signals.reset()
+    this.clock.reset()
     this.loco.reset()
     this.coach.reset()
     this.van.reset()
@@ -95,7 +99,7 @@ export class Railway {
       if (run.phase === 'ready') return 'Smack the whistle to ride'
       return 'End of the line'
     }
-    if (Math.abs(p.z - RAIL.stop) > 7.6 || p.x - WEST > 2 || p.x < WEST - 9 || p.y > 4.5) return this.signals.hint(p)
+    if (Math.abs(p.z - RAIL.stop) > 7.6 || p.x - WEST > 2 || p.x < WEST - 9 || p.y > 4.5) return this.signals.hint(p) ?? this.clock.hint(p)
     if (run.phase === 'halted') return 'Short Line out of service'
     return run.phase === 'ready' ? 'Garden Halt · Walk aboard' : 'Garden Halt · Wait for the train'
   }
@@ -172,6 +176,7 @@ export class Railway {
   step(h: number) {
     const { van, run, loco, coach, s } = this
     if (run.phase !== 'halted' && (van.body.state !== 'home' || loco.body.state !== 'home' || coach.body.state !== 'home')) this.stop()
+    this.clock.step(h)
     const signal = this.signals.step(run, h)
     if (run.phase !== 'halted') this.steam.step(this.distance, run.speed)
     if (run.phase === 'ready') {

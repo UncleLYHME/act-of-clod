@@ -73,7 +73,7 @@ export function outskirts(s: Site): Gardens {
     trampoline(s, [e * TRAMPOLINE.x, TRAMPOLINE.z])
     gardens.line([e * 35, 22, 0.3 * e])
     gardens.line([e * 33, 50, -0.2 * e])
-    for (const [x, z] of [[27, 17], [46, 26], [45, 42], [55, 5], [53, 31], [30, 58], [42, 54], [58, 16]] as const) tree(s, [e * x, z], x > 45 ? 1.4 : 1.1)
+    for (const [x, z] of [[27, 17], [46, 26], [45, e > 0 ? 38 : 42], [55, 5], [53, e > 0 ? 26 : 31], [30, 58], [42, 54], [58, 16]] as const) tree(s, [e * x, z], x > 45 ? 1.4 : 1.1)
   }
   for (const [x, z, ry] of [[-41, 43, 1], [-46, 36, 2.4], [-39, 48, 4], [47, 34, 5], [41, 46, 0.6]] as const) cow(s, [x, z, ry])
   // the petrol station is next to the condemned hotel, which felt efficient
