@@ -59,7 +59,10 @@ try {
     board()
     start()
     input.press('KeyS')
-    wait(42)
+    for (let i = 0; i < 42; i++) {
+      wait()
+      need(w.pos.y >= t.home.p.y + .86, 'sank in the gap between the van and the platform')
+    }
     input.release('KeyS')
     wait(54)
     need(run.phase === 'ready' && !run.gate && !run.distance && w.pos.x < x - 1.25, 'pinned on exit')

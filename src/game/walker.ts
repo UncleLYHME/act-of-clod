@@ -260,15 +260,15 @@ export class Walker {
     legs.computeColliderMovement(this.capsule, V, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, WALKABLE, obstacle)
     let m = legs.computedMovement()
     const grounded = legs.computedGrounded()
-    // At a slab seam the floor alone can swallow almost a whole stride.
-    // Retry just above the floor, still testing the way ahead for obstacles.
+    // The floor alone can swallow almost a whole stride at a seam.
     const stride = V.x * V.x + V.z * V.z
     const stalled = this.normal.y > 0.995 && m.x * V.x + m.z * V.z < 0.45 * stride
     if (this.grounded && stride > 1e-8 && (stalled || Math.hypot(m.x, m.z) < 1e-5) && !this.walled()) {
-      const { y } = m
-      legs.computeColliderMovement(this.capsule, V.setY(0.004), RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, WALKABLE, obstacle)
+      // Retry above the floor. Only remove lift the controller actually made.
+      const { y } = m, margin = legs.offset()
+      legs.computeColliderMovement(this.capsule, V.setY(margin), RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, WALKABLE, obstacle)
       m = legs.computedMovement()
-      m.y += y - 0.004
+      m.y = y + Math.max(0, m.y - margin)
     }
     // Rapier carries people along as well, but only on some steps
     if (lift && !this.walled()) {
@@ -284,9 +284,9 @@ export class Walker {
     // Keep the feet planted on a solid stair. A shove or a lost floor still wins.
     if (was && this.grounded && this.onStairs && !vel.x && !vel.z && Math.hypot(m.x, m.y, m.z) < 0.001) m.x = m.y = m.z = 0
     this.jammed = far > 0.3 && !busy && Math.hypot(m.x, m.z) < 1e-4 && this.pressed() ? this.jammed + h : 0
-    pos.x += m.x
-    pos.y += m.y
-    pos.z += m.z
+    // The solid base under the entire town ends at y = 0. Rapier's
+    // ground cast can sink into this wide slab by a few cm each step.
+    pos.set(pos.x + m.x, this.grounded ? Math.max(HEIGHT, pos.y + m.y) : pos.y + m.y, pos.z + m.z)
     // it does not always say what they are standing on
     if (!this.grounded) this.floor = null
     let kept = 1

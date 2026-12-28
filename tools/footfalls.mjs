@@ -2,6 +2,7 @@
 // snowy outdoors to a carpeted hallway. Render each sound with sounds.mjs.
 import assert from 'node:assert/strict'
 import { TREAD } from '../src/audio/tread.ts'
+import { HEIGHT } from '../src/game/stride.ts'
 import { open } from './browser.mjs'
 
 const { browser, page, errors } = await open('?manual&q=low&blank', { width: 640, height: 360 })
@@ -14,7 +15,15 @@ try {
       if (name === 'step') notes.push({ sound: cue.step, at: cue.at.toArray(), k: cue.k })
       play(name, cue)
     }
-    const wait = n => step(n, 1 / 60, false)
+    // Even at the shallowest heel strike the controller must clear the
+    // base slab. Check every grounded frame, including those between cues.
+    let lowest = Infinity
+    const wait = n => {
+      for (let i = 0; i < n; i++) {
+        step(1, 1 / 60, false)
+        if (walker.on && walker.grounded) lowest = Math.min(lowest, walker.pos.y)
+      }
+    }
     function walk(at, yaw, frames) {
       g.stroll(at, yaw, false, () => {})
       wait(12)
@@ -48,7 +57,7 @@ try {
       const records = pool.map((n, i) => Math.hypot(rings[4 * i + 1] - n.at[0], rings[4 * i + 2] - n.at[2] - 62))
       const end = walker.pos.toArray()
       spout.reset()
-      return { dry, rain, storm, snow, inside, pool, still, marks, records, end, reset: active() }
+      return { dry, rain, storm, snow, inside, pool, still, marks, records, end, lowest, reset: active() }
     } finally { sound.play = play }
   })
   const { dry, rain, storm, snow, inside, pool, still, marks, records, end, reset } = result
@@ -57,6 +66,7 @@ try {
   }
   assert.ok(inside[0]?.sound === TREAD.indoor && inside.some(n => n.sound === TREAD.stairs), JSON.stringify(inside))
   assert.ok(dry.every((n, i) => !i || (n.at[2] - 65.5) * (dry[i - 1].at[2] - 65.5) < 0), 'same foot twice')
+  assert.ok(Number.isFinite(result.lowest) && result.lowest >= HEIGHT - .001, 'feet sank into the slab at ' + result.lowest)
   assert.equal(still, 0)
   assert.equal(marks, pool.length)
   assert.ok(records.every(e => e < .001), 'ripples missed the heel')
