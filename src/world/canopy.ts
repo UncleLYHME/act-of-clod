@@ -22,7 +22,7 @@ export const boughs = (size: number, variety: number, visit: Bough): void => {
 }
 
 // A folded spray of leaves. The back is visible from the pavement, the top from the sling.
-function leaflet(): THREE.BufferGeometry {
+export function leaflet(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute([
     0, -0.02, 0, -0.41, 0.08, 0.46, -0.165, 0.05, 0.823, 0.126, 0, 1, 0.37, 0.16, 0.472,

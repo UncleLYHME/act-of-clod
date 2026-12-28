@@ -30,8 +30,16 @@ blade.setIndex([0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0])
 
 /** Uneven mulch, root flares, grass and buttercups instead of a metal
  * grate in the pasture. The soil stays behind if the tree comes down. */
-export function bed(b: Batch, x: number, z: number, size: number): void {
-  const r = makeRng(Math.round(x * 313 + z * 87))
+export function bed(s: Site, x: number, z: number, size: number): void {
+  // Give each patch its own bounds. A root bed across the park no
+  // longer draws 120 blades of grass or casts all of their shadows.
+  const seed = Math.round(x * 313 + z * 87), variant = Math.abs(seed) % 6
+  s.goods.of(`mulch-${size}-${variant}`, b => soil(b, variant, size, false),
+    [x, 0, z], seed * .51, b => soil(b, variant, size, true))
+}
+
+function soil(b: Batch, variant: number, size: number, far: boolean): void {
+  const r = makeRng(517 + variant * 429)
   const disc = new THREE.CircleGeometry(.89, 15)
   const points = disc.getAttribute('position')
   for (let j = 1; j <= 15; j++) {
@@ -39,7 +47,7 @@ export function bed(b: Batch, x: number, z: number, size: number): void {
     points.setXY(j, points.getX(j) * k, points.getY(j) * k)
   }
   points.setXY(16, points.getX(1), points.getY(1))
-  b.at(x, 0, z, r() * TAU, () => {
+  b.at(0, 0, 0, r() * TAU, () => {
     b.put(disc, 0x526036, LOOK.grass, 0, -.009, 0, { rx: -Math.PI / 2, s: 1.37 })
     b.put(disc, 0x795635, LOOK.matte, 0, .003, 0, { rx: -Math.PI / 2, s: .811 })
     for (let i = 0; i < 30; i++) {
@@ -47,10 +55,11 @@ export function bed(b: Batch, x: number, z: number, size: number): void {
       const px = Math.sin(a) * d, pz = Math.cos(a) * d
       const colour = r.pick([0x7c9939, 0x99b151, 0x94a941, 0xb3be57])
       for (let j = 0; j < 4; j++) {
-        b.put(blade, colour, [.75, 0, .14, 0], px, -.014, pz, { ry: j * 1.55 + a, s: r.range(.21, .74) })
+        const scale = r.range(.21, .74)
+        if (!far || j === 1 && !(i % 2)) b.put(blade, colour, [.75, 0, .14, 0], px, -.014, pz, { ry: j * 1.55 + a, s: scale })
       }
       if (i % 7 === 1) {
-        b.cyl(.007, .009, .172, px, .066, pz, 0x649036, LOOK.matte, 4)
+        if (!far) b.cyl(.007, .009, .172, px, .066, pz, 0x649036, LOOK.matte, 4)
         b.gem(.041, 0, px, .151, pz, i % 2 ? 0xffce39 : 0xffeec1, LOOK.paint, { s: [1, .74, 1] })
       }
     }

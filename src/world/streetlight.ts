@@ -73,9 +73,9 @@ export class Streetlight extends THREE.Group {
   }
 }
 
-export function lamp(s: Site, [x, z, ry = 0]: Spot): Thing {
+export function lamp(s: Site, [x, z, ry = 0]: Spot, ground = KERB): Thing {
   const post = s.add({
-    name: 'Lamp post', footprint: [1.08, 1.08], cover: 'street', value: 320, nature: 'bolted', at: [x, KERB + 2.4, z], ry, mass: 60, grip: 210,
+    name: 'Lamp post', footprint: [1.08, 1.08], cover: 'street', value: 320, nature: 'bolted', at: [x, ground + 2.4, z], ry, mass: 60, grip: 210,
     shapes: [{ kind: 'post', r: 0.11, h: 4.8 }, { kind: 'ball', r: 0.34, at: [0, 2.5, 0] }], debris: { bit: 'shard', color: [0xffe0a0], n: 10 },
     object: new Streetlight(),
   })

@@ -8,6 +8,7 @@ import type { Site } from './context.ts'
 import { branches, trunk } from './branches.ts'
 import { canopy, snowcaps } from './canopy.ts'
 import { bed, canopyShape, Crop } from './orchard.ts'
+import { poplar } from './poplar.ts'
 import { KERB, paved } from './ground.ts'
 
 const LEAF = {
@@ -15,13 +16,18 @@ const LEAF = {
 } as const
 type Season = keyof typeof LEAF
 const SNOW = 0xf6f9fc
-/** How far they lean, how quickly, and leaves lost per second across the whole town. */
+/** How far they lean, how quickly, and how often each tree sheds leaves per second. */
 const WIND: Record<WeatherId, { lean: number; rate: number; leaves: number }> = {
-  clear: { lean: 0.022, rate: 1, leaves: 0.3 }, fog: { lean: 0.01, rate: 0.7, leaves: 0.1 }, rain: { lean: 0.045, rate: 1.9, leaves: 0.8 }, snow: { lean: 0.014, rate: 0.8, leaves: 0.5 }, storm: { lean: 0.17, rate: 3.6, leaves: 14 },
+  clear: { lean: .022, rate: 1, leaves: .00375 },
+  fog: { lean: .01, rate: .7, leaves: .00125 },
+  rain: { lean: .045, rate: 1.9, leaves: .01 },
+  snow: { lean: .014, rate: .8, leaves: .00625 },
+  storm: { lean: .17, rate: 3.6, leaves: .175 },
 }
 interface Tree {
   thing: Thing
   crop?: Crop
+  tall: boolean
   size: number
   kind: number
   /** Leans from the root, and the crown a bit more. */
@@ -60,8 +66,17 @@ export class Trees {
   }
 
   plant(x: number, z: number, size = 1): Thing {
-    const s = this.site, kind = s.rng.int(0, 3), h = 2.85 * size, bits: number[] = [LEAF.summer[kind] ?? LEAF.summer[0]]
-    if (!paved(x, z)) bed(s.scenery, x, z, size)
+    return this.grow(x, z, size, this.site.rng, 'street')
+  }
+
+  park(x: number, z: number, rng: Rng, variety: 'poplar' | 'shade', size = 1): Thing {
+    return this.grow(x, z, size, rng, variety)
+  }
+
+  private grow(x: number, z: number, size: number, rng: Rng, variety: 'street' | 'poplar' | 'shade'): Thing {
+    const tall = variety === 'poplar'
+    const s = this.site, kind = rng.int(0, 3), h = 2.85 * size, bits: number[] = [LEAF.summer[kind] ?? LEAF.summer[0]]
+    if (!paved(x, z)) bed(s, x, z, size)
     else {
       s.scenery.box(1.5, 0.09, 1.5, x, KERB + 0.03, z, 0x594436, LOOK.matte, 0.03)
       // Cast iron grate with a round cut-out at the roots.
@@ -75,11 +90,15 @@ export class Trees {
       }
     }
     const object = new THREE.Group(), bend = new THREE.Group(), crown = new THREE.Group(), key = `${kind}|${size}`
-    const foliage = (c: Season): THREE.Object3D => canopy(LEAF[c][kind] ?? LEAF[c][0], size, kind)
+    const column = tall ? poplar(kind, SNOW) : undefined
+    const foliage = (c: Season): THREE.Object3D => {
+      const tone = LEAF[c][kind] ?? LEAF[c][0]
+      return column ? column.crown(tone) : canopy(tone, size, kind)
+    }
     const leaves = { summer: foliage('summer'), autumn: foliage('autumn'), blossom: foliage('blossom') }
-    const caps = prototype(`treecaps${key}`, (b) => snowcaps(b, size, SNOW, kind))
-    const bare = prototype(`treebare${key}`, (b) => branches(b, size, kind))
-    const icing = prototype(`treeicing${key}`, (b) => branches(b, size, kind, SNOW))
+    const caps = column?.caps ?? prototype(`treecaps${key}`, (b) => snowcaps(b, size, SNOW, kind))
+    const bare = column?.wood() ?? prototype(`treebare${key}`, (b) => branches(b, size, kind))
+    const icing = column?.wood(SNOW) ?? prototype(`treeicing${key}`, (b) => branches(b, size, kind, SNOW))
     bend.position.y = -h
     crown.position.y = h
     crown.add(...Object.values(leaves), caps)
@@ -87,13 +106,13 @@ export class Trees {
     bare.position.y = icing.position.y = h
     object.add(bend)
     object.userData.stir = 0
-    const crop = Math.abs(x) > 37 && z < -44 && z > -107 ? new Crop(s, crown, size, kind) : undefined
+    const crop = variety === 'street' && Math.abs(x) > 37 && z < -44 && z > -107 ? new Crop(s, crown, size, kind) : undefined
     const tree: Tree = {
-      crop,
-      jolt: 0, direction: 0, size, kind, bend, crown, leaves, caps, bare, icing, bits, season: 'summer', full: 1, phase: s.rng() * 9,
+      crop, tall,
+      jolt: 0, direction: 0, size, kind, bend, crown, leaves, caps, bare, icing, bits, season: 'summer', full: 1, phase: rng() * 9,
       thing: s.add({
-        name: 'Protected tree', cover: 'street', value: 360, nature: 'bolted', at: [x, h, z], ry: s.rng() * 6, bounce: 0.1, friction: 1, mass: 70 * size, grip: 640 * size,
-        shapes: [{ kind: 'post', r: 0.18 * size, h, at: [0, -h / 2, 0] }, canopyShape(size, kind)], debris: { bit: 'leaf', color: bits, n: 26 }, object,
+        name: 'Protected tree', cover: 'street', value: 360, nature: 'bolted', at: [x, h, z], ry: rng() * 6, bounce: 0.1, friction: 1, mass: 70 * size, grip: 640 * size,
+        shapes: [{ kind: 'post', r: 0.18 * size, h, at: [0, -h / 2, 0] }, column?.shape ?? canopyShape(size, kind)], debris: { bit: 'leaf', color: bits, n: 26 }, object,
         onSmack: (t, { v, at }) => {
           if (t.state !== 'home') return
           tree.jolt = 1
@@ -135,12 +154,12 @@ export class Trees {
     const size = .5 + .5 * t.full
     for (const [k, o] of Object.entries(t.leaves)) {
       o.visible = leafy && k === t.season
-      o.scale.setScalar(size)
+      o.scale.set(size, t.tall ? 1 : size, size)
     }
     t.caps.visible = cold && leafy
     t.bare.visible = true
     t.icing.visible = cold && !leafy
-    t.caps.scale.setScalar(size)
+    t.caps.scale.set(size, t.tall ? 1 : size, size)
     stir(t)
   }
 
@@ -188,7 +207,9 @@ export class Trees {
       t.icing.rotation.copy(t.crown.rotation)
       stir(t)
     }
-    this.owed += dt * w.leaves * (this.weather !== 'storm' && this.season === 'autumn' ? 4 : 1)
+    // Keep the gust rate per tree as the park grows. One global
+    // allowance would leave more trees untouched with each new avenue.
+    this.owed += dt * w.leaves * this.all.length * (this.weather !== 'storm' && this.season === 'autumn' ? 4 : 1)
     for (let n = 0; this.owed > 1 && n < 4; n++) {
       this.owed--
       const t = this.all[rng.int(0, this.all.length - 1)]

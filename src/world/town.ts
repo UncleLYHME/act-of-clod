@@ -33,6 +33,7 @@ import type { Gardens } from './gardens.ts'
 import { outskirts } from './outskirts.ts'
 import { clockTower, type Tower } from './tower.ts'
 import { bouncyCastle } from './inflatables.ts'
+import { parkway } from './parkway.ts'
 import { banner, condemned, crane, doughnutShop, fountain, office } from './landmarks.ts'
 import type { Actor } from '../life/actor.ts'
 import { Life } from '../life/life.ts'
@@ -136,6 +137,7 @@ export class Town {
     await breathe()
     tunnels(s)
     flies(s)
+    parkway(s)
     await report(0.585, 'Gluing it all together')
     s.scene.add(s.scenery.mesh(true, true))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))

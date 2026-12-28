@@ -6,7 +6,7 @@ import { bough } from './canopy.ts'
 
 /** Rings follow the bends in a branch, thinning all the way to a single bud.
  * Snow only rests on the upward-facing arc of the thicker limbs. */
-class Wood {
+export class Wood {
   private readonly verts: number[] = []
   private readonly faces: number[] = []
 
