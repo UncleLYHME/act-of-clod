@@ -4,6 +4,7 @@ import { type Look, LOOK } from '../gfx/surface.ts'
 import type { Part } from '../rules/claim.ts'
 import type { Slot } from '../rules/catalogue.ts'
 import type { Worn } from '../rules/shop.ts'
+import { Brolly } from './brolly.ts'
 import { footwear, type MoveShoe } from './footwear.ts'
 import type { Outfit } from './outfits.ts'
 
@@ -16,6 +17,7 @@ export interface Garment {
   slot: Slot
   mesh: THREE.Mesh
   move?: MoveShoe
+  brolly?: Brolly
 }
 /** How much further out armour is than a shirt. Whatever goes on the back has to go round it. */
 const BULK: Record<string, number> = { plate: 0.07, bubble: 0.07, cardboard: 0.05, hivis: 0.02, knit: 0.03, mat: 0.08, boiler: 0.055, door: 0.045 }
@@ -85,12 +87,11 @@ export function accessories(w: Worn, o: Outfit): Garment[] {
     case 'cape': on('chest', (b) => { for (let i = 0; i < 7; i++) b.box(0.085, 0.72, 0.02, (i - 3) * 0.078, -0.17, -0.235 - Math.sin((i / 6) * Math.PI) * 0.035 - (i % 2) * 0.02, i % 2 ? 0xd9303a : 0xe8505f, LOOK.matte, 0.006, { rx: 0.12 }); b.ring(0.17 + bulk * 0.6, 0.03, 0, 0.19 + bulk * 0.3, bulk, 0xd9303a, LOOK.matte, UP, 20) }); break
     case 'wings': on('chest', (b) => { for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.box(0.62 - i * 0.07, 0.1, 0.02, s * (0.38 - i * 0.03), 0.2 - i * 0.085, -0.26 - i * 0.006, i % 2 ? 0xd9b078 : 0xc79a62, LOOK.wood, 0, { rz: s * (0.42 - i * 0.12), ry: s * 0.25 }); b.box(0.2, 0.32, 0.04, 0, 0, -0.23, 0x8a6a40, LOOK.wood, 0) }); break
     case 'rocket': on('chest', (b) => { b.spin([[0.05, -0.42], [0.1, -0.34], [0.12, -0.1], [0.12, 0.18], [0.07, 0.34], [0, 0.42]], 0, 0, -0.33, 0xe8e4d8, LOOK.gloss, 20).spin([[0.075, 0.33], [0, 0.43]], 0, 0, -0.33, 0xd9303a, LOOK.gloss, 18).cyl(0.06, 0.1, 0.1, 0, -0.44, -0.33, 0x4b4e5e, LOOK.metal, 16); for (let i = 0; i < 3; i++) b.box(0.02, 0.2, 0.17, Math.sin(i * 2.094 + Math.PI) * 0.15, -0.32, -0.33 + Math.cos(i * 2.094 + Math.PI) * 0.15, 0xd9303a, LOOK.gloss, 0, { ry: i * 2.094 }); straps(b, 0x5a3420) }); break
-    case 'brolly': on('chest', (b) => {
-      const y = 0.92, z = -0.3
-      b.cyl(0.016, 0.016, 1.3, 0, 0.32, z, 0x5a3420, LOOK.wood, 8).pipe([[0, -0.32, z], [0, -0.4, z], [0, -0.42, z - 0.07], [0, -0.35, z - 0.1]], 0.02, 0xd9b04a, LOOK.wood, 8).cyl(0.004, 0.012, 0.08, 0, y + 0.09, z, 0xd9b04a, LOOK.metal, 6)
-      for (let i = 0; i < 8; i++) b.put(new THREE.SphereGeometry(0.62, 4, 6, (i / 8) * Math.PI * 2, Math.PI / 4, 0, 1.12), i % 2 ? 0x6f4f9a : 0xf0e6d2, LOOK.matte, 0, y - 0.56, z)
-      b.box(0.3, 0.05, 0.05, 0, -0.05, -0.24, 0x5a3420, LOOK.matte, 0.01)
-    }); break
+    case 'brolly': {
+      const brolly = new Brolly(w, bulk)
+      out.push({ part: 'chest', slot, mesh: brolly.mesh, brolly })
+      break
+    }
     case 'fan': on('chest', (b) => {
       const z = -0.36
       b.cyl(0.07, 0.09, 0.12, 0, 0, z + 0.06, 0xe8ecea, LOOK.gloss, 18, UP).box(0.22, 0.26, 0.04, 0, 0, -0.24, 0x4b505c, LOOK.metal, 0.01)

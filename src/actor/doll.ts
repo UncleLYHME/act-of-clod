@@ -158,7 +158,7 @@ export class Doll {
       }
       hang(part, ankle, -0.2)
     }
-    for (const { part, slot, mesh, move } of accessories(worn, o)) {
+    for (const { part, slot, mesh, move, brolly } of accessories(worn, o)) {
       if (slot === 'feet' && (part === 'shinL' || part === 'shinR')) {
         mesh.position.y += 0.2
         this.feet[part].add(mesh)
@@ -172,6 +172,12 @@ export class Doll {
       g.add(mesh)
       if (slot === 'hat' || slot === 'body') this.layers[part]?.push(mesh)
       if (slot === 'eyes') this.glasses.push(mesh)
+      if (brolly) this.damp.brolly = brolly
+      switch (worn[slot]) {
+        case 'mat': case 'hivis': case 'cape': this.damp.add(mesh, 'coat'); break
+        case 'knit': case 'teacosy': this.damp.add(mesh, 'wool'); break
+        case 'cardboard': case 'wings': this.damp.add(mesh, 'cardboard'); break
+      }
       attach(part, g)
     }
     for (const part of PARTS) {
@@ -359,6 +365,7 @@ export class Doll {
       lookX = THREE.MathUtils.lerp(lookX, THREE.MathUtils.clamp(Math.atan2(A.x, A.z), -.45, .45), weight)
       lookY = THREE.MathUtils.lerp(lookY, THREE.MathUtils.clamp(Math.atan2(A.y, Math.hypot(A.x, A.z)), -.58, .3), weight)
     }
+    this.damp.brolly?.move(dt)
     this.head.update(dt, lookX, lookY)
   }
 
@@ -368,12 +375,22 @@ export class Doll {
 
   /** Sitting for a photograph: everything on the head and chest where it belongs, and nothing below that. */
   bust(): THREE.Object3D {
+    const brolly = this.damp.brolly
+    if (brolly) {
+      brolly.stow = true
+      brolly.move(1)
+    }
     for (const [part, obj] of this.parts) {
       const at = BONES.find((b) => b.part === part)?.at
       obj.visible = part === 'head' || part === 'chest'
       if (at) obj.position.set(...at)
     }
-    for (const l of this.limbs) l.limb.mesh.visible = false
+    for (const l of this.limbs) {
+      const s = l.upper === 'armL' ? 1 : l.upper === 'armR' ? -1 : 0
+      l.limb.mesh.visible = s !== 0
+      if (s) l.limb.update(A.set(s * .247, 1.36, 0), M.set(s * .318, 1.1, -.05),
+        B.set(s * .314, .819, .08), SIDE.set(1, 0, 0))
+    }
     this.tie?.update(M.set(0, BONES.find(b => b.part === 'chest')!.at[1], 0), Q.identity(), 0, this.thickness)
     this.head.update(0.5, 0, 0)
     return this.root

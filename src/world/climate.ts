@@ -17,16 +17,37 @@ const V = new THREE.Vector3(), M = new THREE.Matrix4(), GONE = new THREE.Matrix4
 
 const drops = (points: boolean): string => /* glsl */ `
 uniform float uTime, fall, size; uniform vec3 box, eye; uniform vec2 drift; attribute float tail; varying float fade;
+uniform mat4 toCanopy;
+uniform float span;
 void main() {
   vec3 p = position * box; float own = .8 + fract(position.x * 57.3) * .4; vec3 go = vec3(drift.x, -fall * own, drift.y); p += go * uTime;
   ${points ? 'p.xz += vec2(sin(uTime * 1.3 + position.y * 40.), cos(uTime * 1.1 + position.x * 40.)) * .7;' : ''}
   p = mod(p - eye + box * .5, box) - box * .5; fade = 1. - smoothstep(.34, .5, max(abs(p.x) / box.x, abs(p.z) / box.z));
-  p += eye - normalize(go) * tail * size; vec4 m = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * m;
+  p += eye;
+  vec3 back = -normalize(go);
+  float reach = tail * size;
+  if (span > 0.) {
+    vec3 q = (toCanopy * vec4(p, 1.)).xyz;
+    vec3 rise = mat3(toCanopy) * back;
+    if (rise.y > .125 && q.y < -.02) {
+      float d = max(0., (-.239 - q.y) / rise.y);
+      vec2 hit = q.xz + rise.xz * d;
+      // Clip the leading end of a streak at the cloth. Once the
+      // trailing end catches up, both vertices coincide.
+      if (dot(hit, hit) < span * span) {
+        ${points ? 'fade = 0.;' : 'reach = max(reach, d);'}
+      }
+    }
+  }
+  p += back * reach;
+  vec4 m = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * m;
   ${points ? 'gl_PointSize = clamp(size * 900. / -m.z, 1.5, 26.);' : ''} fade *= smoothstep(.6, 2.5, -m.z);
 }`
 const falling = (points: boolean, o: { fall: number; size: number; color: number; opacity: number }): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, fog: false,
-  uniforms: { uTime: surfaceUniforms.uTime, box: { value: BOX }, eye: { value: new THREE.Vector3() }, drift: { value: new THREE.Vector2() }, fall: { value: o.fall }, size: { value: o.size }, color: { value: new THREE.Color(o.color) }, opacity: { value: o.opacity }, show: { value: 1 } },
+  uniforms: {
+    toCanopy: { value: new THREE.Matrix4() }, span: { value: 0 },
+    uTime: surfaceUniforms.uTime, box: { value: BOX }, eye: { value: new THREE.Vector3() }, drift: { value: new THREE.Vector2() }, fall: { value: o.fall }, size: { value: o.size }, color: { value: new THREE.Color(o.color) }, opacity: { value: o.opacity }, show: { value: 1 } },
   vertexShader: drops(points),
   fragmentShader: `uniform vec3 color; uniform float opacity, show; varying float fade; void main(){ float a = 1.; ${points ? 'a = 1. - smoothstep(.3, .5, length(gl_PointCoord - .5));' : ''} gl_FragColor = vec4(color, a * fade * opacity * show); }`,
 })
@@ -147,6 +168,20 @@ export class Climate {
     s.sound.play('fizz', { at })
     s.sound.play('rumble', { at })
     s.events.explode(at.setY(at.y + 0.3), 0.42)
+  }
+
+  /** Set after the final doll pose, so the rain stops at the same
+   * moving rim that keeps the jumper underneath dry. */
+  cover(umbrella?: { readonly shade?: THREE.Mesh; readonly span: number }): void {
+    const mesh = umbrella?.shade
+    for (const m of [this.rain, this.snow]) if (m.visible) {
+      const { span, toCanopy } = m.material.uniforms
+      if (span) span.value = mesh ? umbrella.span : 0
+      if (mesh && toCanopy) {
+        mesh.updateWorldMatrix(true, false)
+        toCanopy.value.copy(mesh.matrixWorld).invert()
+      }
+    }
   }
 
   /** Once a frame. `eye` is the camera; nobody gets rained on indoors. */

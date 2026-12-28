@@ -24,12 +24,20 @@ export function drench(g: Game, p: Vector3, shelter: boolean, driving: boolean) 
   const { damp, head } = g.doll
   head.squint = false
   if (g.state.kind !== 'flight') {
-    if (g.state.kind !== 'claim' && damp.level) damp.clear()
+    if (g.state.kind !== 'claim') {
+      if (damp.level) damp.clear()
+      if (damp.brolly) damp.brolly.stow = false
+    }
     return null
   }
   const { town } = g
   const { sprinkler } = town.railway
-  const rain = shelter || driving || !g.climate.noise || covered(g, p) ? 0 : g.climate.noise
+  const under = shelter || driving || (!!damp.brolly || !!g.climate.noise) && covered(g, p)
+  const rain = under ? 0 : g.climate.noise
+  if (damp.brolly) {
+    const foot = g.state.fling.foot
+    damp.brolly.stow = under || !!(foot?.drive.busy || foot?.doorway.busy || foot?.doorway.action)
+  }
   const basin = p.x ** 2 + (p.z - BASIN_Z) ** 2 < RIM ** 2
   const line = !driving && p.y < 2.19 ? (basin ? WATER : shallows(p.x, p.z) ? TIDE : 0) : 0
   if (line) town.footprints.immerse(g.ragdoll, line)

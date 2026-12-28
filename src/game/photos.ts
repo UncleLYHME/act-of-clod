@@ -181,8 +181,8 @@ export class Photos {
       g.traverseVisible((o) => { if (o instanceof THREE.Mesh) box.expandByObject(o, true) })
       const at = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3())
       // people from the shoulders up, however tall the hat is
-      const reach = face ? size.y * 0.36 : size.length() * 0.41
-      if (face) at.y = box.max.y - size.y * 0.33
+      const reach = face ? Math.max(.393, (box.max.y - 1.21) * .563) : size.length() * .41
+      if (face) at.set(0, box.max.y - reach * .902, 0)
       const far = reach / Math.sin((camera.fov * Math.PI) / 360)
       camera.position.set(at.x + Math.sin(turn) * far, at.y + far * (face ? 0.03 : 0.2), at.z + Math.cos(turn) * far)
       camera.lookAt(at)

@@ -13,6 +13,7 @@ import { BLEED, HEAD, NOZZLE } from './riser.ts'
 const LIMIT = 238
 const surface = (c: Collider) => c.collisionGroups() !== FEET
 const START = new THREE.Vector3(), DIR = new THREE.Vector3()
+const local = new THREE.Vector3(), turn = new THREE.Quaternion()
 const RAY = new RAPIER.Ray(START, DIR)
 
 function outlet(p: THREE.Vector3, a: number, { z, rise }: typeof NOZZLE) {
@@ -135,7 +136,13 @@ export class Spray {
     if (hit) {
       b.p.copy(START).addScaledVector(DIR, hit.timeOfImpact)
       const owner = physics.ownerOf(hit.collider)
-      if (owner?.kind === 'limb' && owner.limb.part === 'head') this.face = this.s.time
+      if (owner?.kind === 'limb' && owner.limb.part === 'head') {
+        // The collider covers the back of the head as well. A hit on
+        // the hair still drips onto the collar, but doesn't sting the eyes.
+        const body = owner.limb.body
+        local.copy(b.p).sub(body.translation()).applyQuaternion(turn.copy(body.rotation()).invert())
+        if (local.z > .04) this.face = this.s.time
+      }
       this.hit(b, owner?.kind === 'limb')
     } else if (b.p.y <= .042) {
       b.p.y = .042

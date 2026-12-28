@@ -67,6 +67,15 @@ try {
     g.tryOn({})
     g.play('roam')
     wait(12)
+    at(60.8, .1, 81.66, 0)
+    sprinkler.post.spec.onSmack()
+    for (let i = 0; i < 72; ++i) {
+      wait()
+      need(!g.doll.head.squint, 'squinted from a jet on the back of the head')
+    }
+    need(isFinite(sprinkler.soaked) && wet('shirt') > .65, 'jet went through the back of the head')
+    g.play('roam')
+    wait(12)
     at(0, 1.081, -162.79)
     need(w.pos.y > 1.8 && !damp().level, 'water through ferry deck')
     at(7, .05, -161.4)

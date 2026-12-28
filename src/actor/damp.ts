@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { clamp, makeRng } from '../core/math.ts'
+import type { Brolly } from './brolly.ts'
 import type { Particles } from '../gfx/particles.ts'
 
-type Garment = 'shirt' | 'waist' | 'sleeve' | 'trousers' | 'shoe'
+type Garment = 'shirt' | 'waist' | 'sleeve' | 'trousers' | 'shoe' | 'coat' | 'wool' | 'cardboard'
 
-const absorb = { shirt: .64, waist: .58, sleeve: .64, trousers: .57, shoe: .31 }
-const rain = { shirt: .58, waist: .28, sleeve: .57, trousers: .34, shoe: .81 }
+const absorb = { shirt: .64, waist: .58, sleeve: .64, trousers: .57, shoe: .31, coat: .52, wool: .65, cardboard: .61 }
+const rain = { shirt: .58, waist: .28, sleeve: .57, trousers: .34, shoe: .81, coat: .64, wool: .88, cardboard: .74 }
 const p = new THREE.Vector3()
 
 /** A fixed amount of water at each vertex follows the fabric as it
@@ -42,6 +43,8 @@ class Panel {
     }
   }
 
+  get base() { return this.part !== 'coat' && this.part !== 'wool' && this.part !== 'cardboard' }
+
   dryOff() {
     if (!this.level) return
     this.level = 0
@@ -51,7 +54,7 @@ class Panel {
     this.color.needsUpdate = this.look.needsUpdate = true
   }
 
-  apply(dt: number, line: number, wash: number, drizzle: number, spot: THREE.Vector3 | null, enamel: boolean) {
+  apply(dt: number, line: number, wash: number, drizzle: number, spot: THREE.Vector3 | null, enamel: boolean, shade?: Brolly) {
     const taking = line > 0 || wash > 0 || drizzle > 0 || spot
     if (!this.level && !taking) return
     const { part, thread, dry, water, mesh } = this
@@ -68,7 +71,7 @@ class Panel {
       if (taking) {
         p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
         const edge = line > 0 ? clamp((line + .039 + .052 * fibre - p.y) * 13) : 0
-        const shower = drizzle * rain[part] * (.48 + .79 * fibre)
+        const shower = shade?.covers(p) ? 0 : drizzle * rain[part] * (.48 + .79 * fibre)
         let splash = 0
         if (spot) {
           const x = p.x - spot.x, z = p.z - spot.z, y = p.y - spot.y
@@ -122,6 +125,7 @@ export class Damp {
   private drip = 0
   level = 0
   enamel = false
+  brolly?: Brolly
 
   add(mesh: THREE.Mesh, part: Garment, coverage = 1): void {
     this.cloth.push({ mesh, part, coverage })
@@ -146,8 +150,9 @@ export class Damp {
     const h = this.next
     this.next = 0
     this.level = 0
+    const shade = rain && this.brolly?.rain(h, rain, particles) ? this.brolly : undefined
     for (const panel of this.panels) {
-      panel.apply(h, line, wash, rain, spot, this.enamel)
+      panel.apply(h, line, wash, rain, spot, this.enamel && panel.base, shade)
       this.level = Math.max(this.level, panel.level)
     }
     if (this.level < .74 || (this.drip -= h) > 0) return
