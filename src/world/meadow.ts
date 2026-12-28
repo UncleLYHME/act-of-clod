@@ -158,6 +158,7 @@ export class Meadow {
   private readonly cached = new THREE.Vector3(Infinity, 0, 0)
   private readonly breeze = new THREE.Vector3()
   range = 46
+  clippings = 0
 
   constructor(scene: THREE.Scene, roots: readonly THREE.Vector3[]) {
     const all = new Map<string, Plot>(), totals = [0, 0, 0, 0]
@@ -215,6 +216,7 @@ export class Meadow {
       }
     }
     this.stripes.roll(x, z, yaw)
+    this.clippings += cut
     if (cut) this.cached.x = Infinity
     return cut
   }
@@ -257,6 +259,7 @@ export class Meadow {
   }
 
   reset() {
+    this.clippings = 0
     this.cached.x = Infinity
     this.stripes.reset()
     for (const p of this.plots) for (const t of p.plants) {

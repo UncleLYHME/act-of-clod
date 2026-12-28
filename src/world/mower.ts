@@ -24,6 +24,7 @@ export class Mower {
   private readonly bail: THREE.Mesh
   private burst = false
   private readonly last = new THREE.Vector3(Infinity, 0, 0)
+  private readonly stand = new THREE.Vector3()
   private spray = 0
 
   constructor(s: Site, at: [number, number, number], ry: number, forwardDrive = false) {
@@ -101,6 +102,14 @@ export class Mower {
         o.userData.stir++
       },
     })
+  }
+
+  /** The map follows the handle, even if a previous operator has
+   * parked it at the other end of the lawn. */
+  get approach(): THREE.Vector3 | undefined {
+    const { position: at, quaternion: tilt } = this.root
+    if (!this.forwardDrive || this.mower.state === 'gone' || at.y > .47 || at.y < .2 || tilt.x ** 2 + tilt.z ** 2 > .004) return
+    return this.stand.set(0, 0, 1.68).applyQuaternion(tilt).add(at).setY(at.y + .55)
   }
 
   /** Release the safety bar and the blade coasts to a stop. The

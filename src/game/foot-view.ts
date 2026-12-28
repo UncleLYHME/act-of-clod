@@ -20,7 +20,7 @@ export function footView({ walker, town, guide, rig }: Game, { foot, strolling }
   return {
     at: pos, orbit, field: Math.max(orbit?.weight ?? 0, foot.mowing.busy && !rig.calm ? .26 : 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
     striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
-    sidestep: town.stunts.stand.view(pos, yaw) ?? town.wash.pump.side(pos, yaw) ?? town.carts.side(pos, yaw)
+    sidestep: foot.mowing.side(yaw) ?? town.stunts.stand.view(pos, yaw) ?? town.wash.pump.side(pos, yaw) ?? town.carts.side(pos, yaw)
       ?? town.railway.sprinkler.side(pos, yaw),
     airborne: !walker.grounded, recovering: walker.recovering, panorama: foot.panorama, mowing: foot.mowing.busy,
     hand: doorway.focus, turnTo: foot.mowing.heading ?? doorway.heading ?? foot.stairHeading ?? town.wheel.heading(pos) ?? rail?.heading,

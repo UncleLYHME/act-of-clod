@@ -40,6 +40,19 @@ try {
   await choose('Places')
   assert.deepEqual(await page.locator('.directory button span').allTextContents(), names)
   const symbol = async (x, z) => point(.5 + x / 288, .5 + (z + 20) / 454)
+  await symbol(0, 94)
+  assert.equal(await here(), 'Lawn patrol')
+  await page.evaluate(() => {
+    const { game: g, step, THREE } = clod
+    g.stroll(new THREE.Vector3(-54, .12, 56), 0, false, () => {})
+    step(32, 1 / 60, true)
+  })
+  assert.equal(await here(), undefined)
+  await key('m')
+  await choose('Places')
+  await symbol(-65, 60)
+  assert.equal(await here(), 'Lawn patrol')
+  await key('m')
   await symbol(-105, -18)
   assert.equal(await here(), 'Stunt strip')
   await key('m')
@@ -89,6 +102,7 @@ try {
     const ferry = a.places.find(p => p.symbol === 'ferry')
     const train = a.places.find(p => p.symbol === 'train')
     const sky = a.places.find(p => p.symbol === 'wheel')
+    const lawn = a.places.find(p => p.symbol === 'mower')
     const arrive = (place, p) => {
       g.stroll(new THREE.Vector3(p.x, p.y - .77, p.z), 0, false, () => {})
       a.pin(place)
@@ -99,6 +113,9 @@ try {
     }
     for (const p of a.places) if (p !== a.lookout) arrive(p, p.front)
     arrive(ferry, ferry.other)
+    const rigs = town.gardens.mowers.filter(m => m.forwardDrive)
+    arrive(lawn, rigs[1].approach)
+    need(a.door(lawn) === rigs[1].approach, 'pointed to the far lawn')
     for (const symbol of ['ramp', 'wash']) {
       const spot = a.places.find(p => p.symbol === symbol), { x, z } = spot.front
       g.stroll(new THREE.Vector3(x, .12, z), -Math.PI / 2, false, () => {})
@@ -146,6 +163,13 @@ try {
     town.playground.beam.loosen()
     wait(4)
     need(!a.target && !a.available(duck), 'broken seesaw still pinned')
+    a.pin(lawn)
+    rigs[0].mower.remove()
+    wait(3)
+    need(a.target === lawn && a.door(lawn) === rigs[1].approach, 'spare mower unavailable')
+    rigs[1].mower.remove()
+    wait(3)
+    need(!a.target && !a.available(lawn), 'both mowers gone')
     return { places: a.places.length, stamps: a.count }
   })
   await key('m')
@@ -155,6 +179,7 @@ try {
   assert.ok(await page.getByRole('button', { name: /^Clock tower/ }).isDisabled())
   assert.ok(await page.getByRole('button', { name: /^Slam Duck/ }).isDisabled())
   assert.ok(await page.getByRole('button', { name: /^Roundabout/ }).isDisabled())
+  assert.ok(await page.getByRole('button', { name: /^Lawn patrol/ }).isDisabled())
   await choose(/^Fish market/)
   assert.equal(await here(), 'Fish market')
   assert.deepEqual(errors, [])

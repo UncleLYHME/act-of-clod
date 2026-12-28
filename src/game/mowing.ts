@@ -43,6 +43,17 @@ export class Mowing {
     if (!this.dropping) return this.held ? 'Let go' : this.nearby ? 'Mow' : undefined
   }
 
+  /** At the handle a centred camera hides the whole machine behind
+   * the walker. Ease onto the same shoulder as the pushing view. */
+  side(yaw: number): number | undefined {
+    if (!this.nearby) return
+    const p = this.world.walker.pos, t = this.nearby.mower.body.translation()
+    const angle = wrap(Math.atan2(t.x - p.x, p.z - t.z) - yaw)
+    if (angle < -.59 || angle > .79) return
+    return (.61 + Math.min(.2, angle)) * smooth(angle, -.59, -.32) * (1 - smooth(angle, .36, .79)) *
+      (1 - smooth(Math.hypot(t.x - p.x, t.z - p.z), 2.13, 2.48))
+  }
+
   private find(): Mower | undefined {
     const { walker, physics, town } = this.world
     if (!walker.grounded || walker.recovering) return

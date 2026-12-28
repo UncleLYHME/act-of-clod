@@ -61,6 +61,7 @@ export class Guide {
   heading = 0
   speed = 0
   gear = ''
+  mowing = false
   here: Address | null = null
   inside: Inside | null = null
   flight: number | null = null
@@ -214,10 +215,12 @@ export class Guide {
     if (a.symbol === 'duck') return this.town.playground.beam.state === 'home'
     if (a.symbol === 'spin') return this.town.playground.whirl.disc.state === 'home'
     if (a.symbol === 'train') return this.town.railway.run.phase !== 'halted'
+    if (a.symbol === 'mower') return !!this.town.gardens.lawn(this.at)
     return true
   }
 
   door(a: Destination): THREE.Vector3 {
+    if (!a.building && a.symbol === 'mower') return this.town.gardens.lawn(this.at) ?? a.front
     if (!a.building) return a.other && dist(this.at, a.other) < dist(this.at, a.front) ? a.other : a.front
     if (a === this.target && this.room?.through) return this.room.front ? a.front : a.rear
     const difference = dist(this.at, a.front) - dist(this.at, a.rear)
@@ -259,6 +262,7 @@ export class Guide {
     const drive = fling.foot?.drive
     this.speed = Math.round(Math.hypot(walker.vel.x, walker.vel.z) * 3.6)
     this.gear = drive?.car ? drive.gear : ''
+    this.mowing = !!fling.foot?.mowing.busy
     this.inside = null
     for (const building of this.town.buildings) {
       const at = building.locate(this.at)

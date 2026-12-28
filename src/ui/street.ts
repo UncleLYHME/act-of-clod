@@ -127,6 +127,8 @@ export class Street {
       if (inside.area === 'Office') return 'Boardroom · Regional head office'
       return `${inside.area} · ${g.here.name}`
     }
+    const lawn = !drive.car && g.town.gardens.hint(g.at, g.town.meadow.clippings, g.mowing)
+    if (lawn) return lawn
     const wheel = !drive.car && g.town.wheel.hint(g.at)
     if (wheel) return wheel
     const striker = !drive.car && g.town.striker.hint(g.at)

@@ -6,6 +6,7 @@ import { place, type Site } from './context.ts'
 import { doorLeaf } from './joinery.ts'
 import { workshop, wateringCan } from './pegboard.ts'
 import { Mower } from './mower.ts'
+import { CLIPPINGS, LAWNS } from './layout.ts'
 import type { Meadow } from './meadow.ts'
 import { Washing } from './washing.ts'
 import type { Spot } from './props.ts'
@@ -83,12 +84,34 @@ export class Gardens {
   }
 
   onLawn(): void {
-    this.mowers.push(new Mower(this.s, [-61, .325, 56.84], 0, true),
-      new Mower(this.s, [-20, .325, 98.46], 0, true))
+    for (const { x, z } of LAWNS) this.mowers.push(new Mower(this.s, [x, .325, z], 0, true))
+  }
+
+  lawn(from: THREE.Vector3): THREE.Vector3 | undefined {
+    let best: THREE.Vector3 | undefined
+    for (const m of this.mowers) {
+      const p = m.approach
+      if (p && (!best || p.distanceToSquared(from) < best.distanceToSquared(from))) best = p
+    }
+    return best
+  }
+
+  hint(from: THREE.Vector3, cut: number, pushing: boolean): string | undefined {
+    const p = this.lawn(from)
+    if (!p || p.distanceToSquared(from) > 4.2 ** 2) return
+    if (cut >= CLIPPINGS) return 'Lawn patrol · ' + cut + ' tufts cut'
+    if (pushing) return 'Mow fresh grass · ' + cut + '/' + CLIPPINGS
+    return 'Lawn patrol · Take the handle or smack it'
   }
 
   step(h: number, grass: Meadow): void {
+    const before = grass.clippings
     for (const mower of this.mowers) mower.step(h, grass)
+    if (before < CLIPPINGS && grass.clippings >= CLIPPINGS && !this.s.events.marked('mown')) {
+      this.s.events.mark('mown')
+      this.s.events.reward('A cut above', 2000)
+      this.s.sound.play('found')
+    }
     for (const line of this.lines) line.step(h)
   }
 

@@ -21,11 +21,22 @@ const bounds = ({ building: { spec } }: Address): [number, number] =>
 // short leader back to the approach used by the pin and the pocket map.
 const keyPoints: Record<Symbol, [number, number]> = {
   ramp: [STUNT.x, STUNT.start], wash: [WASH.x, WASH.start],
-  spin: [-90, 91], duck: [-33, 91],
+  spin: [-90, 91], duck: [-33, 91], mower: [-65, 60],
   train: [33, RAIL.stop + 9], wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
   ferry: [9, -165], fish: [7, -214],
+}
+
+// Lawn patrol follows the nearest working machine. Keep its lead on
+// the same side of the playground as the actual handle.
+function keyPoint(a: Landmark, g: Guide): [number, number] {
+  const point = keyPoints[a.symbol]
+  if (a.symbol === 'mower') {
+    const { x, z } = g.door(a)
+    if (Math.hypot(x, z - 94) < Math.hypot(x - point[0], z - point[1])) return [0, 94]
+  }
+  return point
 }
 
 export function downtown(x: number, z: number): boolean {
@@ -42,7 +53,7 @@ export function hit(canvas: HTMLCanvasElement, e: MouseEvent, g: Guide, area: Ar
   if (area === 'places') {
     let nearest: Landmark | null = null, distance = Math.min(24, Math.max(14, 14 * width / b.width))
     for (const sight of g.places) {
-      const [a, b] = keyPoints[sight.symbol], p = g.door(sight)
+      const [a, b] = keyPoint(sight, g), p = g.door(sight)
       const d = Math.min(Math.hypot(x - a, z - b), Math.hypot(x - p.x, z - p.z) * 2.2)
       if (d < distance) { nearest = sight; distance = d }
     }
@@ -283,7 +294,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     label(String(i + 1), u, v + 0.27, 6.03, a === g.target || a === lit ? INK : PAPER)
   })
   if (local || wide) {
-    const spot = (a: Landmark): [number, number] => local ? [g.door(a).x, g.door(a).z] : keyPoints[a.symbol]
+    const spot = (a: Landmark): [number, number] => local ? [g.door(a).x, g.door(a).z] : keyPoint(a, g)
     if (wide) {
       for (const a of g.places) {
         const p = g.door(a), [u, v] = spot(a)
