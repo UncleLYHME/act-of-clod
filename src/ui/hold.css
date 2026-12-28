@@ -36,6 +36,11 @@
 .device-tabs button { padding: 7px 13px; border: 3px solid var(--ink); border-radius: 8px; background: var(--paper-2); font-weight: 800; }
 .stage { margin-top: 14px; }
 .device { display: block; width: 100%; max-height: min(300px, 37vh); overflow: visible; }
+.phones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.phones .device { max-height: min(265px, 51vh); }
+@media (max-width: 590px) and (orientation: portrait) {
+  .phones { grid-template-columns: 1fr; }
+}
 .device text { font-family: var(--say); font-weight: 900; text-anchor: middle; fill: var(--ink); pointer-events: none; }
 .device .case { fill: #3a4775; stroke: var(--ink); stroke-width: 5; }
 .device .well { fill: var(--ink); }

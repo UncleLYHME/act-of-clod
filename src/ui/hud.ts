@@ -35,6 +35,7 @@ export class Hud {
   private readonly fresh: Line[] = []
   private readonly nerve = h('i')
   private readonly directory = new Street()
+  readonly pocketMap = this.directory.canvas
   private readonly nerveBox = h('div', { class: 'meter nerve' }, h('span', {}, 'Nerve'), h('div', {}, this.nerve))
   private readonly pull = h('i')
   private readonly pullBox = h('div', { class: 'meter pull' }, h('span', {}, 'Red tape'), h('div', {}, this.pull))

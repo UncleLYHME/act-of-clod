@@ -1,4 +1,4 @@
-import { svg } from './dom.ts'
+import { h, svg } from './dom.ts'
 
 /** What a button is for, which is also its colour. */
 export type Tone = 'move' | 'act' | 'bang' | 'menu'
@@ -67,11 +67,14 @@ export function drawPad(tones: Tones, ps: boolean): SVGElement {
 }
 
 /** Two phones: before letting go, and after. */
-export function drawPhones(tones: Tones): SVGElement {
+export function drawPhones(tones: Tones): HTMLElement {
   const thumb = (id: string, x: number, y: number, r: number, text: string, size = 14): SVGElement => part(tones, id, svg('circle', { cx: x, cy: y, r }), ...text.split('|').map((t, i, all) => label(x, y + size * 0.36 + (i - (all.length - 1) / 2) * size, t, size)))
-  const phone = (x: number, title: string, ...inside: SVGElement[]): SVGElement => svg('g', { transform: `translate(${x} 0)` }, label(196, 18, title, 17), svg('rect', { class: 'case', x: 4, y: 28, width: 384, height: 208, rx: 24 }), svg('rect', { class: 'screen', x: 22, y: 40, width: 348, height: 184, rx: 10 }), ...inside)
+  const phone = (title: string, ...inside: SVGElement[]): SVGElement =>
+    svg('svg', { viewBox: '0 0 392 240', class: 'device', role: 'img', 'aria-label': title + ' touch controls' },
+      label(196, 18, title, 17), svg('rect', { class: 'case', x: 4, y: 28, width: 384, height: 208, rx: 24 }), svg('rect', { class: 'screen', x: 22, y: 40, width: 348, height: 184, rx: 10 }), ...inside)
   const swipe = (id: string, x: number, y: number, text: string): SVGElement => part(tones, id, svg('path', { class: 'swipe', d: `M${x - 34} ${y}h68M${x - 24} ${y - 10}l-12 10 12 10M${x + 24} ${y - 10}l12 10-12 10` }), label(x, y + 30, text, 14))
-  return svg('svg', { viewBox: '0 0 800 240', class: 'device phones', role: 'img', 'aria-label': 'Touch screen' },
-    phone(0, 'On the sling', swipe('Drag', 110, 120, 'Drag to aim'), thumb('Pull', 312, 168, 42, 'Pull', 21), thumb('Cancel', 234, 182, 26, 'Think|again', 12), thumb('Pause', 346, 64, 15, 'II', 12)),
-    phone(408, 'On foot', thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 195, 89, 'Drag to look'), thumb('Flop', 322, 178, 34, 'Jump', 16), thumb('Grab', 254, 192, 24, 'Open', 12), thumb('Pose', 202, 192, 22, 'Pose', 12), thumb('Rage', 266, 140, 22, 'Dive', 12), thumb('Smack', 334, 112, 25, 'Smack', 11), thumb('Pause', 346, 64, 15, 'II', 12), svg('g', {}, part(tones, 'Finish', box(258, 50, 66, 28, 9), label(291, 69, 'Sling', 14)))))
+  return h('div', { class: 'phones' },
+    phone('On the sling', swipe('Drag', 110, 120, 'Drag to aim'), thumb('Pull', 312, 168, 42, 'Pull', 21), thumb('Cancel', 234, 182, 26, 'Think|again', 12), thumb('Pause', 346, 64, 15, 'II', 12)),
+    phone('On foot', part(tones, 'Map', box(38, 52, 56, 44, 9), label(66, 79, 'Map', 15)),
+      thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 195, 89, 'Drag to look'), thumb('Flop', 322, 178, 34, 'Jump', 16), thumb('Grab', 254, 192, 24, 'Open', 12), thumb('Pose', 202, 192, 22, 'Pose', 12), thumb('Rage', 266, 140, 22, 'Dive', 12), thumb('Smack', 334, 112, 25, 'Smack', 11), thumb('Pause', 346, 64, 15, 'II', 12), svg('g', {}, part(tones, 'Finish', box(258, 50, 66, 28, 9), label(291, 69, 'Sling', 14)))))
 }

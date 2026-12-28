@@ -95,7 +95,8 @@ async function boot(): Promise<void> {
   renderer.shadowMap.type = THREE.PCFShadowMap
   const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.15, 1400)
 
-  const photos = new Photos(renderer), sound = new Sound(), input = new Input(canvas), hud = new Hud(ui), touch = new TouchPad(ui, input)
+  const photos = new Photos(renderer), sound = new Sound(), input = new Input(canvas), hud = new Hud(ui)
+  const touch = new TouchPad(ui, input, hud.pocketMap)
   let paused = false
   /** Whether there is a town to be thrown at, and what was picked before there was. */
   let ready = false, waiting = null as Setup | null

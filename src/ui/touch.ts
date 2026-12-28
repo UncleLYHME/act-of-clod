@@ -9,6 +9,8 @@ const THROW = 52
 const EXTENSION = 20
 /** A finger is not a mouse: this many times more turn per pixel. */
 const SWIPE = 1.9
+/** Let a thumb wobble this many CSS pixels without turning a map tap into a step. */
+const SLOP = 9
 
 /** Everything a thumb needs: a stick wherever the left one lands, the view under the right one, and a few large buttons. */
 export class TouchPad {
@@ -27,11 +29,12 @@ export class TouchPad {
   private driving = false
   private walking = false
   private shown = ''
+  private mapTap: { id: number; x: number; y: number } | null = null
 
-  constructor(parent: HTMLElement, input: Input) {
+  constructor(parent: HTMLElement, input: Input, map: HTMLCanvasElement) {
     this.input = input
     const left = h('div', { class: 'zone left' }), right = h('div', { class: 'zone right' })
-    this.stick(left)
+    this.stick(left, map)
     this.drag(right)
     const make = (name: string, text: string, down: () => void, up: () => void = () => {}, look = false): HTMLButtonElement => {
       const b = h('button', { type: 'button', class: `thumb ${name}`, tabindex: -1 }, text)
@@ -58,22 +61,34 @@ export class TouchPad {
     parent.append(this.root)
   }
 
-  private stick(zone: HTMLElement): void {
+  private stick(zone: HTMLElement, map: HTMLCanvasElement): void {
     let id = -1, x0 = 0, y0 = 0
     const { stick } = this.input
     zone.addEventListener('pointerdown', (e) => {
+      // The steering thumb may already own the stick. A second finger
+      // can still tap the map without moving or releasing the first.
+      const r = map.getBoundingClientRect(), { clientX: x, clientY: y } = e
+      if (!this.mapTap && x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
+        this.mapTap = { id: e.pointerId, x, y }
+      }
+      if (id === -1 || this.mapTap?.id === e.pointerId) zone.setPointerCapture(e.pointerId)
       if (id !== -1) return
       id = e.pointerId
-      zone.setPointerCapture(id)
-      x0 = e.clientX
-      y0 = e.clientY
-      this.ring.hidden = false
+      x0 = x
+      y0 = y
+      this.ring.hidden = this.mapTap?.id === id
       this.ring.classList.remove('sprinting')
       const at = within(this.root, x0, y0)
       this.ring.style.translate = `${at.x}px ${at.y}px`
       this.knob.style.translate = '0 0'
     })
     zone.addEventListener('pointermove', (e) => {
+      const tap = this.mapTap
+      if (tap && e.pointerId === tap.id) {
+        if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < SLOP) return
+        this.mapTap = null
+        if (e.pointerId === id) this.ring.hidden = false
+      }
       if (e.pointerId !== id) return
       const dx = e.clientX - x0, dy = e.clientY - y0, reach = Math.hypot(dx, dy)
       const k = Math.min(1, THROW / Math.max(1, reach))
@@ -88,6 +103,14 @@ export class TouchPad {
       this.knob.style.translate = `${dx * k}px ${dy * k}px`
     })
     for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(kind, (e) => {
+      const tap = this.mapTap
+      if (tap && e.pointerId === tap.id) {
+        this.mapTap = null
+        if (kind === 'pointerup' && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < SLOP) {
+          this.input.press('KeyM')
+          this.input.release('KeyM')
+        }
+      }
       if (e.pointerId !== id) return
       id = -1
       stick.x = stick.y = stick.sprint = 0
@@ -113,6 +136,7 @@ export class TouchPad {
     this.shown = key
     const b = this.buttons, aiming = moment === 'aim' || moment === 'pulling', flying = moment === 'flight' || moment === 'down' || walking
     this.root.hidden = moment === null
+    if (!walking) this.mapTap = null
     b.pull.hidden = !aiming
     b.pull.textContent = moment === 'pulling' ? 'Let go' : 'Pull'
     b.cancel.hidden = moment !== 'pulling'
