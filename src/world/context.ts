@@ -1,3 +1,4 @@
+import { Mats } from './mats.ts'
 import type { Dressing } from './displays.ts'
 import * as THREE from 'three'
 import type { Rng } from '../core/math.ts'
@@ -75,6 +76,7 @@ export class Site {
   readonly goods = new Kit(false)
   readonly glass: GlassField
   readonly distance = new Distance()
+  readonly mats = new Mats()
   /** Everybody out of doors. */
   readonly crowd: Crowd
   /** Anything that lights up the pavement after dark. */

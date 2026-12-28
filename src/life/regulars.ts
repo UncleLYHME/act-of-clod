@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Rng } from '../core/math.ts'
 import { place, type Site } from '../world/context.ts'
-import { CASTLE } from '../world/landmarks.ts'
+import { CASTLE } from '../world/inflatables.ts'
 import type { Act } from './acts.ts'
 import { FEET } from './actor.ts'
 import type { Order } from './looks.ts'
@@ -27,7 +27,7 @@ export class Regulars {
     const frank = { name: 'Frank', order: { hat: 'cap', garment: 'apron', prop: 'spoon' }, cries: HOT, acts: ['cook', 'cook', 'hail', 'sweep', 'text'] } as const
     const fruit = { name: 'Fruit seller', order: { garment: 'apron', prop: 'none' }, cries: FRUIT, acts: ['hail', 'present', 'toss', 'stand', 'scratch'] } as const
     this.stalls = [stall(7, 11, -E, 0.95, frank), stall(-12, -46, 0.4, 0.95, frank), ...[-60, -65, -70].map((z) => stall(19, z, -E, 1.15, fruit))]
-    this.bouncers = [[-1.6, -0.6], [1.5, -1], [0.1, 1.5]].map(([x = 0, z = 0]) => {
+    this.bouncers = [[-1.6, -0.6], [1.5, -1], [1.58, 1.56]].map(([x = 0, z = 0]) => {
       const [px, , pz] = place(CASTLE.x, CASTLE.z, CASTLE.ry)(x, 0, z)
       return { post: new Post(site, 900).at(px, pz, CASTLE.ry), t: 0, high: 1, act: 'jumps' }
     })
@@ -73,6 +73,7 @@ export class Regulars {
       if (Math.floor(b.t) !== was) {
         b.high = rng.range(0.6, 1.9)
         if (rng.chance(0.3)) b.act = rng.pick(['jumps', 'cheer', 'disco', 'hail', 'fall'])
+        this.site.mats.castle?.press(actor.at, this.site.time, 3.4 * b.high)
         if (rng.chance(0.25)) sound.play('boing', { k: 0.3, at: actor.at })
       }
       const k = b.t % 1

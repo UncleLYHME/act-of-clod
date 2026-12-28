@@ -24,7 +24,8 @@ import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
 import { outskirts } from './outskirts.ts'
 import { clockTower, type Tower } from './tower.ts'
-import { banner, bouncyCastle, CASTLE, condemned, crane, doughnutShop, fountain, office } from './landmarks.ts'
+import { bouncyCastle } from './inflatables.ts'
+import { banner, condemned, crane, doughnutShop, fountain, office } from './landmarks.ts'
 import type { Actor } from '../life/actor.ts'
 import { Life } from '../life/life.ts'
 import { Movers } from './movers.ts'
@@ -220,7 +221,7 @@ export class Town {
     for (let i = 0; i < 4; i++) melon(s, [15.66 + (i % 2) * 0.52, -72.94 + Math.floor(i / 2) * 0.52], KERB + 0.64)
     yield
     hotdogs(s, [-12, -46, 0.4])
-    bouncyCastle(s, CASTLE.x, CASTLE.z, CASTLE.ry)
+    bouncyCastle(s)
     for (const [x, z] of [[-15, -71], [10, -74], [-13, -88], [12, -89], [-32, -64.5], [32, -65], [-26, -92], [32, -92]] as const) tree(s, [x, z], 1.15)
     yield
     for (const [x, z] of [[-8, -50], [8, -53], [-13.4, -77], [8.5, -78], [-22, -80], [27, -74]] as const) lamp(s, [x, z])
@@ -338,6 +339,7 @@ export class Town {
     this.doors.draw(camera.position)
     this.panels.draw(camera)
     this.tower.draw(this.site, camera.position)
+    this.site.mats.draw(this.site.time, camera.position)
     this.site.cabins.draw(dt, camera.position, this.life.wipers)
     this.blinds.update(camera.position, cut)
     this.life.draw(dt, camera)

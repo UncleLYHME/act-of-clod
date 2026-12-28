@@ -19,6 +19,8 @@ export interface Item {
   cover?: Cover
   /** Over 1, it also throws whoever lands on it. */
   bounce?: number
+  /** Cushioning for anyone jumping on top. */
+  spring?: number
   sound?: Effect
   /** Goes off when disturbed, with this much power. */
   bang?: number

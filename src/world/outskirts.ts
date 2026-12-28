@@ -1,3 +1,4 @@
+import { trampoline } from './inflatables.ts'
 import * as THREE from 'three'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
@@ -53,14 +54,6 @@ function greenhouse(s: Site, [x, z, ry = 0]: Spot): void {
   for (let i = 0; i < 4; i++) s.add({
     name: 'Prize marrow', cover: 'food', value: 420, nature: 'loose', at: at(-1.7 + i * 1.1, 0.3, 0.2), ry: i, mass: 7, bounce: 0.5, shapes: [{ kind: 'post', r: 0.24, h: 1, axis: 'x' }], debris: { bit: 'crumb', color: [0x7fae4a, 0xf0e6b0], n: 20 },
     object: prototype('marrow', (k) => { k.ball(0.27, 0, 0, 0, 0x5f9a3a, LOOK.gloss, { s: [2.1, 1, 1] }); for (let j = 0; j < 5; j++) k.ring(0.268, 0.016, 0, 0, 0, 0xc9d98a, LOOK.gloss, { rx: (j * Math.PI) / 5, s: [2.1, 1, 1] }) }),
-  })
-}
-
-function trampoline(s: Site, [x, z]: Spot): void {
-  s.add({
-    name: 'Trampoline', cover: 'street', value: 480, nature: 'fixed', at: [x, 0.8, z], bounce: 0.7, spring: 1.1, friction: 0.4, shapes: [{ kind: 'post', r: 1.9, h: 0.2 }], onKnock: (t) => s.sound.play('boing', { at: t.body.translation() }), debris: { bit: 'star', color: [0xf2c23a, 0x5fc0d0], n: 14 },
-    onStrike: (_, hit) => { if (!hit.by) s.sound.play('boing', { at: hit.at }); return 0 },
-    object: prototype('trampoline', (b) => { b.cyl(1.7, 1.7, 0.05, 0, 0.06, 0, 0x2b2c38, LOOK.rubber, 28).ring(1.82, 0.13, 0, 0.05, 0, 0x3f8fd0, LOOK.gloss, { rx: Math.PI / 2 }, 30); for (let i = 0; i < 6; i++) b.cyl(0.05, 0.05, 0.8, Math.sin(i * 1.047) * 1.75, -0.4, Math.cos(i * 1.047) * 1.75, 0xc0c4c8, LOOK.metal, 6) }),
   })
 }
 

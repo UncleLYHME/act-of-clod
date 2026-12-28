@@ -8,6 +8,7 @@ import { clamp, damp, wrap } from '../core/math.ts'
 import { FEET, GRAVITY, RAPIER, type Physics, type Zone } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { PersonId } from '../rules/people.ts'
+import { Rebound, support } from '../physics/rebound.ts'
 import { clear } from './overlook.ts'
 
 /** Metres from sole to scalp, and half as wide as a door allows. */
@@ -32,6 +33,7 @@ export interface Wish {
   /** Fraction of the way from a jog to a flat-out sprint. */
   run: number
   jump: boolean
+  jumpHeld?: boolean
   /** Showing off. */
   pose: PoseName | null
 }
@@ -69,6 +71,8 @@ export class Walker {
   private readonly legs: KinematicCharacterController
   private readonly shape = new RAPIER.Capsule(HALF, WIDE)
   private readonly wide = new RAPIER.Capsule(HALF, WIDE + 0.1)
+  private readonly bounce = new Rebound()
+  private readonly heelShape = new RAPIER.Ball(WIDE - .01)
   private readonly near = new RAPIER.Capsule(HALF, 0.9)
   private readonly met = new Map<Thing, number>()
   private readonly inside = new Set<Zone>()
@@ -147,6 +151,7 @@ export class Walker {
     this.vel.set(0, 0, 0)
     this.yaw = yaw
     this.floor = null
+    this.bounce.clear()
     this.normal.copy(UP)
     this.grounded = true
     this.lean = this.late = this.early = this.squat = this.stun = this.pace = this.jammed = 0
@@ -181,6 +186,7 @@ export class Walker {
   }
   /** Bounced off something. */
   recoil(v: THREE.Vector3, seconds: number): void {
+    this.bounce.clear()
     this.vel.copy(v)
     this.grounded = v.y <= 0
     this.late = 0
@@ -215,11 +221,13 @@ export class Walker {
       const limit = (wish.facing === undefined ? 10.5 : 9) * h
       this.yaw += clamp(angle, -limit, limit)
     }
-    if (this.early > 0 && this.late > 0 && !busy) {
-      vel.y = JUMP * this.spring
+    if (this.bounce.loading && (this.early > 0 || wish.jumpHeld)) this.bounce.push(JUMP * this.spring)
+    const up = this.bounce.release(h, this.floor, this.grounded)
+    if (up || (!this.bounce.loading && this.early > 0 && this.late > 0 && !busy)) {
+      vel.y = up || JUMP * this.spring
       this.grounded = false
       this.early = this.late = 0
-      meet.jumped()
+      if (!up) { this.bounce.clear(); meet.jumped() }
     }
     if (this.grounded) vel.y = -1.5
     else vel.y -= GRAVITY * (1 - this.glide) * h
@@ -303,12 +311,13 @@ export class Walker {
     // a ceiling. On the way down it is only a wall they have just bounced off
     if (vel.y > 0 && W.y > 0 && m.y < W.y * 0.4) vel.y = 0
     if (this.grounded && !was) {
+      this.floor ??= support(this.physics, pos, this.capsule, this.heelShape, HALF)
       const back = meet.landed(this.floor, fall)
       if (!this.on) return
       if (back > 0) {
-        vel.y = back
-        this.grounded = false
-      } else if (fall > 3) this.impact = clamp((fall - 2) / 6)
+        this.bounce.land(this.floor, fall, back)
+        if (this.early > 0 || wish.jumpHeld) this.bounce.push(JUMP * this.spring)
+      } else { this.bounce.clear(); if (fall > 3) this.impact = clamp((fall - 2) / 6) }
     }
     if (!this.grounded && vel.y < -TOO_FAST) return meet.fell()
     if (this.jammed > 0.6) this.budge()
@@ -462,7 +471,7 @@ export class Walker {
     this.travel.lerp(V, 1 - Math.exp(-21 * dt))
     if (this.air < 1) this.phase += ((v * dt) / strideOf(who, this.pace, this.travel.x)) * Math.PI * 2
     // half a foot of nothing is a kerb, not a jump
-    const moving = gait(who, { phase: this.phase, pace: this.pace, travel: this.travel, rise: airborne ? this.vel.y : null, air: this.air, leftLead: this.leftLead, t: this.t, squat: this.squat, limp: this.limp })
+    const moving = gait(who, { phase: this.phase, pace: this.pace, travel: this.travel, rise: airborne ? this.vel.y : null, air: this.air, rebound: this.bounce.aloft, leftLead: this.leftLead, t: this.t, squat: Math.max(this.squat, this.bounce.bend), limp: this.limp })
     if (this.rising >= 1) this.lying = null
     const recovery = this.lying ? getUp(moving, this.rising) : null
     const { pose, hips, ankles } = recovery ?? moving
@@ -471,7 +480,7 @@ export class Walker {
     pose.neck = [pose.neck[0], pose.neck[1] + this.lean * 0.36, pose.neck[2]]
     const shown = !recovery && this.wish.pose && this.grounded && v < 0.6 ? flaunt(pose, POSES[this.wish.pose]) : pose
     P.copy(this.pos)
-    P.y += hips - TALL / 2 - 0.02
+    P.y += hips - TALL / 2 - 0.02 - this.bounce.sink
     const rise = this.lying && recovery ? { from: this.lying, k: recovery.roll, floor: P.y - hips, ankles } : undefined
     prepareReach(shown, P, this.yaw, tuck, reach, pass?.left)
     this.ragdoll.place(P, Q.setFromAxisAngle(UP, this.yaw), shown, rise, reach, pass)

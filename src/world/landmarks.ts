@@ -4,7 +4,7 @@ import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { notice } from '../gfx/signs.ts'
 import { board } from './signage.ts'
-import type { Shape, Thing } from '../physics/thing.ts'
+import type { Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
 import { KERB } from './ground.ts'
 import { boardroomAbove, FLIGHT, HALL_END, wellOf } from './interiors.ts'
@@ -172,33 +172,6 @@ export function crane(s: Site): void {
   b.box(8.4, 0.35, 0.35, x + 3, hook + 0.3, z, 0xe8b23c, LOOK.paint, 0.05)
   b.pipe([[x + 6.6, hook + 0.3, z], [x + 4.4, hook + 2.6, z], [x - 1, hook + 0.4, z]], 0.05, 0x4b4e5e, LOOK.metal, 6)
   b.ring(0.2, 0.05, x, hook, z, 0x4b4e5e, LOOK.metal)
-}
-
-export const CASTLE = { x: 22, z: -85.5, ry: -0.35 } as const
-export function bouncyCastle(s: Site, x: number, z: number, ry: number): void {
-  const corners = [-3.8, 3.8].flatMap(u => [-3.8, 3.8].map(v => [u, v] as const)), turrets: Shape[] = []
-  for (const [u, v] of corners) {
-    const points = Array.from({ length: 12 }, (_, i) => new THREE.Vector3(u + Math.cos(i * Math.PI / 6) * 0.95, 4.4, v + Math.sin(i * Math.PI / 6) * 0.95))
-    points.push(new THREE.Vector3(u, 6.1, v))
-    turrets.push({ kind: 'post', r: 0.75, h: 4.4, at: [u, 2.2, v] }, { kind: 'hull', points }, { kind: 'ball', r: 0.2, at: [u, 6.05, v] })
-  }
-  s.add({
-    name: 'Bouncy castle', cover: 'street', value: 650, nature: 'fixed', at: [x, KERB, z], ry, bounce: 0.7, spring: 0.95, friction: 0.3, onKnock: (t) => s.sound.play('boing', { at: t.body.translation() }), debris: { bit: 'puff', color: [0xf0a8b8, 0x8fd0c0], n: 8 },
-    shapes: [...turrets, { kind: 'box', half: [4, 0.5, 4], at: [0, 0.5, 0] }, { kind: 'box', half: [4, 1.6, 0.5], at: [0, 2, -3.6] }, { kind: 'box', half: [0.5, 1.2, 4], at: [-3.6, 1.6, 0] }, { kind: 'box', half: [0.5, 1.2, 4], at: [3.6, 1.6, 0] }],
-    object: prototype('castle', (b) => {
-      const A = 0xe8707f, B = 0x5fb8a8, C = 0xf2c23a
-      for (let i = 0; i < 8; i++) b.put(new THREE.CapsuleGeometry(0.52, 7.2, 5, 12), i % 2 ? A : C, LOOK.gloss, -3.6 + i * 1.03, 0.5, 0, { rx: Math.PI / 2 })
-      for (let i = 0; i < 4; i++) {
-        b.put(new THREE.CapsuleGeometry(0.5, 7, 5, 12), i % 2 ? B : A, LOOK.gloss, 0, 1.3 + i * 0.7, -3.7, { rz: Math.PI / 2 })
-        if (i < 3) for (const e of [-1, 1]) b.put(new THREE.CapsuleGeometry(0.45, 7, 5, 12), i % 2 ? A : B, LOOK.gloss, e * 3.7, 1.2 + i * 0.65, 0, { rx: Math.PI / 2 })
-      }
-      for (const [u, v] of corners) {
-        b.put(new THREE.CapsuleGeometry(0.75, 3.4, 6, 16), B, LOOK.gloss, u, 2.2, v)
-        b.put(new THREE.ConeGeometry(0.95, 1.6, 16), A, LOOK.gloss, u, 5.2, v)
-        b.ball(0.2, u, 6.05, v, C, LOOK.gloss)
-      }
-    }),
-  })
 }
 
 /** Signs and notices for the two buildings that should not be open. All of it bolted on, none of it well. */

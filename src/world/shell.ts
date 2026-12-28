@@ -367,9 +367,13 @@ export class Shell {
     at[1] += hy
     const id = s.goods.of(it.build.length > 1 ? `${key}|${tint.join()}` : key, (b) => it.build(b, tint), at, ry, true), cash = it.cash ?? 0, lift = it.lift ?? ((it.bounce ?? 0) > 1 ? 7 : 0)
     return { piece: id, thing: s.add({
-      groups: CONTENTS, name: it.name, cover: it.cover ?? 'contents', value: it.value, nature: 'loose', at, ry, mass: it.mass, friction: 0.5, bounce: Math.min(LIVELY, it.bounce ?? 0.2), shapes: [{ kind: 'box', half: [hx, hy, hz] }],
+      groups: CONTENTS, name: it.name, cover: it.cover ?? 'contents', value: it.value, nature: 'loose', at, ry, mass: it.mass, friction: 0.5, spring: it.spring, bounce: Math.min(LIVELY, it.bounce ?? 0.2), shapes: [{ kind: 'box', half: [hx, hy, hz] }],
       ...(it.debris ? { debris: it.debris } : {}), ...(it.mark ? { mark: it.mark } : {}),
       skin: { place: (p, q) => s.goods.place(id, p, q), show: (on) => s.goods.show(id, on) },
+      onStrike: it.spring ? (_, hit) => {
+        if (!hit.by && hit.v.y < -2.5) s.sound.play(it.sound ?? 'boing', { at: hit.at, k: Math.min(1, hit.speed / 9) })
+        return 0
+      } : undefined,
       onKnock: (t) => {
         const p = where(t)
         if (cash) this.hooks.spill(p, cash)
@@ -379,7 +383,7 @@ export class Shell {
         // half the kitchens in town would go up, one after the other, if it did not take a guest
         const near = s.events.claimant()?.distanceTo(p) ?? 99
         if (it.bang && near < GUEST) s.events.explode(p, it.bang)
-        if (lift) s.events.updraught(p, 3, lift)
+        if (lift && !it.spring) s.events.updraught(p, 3, lift)
       },
     }) }
   }
@@ -392,6 +396,6 @@ export class Shell {
       bg: shop.signBg, ink: shop.signInk, trade: shop.goods, at: to(0, 4.2, 0.24), ry: spec.ry }))
     // striped canvas: the best trampoline money can buy
     const canvas = new Batch(), shapes = awning(canvas, w, shop)
-    this.signs.push(s.add({ name: `${shop.name} awning`, cover: 'building', value: 380, nature: 'bolted', at: to(0, 3.05, 1.3), ry: spec.ry, bounce: 0.95, mass: 60, grip: 1100, object: canvas.mesh(), shapes }))
+    this.signs.push(s.add({ name: `${shop.name} awning`, cover: 'building', value: 380, nature: 'bolted', at: to(0, 3.05, 1.3), ry: spec.ry, bounce: 0.95, spring: .74, mass: 60, grip: 1100, object: canvas.mesh(), shapes }))
   }
 }

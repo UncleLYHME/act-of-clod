@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { TREAD } from '../audio/tread.ts'
+import { bounce } from '../physics/rebound.ts'
 import { Doorway } from './doorway.ts'
 import { Drive } from './drive.ts'
 import { STUNTS } from '../actor/pose.ts'
@@ -41,6 +42,7 @@ export class OnFoot implements Encounters {
   private sore = 0
   private peal = 0
   private queued = false
+  private lastMat: Thing | null = null
   get highDive(): boolean {
     const tower = this.w.town.tower
     return tower.standing && tower.board.above(this.me.pos)
@@ -77,7 +79,7 @@ export class OnFoot implements Encounters {
     const stunt = STUNTS[c.stunt]
     const run = c.grab ? 1 : c.device === 'touch' ? c.sprint : 0
     // A fast display can submit two input frames before the next physics step.
-    this.walk = { ...steer(c.x, c.y, heading), run, jump: c.flop || this.walk.jump, pose: stunt?.pose ?? null }
+    this.walk = { ...steer(c.x, c.y, heading), run, jump: c.flop || this.walk.jump, jumpHeld: c.jumpHeld, pose: stunt?.pose ?? null }
     if (!this.drive.nearby) this.doorway.use(c.cancel, this.walk)
     this.sore -= dt
     if (this.peal > 0) {
@@ -178,9 +180,14 @@ export class OnFoot implements Encounters {
   landed(on: Thing | null, fall: number): number {
     const { particles } = this.w, { pos } = this.me
     if (on?.spec.spring && fall > 2.5) {
-      on.spec.onStrike?.(on, { at: pos.clone(), v: new THREE.Vector3(0, -fall, 0), speed: fall, by: null })
-      return clamp(fall * on.spec.spring * 1.12, 7.5, 15)
+      const back = bounce(on.spec.spring, fall, !!this.walk.jumpHeld || this.lastMat !== on)
+      this.lastMat = back ? on : null
+      const at = pos.clone().setY(pos.y - .88)
+      if (on.spec.onStrike) on.spec.onStrike(on, { at, v: new THREE.Vector3(0, -fall, 0), speed: fall, by: null })
+      else this.w.sound.play('boing', { at, k: clamp(fall / 8, .25, 1) })
+      return back
     }
+    this.lastMat = null
     if (fall < 3) return 0
     const surface = this.tread(V.copy(pos).setY(pos.y - .83), clamp(fall / 9, .4, 1))
     if (fall > 6 && surface !== TREAD.pool) particles.burst('puff', V, {
@@ -189,6 +196,7 @@ export class OnFoot implements Encounters {
     return 0
   }
   jumped(): void {
+    this.lastMat = null
     this.w.sound.play('hop', { at: this.me.pos })
   }
   private tread(at: THREE.Vector3, k: number): number {

@@ -68,6 +68,8 @@ export interface ThingSpec {
   bounce?: number
   /** Throws people back up at this share of the speed they came down with. */
   spring?: number
+  /** The visible bed follows the feet as a landing compresses it. */
+  flexible?: boolean
   /** It goes off when knocked, but only this hard, in metres per second. Caught in a blast it fizzes first. */
   touchy?: number
   friction?: number

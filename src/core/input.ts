@@ -19,6 +19,7 @@ export interface Controls {
   grab: boolean
   /** Pressed this frame. */
   flop: boolean
+  jumpHeld: boolean
   /** Once per fling: everything at once. */
   tantrum: boolean
   retry: boolean
@@ -209,7 +210,7 @@ export class Input {
       lookX: this.dx * turn + look('KeyL', 'KeyJ') * Math.PI * 0.75,
       lookY: this.dy * turn + look('KeyK', 'KeyI') * Math.PI * 0.5,
       pull: this.button || held('Space', 'Pull'), grab: (!driving && this.button) || held('ShiftLeft', 'ShiftRight', 'Grab'),
-      flop: hit('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter', 'KeyE'), cancel: hit('RightMouse', 'KeyC'), pause: hit('Escape', 'KeyP'),
+      flop: hit('Space'), jumpHeld: held('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter', 'KeyE'), cancel: hit('RightMouse', 'KeyC'), pause: hit('Escape', 'KeyP'),
       stunt: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex((d) => k.has(d)),
       map: hit('KeyM'),
     }
@@ -255,6 +256,7 @@ export class Input {
       c.tantrum ||= right || left
     }
     c.flop = tap(PAD.a) || c.flop
+    c.jumpHeld ||= down(PAD.a)
     c.cancel = tap(PAD.b) || c.cancel
     c.retry = tap(PAD.y) || c.retry
     c.file = tap(PAD.x) || c.file

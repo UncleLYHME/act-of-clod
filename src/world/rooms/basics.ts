@@ -5,7 +5,7 @@ import { CREAM, NOTE, rack, WOOD, type Item } from './item.ts'
 
 /** The furniture every town has. */
 export const BASE = {
-  sofa: {
+  sofa: { spring: 0.4,
     name: 'Three-piece sofa', value: 260, mass: 30, half: [0.95, 0.4, 0.42], debris: { bit: 'puff', color: [0xf5ead2], n: 8 },
     build: (b, [c, d]) => {
       b.box(1.9, 0.36, 0.8, 0, -0.16, 0, c, LOOK.matte, 0.07).box(1.9, 0.62, 0.24, 0, 0.1, -0.3, c, LOOK.matte, 0.09)
@@ -40,7 +40,7 @@ export const BASE = {
     name: 'Lavatory', value: 300, mass: 18, half: [0.24, 0.45, 0.34], debris: { bit: 'crumb', color: [0xf5f2ea, 0x8fc6d8], n: 18 },
     build: (b, [c]) => { b.spin([[0.15, -0.45], [0.13, -0.2], [0.23, -0.05], [0.23, 0.02], [0, 0.02]], 0, 0, 0.08, 0xf5f2ea, LOOK.gloss, 14).box(0.44, 0.44, 0.2, 0, 0.2, -0.22, 0xf5f2ea, LOOK.gloss, 0.04).box(0.4, 0.42, 0.04, 0, 0.2, -0.09, c, LOOK.wood, 0.02) },
   },
-  bed: {
+  bed: { spring: 0.51,
     name: 'Unmade bed', value: 240, mass: 34, half: [0.8, 0.36, 1.05], debris: { bit: 'puff', color: [0xffffff, 0xf0e8dc], n: 12 },
     build: (b, [c, accent]) => {
       b.box(1.6, 0.26, 2.1, 0, -0.2, 0, WOOD, LOOK.wood, 0.03)

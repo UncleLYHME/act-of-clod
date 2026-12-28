@@ -15,6 +15,8 @@ export interface Step {
   air: number
   /** The leading knee at takeoff, held until both feet return. */
   leftLead?: boolean
+  /** How hard the mat threw them up. */
+  rebound?: number
   /** Seconds since the game started, for breathing. */
   t: number
   /** 0..1: how far the knees have given way after landing. */
@@ -206,9 +208,16 @@ function aloft(m: Manner, s: Step, rise: number): Pose & { ankles: [number, numb
       ? lerp(0.42 * run + 0.26 + 0.11 * tuck, -0.22, land)
       : lerp(reach * lift - 0.14 * tuck, -0.74, land)
     const elbow = m.flat === 'zombie' ? -0.14 : loaded ? -0.56 : -0.92
+    // Springing vertically, both feet leave at once. Throw the arms
+    // out, tuck the knees at the top, then open up for the landing.
+    const spring = (s.rebound ?? 0) * (1 - .66 * run)
+    const hip = lerp(thigh, -.22 - 1.08 * tuck - (lead ? .14 : 0), spring)
+    const fold = lerp(knee, (.48 + 1.17 * tuck) * bend, spring)
     return {
-      thigh: [thigh, 0, 0.065] as const, knee, ankle: pitch - thigh - knee,
-      arm: [arm, 0, 0.29 + 0.16 * tuck + 0.48 * land] as const, elbow,
+      thigh: [hip, 0, .065 + spring * .11] as const, knee: fold,
+      ankle: lerp(pitch, .18 + .31 * (1 - land), spring) - hip - fold,
+      arm: [lerp(arm, -.36 - .56 * tuck, spring), 0, lerp(.29 + .16 * tuck + .48 * land, (loaded ? .76 : 1.25) + .55 * tuck, spring)] as const,
+      elbow: lerp(elbow, -.35, spring),
     }
   }
   const l = side(left, false), r = side(!left, true)
