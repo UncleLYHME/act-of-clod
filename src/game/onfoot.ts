@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PULL } from '../world/peal.ts'
 import { TREAD } from '../audio/tread.ts'
 import { bounce } from '../physics/rebound.ts'
 import { Doorway } from './doorway.ts'
@@ -41,6 +42,7 @@ export class OnFoot implements Encounters {
   /** Seconds they go on looking sorry for themselves. */
   private sore = 0
   private peal = 0
+  private pulling = false
   private queued = false
   private lastMat: Thing | null = null
   get highDive(): boolean {
@@ -81,6 +83,10 @@ export class OnFoot implements Encounters {
     // A fast display can submit two input frames before the next physics step.
     this.walk = { ...steer(c.x, c.y, heading), run, jump: c.flop || this.walk.jump, jumpHeld: c.jumpHeld, pose: stunt?.pose ?? null }
     if (!this.drive.nearby) this.doorway.use(c.cancel, this.walk)
+    if (this.pulling) {
+      const { x, z } = this.w.town.tower.bell.home.p, p = this.me.pos
+      if (Math.hypot(p.x - x, p.z - z - PULL) > .63) this.pulling = false
+    }
     this.sore -= dt
     if (this.peal > 0) {
       this.peal -= dt
@@ -138,7 +144,13 @@ export class OnFoot implements Encounters {
       if (!this.me.grounded || into <= .05) return null
       return this.doorway.approach(t, this.walk) ? 1 : null
     }
-    if (t.spec.mark === 'bell' && !t.knocked && into > 0.45) {
+    if (t.spec.mark === 'bell' && into > .45) {
+      if (this.pulling) return 1
+      this.pulling = true
+      if (t.knocked) {
+        this.w.town.tower.ring(into)
+        return .9
+      }
       const keep = this.hit(t, Math.max(2.6, into), 0.9)
       if (t.knocked) {
         this.w.rig.kick(0.55)

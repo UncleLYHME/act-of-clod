@@ -5,6 +5,7 @@ import { LOOK } from '../gfx/surface.ts'
 import type { Shape, Thing } from '../physics/thing.ts'
 import { cog, DECK, RUN, storey, TOWER_X as X, TOWER_Z as Z, WELL, WIDE } from './belfry.ts'
 import type { Site } from './context.ts'
+import { Peal, PULL } from './peal.ts'
 import { DivingBoard } from './diving-board.ts'
 
 const OPEN = 5, STONE = 0xe3c79c, TRIM = 0xf5e6c8, BRASS = 0xdca548, BLUE = 0x24345c
@@ -47,26 +48,21 @@ export class Tower {
   private tick = -1
   private readonly soundAt = new THREE.Vector3(X, 0, Z)
   bell!: Thing
-  private rung = -Infinity
-  private readonly hinge = new THREE.Group()
+  readonly peal = new Peal()
+  readonly hinge = this.peal.hinge
 
-  mount(bell: THREE.Mesh): THREE.Group {
-    // Swing round the hanger. The bob stays inside the deck rail.
-    const body = new THREE.Group()
-    this.hinge.position.y = 2.08
-    bell.position.y = -2.08
-    this.hinge.add(bell)
-    body.add(this.hinge)
-    body.userData.stir = 0
-    return body
+  ring(strength: number): void {
+    if (this.peal.swing.pull(strength) && this.standing) this.board.drop()
   }
-  ring(t: number): void {
-    this.rung = t
-    if (this.standing) this.board.drop()
+  step(site: Site, h: number): void {
+    if (!this.peal.swing.moving) return
+    const strength = this.peal.swing.step(h)
+    this.peal.pose()
+    if (strength) site.sound.play('bell', { at: this.bell.body.translation(), k: strength })
   }
   stop(): void {
-    this.rung = -Infinity
-    this.hinge.rotation.z = 0
+    this.peal.swing.stop()
+    this.peal.pose()
     this.board.reset(this.blocks[2])
   }
 
@@ -101,11 +97,7 @@ export class Tower {
 
   get standing(): boolean { return this.blocks.every(b => b.state === 'home') && this.bell.state === 'home' }
   draw(site: Site, eye: THREE.Vector3): void {
-    const t = site.time, swing = t - this.rung
-    if (swing <= 5 || this.hinge.rotation.z) {
-      this.hinge.rotation.z = swing <= 5 ? 0.143 * Math.sin(swing * 6.3) * Math.exp(-0.91 * swing) : 0
-      if (this.bell.spec.object) this.bell.spec.object.userData.stir++
-    }
+    const t = site.time
     // The escapement sounds at the ends of each swing. Keep it local to the stair.
     const tick = Math.floor(t + 0.5)
     if (tick !== this.tick && this.locate(eye)) {
@@ -226,29 +218,17 @@ export function clockTower(s: Site): Tower {
   const bell = tower.bell = s.add({
     name: 'Town bell', cover: 'building', value: 3200, nature: 'bolted', at: [X, DECK + 2.7, Z], mark: 'bell', shapes: [
       { kind: 'post', r: 1.048, h: 1.88, at: [0, 0.47, 0] },
-      { kind: 'post', r: 0.194, h: 2.74, at: [0, 0, 1.115] },
+      { kind: 'post', r: 0.194, h: 2.74, at: [0, 0, PULL] },
     ], mass: 300, grip: 9000, bounce: 0.6, debris: { bit: 'star', color: [0xf2c23a], n: 22 },
-    onKnock: t => { tower.ring(s.time); s.sound.play('bell', { at: t.body.translation() }) },
+    onKnock: (_, speed) => tower.ring(speed),
+    onStrike: (t, hit) => {
+      // The first hit unlocks the dive. Each later hit sounds the
+      // bell again without reopening the claim.
+      if (t.knocked && hit.speed > 2) tower.ring(hit.speed)
+      return 0
+    },
     onReset: () => tower.stop(),
-    object: tower.mount(prototype('bell', (b2) => {
-      // A hollow bronze casting above eye level. Walk against the red pull
-      // below the headstock to ring it without putting the lens in the bell.
-      b2.spin([[0, 0.88], [0.43, 0.84], [0.51, 0.6], [0.63, 0.1], [0.76, -0.44], [0.98, -0.94],
-        [1.086, -0.94], [1.041, -0.79], [0.83, -0.39], [0.69, 0.22], [0.58, 0.64], [0.44, 0.88], [0, 0.93]],
-      0, 0.47, 0, 0xd99a3a, LOOK.metal, 30)
-      for (const [r, y] of [[0.63, 1.012], [0.671, 0.83], [1.012, -0.23], [1.06, -0.41]] as const) {
-        b2.ring(r, 0.042, 0, y, 0, 0xc48733, LOOK.metal, { rx: Math.PI / 2 }, 28)
-      }
-      b2.ball(0.222, 0, -0.48, 0, 0x624032, LOOK.metal)
-      b2.cyl(0.07, 0.09, 1.56, 0, 0.38, 0, 0x73472a, LOOK.metal, 10)
-      b2.cyl(0.15, 0.15, 0.94, 0, 1.73, 0, BLUE, LOOK.metal, 10)
-      b2.box(0.22, 0.22, 2.51, 0, 1.59, 0, 0x773c22, LOOK.wood, 0.035)
-      for (const e of [-1, 1]) b2.box(0.264, 0.264, 0.144, 0, 1.59, e * 1.115, BRASS, LOOK.metal, 0.018)
-      b2.cyl(0.027, 0.028, 2.17, 0, 0.49, 1.115, 0xe1b773, LOOK.matte, 8)
-      b2.cyl(0.054, 0.063, 0.52, 0, -0.83, 1.115, 0xd53927, LOOK.paint, 10)
-      for (const lift of [-0.573, -0.62, -1.013, -1.067]) b2.cyl(0.069, 0.069, 0.036, 0, lift, 1.115, 0xffdb8e, LOOK.glow, 10)
-      b2.ring(0.129, 0.028, 0, -1.213, 1.115, 0xffb122, LOOK.metal, {}, 18)
-    })),
+    object: tower.peal.root,
   })
   stack.push({ thing: bell, y: DECK + 2.7 })
   return tower

@@ -65,6 +65,11 @@ try {
       landing(n + 1)
     }
     check(!t.bell.knocked && !a.downTower && a.target === a.lookout, 'Premature payout')
+    const play = g.sound.play.bind(g.sound), contacts = []
+    g.sound.play = (key, o) => {
+      if (key === 'bell' && o?.at?.y > 19) contacts.push(Math.abs(t.hinge.rotation.z - t.peal.clapper.rotation.z))
+      play(key, o)
+    }
     x(0); z(-90.45)
     check(t.bell.knocked && a.downTower && !a.target && g.state.fling.marks.has('bell'), 'Bell did not ring')
     check(Math.abs(t.hinge.rotation.z) > 0.01, 'Bell did not swing')
@@ -73,6 +78,14 @@ try {
     check(g.rig.heading === g.rig.yaw && Math.abs(g.rig.heading) < 0.04, 'The view steered the walker')
     z(-89.86)
     check(!g.state.fling.foot.panorama, 'The view survived movement')
+    const lines = () => g.state.fling.claim.lines.filter(l => l.text.includes('Town bell')).length
+    const paid = lines()
+    check(contacts.length === 1 && paid === 1, 'No bell sound or duplicated claim')
+    input.press('KeyW'); wait(93); input.release('KeyW')
+    check(contacts.length === 2 && contacts.every(angle => angle > .45), 'The bell did not strike twice at the rim ' + contacts)
+    check(lines() === paid && !g.state.fling.foot.panorama, 'Repeated reward or camera takeover')
+    g.sound.play = play
+    z(-89.86)
     for (let n = 6; n > 0; n--) {
       x(n % 2 ? -1.91 : 1.91)
       z(n % 2 ? -89.86 : -94.14)
@@ -87,7 +100,7 @@ try {
     base.spec.onKnock(base)
     wait(48)
     check(!t.standing && !a.target && t.blocks.every(b => b.state !== 'home'), 'Pin or stairs survived collapse')
-    return { worstDrift: Math.max(...drift), status: a.progress }
+    return { contacts, worstDrift: Math.max(...drift), status: a.progress }
   })
   console.log('Six flights both ways, pull, return and collapse', summary)
   await map()

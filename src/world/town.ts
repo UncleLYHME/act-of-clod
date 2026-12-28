@@ -273,6 +273,7 @@ export class Town {
     for (const b of this.buildings) b.step(h)
     this.life.step(h, this.doors.pavement)
     for (const car of this.vehicles) car.spec.axles?.settle(h)
+    this.tower.step(this.site, h)
     if (this.tower.board.step(this.tower.blocks[2], h)) {
       const pond = new THREE.Vector3(0, 3, BASIN_Z)
       this.spout.salute()
