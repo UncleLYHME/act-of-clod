@@ -10,6 +10,7 @@ interface Growth extends Tuft {
   dx: number
   dz: number
   when: number
+  blade: number
   blossom: number
   cut: boolean
 }
@@ -168,7 +169,7 @@ export class Meadow {
       const x = TILE * Math.round(t.x / TILE), z = TILE * Math.round(t.z / TILE), key = x + ',' + z
       let plot = all.get(key)
       if (!plot) all.set(key, plot = { x, z, plants: [] })
-      plot.plants.push({ ...t, dx: 0, dz: 0, when: -5, blossom: -1, cut: false })
+      plot.plants.push({ ...t, dx: 0, dz: 0, when: -5, blade: -1, blossom: -1, cut: false })
       totals[0]!++
       if (t.bloom) totals[t.bloom]!++
     }
@@ -186,7 +187,7 @@ export class Meadow {
       if ((eye.x - plot.x) ** 2 + (eye.z - plot.z) ** 2 + eye.y ** 2 > bound * bound) continue
       for (const t of plot.plants) {
         if ((eye.x - t.x) ** 2 + (eye.z - t.z) ** 2 + eye.y ** 2 > far * far) continue
-        this.beds[0]!.plant(t)
+        t.blade = this.beds[0]!.plant(t)
         if (t.bloom && !t.cut) t.blossom = this.beds[t.bloom]!.plant(t)
       }
     }
@@ -221,7 +222,7 @@ export class Meadow {
     return cut
   }
 
-  draw(site: Site, car: Thing | null, wind: number, calm: boolean): void {
+  draw(site: Site, car: Thing | null, wind: number, calm: boolean, noses?: readonly THREE.Vector3[]): void {
     const refill = this.cached.distanceToSquared(site.eye) >= PAD * PAD || this.range !== this.breeze.z
     if (refill) this.nearby(site.eye)
     const dt = THREE.MathUtils.clamp(site.time - this.breeze.x, 0, .08)
@@ -251,6 +252,17 @@ export class Meadow {
       grass.press(i, t)
       if (t.bloom && !t.cut) this.beds[t.bloom]!.press(t.blossom, t)
       changed = true
+    }
+    // Only the few stems under a grazing muzzle need checking. A
+    // mouthful flattens the flowers without paying the mower operator.
+    if (noses && dt > 0) for (const p of noses) for (const plot of this.plots) {
+      if (Math.abs(plot.x - p.x) > TILE / 2 + .31 || Math.abs(plot.z - p.z) > TILE / 2 + .31) continue
+      for (const t of plot.plants) {
+        if (grass.active[t.blade] !== t || !bend(t, t.x - p.x, t.z - p.z, .31, site.time, dt)) continue
+        grass.press(t.blade, t)
+        if (t.bloom && !t.cut) this.beds[t.bloom]!.press(t.blossom, t)
+        changed = true
+      }
     }
     for (const bed of this.beds) bed.show(refill, changed)
     if (surfaceUniforms.uSnow.value) {

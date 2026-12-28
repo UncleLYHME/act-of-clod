@@ -1,6 +1,6 @@
 import { makeRng, TAU } from '../core/math.ts'
 import { EAST, SOUTH } from './harbour/chart.ts'
-import { CROSS, fromLoop, LOOP, newRoad, reach, SPURS, STUNT, YARD } from './layout.ts'
+import { CROSS, fromLoop, GARDEN_COWS, LOOP, newRoad, ORCHARD_COWS, PITCH_COWS, reach, SPURS, STUNT, YARD } from './layout.ts'
 
 /** Long grass along the street, meadow flowers on the common, and
  * bleached seed heads at the water. All coordinates are in metres. */
@@ -42,7 +42,7 @@ function verge(x: number, z: number): boolean {
 
 export function verges(roots: readonly { x: number; z: number }[]): Tuft[] {
   const r = makeRng(71125), tufts: Tuft[] = []
-  function sow([x, z, w, d, a, dry]: Bank) {
+  function sow([x, z, w, d, a, dry]: Bank, pasture = false) {
     const phase = r() * TAU, twist = r() * TAU, ca = Math.cos(a), sa = Math.sin(a)
     const n = Math.round(w * d * Math.PI * 10.3)
     const trees = roots.filter(root => Math.hypot(root.x - x, root.z - z) < Math.max(w, d) * 1.37 + 1.15)
@@ -51,10 +51,13 @@ export function verges(roots: readonly { x: number; z: number }[]): Tuft[] {
       const edge = 1 + .16 * Math.sin(3 * angle + phase) + .13 * Math.sin(5 * angle + twist) + .075 * Math.sin(9 * angle)
       const u = w * t * edge * Math.cos(angle), v = d * t * edge * Math.sin(angle)
       const px = x + u * ca - v * sa, pz = z + u * sa + v * ca
-      if (!verge(px, pz)) continue
+      if (pasture) {
+        // Short, well trodden ground under the animal herself.
+        if (v < -.42 && Math.abs(u) < .63) continue
+      } else if (!verge(px, pz)) continue
       const drift = Math.sin(px * 1.72 + pz * .8) + Math.sin(pz * 1.46 - px * .16 + twist)
-      if (drift + r() < -.68) continue
-      const growth = (1.19 - .74 * t * t + .13 * drift) * r.range(.57, 1.34)
+      if (!pasture && drift + r() < -.68) continue
+      const growth = (1.19 - .74 * t * t + .13 * drift) * r.range(.57, 1.34) * (pasture ? .698 : 1)
       const gold = Math.max(0, Math.min(1, dry + drift * .085 + r.range(-.29, .19)))
       const bloom = r.chance(.18 + .091 * drift) ? (gold > .54 ? 3 : Math.cos(.81 * px - .64 * pz) > .65 ? 2 : 1) : 0
       const spin = r() * TAU
@@ -82,6 +85,18 @@ export function verges(roots: readonly { x: number; z: number }[]): Tuft[] {
       [34.71, 152.3, 3.12, 8.74, .19, .51], [22.4, 171.5, 9.31, 2.48, -.12, .65],
     ] as const) sow([x * e, z + e * r.range(-1.13, 1.13), w, d, a * e, dry])
   }
+  // A ring of clover under each dipping muzzle. Sow last, so it
+  // doesn't move a single tuft in the two marked mowing strips.
+  const graze = (x: number, z: number, yaw: number) => {
+    sow([x + 1.39 * Math.sin(yaw), z + 1.39 * Math.cos(yaw), 1.58, 1.163, -yaw, .062], true)
+    const u = x + 1.26 * Math.sin(yaw), v = z + 1.26 * Math.cos(yaw)
+    if (!tufts.some(t => (t.x - u) ** 2 + (t.z - v) ** 2 < .135 ** 2) &&
+      !roots.some(t => (t.x - u) ** 2 + (t.z - v) ** 2 < 1.15 ** 2)) {
+      tufts.push({ x: u, z: v, size: .83, spin: yaw, bloom: 0, gold: .05 })
+    }
+  }
+  for (const [x, z, yaw] of [...GARDEN_COWS, ...PITCH_COWS]) graze(x, z, yaw)
+  for (const [x, z, yaw] of ORCHARD_COWS) for (const e of [-1, 1]) graze(e * x, z, e * yaw)
   // Trim the edges after sowing so moving a path won't reseed the
   // rest of the town. Include the low end of the quay's sloping apron.
   return tufts.filter(({ x, z }) => {

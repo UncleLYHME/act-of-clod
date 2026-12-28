@@ -63,6 +63,14 @@ export const CREATURES = {
   yelp: (s) => { const p = any(330, 620); s.mouth({ hz: [p, p * 1.62, p * 1.28, p * 0.82], say: ['a', 'a', 'o'], dur: 0.3, vol: 0.5, attack: 0.01, breath: 0.25 }) },
   oi: (s) => { const p = any(135, 205); s.mouth({ hz: [p, p * 1.5, p * 0.95], say: ['o', 'o', 'e', 'i', 'i'], dur: 0.4, vol: 0.95, attack: 0.012, breath: 0.3 }) },
   meow: (s) => { const p = any(480, 720); s.mouth({ hz: [p, p * 1.35, p * 1.42, p * 0.92, p * 0.67], say: ['m', 'i', 'a', 'u'], dur: 0.55, vol: 0.5, wobble: [9, 14], breath: 0.1 }) },
+  cowbell: (s, k) => {
+    const hz = any(537, 573)
+    s.noise({ hz: 2520, q: .86, dur: .026, vol: .94 * k })
+      .tone({ hz: [205,95], wave: 'triangle', dur: .038, vol: .269 * k })
+      .chime({ hz: hz * 2.383, partials: [1, 1.877, 2.501], dur: .126, vol: .27 * k })
+      .chime({ hz, partials: [1, 1.464, 2.92, 3.765, 4.17], dur: .448, vol: .298 * k })
+      .chime({ hz: hz * 1.026, partials: [1, 1.497, 2.113], dur: .264, vol: .189 * k })
+  },
   moo: (s) => { const p = any(92, 125); s.mouth({ hz: [p, p * 1.18, p * 1.34, p * 1.21, p * 0.91, p * 0.77], say: ['m', 'u', 'o', 'u'], dur: 1.15, vol: 1.1, attack: 0.12, wobble: [5, 3] }) },
   quack: (s) => { const p = any(240, 330); for (const at of [0, 0.15]) s.mouth({ hz: [p * 1.2, p, p * 0.75], say: ['e', 'a', 'e'], dur: at ? 0.09 : 0.135, vol: at ? 0.61 : 0.85, at, attack: 0.006, wobble: [70, 55], breath: 0.5 }) },
   honk: (s) => { const p = any(250, 320); s.mouth({ hz: [p * 0.8, p * 1.32, p * 1.15, p * 0.74], say: ['o', 'a', 'e'], dur: 0.27, vol: 1, attack: 0.008, wobble: [52, 46], breath: 0.4 }) },

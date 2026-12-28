@@ -102,3 +102,28 @@ test('cut flowers stay down through a camera change and grow back with the town'
   assert.equal(f.instanceCount, count)
   assert.equal(stalk.getZ(slot), height)
 })
+
+test('grazing folds the nearby stems and never counts towards Lawn patrol', () => {
+  const scene = new THREE.Scene(), meadow = new Meadow(scene, [])
+  const [, grass] = scene.children as THREE.Mesh<THREE.InstancedBufferGeometry>[]
+  const eye = new THREE.Vector3(-41, 1.2, 43)
+  const site = { eye, time: 1, events: { pedestrian: () => null } } as unknown as Site
+  const at = new THREE.Vector3(-41 + 1.35 * Math.sin(1), .14, 43 + 1.35 * Math.cos(1))
+  const dip = () => meadow.draw(site, null, 0, false, [at])
+  dip()
+  const g = grass!.geometry, tufts = g.getAttribute('stalk'), bent = g.getAttribute('bruise')
+  let pressed = 0
+  for (let i = 0; i < g.instanceCount; i++) {
+    if (bent.getW(i) < 0) continue
+    assert.ok(Math.hypot(tufts.getX(i) - at.x, tufts.getY(i) - at.z) < .31)
+    pressed++
+  }
+  assert.ok(pressed && meadow.brushing(at.x, at.z))
+  // A distant mouth must not reuse the slot of a different stem.
+  eye.set(63, 2, 95)
+  site.time = 2
+  dip()
+  for (let i = 0; i < g.instanceCount; i++) assert.ok(bent.getW(i) < 2)
+  assert.equal(meadow.clippings, 0)
+  assert.ok(meadow.mow(at.x, at.z, 0) >= pressed)
+})

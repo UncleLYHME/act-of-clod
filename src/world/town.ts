@@ -36,6 +36,7 @@ import { ground, KERB } from './ground.ts'
 import { Park } from './park/park.ts'
 import { Pitch } from './pitch.ts'
 import type { Gardens } from './gardens.ts'
+import { Herd } from './dairy/herd.ts'
 import { outskirts } from './outskirts.ts'
 import { clockTower, type Tower } from './tower.ts'
 import { bouncyCastle } from './inflatables.ts'
@@ -72,6 +73,7 @@ export class Town {
   bunting!: ReturnType<typeof grounds>
   striker!: Strongman
   tins!: Tins
+  readonly herd = new Herd()
   gardens!: Gardens
   pitch!: Pitch
   playground!: Park
@@ -136,7 +138,7 @@ export class Town {
     await report(0.565, 'Storing the gas next to the fireworks')
     this.explosives()
     await breathe()
-    this.gardens = outskirts(s)
+    this.gardens = outskirts(s, this.herd)
     this.pitch = new Pitch(s)
     await breathe()
     this.harbour = new Harbour(s)
@@ -326,6 +328,7 @@ export class Town {
     this.doors.step(h)
     this.movers.step(h)
     this.gardens.step(h, this.meadow)
+    this.herd.step(h, this.site.events.pedestrian()?.pos ?? this.site.events.claimant())
     this.site.tick(h)
     this.site.rubble.step(h)
     this.fuses.step(h)
@@ -424,7 +427,7 @@ export class Town {
     this.striker.draw()
     this.wash.draw()
     this.railway.draw(dt)
-    this.meadow.draw(this.site, this.driven, this.life.wipers, this.life.lights.calm)
+    this.meadow.draw(this.site, this.driven, this.life.wipers, this.life.lights.calm, this.herd.graze(this.meadow, dt))
     this.stunts.stand.draw(this.site, this.driven)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)

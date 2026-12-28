@@ -1,29 +1,13 @@
 import { trampoline } from './inflatables.ts'
+import type { Herd } from './dairy/herd.ts'
 import { Gardens } from './gardens.ts'
-import { APPLES, GLASSHOUSE, TRAMPOLINE } from './layout.ts'
+import { APPLES, GARDEN_COWS, GLASSHOUSE, ORCHARD_COWS, PITCH_COWS, TRAMPOLINE } from './layout.ts'
 import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Site } from './context.ts'
 import { barrel, combustible, where } from './bangs.ts'
 import { board } from './signage.ts'
 import { cone, type Spot, tree } from './props.ts'
-
-
-function cow(s: Site, [x, z, ry = 0]: Spot): void {
-  s.add({
-    name: 'Cow, uninsured', cover: 'people', value: 650, nature: 'loose', at: [x, 0.98, z], ry, mass: 70, bounce: 0.7, friction: 0.7, shapes: [{ kind: 'box', half: [0.42, 0.42, 0.85], at: [0, 0.1, 0] }, { kind: 'box', half: [0.34, 0.34, 0.6], at: [0, -0.62, 0] }, { kind: 'ball', r: 0.3, at: [0, 0.5, 1.1] }],
-    debris: { bit: 'star', color: [0xf5f2ea, 0x2b2c38], n: 12 }, onSmack: (t, { at }) => { if (t.knocked) s.sound.play('moo', { at }) },
-    onKnock: (t) => s.sound.play('moo', { at: t.body.translation() }),
-    object: prototype('cow', (b) => {
-      b.ball(0.5, 0, 0.1, -0.05, 0xf5f2ea, LOOK.matte, { s: [0.95, 0.95, 1.85] })
-      for (const [px, py, pz, r] of [[0.36, 0.3, 0.2, 0.26], [-0.38, 0.1, -0.4, 0.3], [0.2, 0.42, -0.5, 0.24], [-0.25, 0.42, 0.35, 0.2]] as const) b.ball(r, px, py, pz, 0x2b2c38, LOOK.matte, { s: [0.7, 0.7, 1] })
-      for (const e of [-1, 1]) for (const pz of [-0.55, 0.5]) b.cyl(0.09, 0.08, 0.75, e * 0.25, -0.58, pz, 0xf5f2ea, LOOK.matte, 8).cyl(0.09, 0.1, 0.12, e * 0.25, -0.92, pz, 0x2b2c38, LOOK.gloss, 8)
-      b.ball(0.28, 0, 0.52, 1.08, 0xf5f2ea, LOOK.matte, { s: [0.9, 1, 1.1] }).ball(0.2, 0, 0.42, 1.32, 0xf0a8a0, LOOK.matte, { s: [1.05, 0.75, 0.8] })
-      for (const e of [-1, 1]) b.ball(0.06, e * 0.14, 0.64, 1.28, 0xffffff, LOOK.gloss).ball(0.03, e * 0.15, 0.64, 1.335, 0x1d1b2b, LOOK.gloss).ball(0.12, e * 0.32, 0.62, 1, 0x2b2c38, LOOK.matte, { s: [1.3, 0.6, 0.5] }).pipe([[e * 0.12, 0.76, 1.02], [e * 0.2, 0.92, 1.04]], 0.035, 0xe8d9b0, LOOK.gloss, 4)
-      b.ball(0.17, 0, -0.32, -0.35, 0xf0a8a0, LOOK.matte).pipe([[0, 0.4, -0.95], [0.05, 0.1, -1.1], [0, -0.3, -1.08]], 0.025, 0xf5f2ea, LOOK.matte, 6).ball(0.07, 0, -0.34, -1.08, 0x2b2c38, LOOK.matte)
-    }),
-  })
-}
 
 function hay(s: Site, [x, z]: Spot, y = 0): void {
   s.add({
@@ -63,7 +47,7 @@ function petrol(s: Site, [x, z]: Spot): void {
 }
 
 /** What there is between the last street and the end of the set. All of it can be ruined. */
-export function outskirts(s: Site): Gardens {
+export function outskirts(s: Site, herd: Herd): Gardens {
   const gardens = new Gardens(s)
   // gardens behind the avenue
   for (const e of [-1, 1] as const) {
@@ -75,7 +59,7 @@ export function outskirts(s: Site): Gardens {
     gardens.line([e * 33, 50, -0.2 * e])
     for (const [x, z] of [[27, 17], [46, 26], [45, e > 0 ? 38 : 42], [55, 5], [53, e > 0 ? 26 : 31], [30, 58], [42, 54], [58, 16]] as const) tree(s, [e * x, z], x > 45 ? 1.4 : 1.1)
   }
-  for (const [x, z, ry] of [[-41, 43, 1], [-46, 36, 2.4], [-39, 48, 4], [47, 34, 5], [41, 46, 0.6]] as const) cow(s, [x, z, ry])
+  for (const at of GARDEN_COWS) herd.add(s, at)
   // the petrol station is next to the condemned hotel, which felt efficient
   petrol(s, [55, -24])
   for (const [i, x, z, ry] of [[0, -48, -18, 0.2], [1, -53, -20, 0.1], [2, -58, -22, 0], [3, -49, -29, 1.2], [4, -57, -31, 1.7]] as const) caravan(s, [x, z, ry], [0x3f8f8a, 0xd9583f, 0xe8b23c, 0x7a5f8f, 0x5f9a4a][i] ?? 0)
@@ -84,10 +68,9 @@ export function outskirts(s: Site): Gardens {
   for (const e of [-1, 1] as const) {
     for (const [x, z] of APPLES) tree(s, [e * x, z], 1.4)
     for (const [x, z] of [[56, -56], [57.5, -57.5], [56, -72], [54.6, -70.4], [40, -98]] as const) hay(s, [e * x, z])
-    cow(s, [e * 57, -63, e * 2])
-    cow(s, [e * 49, -97, e])
+    for (const [x, z, ry] of ORCHARD_COWS) herd.add(s, [e * x, z, e * ry])
   }
-  for (const [x, z] of [[-42, -118], [42, -124], [49, -116]] as const) cow(s, [x, z, x])
+  for (const at of PITCH_COWS) herd.add(s, at)
   for (let i = 0; i < 9; i++) cone(s, [-12 + i * 3, 65.4 + (i % 2) * 3.4])
   // the office kitchen, on the roof
   s.add({ name: 'Filing cabinet', cover: 'street', value: 260, nature: 'loose', at: [5.6, 15.75, 56], ry: -0.3, mass: 40, shapes: [{ kind: 'box', half: [0.25, 0.7, 0.32] }], debris: { bit: 'paper', color: [0xf5efe0], n: 40 }, onKnock: (t) => s.sound.play('paper', { at: t.body.translation() }), object: prototype('cabinet', (b) => { b.box(0.5, 1.4, 0.65, 0, 0, 0, 0x7f8a99, LOOK.paint, 0.03); for (let i = 0; i < 3; i++) b.box(0.42, 0.4, 0.03, 0, -0.44 + i * 0.45, -0.33, 0x98a3b2, LOOK.paint, 0.02) }) })
