@@ -12,6 +12,7 @@ export const APPLES = [[53, -46], [59, -52], [54, -60], [60, -68], [54, -76], [5
 export const TRAMPOLINE = { x: 29.5, z: 31 }
 export const GLASSHOUSE = { x: 38, z: 33 }
 export const CROSS = -8
+export const STUNT = { x: -104.7, start: -18, end: -104, lip: -57, run: 10, height: 2.24, half: 3.62, lane: 4.23, goal: 15 } as const
 /** Outer edge of a 2.4 m wide crossing, measured from the rails. */
 export const ZEBRA = 10.2
 export const YARD = 67.4
@@ -35,6 +36,7 @@ export function fromLoop(x: number, z: number): number {
 
 export function newRoad(x: number, z: number): boolean {
   const u = Math.abs(x)
+  if (Math.abs(x - STUNT.x) <= STUNT.lane && z < CROSS - 4 && z >= STUNT.end) return true
   if (u > BORDER.end || z < LOOP.north - LOOP.half || z > LOOP.south + LOOP.half) return false
   if (u < LOOP.x && Math.abs(z - YARD) < 3) return true
   if (z >= YARD && z <= LOOP.south && Math.abs(u - SPURS.south) < 3.45) return true

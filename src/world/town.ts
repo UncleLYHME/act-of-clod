@@ -8,6 +8,7 @@ import type { Tier } from '../gfx/tier.ts'
 import { piggy } from './piggy.ts'
 import { Doors } from './doors.ts'
 import { Panels } from './panels.ts'
+import { stuntCar, Stunts } from './stunts.ts'
 import { Tracks } from './tracks.ts'
 import { Blinds } from './blinds.ts'
 import { Building } from './building.ts'
@@ -65,6 +66,7 @@ export class Town {
   tins!: Tins
   gardens!: Gardens
   pitch!: Pitch
+  stunts!: Stunts
   spout!: Spout
   tower!: Tower
   /** Everybody who lives here. */
@@ -88,7 +90,7 @@ export class Town {
   async build(report: Report): Promise<void> {
     const s = this.site, rooms = deal(PLANS)
     await report(0, 'Laying the pavement you will land on')
-    ground(s)
+    const road = ground(s)
     await breathe()
     for (const [i, plan] of PLANS.entries()) {
       await report(0.01 + (i / PLANS.length) * 0.53, `Putting up ${plan.name}`)
@@ -138,6 +140,8 @@ export class Town {
     tunnels(s)
     flies(s)
     parkway(s)
+    this.park(stuntCar())
+    this.stunts = new Stunts(s, road)
     await report(0.585, 'Gluing it all together')
     s.scene.add(s.scenery.mesh(true, true))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
@@ -217,6 +221,7 @@ export class Town {
 
   takeWheel(car: Thing | null): void {
     this.tracks.leave()
+    this.stunts.cancel()
     // The four rounded contacts roll freely while the driver supplies the tyre forces.
     // Handbrake back on before abandoning a car, even when a reset interrupts a drive.
     this.driven?.spec.axles?.input(null)
@@ -230,7 +235,8 @@ export class Town {
   private park(spec: ThingSpec): void {
     if (spec.axles) spec.axles.parked = true
     const body = { ...spec, shapes: [...spec.shapes, ...spec.axles?.contacts ?? []] }
-    this.parked.push(this.site.add(combustible(this.site, body, (t) => this.upset(t))))
+    this.parked.push(this.site.add(combustible(this.site, body, t => this.upset(t),
+      (car, ground, speed) => car === this.driven && this.stunts.landing(ground, speed))))
   }
 
   private *plaza(): Generator<void, Thing[]> {
@@ -313,6 +319,7 @@ export class Town {
       })
     }
     this.pitch.step(h)
+    if (this.driven) this.stunts.step(this.driven, h)
     this.harbour.step(this.site.time, h, !!this.driven)
     this.wheel.step(h)
     this.striker.step(h)
@@ -424,6 +431,7 @@ export class Town {
     this.sky()
     this.movers.cast(this.life.wild)
     this.pitch.reset()
+    this.stunts.reset()
     this.harbour.reset()
     this.wheel.reset()
     this.striker.reset()

@@ -239,7 +239,7 @@ export class Rig {
     this.finish(this.calm ? 58 : 74, dt)
   }
 
-  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like } | null = null, driver: number | null = null, walk?: FootView): void {
+  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like } | null = null, driver: number | null = null, walk?: FootView): void {
     const speed = vel.length()
     this.idle = look.x || look.y ? 0 : this.idle + dt
     if (this.atDoor && driver !== null) this.shoulder.depart(this.focus, target, this.yaw, driver)
@@ -278,8 +278,9 @@ export class Rig {
       this.pitch = rear ? -0.24 : -0.31
     } else if (driver !== null && this.idle > 0.28) {
       const cap = this.leavingDoor ? dt * 4.1 : Infinity
-      this.yaw += clamp(wrap(Math.PI - driver - this.yaw) * (1 - Math.exp(-6 * dt)), -cap, cap)
-      this.pitch = damp(this.pitch, -0.31, 6, dt)
+      const jump = this.calm ? 0 : look.jump ?? 0
+      this.yaw += clamp(wrap(Math.PI - driver + .64 * jump - this.yaw) * (1 - Math.exp(-6 * dt)), -cap, cap)
+      this.pitch = damp(this.pitch, -.31 + .186 * jump, 6, dt)
     } else if (this.idle > 0.7 && Math.hypot(vel.x, vel.z) > 5) {
       const want = Math.atan2(vel.x, -vel.z)
       let turn = want - this.yaw

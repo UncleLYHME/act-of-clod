@@ -1,4 +1,4 @@
-import { LOOP, STUDIO, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, TRAMPOLINE } from '../world/layout.ts'
+import { LOOP, STUDIO, STUNT, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, TRAMPOLINE } from '../world/layout.ts'
 import { NORTH, SOUTH, EAST, LIGHT, WHARF } from '../world/harbour/chart.ts'
 import { FIELD } from '../world/football.ts'
 import type { Address, Destination, Guide } from '../game/guide.ts'
@@ -17,7 +17,7 @@ const bounds = ({ building: { spec } }: Address): [number, number] =>
 // Pull crowded symbols apart on the small-scale drawing. Each has a
 // short leader back to the approach used by the pin and the pocket map.
 const keyPoints: Record<Symbol, [number, number]> = {
-  wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
+  ramp: [STUNT.x, STUNT.start], wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
   ferry: [9, -165], fish: [7, -214],
@@ -164,6 +164,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   const { x: side, north, south, bend } = LOOP
   const run = side - bend
   const lanes = `M0 47V-40 M${-BORDER.portal} -8H${BORDER.portal} M${-side} ${YARD}H${side}
+    M${STUNT.x} -8V${STUNT.end}
     M${-SPURS.south} ${YARD}V${south} M${SPURS.south} ${YARD}V${south}
     M${-SPURS.north} ${north}V${SPURS.top}H${SPURS.north}V${north}
     M${-run} ${north}H${run}Q${side} ${north} ${side} ${north + bend}V${south - bend}
@@ -174,6 +175,11 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   c.setLineDash([2, 2])
   path(lanes, '', PAPER, 0.62)
   c.setLineDash([])
+  for (const side of [-1, 1]) {
+    const edge = 94.57 * side
+    path(`M${edge} -128V-13M${edge} -3V93`, '', '#d1b782', 2.9)
+  }
+  for (let j = 0; j < 2; j++) path(`M${STUNT.x - 3} ${STUNT.lip + 4 * j}l3 -2 3 2`, '', STAMP, 1.7)
   dot(0, -62, 10.9, '#eac89f')
   dot(0, -62, 4.9, '#55bfc6', INK)
   dot(0, -62, 1.6, PAPER)

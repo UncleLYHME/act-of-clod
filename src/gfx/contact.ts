@@ -4,6 +4,7 @@ import type { Walker } from '../game/walker.ts'
 import { FEET as WAIST } from '../life/actor.ts'
 import { groundAt } from '../life/pavement.ts'
 import { RAPIER, type Physics, FEET } from '../physics/physics.ts'
+import { STUNT } from '../world/layout.ts'
 import type { Town } from '../world/town.ts'
 
 const m = new THREE.Matrix4(), tilt = new THREE.Euler(-Math.PI / 2, 0, 0, 'YXZ'), scale = new THREE.Vector3()
@@ -13,8 +14,26 @@ const q = new THREE.Quaternion(), spot = new THREE.Vector3(), point = new THREE.
 export class Contact {
   private readonly patches = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-    vertexShader: 'varying vec2 v; void main() { v = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(.022, .016, .045, .52 * (1. - smoothstep(.02, .5, length(v)))); }',
+    uniforms: { ramp: { value: new THREE.Vector4(STUNT.x, STUNT.lip, STUNT.half, STUNT.run) } },
+    // A plane's unused third column carries opacity. Values above one
+    // project a second patch onto the ramp, clipped at the four edges.
+    vertexShader: /* glsl */ `uniform vec4 ramp; varying vec3 v; varying vec2 tile;
+      void main() {
+        vec4 p = instanceMatrix * vec4(position, 1.);
+        v = vec3(uv - .5, instanceMatrix[2].y);
+        tile = vec2(0.);
+        if (v.z > 1.5) {
+          v.z -= 2.;
+          tile = (p.xz - ramp.xy) * vec2(1. / ramp.z, 2. / ramp.w) - vec2(0., 1.);
+          p.y = .041 + ${(STUNT.height / 2).toFixed(5)} * (1. - tile.y);
+        }
+        gl_Position = projectionMatrix * modelViewMatrix * p;
+      }`,
+    fragmentShader: /* glsl */ `varying vec3 v; varying vec2 tile;
+      void main() {
+        if (max(abs(tile.x), abs(tile.y)) > 1.) discard;
+        gl_FragColor = vec4(.022, .016, .045, v.z * .52 * (1. - smoothstep(.02, .5, length(v.xy))));
+      }`,
   }), 300)
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
 
@@ -25,11 +44,11 @@ export class Contact {
     scene.add(this.patches)
   }
 
-  private put(p: THREE.Vector3, floor: number, yaw: number, w: number, l: number): void {
+  private put(p: THREE.Vector3, floor: number, yaw: number, w: number, l: number, opacity = 1): void {
     const mesh = this.patches
     if (mesh.count >= mesh.instanceMatrix.count) return
     tilt.y = yaw
-    mesh.setMatrixAt(mesh.count++, m.compose(spot.set(p.x, floor + 0.026, p.z), q.setFromEuler(tilt), scale.set(w, l, 1)))
+    mesh.setMatrixAt(mesh.count++, m.compose(spot.set(p.x, floor + 0.026, p.z), q.setFromEuler(tilt), scale.set(w, l, opacity)))
   }
 
   /** Return the same support plane for the shoes and the case. */
@@ -73,14 +92,21 @@ export class Contact {
       const d = o.position.distanceToSquared(eye)
       if (d > 46 ** 2) continue
       const p = o.position, floor = groundAt(p.x, p.z)
-      if (p.y - floor > 1.6) continue
+      const rise = p.y - floor
+      if (rise > 5.6) continue
       const yaw = tilt.setFromQuaternion(o.quaternion, 'YXZ').y
       tilt.set(-Math.PI / 2, 0, 0, 'YXZ')
       const axles = car.spec.axles
-      this.put(p, floor, yaw, 3.5, axles?.truck ? 6.3 : 5.7)
+      const length = axles?.truck ? 6.3 : 5.7
+      const shade = 1 - THREE.MathUtils.smoothstep(rise, 1, 5.6)
+      this.put(p, floor, yaw, 3.5, length, shade)
+      const over = Math.abs(p.x - STUNT.x) < STUNT.half + 3 && p.z > STUNT.lip - 3 && p.z < STUNT.lip + STUNT.run + 3
+      if (over) this.put(p, floor, yaw, 3.5, length, 3)
       if (d < 22 ** 2 && axles) for (const wheel of axles.tyres) {
         point.copy(wheel.position).applyQuaternion(o.quaternion).add(p)
         const road = groundAt(point.x, point.z)
+        const deck = STUNT.height * (1 - (point.z - STUNT.lip) / STUNT.run)
+        if (over && Math.abs(point.y - deck - axles.radius) < .14) this.put(point, road, yaw + wheel.rotation.y, .7, 1.03, 3)
         if (Math.abs(point.y - road - axles.radius) < 0.14) this.put(point, road, yaw + wheel.rotation.y, 0.7, 1.03)
       }
     }

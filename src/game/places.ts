@@ -3,12 +3,12 @@ import { TOWER_X, TOWER_Z, WIDE } from '../world/belfry.ts'
 import { WHEEL } from '../world/fair/revolution.ts'
 import { STRIKER } from '../world/fair/striker.ts'
 import { ALLEY } from '../world/fair/tinwork.ts'
-import { GLASSHOUSE, TRAMPOLINE } from '../world/layout.ts'
+import { GLASSHOUSE, STUNT, TRAMPOLINE } from '../world/layout.ts'
 import { FIELD } from '../world/football.ts'
 import { DECK, LIGHT, NORTH, SOUTH } from '../world/harbour/chart.ts'
 import { CASTLE } from '../world/inflatables.ts'
 
-export type Symbol = 'clock' | 'castle' | 'trampoline' | 'ball' | 'apple' | 'garden' | 'wheel' | 'hammer' | 'tins' | 'ferry' | 'light' | 'fish'
+export type Symbol = 'clock' | 'castle' | 'trampoline' | 'ball' | 'apple' | 'garden' | 'wheel' | 'hammer' | 'tins' | 'ferry' | 'light' | 'fish' | 'ramp'
 
 export interface Landmark {
   symbol: Symbol
@@ -35,6 +35,7 @@ export function attractions() {
     stop('apple', 'Apple orchard', 'Smack a tree to shake the branches', -52, -60),
     stop('garden', 'Glasshouse', 'Open the door to the greenhouse', GLASSHOUSE.x, GLASSHOUSE.z + 3),
     stop('trampoline', 'Trampoline', 'Jump onto the spring bed', -TRAMPOLINE.x, TRAMPOLINE.z + 2.6),
+    stop('ramp', 'Stunt strip', 'Drive off the ramp and clear ' + STUNT.goal + ' m', STUNT.x, STUNT.start + .43),
     stop('wheel', 'Skywheel', 'Board the car and smack the red button', 0, WHEEL.z - 6.3),
     stop('hammer', 'High striker', 'Smack the pad on green', STRIKER.x, STRIKER.z - 1.5),
     stop('tins', 'Tin Can Alley', 'Smack the balls to win a bear', ALLEY.x, ALLEY.z - 1),

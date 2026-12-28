@@ -77,6 +77,8 @@ export interface ThingSpec {
   shatters?: boolean
   /** Rapier collision groups, for things that may stand inside each other. */
   groups?: number
+  /** A yielding crash barrier slows a car without rupturing the fuel tank. */
+  cushion?: boolean
   /** How soon it stops tumbling. */
   damping?: number
   /** Behind a wall, so that a bang in the street mostly misses it. */

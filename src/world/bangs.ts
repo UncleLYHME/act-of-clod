@@ -52,7 +52,8 @@ export function barrel(s: Site, [x, z]: Point, y = KERB): Thing {
 }
 
 /** Cars put up with one good knock. Not two. */
-export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => void): ThingSpec {
+export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => void,
+  landing?: (car: Thing, floor: Thing, speed: number) => boolean): ThingSpec {
   let strain = 0, lit = false, seen = false, spent = false
   return {
     ...spec,
@@ -65,6 +66,7 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
         seen = true
         provoked(t)
       }
+      if (hit.by && (hit.by.spec.cushion || landing?.(t, hit.by, hit.speed))) return 0
       // a cone is not a lorry
       strain += (Math.max(0, hit.speed - 7) / 13) * (hit.by ? Math.min(1, hit.by.mass / 120) : 1)
       if (strain < 1 || lit) return 0

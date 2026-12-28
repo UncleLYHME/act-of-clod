@@ -59,7 +59,7 @@ function inside(b: Batch, o: { floor: number; from: number; to: number; w: numbe
 
 // Each paint job shares one mesh in storage and on the road.
 const tags: Record<number, string> = {
-  0xd9583f: 'D3NT', 0x3f7f9f: 'GL1DE', 0x5f9a8a: 'G0G0', 0xe0c9a0: 'EX1T', 0x7a5f8f: 'CL0D',
+  0x3a82af: 'FL1P', 0xd9583f: 'D3NT', 0x3f7f9f: 'GL1DE', 0x5f9a8a: 'G0G0', 0xe0c9a0: 'EX1T', 0x7a5f8f: 'CL0D',
   0xf4f4f0: '911', 0x4f8f9f: 'F1X1T', 0xe8e0d0: 'L1VE', 0x3f3a7a: 'L1T',
   0xf0d9b5: '1C1NG', 0xf7e3ea: '1CE', 0x5f7f3f: 'L1FT', 0x2f313c: 'G0NE',
 }
