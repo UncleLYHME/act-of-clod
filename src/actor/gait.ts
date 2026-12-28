@@ -1,11 +1,13 @@
 import { clamp, lerp, wrap } from '../core/math.ts'
 import { bend, plant, type Grade, type Foot } from './grade.ts'
 import type { PersonId } from '../rules/people.ts'
+import type { Soles } from './soles.ts'
 import type { Pose } from './pose.ts'
 
 export interface Step {
   boot?: Boot
   grade?: Grade
+  soles?: Soles
   /** Travel in the actor's frame when facing a handle during a side step. */
   travel?: { x: number; z: number }
   /** Where they are in the stride, in radians. Two steps to the turn. */
@@ -84,9 +86,9 @@ function foot(phase: number, stride: number, support: number, rush: number, bend
 function leg(at: Foot, height: number, across = 0, forward = 1, lateral?: number) {
   // Lead sideways with the outside foot. The other comes up beside it
   // without crossing at the ankle. Allow for the tilted edge of the sole.
-  const side = lateral ?? (.14 * Math.abs(across) + clamp(at.forward, -.144, .144) * across)
+  const side = lateral ?? ((at.out ?? 0) + .14 * Math.abs(across) + clamp(at.forward, -.144, .144) * across)
   const x = at.forward * forward, drop = height - at.lift
-  const edge = .0825 * side / Math.max(.36, drop)
+  const edge = .0825 * side * (1 - (at.flat ?? 0)) / Math.max(.36, drop)
   // Extend the leading leg in the air. Pulling the whole pelvis down to meet
   // an outstretched foot makes the head dip twice in a single stride.
   const y = Math.min(drop - edge, Math.sqrt(Math.max(0.01, REACH ** 2 - x ** 2 - side ** 2)))
@@ -104,11 +106,12 @@ const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u
  * the hips, in metres. Contact happens 175 ms after the wind-up starts. */
 export interface Boot { time: number; left: boolean; ahead: number; side: number; height: number }
 export const STRIKE = .175
+export const windUp = (t: number): number => ease(t / .088) * (1 - ease((t - .258) / .194))
 
-function swingLeg(m: Motion, boot: Boot, l: Foot, rFoot: Foot, across: number, along: number): void {
+function swingLeg(m: Motion, boot: Boot, l: Foot, rFoot: Foot, across: number, along: number, sole: number): void {
   const { time: t, left } = boot, { pose: p } = m
-  const load = ease(t / .088), through = ease((t - .078) / (STRIKE - .078)), follow = ease((t - STRIKE) / .107)
-  const k = load * (1 - ease((t - .258) / .194))
+  const through = ease((t - .078) / (STRIKE - .078)), follow = ease((t - STRIKE) / .107)
+  const k = windUp(t)
   const forward = clamp(boot.ahead - .357, .028, .526)
   const lift = clamp(boot.height - .089, .046, .395)
   const shoe = {
@@ -116,15 +119,18 @@ function swingLeg(m: Motion, boot: Boot, l: Foot, rFoot: Foot, across: number, a
     lift: lerp(.198, lift, through) + follow * (.485 - lift),
     pitch: lerp(.69, -.12, through) - .21 * follow,
   }
+  // Leave room for the front wheel or spring pad as the shoe
+  // rolls from toe-down to heel-down through the strike.
+  const clearance = sole ? sole + .017 + .097 * Math.abs(Math.sin(shoe.pitch)) : 0
   // Blending knee angles shortens the leg non-linearly. Solve both feet
   // at the blended hip height so neither sole dips on entry or recovery.
   m.hips = lerp(m.hips, HIP + SOLE + .682 - .034 * Math.sin(t * Math.PI / .448), k)
   const place = (f: Foot, kicking: boolean, dir: number) => {
-    const out = .14 * Math.abs(dir) + clamp(f.forward, -.144, .144) * dir
+    const out = (f.out ?? 0) + .14 * Math.abs(dir) + clamp(f.forward, -.144, .144) * dir
     const side = kicking ? lerp(.063, clamp(boot.side - .118, -.083, .22), through) : 0
     return leg({
       forward: lerp(f.forward * along, kicking ? shoe.forward : .008, k),
-      lift: lerp(f.lift, kicking ? shoe.lift : 0, k),
+      lift: lerp(f.lift, kicking ? Math.max(clearance, shoe.lift) : sole, k),
       pitch: lerp(f.pitch, kicking ? shoe.pitch : 0, k),
     }, m.hips - HIP - SOLE, 0, 1, lerp(out, side, k))
   }
@@ -143,9 +149,9 @@ function swingLeg(m: Motion, boot: Boot, l: Foot, rFoot: Foot, across: number, a
 
 /** Draw the knees under the body first. Once the feet are down, solve
  * both legs from the soles up as the hips rise and the shoulders follow. */
-export function getUp(to: Motion, progress: number): Motion & { roll: number } {
+export function getUp(to: Motion, progress: number, sole = 0): Motion & { roll: number } {
   const roll = ease(progress / 0.62), stand = ease((progress - 0.32) / 0.68)
-  const hips = lerp(0.52, to.hips, stand), height = hips - HIP - SOLE, { pose } = to
+  const hips = lerp(0.52 + sole, to.hips, stand), height = hips - HIP - SOLE - sole, { pose } = to
   // Leave one foot under the centre of mass. The other steps in from behind.
   const step = ease((progress - 0.54) / 0.38), arc = Math.sin(step * Math.PI)
   const l = leg({ forward: 0, lift: 0, pitch: 0 }, height)
@@ -175,12 +181,23 @@ export function gait(who: PersonId, s: Step): Motion & { heel: number } {
   const support = Math.min(lerp(.198, .094, rush), .337 / stride)
   const leftFoot = foot(s.phase, stride, support, rush, m.knees, go, s.limp[0])
   const rightFoot = foot(s.phase + Math.PI, stride, support, rush, m.knees, go, s.limp[1])
+  if (s.soles) {
+    s.soles.roll(leftFoot, s.phase)
+    s.soles.roll(rightFoot, s.phase + Math.PI)
+  }
   const bounce = Math.sin(s.phase) ** 2
   const stand = lerp(REACH, lerp(0.748 - 0.077 * bounce, 0.663 + 0.122 * bounce, rush), go)
-  const height = stand - s.squat * 0.18 - (grade ? bend(grade, go) : 0)
+  const glide = s.soles?.glide ?? 0
+  const height = lerp(stand, .741 - rush * .058 - .015 * bounce, glide) - s.squat * 0.18 - (grade ? bend(grade, go) : 0)
   if (grade) {
     plant(grade, leftFoot, 1, across * go, forward, stride, support)
     plant(grade, rightFoot, -1, across * go, forward, stride, support)
+  }
+  if (s.soles) {
+    s.soles.fit(leftFoot, 0, s)
+    s.soles.fit(rightFoot, 1, s)
+  }
+  if (grade || s.soles) {
     // Leave enough space to fold the knee before an uphill swing
     // reaches the hip. Crossing that point would invert the shin.
     const space = (f: Foot) => Math.sqrt(Math.max(.029, .1 - (f.forward * forward) ** 2))
@@ -223,10 +240,15 @@ export function gait(who: PersonId, s: Step): Motion & { heel: number } {
     neck: [-(m.lean * go + rush * 0.2) * 0.8 - s.squat * 0.3, glance * 0.7, -Math.cos(s.phase) * m.waddle * 0.6 * go],
     arm: left, elbow: bendL, thigh: [l.thigh, 0, l.roll], knee: l.knee, right: { arm: right, elbow: bendR, thigh: [r.thigh, 0, r.roll], knee: r.knee },
   }
+  if (glide) {
+    pose.waist = mix3(pose.waist, [.18 + .206 * rush, Math.sin(s.phase) * .214, Math.cos(s.phase) * .156], glide)
+    pose.arm = mix3(pose.arm, [-.052 + swing * 1.16, 0, .33 + .2 * rush], glide)
+    pose.right!.arm = mix3(right, [-.043 - swing, 0, .26], glide)
+  }
   const hips = HIP + height + SOLE + (grade?.y ?? 0)
   if (s.rise === null || s.air <= 0) {
     const step = { pose, hips, heel, ankles: [l.ankle, r.ankle] as [number, number] }
-    if (s.boot) swingLeg(step, s.boot, leftFoot, rightFoot, across * go, forward)
+    if (s.boot) swingLeg(step, s.boot, leftFoot, rightFoot, across * go, forward, s.soles?.sole ?? 0)
     return step
   }
   const k = s.air * s.air * (3 - 2 * s.air)

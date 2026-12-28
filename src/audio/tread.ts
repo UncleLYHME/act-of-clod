@@ -1,6 +1,17 @@
 import { any, scatter, type Sfx } from './synth.ts'
 
-export const TREAD = { pavement: 0, indoor: 1, stairs: 2, wet: 3, snow: 4, pool: 5, metal: 6 } as const
+export const TREAD = {
+  pavement: 0, indoor: 1, stairs: 2, wet: 3, snow: 4, pool: 5, metal: 6,
+  skates: 7, springs: 8, slippers: 9, flippers: 10,
+} as const
+
+export function treadOf(surface: number, shoes?: string): number {
+  if (surface !== TREAD.pavement) return surface
+  switch (shoes) {
+    case 'skates': case 'springs': case 'slippers': case 'flippers': return TREAD[shoes]
+    default: return surface
+  }
+}
 
 /** One footfall per heel strike. A wet road still has the hard attack
  * of the shoe underneath the spray. The pool swallows it entirely. */
@@ -23,6 +34,39 @@ export const tread: Sfx = (s, k, surface) => {
     s.noise({ hz: [810 * r, 230], q: .8, dur: .134, vol: 1.22 * k, attack: .009, hold: .12 })
       .noise({ hz: [1910, 2600 * r, 980], q: 1.33, dur: .184, vol: .56 * k, attack: .035, hold: .15 })
     scatter(5, .009, .079, at => s.noise({ hz: any(2900, 5500), q: 3.7, dur: .026, vol: .54 * k, at }))
+    return
+  }
+  if (surface === TREAD.skates) {
+    // Two trucks touch down, then the wheels chatter on the grit.
+    const r = any(.9, 1.15)
+    for (const at of [0, .023]) {
+      s.noise({ hz: [1900 * r, 530], q: 1.12, dur: .046, vol: .65 * k, at })
+        .tone({ hz: [375 * r, 173], dur: .041, wave: 'triangle', vol: .4 * k, at })
+    }
+    s.noise({ hz: [442 * r, 805 * r, 468], q: 1.72, dur: .39, attack: .03, hold: .27, vol: .42 * k })
+    scatter(6, .044, .264, at => s.noise({ hz: any(1120, 2210), q: 2.2, dur: .033, vol: .21 * k, at }))
+    return
+  }
+  if (surface === TREAD.springs) {
+    const r = any(.88, 1.12)
+    s.tone({ hz: [175, 64], dur: .098, vol: .58 * k })
+      .noise({ hz: [1320, 395], q: .8, dur: .072, vol: .86 * k })
+      .pluck({ hz: [269 * r, 171 * r, 332 * r, 242 * r], at: .015, dur: .228, vol: .48 * k, hold: .14 })
+      .pluck({ hz: [1493 * r, 1004 * r], at: .019, dur: .1, vol: .09 * k })
+    return
+  }
+  if (surface === TREAD.slippers) {
+    s.noise({ hz: [570, 283], q: .63, dur: .112, vol: .83 * k, attack: .009 })
+      .noise({ hz: [3800, 2200, 1170], q: .72, dur: .132, vol: .32 * k, at: .027, attack: .036 })
+      .tone({ hz: [135, 77], dur: .071, vol: .35 * k })
+    return
+  }
+  if (surface === TREAD.flippers) {
+    const at = any(.033, .056)
+    s.noise({ hz: [650, 330], q: .86, dur: .077, vol: .86 * k })
+      .noise({ hz: [3000, 1370], q: .72, dur: .041, vol: .98 * k, at })
+      .tone({ hz: [412, 117], wave: 'triangle', dur: .083, vol: .47 * k, at })
+      .noise({ hz: 1410, q: 1.21, dur: .036, vol: .33 * k, at: at + .035 })
     return
   }
   if (surface === TREAD.metal) {

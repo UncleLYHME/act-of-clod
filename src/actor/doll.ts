@@ -16,6 +16,8 @@ import type { Worn } from '../rules/shop.ts'
 import { BONES } from './pose.ts'
 import type { Outfit } from './outfits.ts'
 import { Fit } from './fit.ts'
+import { Soles } from './soles.ts'
+import type { MoveShoe } from './footwear.ts'
 import { accessories, buttonsUp } from './wardrobe.ts'
 import { HAND_DROP, type Ragdoll } from './ragdoll.ts'
 import { carry } from './carry.ts'
@@ -101,6 +103,8 @@ export class Doll {
   private readonly loop: THREE.Mesh
   private readonly hands: { L: Hand; R: Hand }
   private readonly grasp: THREE.Mesh
+  readonly soles?: Soles
+  private readonly moves: Partial<Record<'shinL' | 'shinR', MoveShoe>> = {}
   private readonly feet = { shinL: new THREE.Group(), shinR: new THREE.Group() }
   private readonly wounds = new Map<Part, { stage: Stage; group: THREE.Group }>()
   private readonly tie?: Tie
@@ -116,6 +120,7 @@ export class Doll {
   constructor(o: Outfit, worn: Worn = {}) {
     this.outfit = o
     this.worn = worn
+    if (worn.feet) this.soles = new Soles(worn.feet)
     this.head = new Head(o, worn)
     const attach = (p: Part, obj: THREE.Object3D): void => {
       this.root.add(obj)
@@ -146,15 +151,21 @@ export class Doll {
     hang('foreR', this.bag, -HAND_DROP - 0.02)
     for (const part of ['shinL', 'shinR'] as const) {
       const ankle = this.feet[part]
-      const boot = shoe(o)
-      ankle.add(boot)
-      this.damp.add(boot, 'shoe')
+      if (worn.feet !== 'slippers' && worn.feet !== 'flippers') {
+        const boot = shoe(o)
+        ankle.add(boot)
+        this.damp.add(boot, 'shoe')
+      }
       hang(part, ankle, -0.2)
     }
-    for (const { part, slot, mesh } of accessories(worn, o)) {
+    for (const { part, slot, mesh, move } of accessories(worn, o)) {
       if (slot === 'feet' && (part === 'shinL' || part === 'shinR')) {
         mesh.position.y += 0.2
         this.feet[part].add(mesh)
+        if (worn.feet === 'slippers' || worn.feet === 'flippers') {
+          mesh.traverse(m => { if (m instanceof THREE.Mesh) this.damp.add(m, 'shoe') })
+        }
+        if (move) this.moves[part] = move
         continue
       }
       const g = new THREE.Group()
@@ -253,9 +264,11 @@ export class Doll {
     for (const part of ['shinL', 'shinR'] as const) {
       const shoe = this.feet[part], leg = shoe.parent!
       const near = THREE.MathUtils.clamp((floor + 0.49 - leg.position.y) * 4, 0, 1)
-      const foot = ankles?.[part === 'shinL' ? 0 : 1]
+      const index = part === 'shinL' ? 0 : 1, foot = ankles?.[index]
       if (typeof foot === 'object') shoe.quaternion.copy(foot)
       else shoe.rotation.set(foot ?? (near ? levelFoot(leg.quaternion) * near : 0), 0, 0)
+      if (typeof foot === 'number') this.soles?.level(shoe.quaternion, leg.quaternion)
+      this.moves[part]?.(dt, ankles || this.wheel !== undefined ? this.soles?.pair[index] : undefined)
     }
     const hand = r.reach
     const carried = this.carrying && !this.slot

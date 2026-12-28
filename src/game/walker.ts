@@ -1,6 +1,7 @@
 import type { Collider, KinematicCharacterController, RigidBody } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { flaunt, getUp, type Boot } from '../actor/gait.ts'
+import type { Soles } from '../actor/soles.ts'
 import { POSES, type PoseName } from '../actor/pose.ts'
 import { prepareReach, type Handover, type Reach } from '../actor/reach.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
@@ -63,6 +64,8 @@ export class Walker {
   readonly vel = new THREE.Vector3()
   yaw = 0
   /** Stronger legs, slower falls, and what the weather has done to the pavement. */
+  soles?: Soles
+  carrier?: Thing
   spring = 1
   glide = 0
   grip = 1
@@ -155,6 +158,8 @@ export class Walker {
     this.grounded = true
     this.lean = this.late = this.early = this.stun = this.jammed = this.heel = 0
     this.stride.reset(this.pos)
+    this.soles?.settle()
+    this.carrier = undefined
     this.met.clear()
     this.inside.clear()
     this.rising = lying ? 0 : 1
@@ -200,7 +205,7 @@ export class Walker {
     this.late = this.grounded ? LATE : this.late - h
     this.rising = Math.min(1, this.rising + h / RISING)
     // first, because legs step aside for a tram as if it were a door
-    const carrier = cabin?.body
+    const carrier = this.carrier = cabin?.body
     if (carrier && this.recovering) this.lying?.get('pelvis')?.p.addScaledVector(carrier.before, h)
     this.dodge(h, meet, cabin?.enclose ? carrier : undefined)
     if (!this.on) return
@@ -468,7 +473,7 @@ export class Walker {
         (this.onStairs || this.normal.y < .998 || this.underfoot?.spec.nature === 'fixed'),
     })
     if (this.rising >= 1) this.lying = null
-    const recovery = this.lying ? getUp(moving, this.rising) : null
+    const recovery = this.lying ? getUp(moving, this.rising, this.soles?.sole) : null
     const { pose, hips, ankles } = recovery ?? moving
     this.ankles = ankles
     pose.waist = [pose.waist[0], pose.waist[1], pose.waist[2] - this.lean * clamp(v / RUN) * 0.42]
@@ -476,7 +481,7 @@ export class Walker {
     const shown = !recovery && !this.wish.boot && this.wish.pose && this.grounded && v < 0.6 ? flaunt(pose, POSES[this.wish.pose]) : pose
     P.copy(this.pos)
     P.y += hips - HEIGHT - this.bounce.sink
-    const rise = this.lying && recovery ? { from: this.lying, k: recovery.roll, floor: P.y - hips, ankles } : undefined
+    const rise = this.lying && recovery ? { from: this.lying, k: recovery.roll, floor: P.y - hips, sole: this.soles?.sole, ankles } : undefined
     prepareReach(shown, P, this.yaw, tuck, reach, pass?.left)
     this.ragdoll.place(P, Q.setFromAxisAngle(UP, this.yaw), shown, rise, reach, pass)
     const { heel } = moving

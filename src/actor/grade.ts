@@ -27,7 +27,7 @@ export interface Grade {
   stride: number
 }
 
-export interface Foot { forward: number; lift: number; pitch: number; swing?: number }
+export interface Foot { forward: number; lift: number; pitch: number; swing?: number; out?: number; flat?: number }
 
 /** A little flexion on slopes gives the leg room to reach down as
  * well as forward. Standing still on a hillside needs much less. */

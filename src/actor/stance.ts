@@ -9,6 +9,7 @@ export interface Rise {
   /** How far the roll to a crouch has progressed. */
   k: number
   floor: number
+  sole?: number
   /** Adjusted in place as the soles come down on the road. */
   ankles: [number, number]
 }
@@ -61,14 +62,14 @@ export function stance(origin: THREE.Vector3, facing: THREE.Quaternion, pose: Po
     const weight = clamp((1 - rise.k) * 8)
     rise.ankles[0] = lerp(rise.ankles[0], levelFoot(at.get('shinL')!.q), weight)
     rise.ankles[1] = lerp(rise.ankles[1], levelFoot(at.get('shinR')!.q), weight)
-    const lift = Math.max(-0.05, rise.floor - lowest(at, rise.ankles)) * Math.min(1, rise.k * 18)
+    const lift = Math.max(-0.05, rise.floor - lowest(at, rise.ankles, rise.sole)) * Math.min(1, rise.k * 18)
     if (lift) for (const t of at.values()) t.p.y += lift
   }
   return at
 }
 
 /** Lowest point of each collider and the heel and toe of each shoe. */
-export function lowest(at: Stance, ankles: readonly [number, number]): number {
+export function lowest(at: Stance, ankles: readonly [number, number], sole = 0): number {
   let low = Infinity
   for (const { part, shape } of BONES) {
     const { p, q } = at.get(part)!
@@ -79,7 +80,7 @@ export function lowest(at: Stance, ankles: readonly [number, number]): number {
     if (part !== 'shinL' && part !== 'shinR') continue
     const ankle = ankles[part === 'shinL' ? 0 : 1], pivot = p.y - 0.2 * up.y
     up.applyEuler(E.set(-ankle, 0, 0))
-    low = Math.min(low, pivot - 0.071 * up.y + Math.min(-0.11 * up.z, 0.21 * up.z) - 0.0825 * Math.abs(up.x))
+    low = Math.min(low, pivot - (0.071 + sole) * up.y + Math.min(-0.11 * up.z, 0.21 * up.z) - 0.0825 * Math.abs(up.x))
   }
   return low
 }

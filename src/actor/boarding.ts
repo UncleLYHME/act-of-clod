@@ -23,12 +23,14 @@ function liftHand(reach: Reach, height: number, out: number, amount = 1): void {
 
 /** The ankle is in the pelvis frame. Point the kneecap forward and a
  * little out as the shoe clears the sill, even during the quarter turn. */
-function plant(at: THREE.Vector3, sign: number, out: number, height: number, roll: number, spring: number): { thigh: Triple; knee: number; pitch: number } {
+function plant(at: THREE.Vector3, sign: number, out: number, height: number, roll: number, spring: number, sole: number): { thigh: Triple; knee: number; pitch: number } {
   along.copy(at).sub(x.set(.1 * sign, -.08, 0))
   // Ease out of full extension at toe-off. An abrupt length clamp
   // produces a large change of knee angle in a single frame.
   const length = along.length()
-  const d = clamp(length, .31, .769) - spring * .022 * Math.max(0, 1 - Math.abs(length - .769) / .088) ** 2
+  // A thick sole brings the ankle closer to the hip as the other
+  // leg comes up. Let the supporting knee fold over the step.
+  const d = clamp(length, .31 - .65 * sole, .769) - spring * .022 * Math.max(0, 1 - Math.abs(length - .769) / .088) ** 2
   along.normalize()
   pole.set(sign * out, .56, 1)
   pole.addScaledVector(along, -pole.dot(along)).normalize()
@@ -47,8 +49,8 @@ function plant(at: THREE.Vector3, sign: number, out: number, height: number, rol
     // When the knee straightens, the ankle can no longer meet its target.
     // Pivot on the front of the sole using the actual reach of the leg.
     const rise = height - .08 + along.y * d - .0825 * Math.abs(vertical.x)
-    const radius = Math.hypot(.21, .071) * Math.hypot(vertical.y, vertical.z)
-    pitch += roll * Math.max(0, Math.asin(clamp(rise / radius, 0, .96)) - Math.atan2(.071, .21))
+    const radius = Math.hypot(.21, .071 + sole) * Math.hypot(vertical.y, vertical.z)
+    pitch += roll * Math.max(0, Math.asin(clamp(rise / radius, 0, .96)) - Math.atan2(.071 + sole, .21))
   }
   return { thigh: [e.x, sign * e.y, sign * e.z], knee, pitch }
 }
@@ -118,7 +120,7 @@ export class Boarding {
 
   /** After the cabin has moved or sprung back, take the grip in its new
    * world position. The same sample animates the step in or out. */
-  sample(t: number, p: THREE.Vector3, rotation: THREE.Quaternion, steer: number): Pose {
+  sample(t: number, p: THREE.Vector3, rotation: THREE.Quaternion, steer: number, extra = 0): Pose {
     const { door, start, seat, reach } = this, s = door.side
     const { width, low } = jamb(door.van), floor = start.y
     const drive = driving(steer, seat, door.van)
@@ -182,10 +184,10 @@ export class Boarding {
         shoeY = lerp(lerp(floor + .071 + heel, tread, liftOn), low + .077, liftOff) + shift * .085 +
           .101 * (first ? lift(t, .312, .431) : lift(t, .431, .536)) + .026 * Math.sin(off * Math.PI)
       }
-      ankle.set(shoeX, shoeY, shoeZ).sub(hip).applyAxisAngle(up, -yaw).divideScalar(this.scale)
+      ankle.set(shoeX, shoeY + extra * this.scale, shoeZ).sub(hip).applyAxisAngle(up, -yaw).divideScalar(this.scale)
       const roll = first ? 0 : ease(t, .336, .4) * (1 - (door.van ? ease(t, .421, .475) : ease(t, .54, .622)))
       const spring = door.van ? ease(t, .417, .437) * (1 - ease(t, .48, .516)) : 0
-      const planted = plant(ankle, sign, .055 + (door.van ? .16 : .48) * high, (hip.y - floor) / this.scale, roll, spring)
+      const planted = plant(ankle, sign, .055 + (door.van ? .16 : .48) * high, (hip.y - floor) / this.scale, roll, spring, extra)
       const i = sign > 0 ? 0 : 1
       const thigh = mix(planted.thigh, drive.thigh, weight), knee = lerp(planted.knee, drive.knee, weight)
       this.ankles[i] = lerp(planted.pitch, 0, weight)

@@ -230,13 +230,15 @@ export class Transfer {
     car.sync()
     frame(car)
     if (car.spec.axles) angle.multiply(car.spec.axles.chassis.quaternion)
-    const pose = path.sample(this.progress, origin, angle, this.steering)
+    const gear = w.walker.soles
+    gear?.settle()
+    const pose = path.sample(this.progress, origin, angle, this.steering, gear?.sole)
     w.walker.pos.copy(path.pelvis)
     w.walker.vel.copy(car.body.linvel() as THREE.Vector3)
     w.walker.yaw = this.yaw
     const blend = this.stride && this.elapsed < .17 ? {
       from: this.stride, k: THREE.MathUtils.smoothstep(this.elapsed, 0, .17),
-      floor: origin.y + path.start.y, ankles: path.ankles,
+      floor: origin.y + path.start.y, sole: gear?.sole, ankles: path.ankles,
     } : undefined
     w.ragdoll.place(path.pelvis, path.facing, pose, blend, path.reach.weight ? path.reach : undefined)
   }

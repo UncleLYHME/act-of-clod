@@ -4,6 +4,7 @@ import { type Look, LOOK } from '../gfx/surface.ts'
 import type { Part } from '../rules/claim.ts'
 import type { Slot } from '../rules/catalogue.ts'
 import type { Worn } from '../rules/shop.ts'
+import { footwear, type MoveShoe } from './footwear.ts'
 import type { Outfit } from './outfits.ts'
 
 const UP = { rx: Math.PI / 2 }
@@ -14,6 +15,7 @@ export interface Garment {
   part: Part
   slot: Slot
   mesh: THREE.Mesh
+  move?: MoveShoe
 }
 /** How much further out armour is than a shirt. Whatever goes on the back has to go round it. */
 const BULK: Record<string, number> = { plate: 0.07, bubble: 0.07, cardboard: 0.05, hivis: 0.02, knit: 0.03, mat: 0.08, boiler: 0.055, door: 0.045 }
@@ -74,12 +76,9 @@ export function accessories(w: Worn, o: Outfit): Garment[] {
     case 'boiler': on('chest', (b) => { wrap(b, 0xa8623a, LOOK.metal, 0.05).cyl(0.075, 0.075, 0.03, 0.05, -0.06, 0.245, 0xd9b04a, LOOK.metal, 20, UP).cyl(0.06, 0.06, 0.034, 0.05, -0.06, 0.247, 0xf5f2ea, LOOK.gloss, 20, UP).box(0.008, 0.05, 0.006, 0.062, -0.045, 0.268, 0xd9303a, LOOK.gloss, 0, { rz: -0.6 }); for (const y of [-0.27, 0.08]) for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, q = (y < 0 ? 0.2 * k : 0.215) + 0.052; b.ball(0.012, Math.sin(a) * q, y, Math.cos(a) * q * 0.84, 0xd9b04a, LOOK.metal) } b.pipe([[-0.17, 0.05, 0.16], [-0.22, 0.16, 0.2], [-0.16, 0.24, 0.14]], 0.02, 0xd9b04a, LOOK.metal, 8) }); break
     case 'door': on('chest', (b) => { b.box(0.46, 0.52, 0.075, 0, -0.07, 0.25, 0xe8ecea, LOOK.gloss, 0.025).box(0.4, 0.012, 0.08, 0, 0.06, 0.25, 0xa8b0b0, LOOK.metal, 0).box(0.03, 0.17, 0.04, 0.185, -0.1, 0.3, 0x9aa3aa, LOOK.metal, 0.01).box(0.12, 0.15, 0.006, -0.08, -0.12, 0.291, 0xfff6c8, LOOK.matte, 0, { rz: 0.08 }); for (let i = 0; i < 4; i++) b.box(0.08, 0.008, 0.004, -0.08, -0.075 - i * 0.028, 0.295, 0x4b505c, LOOK.matte, 0, { rz: 0.08 }); for (const [x, y, c] of [[-0.08, -0.04, 0xd9303a], [0.07, 0.12, 0x3fa05a], [-0.12, 0.13, 0x2f7fd0], [0.03, -0.24, 0xf2c23a]] as const) b.ball(0.02, x, y, 0.292, c, LOOK.gloss, { s: [1, 1, 0.5] }); for (const s of [-1, 1]) b.box(0.05, 0.02, 0.46, s * 0.14, 0.205, 0.03, 0x5a3420, LOOK.matte, 0) }); break
   }
-  slot = 'feet'
-  for (const [p, s] of [['shinL', 1], ['shinR', -1]] as const) switch (w.feet) {
-    case 'slippers': on(p, (b) => { b.ball(0.12, 0, -0.2, 0.08, 0xf5a8c0, LOOK.matte, { s: [1, 0.8, 1.5] }).ball(0.035, 0, -0.17, 0.27, 0xd9607f, LOOK.matte); for (const e of [-1, 1]) b.ball(0.035, e * 0.045, -0.06, 0.175, 0xf5a8c0, LOOK.matte, { s: [1, 3.4, 0.7], rz: -e * 0.2 }).ball(0.016, e * 0.045, -0.14, 0.23, 0x14121f, LOOK.gloss) }); break
-    case 'flippers': on(p, (b) => { b.box(0.24, 0.03, 0.5, s * 0.02, -0.25, 0.28, 0x2fa0a8, LOOK.rubber, 0.012, { ry: s * 0.12 }); for (let i = 0; i < 3; i++) b.box(0.02, 0.05, 0.46, s * 0.02 + (i - 1) * 0.09, -0.24, 0.28, 0x23808a, LOOK.rubber, 0, { ry: s * 0.12 }); b.ball(0.11, 0, -0.19, 0.02, 0x2fa0a8, LOOK.rubber, { s: [1, 0.8, 1.3] }) }); break
-    case 'springs': on(p, (b) => { for (let i = 0; i < 5; i++) b.ring(0.085, 0.015, 0, -0.29 - i * 0.045, 0.03, 0xc9d0d8, LOOK.metal, { rx: Math.PI / 2 + 0.14 }, 18); b.cyl(0.1, 0.1, 0.03, 0, -0.52, 0.03, 0xd9303a, LOOK.gloss, 18).box(0.19, 0.04, 0.34, 0, -0.265, 0.05, 0xd9303a, LOOK.gloss, 0.012) }); break
-    case 'skates': on(p, (b) => { b.box(0.13, 0.025, 0.3, 0, -0.275, 0.05, 0x9aa3aa, LOOK.metal, 0.006).box(0.16, 0.03, 0.05, 0, -0.17, 0.12, 0xd9303a, LOOK.matte, 0.008); for (const z of [-0.06, 0.16]) for (const e of [-1, 1]) b.cyl(0.042, 0.042, 0.035, e * 0.062, -0.315, z, 0xf2c23a, LOOK.rubber, 14, { rz: Math.PI / 2 }).cyl(0.015, 0.015, 0.04, e * 0.062, -0.315, z, 0x4b505c, LOOK.metal, 8, { rz: Math.PI / 2 }) }); break
+  if (w.feet) for (const [part, side] of [['shinL', 1], ['shinR', -1]] as const) {
+    const item = footwear(w.feet, side)
+    if (item) out.push({ part, slot: 'feet', ...item })
   }
   slot = 'back'
   switch (w.back) {

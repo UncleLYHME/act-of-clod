@@ -169,16 +169,21 @@ export class Stride {
       this.marks.limit = 17 * dt
       grade.landings = this.marks
     } else this.marks = undefined
+    const { soles } = w
+    // Jumping on a moving deck leaves the ground but not the train.
+    const floor = w.underfoot ?? w.carrier
+    soles?.push(dt, this.pace, this.travel.z, adjust && !grade && !airborne && !w.onStairs,
+      floor?.spec.nature === 'moved' ? floor.body : undefined)
     if (this.air < 1) {
       // A display frame can contain zero or several physics steps.
       // Count all the actual travel, only trimming position resets.
       const moved = Math.hypot(w.pos.x - this.last.x, w.pos.z - this.last.z)
       const distance = grade && speed > .01 ? Math.min(RUN * (dt + STEP), moved) : speed * dt
-      const stride = strideOf(who, this.pace, this.travel.x) * (grade?.stride ?? 1)
+      const stride = strideOf(who, this.pace, this.travel.x) * (grade?.stride ?? 1) * (1 + .55 * (soles?.glide ?? 0))
       this.phase += distance / stride * Math.PI * 2
     }
     this.last.copy(w.pos)
-    const motion = gait(who, { boot, grade, phase: this.phase, pace: this.pace, travel: this.travel, rise: airborne ? w.vel.y : null,
+    const motion = gait(who, { boot, grade, soles, phase: this.phase, pace: this.pace, travel: this.travel, rise: airborne ? w.vel.y : null,
       air: this.air, rebound: mat.aloft, leftLead: this.leftLead, t, squat: Math.max(this.squat, mat.bend), limp: w.limp })
     if (adjust && w.pos.y < HEIGHT + .212 && w.underfoot?.spec.cover === 'street') {
       // Painted asphalt and kerb bevels sit a little above their collider.

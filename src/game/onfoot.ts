@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { PULL } from '../world/peal.ts'
 import { followStair, nearStair } from '../world/harbour/spiral.ts'
 import { shallows, TIDE } from '../world/harbour/chart.ts'
-import { TREAD } from '../audio/tread.ts'
+import { TREAD, treadOf } from '../audio/tread.ts'
 import { bounce } from '../physics/rebound.ts'
 import { Doorway } from './doorway.ts'
 import { atFoot } from './kick.ts'
@@ -74,6 +74,7 @@ export class OnFoot implements Encounters {
     this.doorway = new Doorway(w)
     this.drive = new Drive(w, this.doorway.pass)
     this.me = w.walker
+    this.me.soles = w.doll?.soles
     this.me.spring = gear.spring
     this.me.glide = clamp(gear.glide, -0.3, 0.8)
     this.me.grip = w.ragdoll.grip
@@ -271,7 +272,7 @@ export class OnFoot implements Encounters {
       : town.wash.splash(at, k) || town.railway.sprinkler.splash(at, k) ? TREAD.wet
       : this.me.grip < .2 ? TREAD.snow : this.me.grip < .8 ? TREAD.wet : TREAD.pavement
     town.footprints.strike(at, this.me.yaw, step, left)
-    sound.play('step', { k, at, step })
+    sound.play('step', { k, at, step: treadOf(step, this.me.soles?.kind) })
     return step
   }
   foot = (hard: number, at: THREE.Vector3, left: boolean): void => { this.tread(at, .18 + hard * .3, left) }
