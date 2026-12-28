@@ -5,6 +5,7 @@ import { LOOK } from '../gfx/surface.ts'
 import type { Shape, Thing } from '../physics/thing.ts'
 import { cog, DECK, RUN, storey, TOWER_X as X, TOWER_Z as Z, WELL, WIDE } from './belfry.ts'
 import type { Site } from './context.ts'
+import { timber } from './timber.ts'
 import { Peal, PULL } from './peal.ts'
 import { DivingBoard } from './diving-board.ts'
 
@@ -47,6 +48,7 @@ export class Tower {
   readonly blocks: Thing[] = []
   private tick = -1
   private readonly soundAt = new THREE.Vector3(X, 0, Z)
+  door!: Thing
   bell!: Thing
   readonly peal = new Peal()
   readonly hinge = this.peal.hinge
@@ -201,19 +203,12 @@ export function clockTower(s: Site): Tower {
       b.ball(0.35, 0, 5.1, 0, 0xd9b04a, LOOK.metal).cyl(0.05, 0.05, 1.8, 0, 6, 0, 0xd9b04a, LOOK.metal, 6)
     },
   })
-  const door = s.add({
-    name: 'Clock tower door', cover: 'building', value: 380, nature: 'bolted', tally: { what: 'doors', id: 0 }, at: [X, 1.53, Z + w / 2 - 0.044],
-    mass: 30, grip: 50, shapes: [{ kind: 'box', half: [0.924, 1.36, 0.066] }], debris: { bit: 'crumb', color: [0x6a3f2a], n: 16 },
-    object: prototype('towerdoor', b => {
-      for (let i = 0; i < 7; i++) b.box(0.266, 2.72, 0.13, (i - 3) * 0.264, 0, 0, i % 2 ? 0x6c3727 : 0x824328, LOOK.wood, 0.012)
-      for (const e of [-1, 1]) {
-        b.box(1.72, 0.13, 0.174, 0, e * 0.91, 0, BLUE, LOOK.metal, 0.015)
-        for (let j = -2; j <= 2; j++) b.cyl(0.036, 0.036, 0.203, j * 0.35, e * 0.91, 0, BRASS, LOOK.metal, 8, { rx: Math.PI / 2 })
-        b.ring(0.107, 0.025, 0.61, -0.22, e * 0.109, BRASS, LOOK.metal, {}, 14)
-        b.ball(0.061, 0.61, -0.124, e * 0.093, BRASS, LOOK.metal)
-      }
-    }),
-    onKnock: t => { s.sound.play('door', { at: t.home.p }); s.later(0.5, () => s.sound.play('bell', { at: t.home.p })) },
+  const door = tower.door = timber(s, 'Clock tower door', [X, 1.53, Z + w / 2 - .044], 0, false, speed => {
+    // A hard collision rattles the bell after the door splinters. The
+    // diving board still needs someone to pull the rope at the top.
+    s.later(.42, () => {
+      if (tower.standing) tower.peal.swing.pull(speed)
+    })
   })
   const bell = tower.bell = s.add({
     name: 'Town bell', cover: 'building', value: 3200, nature: 'bolted', at: [X, DECK + 2.7, Z], mark: 'bell', shapes: [

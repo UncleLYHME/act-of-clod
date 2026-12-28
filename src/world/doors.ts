@@ -54,27 +54,29 @@ export class Doors {
   private readonly site: Site
   handles!: Handles
   constructor(site: Site) { this.site = site }
+  private readonly entrances: Thing[] = []
   private readonly leaves: Thing[] = []
   private glass?: THREE.InstancedMesh
   private dirty = true
 
   /** The threshold stays put when its door swings away. */
   entranceAt(at: THREE.Vector3, range = 3): Thing | undefined {
-    return this.leaves.find(t => t.home.p.distanceToSquared(at) < range ** 2)
+    return this.entrances.find(t => t.home.p.distanceToSquared(at) < range ** 2)
   }
 
   /** Give passers-by a head start while the visitor is still reaching. */
   get pavement(): Thing | undefined {
     const latch = this.handles.active
-    if (latch && this.leaves.includes(latch)) return latch
-    for (const [t, swing] of this.moving) if (swing.side < 0 && this.leaves.includes(t)) return t
+    if (latch && this.entrances.includes(latch)) return latch
+    for (const [t, swing] of this.moving) if (swing.side < 0 && this.entrances.includes(t)) return t
   }
 
   /** One transparent draw for both sides of every exterior door. */
-  fit(doors: Leaf[]): void {
+  fit(doors: Leaf[], timber: Thing[] = []): void {
     const { scene } = this.site
-    this.handles = new Handles(scene, doors)
+    this.handles = new Handles(scene, [...doors, ...timber.map(thing => ({ thing }))])
     const leaves = doors.filter(d => d.outside).map(d => d.thing)
+    this.entrances.push(...leaves, ...timber)
     this.leaves.push(...leaves)
     // The sun hits the inner face during a pull. Leave the street
     // visible behind the reflection even when the pane fills the view.

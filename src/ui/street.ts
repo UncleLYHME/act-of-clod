@@ -126,6 +126,8 @@ export class Street {
     }
     const match = !drive.car && g.town.pitch.hint(g.at)
     if (match) return match
+    const beacon = !drive.car && g.town.harbour.light.hint(g.at)
+    if (beacon) return beacon
     const ferry = !drive.car && g.town.harbour.ferry.hint(g.at)
     if (ferry) return ferry
     if (g.target) {

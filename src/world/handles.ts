@@ -48,11 +48,11 @@ export function handle(t: Thing, face: number, press: number, out: THREE.Vector3
  * Rapier bodies on the far side of town every frame. */
 export class Handles {
   private readonly mesh: THREE.InstancedMesh
-  readonly doors: Leaf[]
+  readonly doors: Pick<Leaf, 'thing'>[]
   active?: Thing
   press = 0
 
-  constructor(scene: THREE.Scene, doors: Leaf[]) {
+  constructor(scene: THREE.Scene, doors: Pick<Leaf, 'thing'>[]) {
     this.doors = doors
     const mesh = this.mesh = new THREE.InstancedMesh(lever(), surface(), doors.length)
     mesh.frustumCulled = false

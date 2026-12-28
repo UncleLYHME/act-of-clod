@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { PULL } from '../world/peal.ts'
+import { followStair, nearStair } from '../world/harbour/spiral.ts'
 import { shallows, TIDE } from '../world/harbour/chart.ts'
 import { TREAD } from '../audio/tread.ts'
 import { bounce } from '../physics/rebound.ts'
@@ -42,6 +43,8 @@ export class OnFoot implements Encounters {
   readonly smack = new Smack()
   readonly drive: Drive
   readonly doorway: Doorway
+  private looking = false
+  stairHeading?: number
   private walk: Wish = { x: 0, z: 0, run: 0, pose: null, jump: false }
   private readonly me: Walker
   /** Seconds they go on looking sorry for themselves. */
@@ -83,6 +86,7 @@ export class OnFoot implements Encounters {
   }
 
   control(c: Controls, heading: number, dt: number): void {
+    this.stairHeading = undefined
     const free = !this.drive.car && !this.drive.busy
     const door = free ? this.doorway.offer(heading) : 0
     if (this.drive.control(c, dt, heading, door)) {
@@ -96,6 +100,12 @@ export class OnFoot implements Encounters {
     // A fast display can submit two input frames before the next physics step.
     this.walk = { ...steer(c.x, c.y, heading), run, jump: c.flop || this.walk.jump, jumpHeld: c.jumpHeld, pose: stunt?.pose ?? null }
     const p = this.me.pos
+    if (Math.abs(c.y) < .12) this.looking = false
+    else if ((c.lookX || c.lookY) && nearStair(p)) this.looking = true
+    if (free && !this.doorway.busy && !this.w.rig.calm && !this.looking &&
+      Math.abs(c.x) < .17 && !c.lookX && !c.lookY && (this.me.grounded || Math.abs(this.me.vel.y) < 2.7)) {
+      this.stairHeading = followStair(p, this.walk, c.y)
+    }
     if (p.y < TIDE + .79 && shallows(p.x, p.z)) {
       this.walk.x *= .68
       this.walk.z *= .68

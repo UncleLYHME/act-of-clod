@@ -14,6 +14,7 @@ import { Building } from './building.ts'
 import type { Site } from './context.ts'
 import { PLANS } from './plans.ts'
 import { deal } from './rooms/deal.ts'
+import { inLight } from './harbour/spiral.ts'
 import { Harbour } from './harbour/harbour.ts'
 import { Spout } from './spout.ts'
 import { BASIN_Z } from './basin.ts'
@@ -88,7 +89,6 @@ export class Town {
       await breathe()
     }
     const doors = this.buildings.flatMap(b => b.shell.doors)
-    this.doors.fit(doors)
     this.panels = new Panels(s.scene, s.goods, doors)
     await report(0.54, 'Balancing the condemned ones')
     for (const put of [condemned, office, doughnutShop]) {
@@ -114,6 +114,7 @@ export class Town {
     this.pitch = new Pitch(s)
     await breathe()
     this.harbour = new Harbour(s)
+    this.doors.fit(doors, [this.tower.door, this.harbour.light.door])
     await report(0.57, 'Painting the sky')
     this.sky = studio(s, face => this.harbour.water.reflection.add(face))
     await breathe()
@@ -317,7 +318,7 @@ export class Town {
     this.site.later(seconds, act)
   }
   indoors(p: THREE.Vector3): boolean {
-    return !!this.tower?.locate(p) || this.buildings.some((b) => b.locate(p) !== null)
+    return inLight(p) || !!this.tower?.locate(p) || this.buildings.some((b) => b.locate(p) !== null)
   }
   /** Where to watch somebody indoors from. For the camera only: it remembers the answer, so that the next one is not the other side for no good reason. */
   outlook(p: THREE.Vector3): ReturnType<Building['outlook']> {
