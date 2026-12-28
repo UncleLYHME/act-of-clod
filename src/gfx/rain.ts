@@ -1,21 +1,54 @@
-/** The wear in the asphalt, the water it holds and reflected lamplight
- * need to line up, even when viewed along the side road. */
+import { BORDER, CROSS, LOOP, SPURS, STUNT, WASH, YARD } from '../world/layout.ts'
+
+// GLSL ES 1.0 needs a decimal point even for a whole number.
+const m = (x: number) => x.toFixed(5)
+
+/** The street shader, reflection pass and pools below lights all use
+ * this same map. A lane gives the signed distance from the road's
+ * centre, the traffic offset and the half width, in metres. */
 export const HOLLOWS = /* glsl */ `
   vec3 lane(vec2 p) {
-    if (p.y > 62.) return vec3(p.y - 67.4, p.x, 3.);
-    if (abs(p.y + 8.) < 4.2) return vec3(p.y + 8., p.x, 4.1);
-    return vec3(p, 5.);
+    float x = abs(p.x), z = p.y;
+    float crossRoad = z - (${m(CROSS)});
+    if (abs(crossRoad) < 4.2 && x < ${m(BORDER.end)}) return vec3(crossRoad, 2.70, 4.2);
+    if (x < 5.2 && z > -42. && z < 48.) return vec3(p.x, 1.70, 5.2);
+
+    // The rounded rectangle matches the four bends between the tangents.
+    vec2 d = vec2(x - ${m(LOOP.x - LOOP.bend)},
+      max(${m(LOOP.north + LOOP.bend)} - z, z - ${m(LOOP.south - LOOP.bend)}));
+    float ring = length(max(d, 0.)) + min(0., max(d.x, d.y)) - ${m(LOOP.bend)};
+    if (abs(ring) < ${m(LOOP.half)}) return vec3(ring, ${m(LOOP.lane)}, ${m(LOOP.half)});
+
+    if (x < ${m(LOOP.x)} && abs(z - ${m(YARD)}) < 3.) return vec3(z - ${m(YARD)}, 1.45, 3.);
+    if (z > ${m(YARD)} && z < ${m(LOOP.south)} && abs(x - ${m(SPURS.south)}) < 3.45)
+      return vec3(x - ${m(SPURS.south)}, 1.68, 3.45);
+    if (x < ${m(SPURS.north + 3.45)} && abs(z - (${m(SPURS.top)})) < 2.24)
+      return vec3(z - (${m(SPURS.top)}), 0., 2.24);
+    if (z < ${m(SPURS.top)} && z > ${m(LOOP.north)} && abs(x - ${m(SPURS.north)}) < 3.45)
+      return vec3(x - ${m(SPURS.north)}, 1.68, 3.45);
+    if (z < ${m(CROSS - 4.2)} && z >= ${m(STUNT.end)} && abs(p.x - (${m(STUNT.x)})) <= ${m(STUNT.lane)})
+      return vec3(p.x - (${m(STUNT.x)}), 1.62, ${m(STUNT.lane)});
+
+    // At the car wash both wheels straddle one central guide.
+    if (p.x > ${m(LOOP.x)} && z <= ${m(CROSS - 4.2)}) {
+      vec2 arm = vec2(p.x - ${m(WASH.x - WASH.bend)}, ${m(WASH.exit + WASH.bend)} - z);
+      float turn = length(max(arm, 0.)) - ${m(WASH.bend)};
+      if (abs(turn) <= ${m(WASH.half)}) return vec3(turn, 0., ${m(WASH.half)});
+    }
+    return vec3(1000., 0., 0.);
   }
   float rut(vec3 road, float drift) {
-    float tyre = abs(road.x) - road.z * .43 + (drift - .5) * .33;
+    float tyre = abs(road.x) - road.y + (drift - .5) * .33;
     return 1. - smoothstep(.045, .48, abs(abs(tyre) - .83));
   }
-  float standingWater(vec2 p, vec4 g, vec4 h) {
-    vec3 road = lane(p);
+  float inRoad(vec3 road, vec4 g, vec4 h) {
     float gutter = smoothstep(road.z - .48, road.z - .14, abs(road.x));
-    float wear = max(rut(road, g.r), gutter);
+    float wear = road.z > 0. ? max(rut(road, g.r), gutter) : 0.;
     float depth = .68 * (g.a - .5) + .14 * (h.r - .5) + .15 * wear;
     return smoothstep(-.067, .14, depth);
+  }
+  float standingWater(vec2 p, vec4 g, vec4 h) {
+    return inRoad(lane(p), g, h);
   }
 `
 
@@ -64,7 +97,7 @@ export const REFLECTIONS = HOLLOWS + /* glsl */ `
     // Always sample a fixed metre-scale ripple. Screen derivatives jump
     // at silhouettes where the depth suddenly changes by several metres.
     vec4 g = textureLod(roadGrain, p.xz * .11, 0.), h = textureLod(roadGrain, p.xz * .9 + .3, 2.);
-    float pool = standingWater(p.xz, g, h);
+    float pool = inRoad(road, g, h);
     if (pool * fade < .01) return c;
     start /= place.w;
     vec4 ray = streetUp;

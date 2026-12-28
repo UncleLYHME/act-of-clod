@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
-import { CROSS, LOOP, SPURS, WASH, YARD, ZEBRA } from './layout.ts'
+import { CROSS, LOOP, SPURS, STUNT, WASH, YARD, ZEBRA } from './layout.ts'
 
 const TAR = 0x747580, PAINT = 0xe9e3d4, STRAW = 0xe5ae52, CURB = 0xc2b29e
 const { x: X, bend: R, half: W, north: N, south: S } = LOOP
@@ -30,6 +30,10 @@ export function boulevard(b: Batch): void {
     b.put(new THREE.RingGeometry(radius - width / 2, radius + width / 2, 24, 1, angle, pi / 2),
       color, color === TAR ? LOOK.asphalt : LOOK.matte, x, y, z, { rx: -pi / 2 })
   }
+  // Keep the runway asphalt in world space with the other roads.
+  // The close-up painted markings are culled separately.
+  const start = CROSS - 4.2
+  b.box(STUNT.lane * 2, .038, start - STUNT.end, STUNT.x, -.002, (start + STUNT.end) / 2, 0x6b6c79, LOOK.asphalt, 0)
   // Keep the far curb continuous. Open only the near edge at the exit.
   const turn = WASH.exit + WASH.bend, centre = WASH.x - WASH.bend
   across(WASH.exit, X + W, centre, WASH.half * 2, .023, TAR)

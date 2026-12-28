@@ -81,7 +81,10 @@ export class Glints {
     const dx = p.x - eye.x, dz = p.z - eye.z, far = Math.hypot(dx, dz)
     if (far > 72 || far < 0.1 || eye.y < 0.14) return
     const portion = eye.y / (eye.y + p.y)
-    const sizeX = size * 0.61 + 0.012 * far, sizeZ = size * 1.15 + far * 0.28
+    // At kerb height the reflected image is quite close to the
+    // camera. Its streak should never extend behind the viewer.
+    const sizeX = size * .5 + .0088 * far
+    const sizeZ = Math.min(size * 1.15 + far * .27, far * portion * .89, far * (1 - portion) * .95 + size * .18)
     this.patch(eye.x + dx * portion, eye.z + dz * portion, dx / far, dz / far, sizeX, sizeZ,
       colour, k * clamp((72 - far) / 36) * clamp(6 / eye.y))
   }

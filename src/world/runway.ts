@@ -63,7 +63,6 @@ export function takeoff(s: Site): Thing {
  * side of the landing. Gaps at both ends for a second run. */
 function markings(b: Batch): void {
   const top = CROSS - 4.2, line = start - 3.3
-  b.box(lane * 2, .038, top - end, 0, -.002, (top + end) / 2, 0x6b6c79, LOOK.asphalt, 0)
   for (let j = 0; j < 16; j++) for (let i = 0; i < 2; i++) {
     b.box(.5, .015, .5, (j - 7.5) * .5, .019, line + i * .5, (j + i) % 2 ? FRAME : WHITE, LOOK.matte, 0)
   }

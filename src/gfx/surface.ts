@@ -119,6 +119,7 @@ const COLOUR = /* glsl */ `
   float far = length(vViewPosition), near = 1. - smoothstep(18., 60., far);
   vec4 g1 = texture2D(uGrain, q * .11), g2 = texture2D(uGrain, q * .9 + .3);
   int pat = int(vLook.w + .5), room = pat / 32; pat -= room * 32;
+  vec3 road = vec3(1000., 0., 0.);
   #ifdef CLOD_CRACKS
   if (room > 0) {
     vec4 on = texelFetch(uRooms, ivec2(room % 64, room / 64 * 2), 0), spot = texelFetch(uRooms, ivec2(room % 64, room / 64 * 2 + 1), 0);
@@ -188,7 +189,7 @@ const COLOUR = /* glsl */ `
     if (vWY < .04 && an.y > .6) {
       // Longitudinal wear follows the lanes. Repairs end in short
       // fractures, with a filtered edge even at a shallow camera angle.
-      vec3 road = lane(q);
+      road = lane(q);
       c *= 1. - rut(road, g1.r) * .095 * near;
       float fault = abs(road.x + 1.1 + (g1.g - .5) * 1.24 + (g2.b - .5) * .172);
       float fuzz = .007 + fwidth(fault) * .7;
@@ -290,8 +291,8 @@ const COLOUR = /* glsl */ `
   // Indoor metal and wood stay dry too, even with the lights off.
   float open = float(room == 0) * step(finish.z, .05) * smoothstep(.55, .85, vWN.y);
   if (uWet > 0. && open > 0.) {
-    bool street = pat == ${PATTERN.asphalt} && vWY < .04;
-    float pool = street ? standingWater(q, g1, g2) : smoothstep(.5, .56, g1.a + (g2.r - .5) * .08);
+    bool street = road.z > 0.;
+    float pool = street ? inRoad(road, g1, g2) : smoothstep(.5, .56, g1.a + (g2.r - .5) * .08);
     c *= 1. - uWet * open * (.29 + .19 * pool);
     localRough -= uWet * open * (.34 + (street ? .47 : .6) * pool);
     if (pat == ${PATTERN.asphalt} || pat == ${PATTERN.paving} || pat == ${PATTERN.cobbles} || pat == ${PATTERN.setts}) {
@@ -470,7 +471,11 @@ export function surface(cracked = false): THREE.MeshStandardMaterial {
         totalEmissiveRadiance += diffuseColor.rgb * (finish.z + localGlow) * (finish.z > 1. ? vec3(roomLamp) : uLit * roomLight);
         { float edge = 1. - saturate(dot(normalize(normal), normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .86, .68) * pow(edge, 4.) * .28 * (1. - smoothstep(20., 60., length(vViewPosition)));
           float rim = smoothstep(1.5, 2.5, uLit) * (1. - smoothstep(5., 13., length(vViewPosition)));
-          totalEmissiveRadiance += vec3(1., .52, .19) * rim * (.24 * edge * edge + .19 * diffuseColor.rgb); }`)
+          // Keep the warm silhouette on the people. Wet tar picks
+          // up the night sky and the lamps reflected on it instead.
+          float wetTar = uWet * float(abs(vLook.w - ${PATTERN.asphalt}.) < .5 && vWY < .04);
+          totalEmissiveRadiance += mix(vec3(1., .52, .19), vec3(.027,.054,.13), wetTar)
+            * rim * (.24 * edge * edge + .19 * diffuseColor.rgb); }`)
   }
   if (brisk) m.defines = { ...m.defines, BRISK: '' }
   peepers.add(m)
