@@ -38,6 +38,7 @@ const PAGES = {
   indoor,
   floorplan: indoor + "; clod.input.press('KeyM'); clod.input.release('KeyM')",
   driving: roam + "clod.input.press('KeyC'); clod.input.release('KeyC'); bot.transfer(true); clod.step(32, 1 / 60, false); clod.game.guide.target = clod.game.guide.addresses[0]",
+  places: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.atlas .places-button').click()",
   map: roam + "clod.input.press('KeyM'); clod.input.release('KeyM')",
   routes: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.routes-button').click()",
   flight: `${fling}${FULL}`, hold: `${fling}document.dispatchEvent(new Event('x')); clod.input.press('KeyP'); clod.step(2, 1 / 60, false); clod.input.release('KeyP')`, controls: "document.querySelector('[data-digit=\"3\"]').click()",
@@ -110,7 +111,7 @@ let wrong = 0
 /** How to tell that a page is really there: an audit of nothing finds nothing wrong. */
 const THERE = {
   title: '.menus .logo', play: '.setup-page', goals: '.clause-list', secrets: '.clause-list', news: '.sheet.panel', store: '.shop-page', settings: '.radio', preferences: '.preferences', hold: '.phone', controls: '.uses', claim: '.form',
-  roam: '.hud .street', indoor: '.street.indoors canvas', floorplan: '.floor-plan', driving: '.street .dials', map: '.atlas', routes: '.routes',
+  roam: '.hud .street', indoor: '.street.indoors canvas', floorplan: '.floor-plan', driving: '.street .dials', map: '.atlas', places: '.atlas .map-symbol', routes: '.routes',
   aim: () => clod.game.state.kind === 'aim', walk: () => clod.game.state.kind === 'flight' && !!clod.game.state.fling.foot, flight: () => clod.game.state.kind === 'flight' && !document.querySelector('.menus .sheet'),
 }
 const there = (name) => (typeof THERE[name] === 'string' ? `!!document.querySelector('${THERE[name]}')?.checkVisibility()` : `(${THERE[name]})()`)
@@ -178,7 +179,7 @@ await Promise.all(Array.from({ length: Math.min(Number(process.env.WORKERS ?? 5)
         if (bad.length) console.log(`${size} ${name}\n   ${bad.slice(0, 9).join('\n   ')}${bad.length > 9 ? `\n   and ${bad.length - 9} more` : ''}`)
         await page.screenshot({ path: `shots/sizes/${name}-${size}.png` })
         await page.evaluate('for (const a of held) a.play()')
-        if (['map', 'floorplan', 'routes'].includes(name)) await page.evaluate("document.querySelector('.atlas [data-back]').click(); clod.step(2, 1 / 60, false)")
+        if (['map', 'places', 'floorplan', 'routes'].includes(name)) await page.evaluate("document.querySelector('.atlas [data-back]').click(); clod.step(2, 1 / 60, false)")
       }
     } catch (e) {
       wrong++

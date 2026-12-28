@@ -161,9 +161,9 @@
   background: var(--paper);
 }
 .atlas header, .atlas footer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.atlas header b { margin-left: auto; font: 18px var(--shout); color: var(--ok); }
+.atlas header b { margin-inline-start: auto; font: 18px var(--shout); color: var(--ok); }
 .atlas footer { margin-top: 14px; }
-.atlas footer span { margin-left: auto; }
+.atlas footer span { margin-inline-start: auto; }
 .atlas .byline { margin: 0 0 12px; }
 .fold { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; }
 .fold canvas {
@@ -191,8 +191,9 @@
 }
 .directory button {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  text-align: left;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: start;
+  overflow-wrap: anywhere;
   width: 100%;
   gap: 9px;
   align-items: center;
@@ -205,7 +206,7 @@
 }
 @media (hover: hover) {
   .directory button:hover:enabled:not([aria-disabled], [aria-pressed='true']) { background: #fff8e6; }
-  .atlas .routes-button:hover { background: #ffe481; }
+  .atlas .places-button:hover { background: #ffe481; }
 }
 .directory [aria-pressed='true'] { background: var(--marker); }
 .map .directory button:focus-visible, [data-device='pad'] .map .directory button:focus {
@@ -214,12 +215,13 @@
 }
 .on-route canvas, .directory button[aria-disabled], .directory button:disabled { cursor: default; }
 .directory button[aria-disabled]:not([aria-pressed='true']) { color: var(--carbon); font-weight: 600; }
-.atlas .routes-button { background: var(--marker); }
+.atlas .places-button { background: var(--marker); }
 .routes .stops { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .routes .choice { gap: 9px; grid-template-rows: auto 1fr auto; padding: 16px; }
 .routes .choice b { color: var(--ok); font-variant-numeric: tabular-nums; }
 .routes .choice:disabled { opacity: .65; cursor: default; }
 .directory button b { color: var(--paper); background: var(--ink); border-radius: 50%; min-width: 28px; text-align: center; line-height: 28px; }
+.directory button b.map-symbol { display: grid; place-items: center; height: 28px; }
 .directory .nearest { background: #ffdf7899; }
 .directory :is(.nearest, .nearby) b { background: var(--marker); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
 .directory small { white-space: nowrap; }
@@ -279,4 +281,39 @@
 .keypad:has(:nth-child(6)) .btn.key.main { grid-column: auto; min-height: 0; font-size: inherit; }
 @media (max-width: 800px) {
   .keypad:has(:nth-child(6)) .btn.key.main { font-size: 14px; }
+}
+
+/* Keep the controls stationary as the list scrolls, wraps or changes
+   sheets. On a short screen the map gets the space left by the keys. */
+.survey {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: min(100cqh - 44px, 685px, 54cqw + 178px);
+}
+.survey .fold { grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.survey .fold canvas, .survey .directory { height: 100%; min-height: 0; }
+.survey footer .btn { min-height: 40px; }
+.survey footer span { font-size: 14px; }
+.survey footer:has(.btn:nth-child(4):not([hidden])) span { display: none; }
+@media (max-width: 779px), (max-height: 545px) {
+  .survey footer span { display: none; }
+  .survey footer { gap: 8px; }
+  .survey footer .btn { font-size: 15px; padding: 6px 10px; }
+}
+@media (max-height: 545px) {
+  .survey { height: max(238px, 100cqh - 21px); }
+}
+@media (max-width: 599px) and (orientation: portrait) {
+  .survey { height: min(100cqh - 26px, 940px); }
+  .survey .fold { grid-template-rows: minmax(0, 55fr) minmax(0, 45fr); }
+  .survey header, .survey footer { gap: 6px; }
+  .survey header b { font-size: 15px; }
+  .survey .fold canvas { height: min(100%, 117cqw); }
+  .survey .byline { min-height: 2.7em; margin-block-end: 4px; }
+}
+@media (max-width: 352px) and (orientation: portrait) {
+  .survey footer:has(.btn:nth-child(4):not([hidden])):not(:has(.btn:nth-child(5):not([hidden]))) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

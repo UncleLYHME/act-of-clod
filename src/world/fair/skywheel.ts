@@ -39,6 +39,8 @@ export class Skywheel {
     this.seats = passengers(s, this.cars)
   }
 
+  get inService(): boolean { return !this.crashed && !this.damaged }
+
   reset(): void {
     this.run.reset()
     this.last = -1

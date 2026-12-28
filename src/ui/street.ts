@@ -1,9 +1,12 @@
 import { Vector3 } from 'three'
+import { CASTLE } from '../world/inflatables.ts'
+import { TRAMPOLINE } from '../world/layout.ts'
 import type { Drive } from '../game/drive.ts'
 import { roomName, type Guide } from '../game/guide.ts'
 import { h, svg, within } from './dom.ts'
 import { drawFloor, drawTower } from './floor-map.ts'
-import { bearing, drawMap } from './map.ts'
+import { bearing } from './map.ts'
+import { drawMap } from './atlas.ts'
 
 const OUTSIDE = 'Nearby entrances and parked cars'
 function label(el: HTMLElement, text: string): void {
@@ -81,7 +84,7 @@ export class Street {
       else {
         if (this.rooms) this.canvas.setAttribute('aria-label', OUTSIDE)
         this.rooms = ''
-        drawMap(this.canvas, g, true)
+        drawMap(this.canvas, g, 'local')
       }
       this.owed = 1 / 24
     }
@@ -141,12 +144,19 @@ export class Street {
     if (g.target) {
       if (g.target === g.lookout) return 'Ring the bell'
       if (g.room) return roomName(g.room)
+      if (!g.target.building && g.metres(g.target) < 9) return drive.car ? 'Park and get out' : g.target.tip
       if (this.aim.hidden) return g.target.name
       if (g.metres(g.target) < 8) return drive.car ? 'Park and get out' : 'Walk through the door'
     }
     if (drive.car) return drive.car.name
     if (drive.nearby) return `Drive · ${drive.nearby.name}`
+    if (Math.hypot(g.at.x - CASTLE.x, g.at.z - CASTLE.z) < 7.8) return 'Bouncy castle · Hold jump to keep bouncing'
+    if (Math.hypot(Math.abs(g.at.x) - TRAMPOLINE.x, g.at.z - TRAMPOLINE.z) < 3.7) return 'Trampoline · Hold jump to keep bouncing'
     if (g.at.y > 12) return 'On foot · Quarter pay'
+    if (g.at.z < -154) return g.at.z < -201 ? 'Market Quay' : 'Clod Harbour'
+    if (g.at.z > 112) return 'Folly Fair'
+    if (g.at.z < -111) return 'North Fields'
+    if (g.at.z < -40 && Math.abs(g.at.x) > 49 && Math.abs(g.at.x) < 68) return 'Apple orchard · Smack a tree'
     if (g.at.z < -40 && Math.abs(g.at.x) <= 36) return 'Premium Plaza'
     if (g.at.z > 64) return 'Backlash Lane'
     if (Math.abs(g.at.x) < 10 && g.at.z > -40) return 'Excess Avenue'

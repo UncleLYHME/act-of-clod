@@ -8,6 +8,9 @@ export const BORDER = {
   rail: STUDIO.rx - 12,
 } as const
 export const LOOP = { x: 81, north: -148, south: 108, bend: 17, half: 4.7, lane: 2.14 }
+export const APPLES = [[53, -46], [59, -52], [54, -60], [60, -68], [54, -76], [58, -84], [44, -94], [50, -92], [38, -104], [45, -103], [52, -101]] as const
+export const TRAMPOLINE = { x: 29.5, z: 31 }
+export const GLASSHOUSE = { x: 38, z: 33 }
 export const CROSS = -8
 /** Outer edge of a 2.4 m wide crossing, measured from the rails. */
 export const ZEBRA = 10.2

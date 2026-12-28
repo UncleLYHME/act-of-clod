@@ -1,5 +1,6 @@
 import { trampoline } from './inflatables.ts'
 import { Gardens } from './gardens.ts'
+import { APPLES, GLASSHOUSE, TRAMPOLINE } from './layout.ts'
 import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Site } from './context.ts'
@@ -68,8 +69,8 @@ export function outskirts(s: Site): Gardens {
   for (const e of [-1, 1] as const) {
     gardens.shed([e * 29, 41, 0], e < 0 ? 0x5f9a8a : 0xc9704a)
     gardens.shed([e * 50, 16, (-e * Math.PI) / 2], e < 0 ? 0xb87a44 : 0x7f8fb0)
-    gardens.greenhouse([e * 38, 33, 0])
-    trampoline(s, [e * 29.5, 31])
+    gardens.greenhouse([e * GLASSHOUSE.x, GLASSHOUSE.z, 0])
+    trampoline(s, [e * TRAMPOLINE.x, TRAMPOLINE.z])
     gardens.line([e * 35, 22, 0.3 * e])
     gardens.line([e * 33, 50, -0.2 * e])
     for (const [x, z] of [[27, 17], [46, 26], [45, 42], [55, 5], [53, 31], [30, 58], [42, 54], [58, 16]] as const) tree(s, [e * x, z], x > 45 ? 1.4 : 1.1)
@@ -81,7 +82,7 @@ export function outskirts(s: Site): Gardens {
   board(s, { name: 'Caravan park sign', lines: ['DUNROAMIN', 'CARAVAN PARK'], w: 4, h: 1.5, bg: '#3f6f5a', ink: '#f6ecd2', at: [-52, 2.4, -14], legs: 1.4 })
   // orchards and hay either side of the plaza, football behind the town hall
   for (const e of [-1, 1] as const) {
-    for (const [x, z] of [[53, -46], [59, -52], [54, -60], [60, -68], [54, -76], [58, -84], [44, -94], [50, -92], [38, -104], [45, -103], [52, -101]] as const) tree(s, [e * x, z], 1.4)
+    for (const [x, z] of APPLES) tree(s, [e * x, z], 1.4)
     for (const [x, z] of [[56, -56], [57.5, -57.5], [56, -72], [54.6, -70.4], [40, -98]] as const) hay(s, [e * x, z])
     cow(s, [e * 57, -63, e * 2])
     cow(s, [e * 49, -97, e])

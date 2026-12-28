@@ -6,7 +6,8 @@ import { stopwatch, type Route } from '../rules/routes.ts'
 import { Inspections, type Stamp } from './inspections.ts'
 import { closed, courses, Trial, type Course } from './trial.ts'
 import { boardroomAbove, FLIGHT, HALL_END, levelOf } from '../world/interiors.ts'
-import { RUN, TOWER_X, TOWER_Z, WELL, WIDE } from '../world/belfry.ts'
+import { RUN, WELL } from '../world/belfry.ts'
+import { attractions, type Landmark } from './places.ts'
 import type { Ascent } from '../world/tower.ts'
 import type { Building } from '../world/building.ts'
 import type { Suite } from '../world/shell.ts'
@@ -22,7 +23,6 @@ export interface Address {
   visited: boolean
   floors: Storey[]
 }
-interface Landmark { name: string; building: null; front: THREE.Vector3 }
 export type Destination = Address | Landmark
 export interface Storey { building: Building; level: number; y: number; rooms: Suite[] }
 export type Inside = NonNullable<ReturnType<Building['locate']>> & { building: Building }
@@ -65,7 +65,9 @@ export class Guide {
   inside: Inside | null = null
   flight: number | null = null
   tower: Ascent | null = null
-  readonly lookout: Landmark = { name: 'Clock tower', building: null, front: new THREE.Vector3(TOWER_X, 1.54, TOWER_Z + WIDE / 2) }
+  private readonly sights = attractions()
+  readonly lookout = this.sights.clock
+  readonly places = this.sights.places
   target: Destination | null = null
   room: Suite | null = null
   courses: Course[] = []
@@ -199,8 +201,16 @@ export class Guide {
     }
   }
 
+  available(a: Destination): boolean {
+    if (a.building) return !!a.building.structure.standing
+    if (a === this.lookout) return this.town.tower.standing
+    if (a.symbol === 'ferry') return this.town.harbour.ferry.boat.state === 'home'
+    if (a.symbol === 'wheel') return this.town.wheel.inService
+    return true
+  }
+
   door(a: Destination): THREE.Vector3 {
-    if (!a.building) return a.front
+    if (!a.building) return a.other && dist(this.at, a.other) < dist(this.at, a.front) ? a.other : a.front
     if (a === this.target && this.room?.through) return this.room.front ? a.front : a.rear
     const difference = dist(this.at, a.front) - dist(this.at, a.rear)
     // Keep a pin on the same door while passing the middle of a shop.
@@ -251,17 +261,20 @@ export class Guide {
     this.flight = this.staircase()
     this.tower = this.inside ? null : this.town.tower.locate(this.at)
     const race = this.trial
-    const shut = this.target?.building ? !this.target.building.structure.standing : !this.town.tower.standing
-    if (this.target && (shut || this.room?.lost ||
+    if (this.target && (!this.available(this.target) || this.room?.lost ||
         race?.course.stops.some((s, i) => i >= race.index && closed(s)))) {
+      const closedRide = !this.target.building && this.target !== this.lookout
       this.pin(null)
-      this.result = race ? 'Route closed · Stop demolished' : 'Destination demolished'
+      this.result = race ? 'Route closed · Stop demolished' : closedRide ? 'Out of service' : 'Destination demolished'
       this.until = fling.time + 5
       this.cue = 'denied'
     }
     if (this.target === this.lookout && this.tower?.deck && this.town.tower.bell.knocked) this.arrive(fling)
+    if (!fling.foot || drive?.car || fling.done) return null
+    if (this.target && !this.target.building && this.target !== this.lookout && walker.grounded &&
+      !this.inside && !this.tower && this.at.distanceTo(this.door(this.target)) < 3.2) this.arrive(fling)
     const a = this.here
-    if (!a || !fling.foot || drive?.car || fling.done) return null
+    if (!a) return null
     const room = this.inside?.suite
     if (room && !room.lost) this.town.life.lights.startle(room)
     if (a === this.target && (this.room ? room === this.room : this.inside?.level === 0)) this.arrive(fling)

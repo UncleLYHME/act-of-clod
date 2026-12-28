@@ -1,0 +1,45 @@
+import type { Symbol } from '../game/places.ts'
+import { svg } from './dom.ts'
+
+/** One set of printing plates for the fold-out and its key. */
+const paths: Record<Symbol, string> = {
+  clock: 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 6v6l4 2M9 1h6',
+  trampoline: 'M2 17q10 5 20 0M4 18v4m16-4v4M4 11l4-3 4 4 4-6 5-2M7 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M12 12l6 1m-6-1-3 3',
+  castle: 'M3 21V8l3-5 3 5v4h6V8l3-5 3 5v13H3M9 21v-3a3 3 0 1 1 6 0v3M3 8h6M15 8h6',
+  ball: 'M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 1 1 0-19M12 7l5 4-2 5H9l-2-5 5-4v-4M7 11l-4-1m14 1 4-1M9 16l-2 4m8-4 2 4',
+  wheel: 'M12 2a8.6 8.6 0 1 1 0 17.2A8.6 8.6 0 1 1 12 2M6 22l6-11 6 11M12 3v8M5 7l14 8M5 15l14-8M4 22h16',
+  hammer: 'M4 10l9-8 6 7-9 8-6-7zm9 5 6 7 3-3-6-7M3 16l2 2m-3 3h4',
+  tins: 'M8 3h8v7H8zM3 13h7v8H3zM14 13h7v8h-7zM8 6.5h8M3 17h7m4 0h7',
+  light: 'M5 22h14M8 21l2-11h4l2 11M7 10h10M8 10V5l4-3 4 3v5M1 8l4-1m14 0 4 1M9 18l6-3',
+  ferry: 'M12 18V11l-9 2 3 5m6-7 9 2-3 5M6 12V6h12v6M10 6V3h4v3M2 20q2 2 5 0 2 2 5 0 2 2 5 0 2 2 5 0',
+  fish: 'M2 12q7-10 15-2l5-3-1 5 1 5-5-3Q9 22 2 12zm7-5q3 5 0 10M6 12h.3',
+  apple: 'M12 8C3 3 1 13 6 20q2 3 6 1 4 2 6-1C23 13 21 3 12 8zM12 8Q12 4 8 2m5 4q1-5 6-4-2 4-6 4M7 12l1-1',
+  garden: 'M12 21V9m0 9Q3 18 3 10q9 0 9 8m0-3q0-9 9-9 0 9-9 9M8 22h8M12 9q-5-1-5-7 6 1 5 7',
+}
+const relief = new Map<Symbol, Path2D>()
+export const ink = (symbol: Symbol): string => {
+  switch (symbol) {
+    case 'fish': case 'light': case 'ferry': return '#116380'
+    case 'garden': case 'apple': case 'ball': return '#176449'
+    case 'hammer': case 'tins': case 'wheel': return '#a93739'
+    default: return '#383e7e'
+  }
+}
+
+export function key(symbol: Symbol): SVGElement {
+  return svg('svg', { viewBox: '0 0 24 24', width: 19, height: 19, 'aria-hidden': 'true',
+    fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+    svg('path', { d: paths[symbol] }))
+}
+
+export function mark(c: CanvasRenderingContext2D, symbol: Symbol, x: number, z: number, r: number, colour: string): void {
+  let block = relief.get(symbol)
+  if (!block) { block = new Path2D(paths[symbol]); relief.set(symbol, block) }
+  c.save()
+  c.translate(x - r, z - r)
+  c.scale(r / 12, r / 12)
+  c.strokeStyle = colour
+  c.lineWidth = 2.5
+  c.stroke(block)
+  c.restore()
+}
