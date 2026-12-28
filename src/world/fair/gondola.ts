@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp } from '../../core/math.ts'
 import { Batch, prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import { notice } from '../../gfx/signs.ts'
@@ -9,6 +10,7 @@ import { SPACING, WHEEL } from './revolution.ts'
 const INK = 0x17364a, IVORY = 0xffedbe, GOLD = 0xffba43, WALNUT = 0x935140
 const CARS = [0xd43338, 0x058f98, 0xe18222, 0x305da6]
 const { z, radius, floor, hanger } = WHEEL
+const AISLE = 1.167 - .219, ROOF = 2.35 - .145, ENTRY = -1.064 + .081, BACK = 1.063 - .065
 const cross = { rz: Math.PI / 2 }, out = { rx: Math.PI / 2 }
 
 function shell(paint: number, first: boolean): THREE.Mesh {
@@ -106,6 +108,20 @@ export class Gondola {
         if (Math.abs(hit.at.x) < .246 && Math.abs(hit.at.y - floor - 1.228) < .225 && hit.at.z - z > .72 && hit.at.z - z < .925) press()
       } : undefined,
     })
+  }
+
+  /** With the bar down, the benches and the rail run the full length
+   * of each side. Round the two corners where the button sticks out. */
+  enclose(p: THREE.Vector3, radius: number, half: number): boolean {
+    p.x = clamp(p.x, radius - AISLE, AISLE - radius)
+    const round = (width: number, end: number) => {
+      const dx = Math.max(0, Math.abs(p.x) - width)
+      return dx > radius ? Infinity : end - Math.sqrt(Math.max(0, radius * radius - dx * dx))
+    }
+    const back = Math.min(BACK - radius, round(.371, .963 - .061), round(.154, .845 - .081))
+    p.z = clamp(p.z, ENTRY + radius, back)
+    p.y = clamp(p.y, half, ROOF - half)
+    return p.y === half
   }
 
   panel(shut: number, depth: number): void {

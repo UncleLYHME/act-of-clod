@@ -8,7 +8,7 @@ import { clamp, damp, wrap } from '../core/math.ts'
 import { FEET, GRAVITY, RAPIER, type Physics, type Zone } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { PersonId } from '../rules/people.ts'
-import { carry } from '../physics/carry.ts'
+import { carry, type Carrier } from '../physics/carry.ts'
 import { Rebound, support } from '../physics/rebound.ts'
 import { plant } from './kick.ts'
 import { clear } from './overlook.ts'
@@ -196,7 +196,7 @@ export class Walker {
     this.stun = seconds
   }
 
-  step(h: number, meet: Encounters, carrier?: Thing): void {
+  step(h: number, meet: Encounters, cabin?: Carrier): void {
     if (!this.on) return
     const { vel, wish, legs, pos } = this, busy = this.rising < 1 || this.stun > 0
     this.t += h
@@ -205,7 +205,9 @@ export class Walker {
     this.late = this.grounded ? LATE : this.late - h
     this.rising = Math.min(1, this.rising + h / RISING)
     // first, because legs step aside for a tram as if it were a door
-    this.dodge(h, meet)
+    const carrier = cabin?.body
+    if (carrier && this.recovering) this.lying?.get('pelvis')?.p.addScaledVector(carrier.before, h)
+    this.dodge(h, meet, cabin?.enclose ? carrier : undefined)
     if (!this.on) return
     // a step towards the speed they would like
     const far = Math.hypot(wish.x, wish.z), top = (JOG + (RUN - JOG) * wish.run) * (1 - Math.max(...this.limp) * 0.25)
@@ -276,9 +278,9 @@ export class Walker {
     this.shrug(m, h)
     const was = this.grounded, fall = -vel.y
     this.grounded = (grounded || legs.computedGrounded()) && vel.y <= 0
-    if (carrier && carry(carrier, h, pos.y - TALL / 2 - .02, was && this.floor === carrier, vel.y > 0, W, m)) {
+    if (cabin && carry(cabin, h, pos, vel, WIDE + .02, TALL / 2 + .02, was && this.floor === carrier, m)) {
       this.grounded = true
-      this.floor = carrier
+      this.floor = cabin.body
       this.normal.copy(UP)
     }
     // Rapier adds a tiny downhill separation at every contact, even at rest.
@@ -375,13 +377,15 @@ export class Walker {
   }
 
   /** Whatever is coming at them fast enough and is about to arrive. Passing by is not arriving. */
-  private dodge(h: number, meet: Encounters): void {
+  private dodge(h: number, meet: Encounters, carrier?: Thing): void {
     const { coming, beside, physics, pos } = this
     coming.length = beside.length = 0
     this.leaving.clear()
+    if (carrier) for (const c of carrier.colliders) this.leaving.add(c.handle)
     let door: Thing | undefined, approach = 0
     physics.world.intersectionsWithShape(pos, UPRIGHT, this.near, (c) => {
       const o = physics.ownerOf(c), t = o?.kind === 'thing' ? o.thing : null
+      if (t === carrier) return true
       if (t?.spec.tally?.what === 'doors' && t.state === 'home') {
         const into = this.crossing(t)
         if (into > approach) { door = t; approach = into }

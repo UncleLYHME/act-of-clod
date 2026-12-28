@@ -79,7 +79,7 @@ try {
     wait(18)
     need(wheel.clear(), 'returning from exit')
     tap('KeyQ')
-    let air = 0
+    let air = 0, peak = 0, forward = 0, across = 0
     for (let frame = 0; frame < 1030; frame++) {
       if (frame === 141) tap('Space')
       if (frame === 197) input.press('KeyD')
@@ -87,14 +87,26 @@ try {
       if (frame === 323) input.press('KeyA')
       if (frame === 352) input.release('KeyA')
       if (frame === 382) input.press('KeyW')
+      if (frame === 453) input.press('ShiftLeft')
+      if (frame === 474) tap('Space')
+      if (frame === 512) input.press('KeyA')
       if (frame === 572) input.release('KeyW')
+      if (frame === 610) input.release('KeyA')
+      if (frame === 642) input.press('KeyS')
+      if (frame === 695) input.release('KeyS')
+      if (frame === 702) input.release('ShiftLeft')
       wait()
       if (run.phase !== 'rolling') continue
       if (!w.grounded) air++
-      need(wheel.aboard && wheel.inside(w.pos) && w.pos.y > body.translation().y + .84 &&
-        Math.abs(body.translation().x - w.pos.x) < 1 && w.pos.z > start.z - .78, 'through the guard')
+      const offset = at.copy(w.pos).sub(body.translation())
+      peak = Math.max(peak, offset.y - .88)
+      forward = Math.max(forward, -offset.z)
+      across = Math.max(across, Math.abs(offset.x))
+      need(wheel.aboard && wheel.inside(w.pos) && offset.y > .879 && offset.y < 1.326 &&
+        Math.abs(offset.x) < .639 && offset.z > -.674 && offset.z < .689, 'through the guard')
     }
-    need(air && air < 36 && bonuses.length === 1 && run.phase === 'ready', 'repeat or jump')
+    need(peak > .4 && forward > .65 && across > .62, 'never reached a rail or roof')
+    need(air > 12 && air < 36 && bonuses.length === 1 && run.phase === 'ready', 'repeat or jump')
 
     board()
     tap('KeyQ')
@@ -114,7 +126,39 @@ try {
     town.reset()
     wait(5)
     need(!wheel.crashed && cars.every(c => c.body.state === 'home' && at.copy(c.body.body.translation()).distanceTo(c.body.home.p) < .001), 'car off spindle')
-    return { top, drift, shift, air, bonuses }
+    board()
+    tap('KeyQ')
+    wait(13)
+    cars[4].body.loosen()
+    wait(51)
+    need(wheel.crashed && run.phase === 'halted' && !run.angle && !run.bar && bonuses.length === 1, 'damage during closing')
+    town.reset()
+    wait(8)
+    board()
+    tap('KeyQ')
+    wait(321)
+    need(run.phase === 'rolling' && wheel.aboard, 'missed last launch')
+    first.body.loosen()
+    wait(6)
+    need(wheel.crashed && run.phase === 'halted' && !wheel.aboard && !wheel.carrier(w.pos) && bonuses.length === 1, 'followed a wrecked car')
+    // The rider can tumble, lose the prize and still stand back up on
+    // the moving floor. In particular, don't leave the pose in midair.
+    town.reset()
+    wait(8)
+    board()
+    tap('KeyQ')
+    wait(445)
+    tap('KeyF')
+    let down = 0, sway = 0
+    for (let i = 0; i < 624; i++) {
+      wait()
+      const p = g.ragdoll.position(at).sub(body.translation())
+      if (!w.on) down++
+      else if (w.recovering) sway = Math.max(sway, Math.abs(p.x))
+      need(p.y > -.1 && p.y < 2.4 && Math.abs(p.x) < 1.36, 'lost the cabin after a dive')
+    }
+    need(down && !wheel.aboard && w.on && w.floor === first.body && bonuses.length === 1 && run.phase === 'ready', 'dive recovery')
+    return { top, drift, shift, air, peak, forward, across, down, sway, bonuses }
   })
   assert.deepEqual(errors, [])
   console.log('PASS', result)

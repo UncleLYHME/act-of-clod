@@ -1,19 +1,43 @@
 import { clamp } from '../core/math.ts'
-import type { Vector3 } from 'three'
+import * as THREE from 'three'
 import type { Thing } from './thing.ts'
 
-/** Resolve the last centimetres of a capsule sweep in the frame of an
- * enclosed, level cabin. Rapier only sees the room's previous pose.
- * A rail can block the passenger's stride but cannot stop the cabin.
- * Return true when their soles are planted on the next deck plane. */
-export function carry(cabin: Thing, h: number, soles: number, planted: boolean, jumping: boolean,
-  desired: Vector3, move: { x: number; y: number; z: number }): boolean {
-  const dx = cabin.before.x * h, dz = cabin.before.z * h
-  move.x = clamp(move.x, Math.min(dx, desired.x), Math.max(dx, desired.x))
-  move.z = clamp(move.z, Math.min(dz, desired.z), Math.max(dz, desired.z))
-  if (jumping) return false
-  const lift = cabin.body.translation().y + cabin.before.y * h - soles
-  if (move.y > lift && (!planted || lift <= -.1)) return false
-  move.y = lift
-  return true
+/** A closed, level cabin whose walls travel together. Clip a passenger
+ * against the inside in local metres, reporting contact with the floor. */
+export interface Carrier {
+  body: Thing
+  enclose?(p: THREE.Vector3, radius: number, half: number): boolean
+}
+const local = new THREE.Vector3(), base = new THREE.Vector3()
+
+/** Other obstacles still go through Rapier. The cabin is already one
+ * physics tick ahead of the colliders in that query. Resolve its rails,
+ * roof and floor against the next pose, including while airborne. */
+export function carry(cabin: Carrier, h: number, pos: THREE.Vector3, vel: THREE.Vector3,
+  radius: number, half: number, planted: boolean, move: { x: number; y: number; z: number }): boolean {
+  const { body } = cabin
+  base.copy(body.body.translation()).addScaledVector(body.before, h)
+  if (!cabin.enclose) {
+    // The unlocked car still has a level floor. A moving guard can
+    // deflect a stride but shouldn't press the soles into that floor.
+    move.x = clamp(move.x, Math.min(0, vel.x * h), Math.max(0, vel.x * h))
+    move.z = clamp(move.z, Math.min(0, vel.z * h), Math.max(0, vel.z * h))
+    const lift = base.y + half - pos.y
+    if (vel.y > 0 || move.y > lift && (!planted || lift <= -.1)) return false
+    move.y = lift
+    return true
+  }
+  local.set(pos.x + move.x, pos.y + move.y, pos.z + move.z).sub(base)
+  const { x, y, z } = local
+  const landed = cabin.enclose(local, radius, half)
+  // Cancel only the blocked component. Don't build up a running
+  // start against the guard or carry an upward speed through the roof.
+  if ((x - local.x) * vel.x > 0) vel.x = 0
+  if (local.y < y && vel.y > 0) vel.y = 0
+  if ((z - local.z) * vel.z > 0) vel.z = 0
+  local.add(base).sub(pos)
+  move.x = local.x
+  move.y = local.y
+  move.z = local.z
+  return landed
 }

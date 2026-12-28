@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { clamp } from '../../core/math.ts'
+import type { Carrier } from '../../physics/carry.ts'
 import type { Site } from '../context.ts'
 import { Gondola } from './gondola.ts'
 import { passengers } from './passengers.ts'
@@ -18,6 +19,7 @@ export class Skywheel {
   private readonly wheel: Wheelwork
   private readonly cars: Gondola[]
   private readonly first: Gondola
+  private readonly deck: Carrier
   private readonly seats: (dt: number) => void
   private readonly run = new Revolution()
   private readonly at = new THREE.Vector3()
@@ -33,6 +35,7 @@ export class Skywheel {
     platform(s)
     this.cars = Array.from({ length: WHEEL.pods }, (_, i) => new Gondola(s, i, () => this.press()))
     this.first = this.cars[0]!
+    this.deck = { body: this.first.body }
     this.seats = passengers(s, this.cars)
   }
 
@@ -51,8 +54,10 @@ export class Skywheel {
     return abs(q.x - p.x) < 1.4 && p.y > q.y + .53 && p.y < q.y + 2.18
   }
 
-  carrier(p: THREE.Vector3) {
-    return this.inside(p) ? this.first.body : undefined
+  carrier(p: THREE.Vector3): Carrier | undefined {
+    // A dive forfeits the prize. Standing up on the moving floor must
+    // still put both feet in the cabin's frame.
+    if (this.inside(p)) return this.run.phase === 'rolling' ? this.first : this.deck
   }
 
   incline(p: THREE.Vector3, yaw: number): number | null {
@@ -93,6 +98,7 @@ export class Skywheel {
 
   private stop(): void {
     this.crashed = true
+    this.aboard = false
     this.run.phase = 'halted'
     for (const { body } of this.cars) if (body.state === 'home') {
       body.before.setScalar(0)
