@@ -169,7 +169,8 @@ try {
     town.reset()
     place(x + .14, .57)
     tap('KeyQ')
-    wait(140)
+    // Clear the new crossing post before jumping into the field.
+    wait(238)
     input.press('KeyD')
     wait(160)
     input.release('KeyD')
@@ -178,7 +179,7 @@ try {
     tap('Space')
     wait(88)
     input.release('KeyW')
-    need(w.grounded && w.pos.x > x + 3 && w.pos.z < 65 && !r.aboard && g.rig.reveal > .99, 'missed running jump')
+    need(w.grounded && w.pos.x > x + 3 && w.pos.z < 55 && !r.aboard && g.rig.reveal > .99, 'missed running jump')
     town.reset()
     place(x + .14, .57)
     tap('KeyQ')

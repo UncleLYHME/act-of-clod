@@ -9,7 +9,8 @@ import { across, BRASS, CREAM, forward, IRON, LIVERY, RIM, runningGear } from '.
 
 const MAROON = 0x611c2a, WOOD = 0x824c2a
 const UP = new THREE.Vector3(0, 1, 0)
-export const LEAD = 3.86, BACK = -3.473
+const LEAD = 3.86, BACK = -3.473
+export const NOSE = LEAD + 2.13, TAIL = BACK - 1.662
 const halfPi = Math.PI / 2
 
 /** Garden Halt's little six-coupled engine. The driver sits in the

@@ -53,7 +53,7 @@ export function track(s: Site): void {
       b.box(.649, .059, .282, at, .048, z, color, LOOK.wood, 0)
       for (const e of [-1, 1]) b.box(.549, .059, .282, at + e * .736, .048, z, color, LOOK.wood, 0)
     }
-    for (const e of [-1, 1]) b.box(.166, .021, 5.887, at + e * 3.36, .039, YARD, 0xfff5cb, LOOK.paint, 0)
+    for (const e of [-1, 1]) b.box(.166, .021, 2.84, at + e * 3.36, .039, YARD + e * 1.505, 0xfff5cb, LOOK.paint, 0)
   }
   s.scene.add(b.mesh(false))
 }

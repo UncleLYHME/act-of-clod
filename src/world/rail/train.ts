@@ -6,14 +6,14 @@ import { perform } from '../../life/acts.ts'
 import { somebody } from '../../life/looks.ts'
 import type { Site } from '../context.ts'
 import { halt } from './halt.ts'
-import { Journey, LAP, nearest, railAt, RAIL, round, WEST } from './line.ts'
+import { CROSSINGS, Journey, LAP, nearest, railAt, RAIL, round, WEST } from './line.ts'
+import { Signals } from './signals.ts'
 import { Steam } from './steam.ts'
-import { LEAD, Stock } from './stock.ts'
+import { NOSE, Stock } from './stock.ts'
 import { track } from './track.ts'
 import { Van } from './van.ts'
 
 const UP = new THREE.Vector3(0, 1, 0)
-const NOSE = LEAD + 2.13
 
 function passengers(s: Site, engine: Thing, coach: Thing) {
   const rng = makeRng(1493)
@@ -49,6 +49,7 @@ export class Railway {
   readonly loco: Stock
   readonly van: Van
   readonly coach: Stock
+  readonly signals: Signals
   private readonly steam: Steam
   private readonly seats: (dt: number) => void
   private readonly s: Site
@@ -65,6 +66,7 @@ export class Railway {
     this.cars = vehicles
     track(s)
     halt(s)
+    this.signals = new Signals(s)
     this.loco = new Stock(s, true)
     this.van = new Van(s, () => this.press())
     this.coach = new Stock(s, false)
@@ -78,6 +80,7 @@ export class Railway {
     this.aboard = this.riding = this.onLine = false
     this.run.reset()
     this.steam.reset()
+    this.signals.reset()
     this.loco.reset()
     this.coach.reset()
     this.van.reset()
@@ -92,7 +95,7 @@ export class Railway {
       if (run.phase === 'ready') return 'Smack the whistle to ride'
       return 'End of the line'
     }
-    if (Math.abs(p.z - RAIL.stop) > 7.6 || p.x - WEST > 2 || p.x < WEST - 9 || p.y > 4.5) return
+    if (Math.abs(p.z - RAIL.stop) > 7.6 || p.x - WEST > 2 || p.x < WEST - 9 || p.y > 4.5) return this.signals.hint(p)
     if (run.phase === 'halted') return 'Short Line out of service'
     return run.phase === 'ready' ? 'Garden Halt · Walk aboard' : 'Garden Halt · Wait for the train'
   }
@@ -116,8 +119,11 @@ export class Railway {
     // alongside the car as it comes to a stop so the exit stays visible.
     const d = Math.min(this.run.distance, LAP - this.run.distance)
     const turn = THREE.MathUtils.smoothstep(d, 0, 9)
+    const gap = Math.min(Math.abs(CROSSINGS[0] - this.run.distance), Math.abs(CROSSINGS[1] - this.run.distance))
+    const station = .559 * (1 - THREE.MathUtils.smoothstep(d, 9, 17.2))
+    const signal = .452 * (1 - THREE.MathUtils.smoothstep(gap, 6.6, 14.2))
     return { heading: Math.PI - this.van.yaw + Math.PI / 2 - .378 * turn,
-      pitch: down ? -1.047 : -.433 - .559 * (1 - THREE.MathUtils.smoothstep(d, 9, 17.2)) }
+      pitch: down ? -1.047 : -.433 - Math.max(station, signal) }
   }
   private press() {
     const { run, s, van } = this, person = s.events.pedestrian()
@@ -166,6 +172,7 @@ export class Railway {
   step(h: number) {
     const { van, run, loco, coach, s } = this
     if (run.phase !== 'halted' && (van.body.state !== 'home' || loco.body.state !== 'home' || coach.body.state !== 'home')) this.stop()
+    const signal = this.signals.step(run, h)
     if (run.phase !== 'halted') this.steam.step(this.distance, run.speed)
     if (run.phase === 'ready') {
       van.panel(0)
@@ -182,7 +189,7 @@ export class Railway {
     }
     const was = run.phase === 'rolling'
     const previous = run.distance
-    const event = run.step(h, safe, was ? this.clearance() : Infinity)
+    const event = run.step(h, safe, was ? Math.min(signal, this.clearance()) : Infinity)
     van.panel(run.gate)
     const at = van.body.body.translation()
     if (event === 'cancel' || event === 'open') s.sound.play('tick', { at })
