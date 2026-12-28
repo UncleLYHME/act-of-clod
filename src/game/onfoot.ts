@@ -124,7 +124,8 @@ export class OnFoot implements Encounters {
       this.peal -= dt
       if (c.lookX || c.lookY || c.flop || !this.highDive || (this.panorama && Math.hypot(c.x, c.y) > 0.2)) this.peal = 0
     }
-    this.w.doll.head.mood = this.sore > 0 ? 'hurt' : stunt ? 'smug' : !this.me.grounded && this.me.vel.y < -6 ? 'scream' : 'calm'
+    this.w.doll.head.mood = this.sore > 0 ? 'hurt' :
+      this.w.town.carts.mood ?? (stunt ? 'smug' : !this.me.grounded && this.me.vel.y < -6 ? 'scream' : 'calm')
     if (c.tantrum || this.queued) {
       const plunge = this.highDive
       // A press during the short unlatched swing still counts. Walking

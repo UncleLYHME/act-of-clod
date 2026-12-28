@@ -8,6 +8,7 @@ import type { Tier } from '../gfx/tier.ts'
 import { piggy } from './piggy.ts'
 import { Doors } from './doors.ts'
 import { Panels } from './panels.ts'
+import { Carts } from './franks.ts'
 import { Wash, courtesyCar } from './wash/wash.ts'
 import { stuntCar, Stunts } from './stunts.ts'
 import { Tracks } from './tracks.ts'
@@ -41,7 +42,7 @@ import type { Actor } from '../life/actor.ts'
 import { Life } from '../life/life.ts'
 import { Movers } from './movers.ts'
 import { picket } from './people.ts'
-import { bench, bin, cafeSet, cone, fruitStall, hotdogs, melon, postbox, sodaMachine, tree } from './props.ts'
+import { bench, bin, cafeSet, cone, fruitStall, melon, postbox, sodaMachine, tree } from './props.ts'
 import { lamp, Streetlight } from './streetlight.ts'
 import { CAR_COLORS, carSpec, fireworksVan, vanSpec } from './vehicles.ts'
 
@@ -69,6 +70,7 @@ export class Town {
   gardens!: Gardens
   pitch!: Pitch
   stunts!: Stunts
+  readonly carts = new Carts()
   wash!: Wash
   spout!: Spout
   tower!: Tower
@@ -130,7 +132,7 @@ export class Town {
     await breathe()
     this.harbour = new Harbour(s)
     await breathe()
-    this.bunting = grounds(s)
+    this.bunting = grounds(s, this.carts)
     this.wheel = new Skywheel(s)
     this.striker = new Strongman(s)
     this.tins = new Tins(s)
@@ -188,7 +190,7 @@ export class Town {
     bench(s, [6, 18, W])
     sodaMachine(s, [-8.2, 13.9, E])
     sodaMachine(s, [8.2, 30.6, W])
-    hotdogs(s, [7, 11, W])
+    this.carts.add(s, [7, 11, W])
     yield
     // Leave the arc of each kerbside door clear of lamps and tree guards.
     const parked: readonly (readonly [number, number, number, number, boolean?])[] = [
@@ -261,7 +263,7 @@ export class Town {
     for (let i = 0; i < 9; i++) melon(s, [15.4 + (i % 3) * 0.52, -73.2 + Math.floor(i / 3) * 0.52], KERB + 0.26)
     for (let i = 0; i < 4; i++) melon(s, [15.66 + (i % 2) * 0.52, -72.94 + Math.floor(i / 2) * 0.52], KERB + 0.64)
     yield
-    hotdogs(s, [-12, -46, 0.4])
+    this.carts.add(s, [-12, -46, 0.4])
     bouncyCastle(s)
     for (const [x, z] of [[-15, -71], [10, -74], [-13, -88], [12, -89], [-32, -64.5], [32, -65], [-26, -92], [32, -92]] as const) tree(s, [x, z], 1.15)
     yield
@@ -333,6 +335,7 @@ export class Town {
     this.bunting.step()
     this.wheel.step(h)
     this.striker.step(h)
+    this.carts.step()
     this.wash.step(h, this.driven)
     this.tins.step(h)
     this.spout.step(h)

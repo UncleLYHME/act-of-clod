@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 export { sodaMachine } from './vending.ts'
-import { prototype, type Batch } from '../gfx/batch.ts'
+import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import { KERB, paved } from './ground.ts'
@@ -111,33 +111,6 @@ export function cafeSet(s: Site, [x, z, ry = 0]: Spot, colors: readonly [number,
       }),
     })
   }
-}
-
-export function hotdogs(s: Site, [x, z, ry = 0]: Spot): Thing {
-  return s.add({
-    name: 'Frank\'s Franks', cover: 'food', value: 1100, nature: 'bolted', at: [x, base(x, z) + 0.85, z], ry, mass: 90, grip: 130,
-    shapes: [{ kind: 'box', half: [1.1, 0.5, 0.55] }, { kind: 'post', r: 0.05, h: 1.6, at: [0, 1.1, 0] }, { kind: 'post', r: 1.2, h: 0.25, at: [0, 1.95, 0] }],
-    debris: { bit: 'crumb', color: [0xc0432a, 0xe8b23c, 0xe0ae72], n: 26 },
-    object: prototype('hotdogs', (b) => {
-      b.box(2.1, 0.75, 1, 0, 0, 0, 0xe8b23c, LOOK.paint, 0.1)
-      b.box(2.24, 0.1, 1.14, 0, 0.42, 0, 0xc0c4c8, LOOK.metal, 0.03)
-      b.box(2.14, 0.18, 1.04, 0, -0.24, 0, 0xcf3a2f, LOOK.paint, 0.03)
-      for (const e of [-1, 1]) {
-        b.ring(0.33, 0.045, 0.62, -0.5, e * 0.55, 0x33384a, LOOK.rubber)
-        for (let i = 0; i < 4; i++) b.cyl(0.018, 0.018, 0.6, 0.62, -0.5, e * 0.55, 0xc0c4c8, LOOK.metal, 5, { rz: (i * Math.PI) / 4 })
-      }
-      b.cyl(0.035, 0.035, 1.6, 0, 1.15, 0, 0xe9dfc8, LOOK.paint, 8)
-      for (let i = 0; i < 8; i++) b.put(new THREE.ConeGeometry(1.35, 0.45, 2, 1, true, i * (Math.PI / 4), Math.PI / 4), i % 2 ? 0xcf3a2f : 0xf0e6d2, LOOK.matte, 0, 2.02, 0)
-      hotdog(b, 0, 2.52, 0, 1.6)
-      for (let i = 0; i < 3; i++) hotdog(b, -0.6 + i * 0.32, 0.52, 0.1, 0.42)
-      for (let i = 0; i < 2; i++) b.spin([[0.06, 0], [0.065, 0.2], [0.02, 0.27], [0, 0.32]], 0.55 + i * 0.18, 0.47, 0.15, i ? 0xe8b23c : 0xcf3a2f, LOOK.gloss, 10)
-    }),
-  })
-}
-function hotdog(b: Batch, x: number, y: number, z: number, k: number): void {
-  for (const e of [-1, 1]) b.put(new THREE.CapsuleGeometry(0.1 * k, 0.42 * k, 4, 10), 0xdca363, LOOK.matte, x, y, z + e * 0.07 * k, { rz: Math.PI / 2 })
-  b.put(new THREE.CapsuleGeometry(0.072 * k, 0.58 * k, 4, 10), 0xb8432a, LOOK.gloss, x, y + 0.06 * k, z, { rz: Math.PI / 2 })
-  b.pipe(Array.from({ length: 9 }, (_, i) => [x + (i - 4) * 0.065 * k, y + 0.135 * k, z + (i % 2 ? 0.03 : -0.03) * k] as const), 0.013 * k, 0xf0c23a, LOOK.gloss, 24)
 }
 
 export function fruitStall(s: Site, [x, z, ry = 0]: Spot, fruit: number, name: string): void {

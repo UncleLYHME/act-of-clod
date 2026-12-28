@@ -10,7 +10,7 @@ import { covers } from './wardrobe.ts'
 
 const EYE = { x: 0.088, y: 0.045, z: 0.185, r: 0.078 }
 
-export type Mood = 'calm' | 'scream' | 'hurt' | 'smug' | 'out'
+export type Mood = 'calm' | 'scream' | 'hurt' | 'bite' | 'smug' | 'out'
 
 function skull(o: Outfit, worn: Worn): THREE.Mesh {
   const b = new Batch()
@@ -140,9 +140,9 @@ export class Head {
     const shut = this.blink < 0 && m === 'calm' ? 1.5 : 0
     const lid = m === 'scream' ? -0.75 : m === 'hurt' ? 1.35 : m === 'out' ? 0.5 : m === 'smug' ? 0.3 : -0.25
     this.lidAngle = damp(this.lidAngle, Math.max(lid, shut), 22, dt)
-    this.open = damp(this.open, m === 'scream' ? 1.32 : m === 'hurt' ? 0.5 : m === 'out' ? 0.42 : 0.16, 16, dt)
-    this.wide = damp(this.wide, m === 'hurt' ? 1.35 : m === 'scream' ? 0.9 : m === 'smug' ? 1.25 : 0.8, 16, dt)
-    this.browLift = damp(this.browLift, m === 'scream' ? 0.064 : m === 'hurt' ? -0.03 : 0, 14, dt)
+    this.open = damp(this.open, m === 'bite' ? 1.24 : m === 'scream' ? 1.32 : m === 'hurt' ? 0.5 : m === 'out' ? 0.42 : 0.16, 16, dt)
+    this.wide = damp(this.wide, m === 'bite' ? 1.14 : m === 'hurt' ? 1.35 : m === 'scream' ? 0.9 : m === 'smug' ? 1.25 : 0.8, 16, dt)
+    this.browLift = damp(this.browLift, m === 'bite' ? .039 : m === 'scream' ? 0.064 : m === 'hurt' ? -0.03 : 0, 14, dt)
     this.gaze.x = damp(this.gaze.x, lookX, 10, dt)
     this.gaze.y = damp(this.gaze.y, lookY, 10, dt)
     this.pupils.forEach((p, i) => {

@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { Batch } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Site } from '../context.ts'
-import { bench, bin, cafeSet, hotdogs, tree } from '../props.ts'
+import type { Carts } from '../franks.ts'
+import { bench, bin, cafeSet, tree } from '../props.ts'
 import { festoon } from './festoon.ts'
 import { marquee } from './marquee.ts'
 
@@ -67,7 +68,7 @@ function avenue(s: Site): void {
   s.scene.add(mesh)
 }
 
-export function grounds(s: Site) {
+export function grounds(s: Site, carts: Carts) {
   avenue(s)
   marquee(s)
   const bunting = festoon(s)
@@ -82,7 +83,7 @@ export function grounds(s: Site) {
     bin(s, [e * 4.682, 139.343])
     cafeSet(s, [e * 9.104, 142.089, .7 * e], [e > 0 ? 0xe64436 : 0x187580, 0xffedc9])
     cafeSet(s, [e * 12.75, 142.751, -.37 * e], [0xe8b23c, 0xf5ead2])
-    hotdogs(s, [e * 10.48, 147.355, Math.PI])
+    carts.add(s, [e * 10.48, 147.355, Math.PI])
     for (const [x, z, size] of [
       [4.56, 166.6, 2.1], [11.48, 170.4, 2.4], [17.82, 164.8, 2.1], [25.55, 161.5, 2.4],
       [29.37, 154.7, 1.6], [36.47, 157.15, 2.1], [39.446, 149.531, 2.4],

@@ -26,6 +26,26 @@ export const HITS = {
       .tone({ hz: [714 * r, 1021 * r, 701 * r], wave: 'triangle', dur: .127, at: .145, vol: .232 * k, hold: .37 })
       .noise({ hz: [957, 2948, 1373], dur: .219, vol: .139 * k, q: .9 })
   },
+  // A bite through a crust, a softer chew and a swallow.
+  bite: (s, k) => {
+    const r = any(.91, 1.09)
+    for (const [at, gain] of [[0, .81], [.117, .59], [.214, .36]] as const) {
+      s.noise({ hz: [3350 * r, 1120], q: 1.31, dur: .046, vol: .59 * gain * k, at })
+        .noise({ hz: [1300 * r, 420], q: .89, dur: .091, vol: .683 * gain * k, at: at + .009 })
+      scatter(5, at, at + .046, t => s.noise({ hz: any(2100, 5320), q: 3.1, dur: .019, vol: .74 * gain * k, at: t }))
+    }
+    s.tone({ hz: [316 * r, 467 * r, 152 * r], dur: .12, vol: .342 * k, wave: 'triangle', at: .317 })
+  },
+  // A hot plate hisses, with a few bright snaps as fat spits off it.
+  sizzle: (s, k) => {
+    s.noise({ hz: [3100, 5100, 2960], q: .81, dur: .648, vol: .196 * k, hold: .34 })
+      .noise({ hz: [984, 1470, 674], q: 1.06, dur: .54, vol: .124 * k, hold: .49 })
+    for (let i = 0; i < 14; i++) {
+      const at = .032 * i + any(0, .024), r = any(.71, 1.3)
+      s.noise({ hz: [4310 * r, 1740 * r], dur: any(.016, .047), vol: any(.26, .47) * k, q: 1.24, at })
+        .tone({ hz: [1040 * r, 1730 * r, 598 * r], dur: .019, vol: .061 * k, at })
+    }
+  },
   // A thin rolled rim rings with several inharmonic overtones.
   // The dented sidewall flexes and sounds a duller second time.
   clatter: (s, k) => {
