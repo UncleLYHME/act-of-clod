@@ -12,6 +12,7 @@ export const APPLES = [[53, -46], [59, -52], [54, -60], [60, -68], [54, -76], [5
 export const TRAMPOLINE = { x: 29.5, z: 31 }
 export const GLASSHOUSE = { x: 38, z: 33 }
 export const CROSS = -8
+export const WASH = { x: 105.4, z: -40.6, start: -18.6, gate: 6.56, exit: -65.5, bend: 9, half: 3.35 } as const
 export const STUNT = { x: -104.7, start: -18, end: -104, lip: -57, run: 10, height: 2.24, half: 3.62, lane: 4.23, goal: 15 } as const
 /** Outer edge of a 2.4 m wide crossing, measured from the rails. */
 export const ZEBRA = 10.2
@@ -34,9 +35,20 @@ export function fromLoop(x: number, z: number): number {
   return Math.abs(Math.hypot(Math.max(0, u), Math.max(0, v)) + Math.min(0, Math.max(u, v)) - LOOP.bend)
 }
 
+/** A one-way lane from the east tram stop, curving back between
+ * two poplars. The straight sections meet the arc at its tangents. */
+export function washLane(x: number, z: number): boolean {
+  if (x < LOOP.x || x > WASH.x + WASH.half || z < WASH.exit - WASH.half || z > CROSS - 4.2) return false
+  const dx = x - (WASH.x - WASH.bend), dz = z - (WASH.exit + WASH.bend)
+  if (dz >= 0) return Math.abs(x - WASH.x) <= WASH.half
+  if (dx <= 0) return Math.abs(z - WASH.exit) <= WASH.half
+  return Math.abs(Math.hypot(dx, dz) - WASH.bend) <= WASH.half
+}
+
 export function newRoad(x: number, z: number): boolean {
   const u = Math.abs(x)
   if (Math.abs(x - STUNT.x) <= STUNT.lane && z < CROSS - 4 && z >= STUNT.end) return true
+  if (washLane(x, z)) return true
   if (u > BORDER.end || z < LOOP.north - LOOP.half || z > LOOP.south + LOOP.half) return false
   if (u < LOOP.x && Math.abs(z - YARD) < 3) return true
   if (z >= YARD && z <= LOOP.south && Math.abs(u - SPURS.south) < 3.45) return true

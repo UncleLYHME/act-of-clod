@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
-import { CROSS, LOOP, SPURS, YARD, ZEBRA } from './layout.ts'
+import { CROSS, LOOP, SPURS, WASH, YARD, ZEBRA } from './layout.ts'
 
 const TAR = 0x747580, PAINT = 0xe9e3d4, STRAW = 0xe5ae52, CURB = 0xc2b29e
 const { x: X, bend: R, half: W, north: N, south: S } = LOOP
@@ -30,12 +30,26 @@ export function boulevard(b: Batch): void {
     b.put(new THREE.RingGeometry(radius - width / 2, radius + width / 2, 24, 1, angle, pi / 2),
       color, color === TAR ? LOOK.asphalt : LOOK.matte, x, y, z, { rx: -pi / 2 })
   }
+  // Keep the far curb continuous. Open only the near edge at the exit.
+  const turn = WASH.exit + WASH.bend, centre = WASH.x - WASH.bend
+  across(WASH.exit, X + W, centre, WASH.half * 2, .023, TAR)
+  arc(centre, turn, 0, WASH.bend, WASH.half * 2, .023, TAR)
+  along(WASH.x, turn, CROSS - 4.2, WASH.half * 2, .023, TAR)
+  across(WASH.exit, X + W + 1.33, X + W + 1.6, WASH.half * 2 - .38, .035, PAINT)
+  for (let i = -4; i <= 4; i++) {
+    b.box(1.91, .018, .344, LOOP.x + 13.57, .032, WASH.exit + i * .674, PAINT, LOOK.matte, 0)
+  }
   for (const e of [-1, 1]) {
+    const stripe = (WASH.half - .23) * e
+    across(WASH.exit + stripe, X + W, centre, .115, .035, PAINT)
+    arc(centre, turn, 0, WASH.bend - stripe, .115, .035, PAINT)
+    along(WASH.x - stripe, turn, CROSS - 4.4, .115, .035, PAINT)
     const x = e * X, z = e < 0 ? N : S, spur = e < 0 ? SPURS.north : SPURS.south
     between(TOP, END, [[CROSS, 4.2]], (a, c) => along(x, a, c, 2 * W, .02, TAR))
     across(z, -L, L, W * 2, .02, TAR)
     for (const side of [-1, 1]) {
       const gaps: Gap[] = [[CROSS, 5.35]]
+      if (e > 0 && side > 0) gaps.unshift([WASH.exit, WASH.half + .03])
       if (side < 0) gaps.push([YARD, 3.6])
       between(TOP, END, gaps, (a, c) => {
         along(x + side * e * (W - .27), a, c, .126, .033, STRAW)

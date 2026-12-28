@@ -29,7 +29,7 @@ export function parkway(s: Site): void {
       s.trees.park(98.14 * side, z + side * 1.1, r, 'shade', size)
     }
     for (const z of [-108.56, -78.46, -49.61, -17.78, 2.54, 23.4, 51.11, 84.55]) lamp(s, [96.463 * side, z], 0)
-    for (const z of [-119, -64, -16, 41, 91.6]) planter(s, 92.43 * side, z, r.int(0, 2))
+    for (const z of [-119, side > 0 ? -55.6 : -64, -16, 41, 91.6]) planter(s, 92.43 * side, z, r.int(0, 2))
     for (const z of [-95, -35, 15, 66]) planter(s, 96.72 * side, z, r.int(0, 2))
     for (const z of [-104.5, -52.5, -27.5, 26.5, 81.5]) {
       bench(s, [92.45 * side, z, side * Math.PI / 2])
