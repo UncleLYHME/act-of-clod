@@ -130,6 +130,8 @@ export class Street {
     if (beacon) return beacon
     const ferry = !drive.car && g.town.harbour.ferry.hint(g.at)
     if (ferry) return ferry
+    const market = !drive.car && g.town.harbour.market.hint(g.at)
+    if (market) return market
     if (g.target) {
       if (g.target === g.lookout) return 'Ring the bell'
       if (g.room) return roomName(g.room)

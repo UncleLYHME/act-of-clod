@@ -96,12 +96,15 @@ export function callBox(s: Site, side: Bank, mirror: Reflection, press: (bank: B
   const cap = red.mesh(), green = light.ball(.132, 0, .616, 0, GREEN, LOOK.lamp, { s: [1, 1, .88] }).mesh(false)
   cap.position.set(0, .094, .35)
   b.ball(.13, 0, .61, 0, 0x1c593d, LOOK.gloss)
-  const sig = notice(['FERRY', 'CALL'], .9, .63, { bg: '#134455', ink: '#fff5d7', res: 126 })
+  const sig = notice(['FERRY', 'CALL'], .9, .63, { bg: '#134455', ink: '#fff5d7', backlit: true, res: 126 })
   b.box(1.02, .76, .169, 0, 1.205, -.08, CREAM, LOOK.paint, .046)
   b.box(.117, .61, .091, 0, .732, -.118, INK, LOOK.metal, 0)
   const face = sig.face()
   face.position.set(0, 1.205, .012)
-  g.add(b.mesh(), cap, green, face)
+  const back = notice([side === 1 ? 'TOWN' : 'MARKET'], .924, .416, { bg: '#134455', ink: '#ffefbf', backlit: true, res: 148 }).face()
+  back.rotation.y = Math.PI
+  back.position.set(0, 1.205, -.171)
+  g.add(b.mesh(), cap, green, face, back)
   g.userData.stir = 0
   mirror.add(g)
   let down = -1

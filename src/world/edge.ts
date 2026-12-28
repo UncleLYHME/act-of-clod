@@ -125,7 +125,8 @@ export function studio(s: Site, reflect?: (face: THREE.Mesh) => void): () => voi
 export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => boolean): void {
   const r = makeRng(31)
   for (let i = 0; i < 78; i++) {
-    const t = (i / 78) * Math.PI * 2, p = oval(t, 0.952), w = r.range(9, 12), h = r.range(13, 25)
+    // Leave a delivery lane behind the market.
+    const t = (i / 78) * Math.PI * 2, p = oval(t, Math.abs(i - 39) <= 3 ? .981 : .952), w = r.range(9, 12), h = r.range(13, 25)
     if (Math.abs(p.z + 8) < 9 || busy(p.x, p.z, 5)) continue
     const shapes: Shape[] = []
     const id = s.goods.of(`flat${i}`, k => shapes.push(...paintedStreet(k, r, w, h)), [p.x, 0, p.z], p.ry)

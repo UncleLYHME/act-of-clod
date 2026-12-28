@@ -32,6 +32,17 @@ export const HITS = {
       at += (.091 - k * .043) * any(.95, 1.06)
     }
   },
+  // A wet slap followed by the last few drops leaving the counter.
+  splat: (s, k) => {
+    const r = any(.84, 1.1)
+    s.noise({ hz: [4190, 1490, 470], q: .58, dur: .087, vol: .68 * k })
+      .tone({ hz: [273 * r, 124, 72], dur: .122, vol: .78 * k })
+      .noise({ hz: [590, 1400, 205], q: 1.02, dur: .21, at: .018, vol: .65 * k })
+    for (let i = 0; i < 6; i++) {
+      const f = any(488, 1650)
+      s.tone({ hz: [f, f * 1.8], dur: any(.019, .057), at: .028 * i + .022, vol: .174 * k / (1 + i * .28) })
+    }
+  },
   // celery, mostly
   crunch: (s, k) => {
     s.tone({ hz: [210, 84, 52], dur: 0.19, vol: 0.36 * k, at: 0.065, wave: 'triangle' })

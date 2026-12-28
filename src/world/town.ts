@@ -140,6 +140,7 @@ export class Town {
     this.life = new Life(s)
     await gradually(this.life.moveIn(this.buildings, this.movers.tram, (t) => this.upset(t)))
     this.pitch.supporters()
+    this.harbour.market.staff()
     this.pedestrians.push(...this.life.streets.people.map(p => p.actor), ...s.extras)
     for (const t of s.physics.things) {
       if (t.spec.axles) this.vehicles.push(t)
@@ -321,7 +322,7 @@ export class Town {
     this.site.later(seconds, act)
   }
   indoors(p: THREE.Vector3): boolean {
-    return this.gardens.inside(p) || inLight(p) || !!this.tower?.locate(p) || this.buildings.some((b) => b.locate(p) !== null)
+    return this.harbour.market.underRoof(p) || this.gardens.inside(p) || inLight(p) || !!this.tower?.locate(p) || this.buildings.some((b) => b.locate(p) !== null)
   }
   /** Where to watch somebody indoors from. For the camera only: it remembers the answer, so that the next one is not the other side for no good reason. */
   outlook(p: THREE.Vector3): ReturnType<Building['outlook']> {
@@ -352,7 +353,7 @@ export class Town {
     this.tracks.age(dt)
     this.pitch.lights()
     this.gardens.draw(this.life.wipers)
-    this.harbour.draw(camera.position)
+    this.harbour.draw(dt, camera.position)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)
     this.panels.draw(camera)

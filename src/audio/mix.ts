@@ -7,6 +7,7 @@ export const MIX = {
   // Leave space below the impact for the collapse that follows it.
   thud: [1.52, 0.09, 185, 2],
   putter: [1.06, .12, 346, 1.5],
+  splat: [1.71, .12, 900, 2],
   kick: [1.82, .11, 145, 3],
   roar: [1.2, .21, 970, 1],
   crunch: [1.32, 0.13, 1350, 2.5],
@@ -63,6 +64,7 @@ export const MIX = {
   adviser: [0.76, 0, 1550, 2],
   ring: [1.38, 0.08, 3300, -2.5],
   warble: [0.86, 0.12, 1250, -2],
+  ding: [1.12, .22, 1240, 1.5],
   toll: [1.07, .245, 735, 1.5],
   foghorn: [.87, .515, 512, -1.5],
   bell: [0.47, 0.32, 190, -2.5],

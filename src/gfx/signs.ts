@@ -9,6 +9,8 @@ export interface SignStyle {
   border?: string
   /** Texture pixels per metre. */
   res?: number
+  /** An enamel light box with the same lettering at night. */
+  backlit?: boolean
 }
 
 /** Every board in town is painted on the same few sheets, so that they can all be drawn in one go. */
@@ -19,6 +21,7 @@ interface Sheet {
   sent: boolean
   dirty: Set<THREE.Box2>
   material: THREE.MeshStandardMaterial
+  lit?: THREE.MeshStandardMaterial
   /** Rows of boards, how high and how far along they are filled. */
   rows: { y: number; h: number; x: number }[]
 }
@@ -110,10 +113,17 @@ export function notice(lines: readonly string[], w: number, h: number, style: Si
     }
   }
   write(lines)
+  if (style.backlit && !on.lit) {
+    on.lit = on.material.clone()
+    on.lit.emissiveMap = on.map
+    on.lit.emissive.setHex(0xffc975)
+    on.lit.emissiveIntensity = .56
+    on.lit.onBeforeRender = on.material.onBeforeRender
+  }
   const face = (from = 0, to = 1): THREE.Mesh => {
     const plane = new THREE.PlaneGeometry(w * (to - from), h), uv = plane.getAttribute('uv')
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + (from + uv.getX(i) * (to - from)) * wide) / LONG, 1 - (y + (1 - uv.getY(i)) * high) / HIGH)
-    const m = new THREE.Mesh(plane, material)
+    const m = new THREE.Mesh(plane, style.backlit ? on.lit : material)
     m.receiveShadow = true
     return m
   }
