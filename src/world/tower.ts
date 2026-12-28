@@ -53,16 +53,26 @@ export class Tower {
   readonly peal = new Peal()
   readonly hinge = this.peal.hinge
 
-  ring(strength: number): void {
-    if (this.peal.swing.pull(strength) && this.standing) this.board.drop()
+  private awaitingPeal = false
+
+  ring(strength: number, visitor = false): void {
+    if (!this.peal.swing.pull(strength) || !this.standing) return
+    this.awaitingPeal = visitor
+    this.board.drop()
   }
   step(site: Site, h: number): void {
     if (!this.peal.swing.moving) return
     const strength = this.peal.swing.step(h)
     this.peal.pose()
-    if (strength) site.sound.play('bell', { at: this.bell.body.translation(), k: strength })
+    if (!strength) return
+    site.sound.play('bell', { at: this.bell.body.translation(), k: strength })
+    // Only the first actual note after a visitor's tug counts. A
+    // splintered door downstairs can rattle the same bell.
+    if (this.awaitingPeal && this.standing) site.events.mark('peal')
+    this.awaitingPeal = false
   }
   stop(): void {
+    this.awaitingPeal = false
     this.peal.swing.stop()
     this.peal.pose()
     this.board.reset(this.blocks[2])
@@ -215,6 +225,7 @@ export function clockTower(s: Site): Tower {
       { kind: 'post', r: 1.048, h: 1.88, at: [0, 0.47, 0] },
       { kind: 'post', r: 0.194, h: 2.74, at: [0, 0, PULL] },
     ], mass: 300, grip: 9000, bounce: 0.6, debris: { bit: 'star', color: [0xf2c23a], n: 22 },
+    onSmack: (_, hit) => tower.ring(hit.speed, true),
     onKnock: (_, speed) => tower.ring(speed),
     onStrike: (t, hit) => {
       // The first hit unlocks the dive. Each later hit sounds the

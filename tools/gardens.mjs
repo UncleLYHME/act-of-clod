@@ -42,6 +42,7 @@ try {
         lens = Math.max(lens, last.distanceTo(camera.position))
         last.copy(camera.position)
       }
+      need(!fling.marks.has('glasshouse'), 'Standing at a handle counted as opening it')
       need(d.action === 'Open' && d.nearby === door, door.name + ' missing latch')
       tap('KeyC')
       for (let i = 0; i < 19; i++) one()
@@ -58,6 +59,7 @@ try {
       }
       const sounds = events.filter(e => ['latch', 'hinge', 'shut', 'glass'].includes(e))
       need(!door.stirred && held > (face === 1 ? 42 : 3) && !fling.claim.total && sounds.join() === 'latch,hinge,shut', 'Close ' + door.name)
+      need(fling.marks.has('glasshouse') === gardens.glazed.includes(door), 'Wrong garden door')
       visits++
     }
 

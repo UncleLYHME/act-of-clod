@@ -40,6 +40,7 @@ try {
         appear(at)
       }
     }
+    if (g.state.fling.marks.has('orchard')) throw Error('Awarded before a shake')
     for (let i = 0; i < 4; i++) {
       input.press('KeyQ')
       input.release('KeyQ')
@@ -50,6 +51,7 @@ try {
       if (i < 3 && crop.branches[i].loose.body.linvel().y >= 0) throw Error('Fruit lodged in the crown')
       wait(51)
     }
+    if (!g.state.fling.marks.has('orchard')) throw Error('Missed an orchard shake')
     const result = { start, grazes, early, picked, positions: [...positions], landed: heard.filter(h => h === 'thud').length }
     g.town.reset()
     wait(4)

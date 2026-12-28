@@ -75,12 +75,14 @@ try {
       sounds.length = 0
       tap()
       wait(14)
+      need(!f.marks.has('packed'), 'Counted before landing')
       need(lot.t.moving && lot.t.body.linvel().y > 3 && Math.abs(lot.tail.rotation.y) > .25, 'Fish did not leave the ice')
       need(sounds.includes('splat') && stall.seller.act === 'duck', 'Nobody noticed')
       wait(95)
       const p = lot.t.body.translation()
       need(m.packed === i + 1 && stall.packed && lot.caught && Math.abs(p.z + 216.61) < .86 && p.y < .636, 'Empty crate')
       need(!lot.tail.rotation.y && stall.seller.act === 'hail', 'Bad celebration')
+      need(f.marks.has('packed'), 'Catch not credited')
       sums.push(f.claim.total)
       need(!f.claim.hurt.size, 'Injured by fish')
     }

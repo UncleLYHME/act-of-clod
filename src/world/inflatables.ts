@@ -66,6 +66,14 @@ export function bouncyCastle(s: Site): void {
   s.add({
     name: 'Bouncy castle', cover: 'street', value: 650, nature: 'fixed', at: [x, KERB, z], ry, bounce: .7, spring: .95, friction: .3,
     debris: { bit: 'puff', color: [0xf0a8b8, 0x8fd0c0], n: 8 }, object, ...bed.hooks(s),
+    // The steps and turrets belong to the same body as the bed.
+    onLand: (p, speed) => {
+      const u = p.x - x, v = p.z - z
+      if (speed > 2.5 && Math.abs(p.y - KERB - 1.88) < .22 &&
+        Math.abs(u * Math.cos(ry) - v * Math.sin(ry)) < 3.5 && Math.abs(u * Math.sin(ry) + v * Math.cos(ry)) < 4) {
+        s.events.mark('castle')
+      }
+    },
     shapes: [...turrets, { kind: 'box', half: [4, .5, 4], at: [0, .5, 0] }, { kind: 'box', half: [4, 1.6, .5], at: [0, 2, -3.6] },
       { kind: 'box', half: [.5, 1.2, 4], at: [-3.6, 1.6, 0] }, { kind: 'box', half: [.5, 1.2, 4], at: [3.6, 1.6, 0] },
       // A continuous rake follows the rounded nosings, just like the stairwells.
@@ -92,6 +100,7 @@ export function trampoline(s: Site, [x, z]: Spot): void {
   }), mat)
   s.add({
     name: 'Trampoline', cover: 'street', value: 480, nature: 'fixed', at: [x, .8, z], bounce: .7, spring: 1.1, friction: .4, object,
+    onLand: (_, speed) => { if (speed > 2.5) s.events.mark('trampoline') },
     shapes: [{ kind: 'post', r: 1.9, h: .2 }], debris: { bit: 'star', color: [GOLD, 0x5fc0d0], n: 14 }, ...s.mats.fit(mat, 1.68).hooks(s),
   })
 }

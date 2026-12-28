@@ -65,6 +65,7 @@ try {
       landing(n + 1)
     }
     check(!t.bell.knocked && !a.downTower && a.target === a.lookout, 'Premature payout')
+    check(!g.state.fling.marks.has('peal'), 'Climbing alone counted as a peal')
     const play = g.sound.play.bind(g.sound), contacts = []
     g.sound.play = (key, o) => {
       if (key === 'bell' && o?.at?.y > 19) contacts.push(Math.abs(t.hinge.rotation.z - t.peal.clapper.rotation.z))
@@ -74,6 +75,7 @@ try {
     check(t.bell.knocked && a.downTower && !a.target && g.state.fling.marks.has('bell'), 'Bell did not ring')
     check(Math.abs(t.hinge.rotation.z) > 0.01, 'Bell did not swing')
     wait(40)
+    check(contacts.length && g.state.fling.marks.has('peal'), 'No credit at clapper contact')
     check(t.board.open && g.town.spout.erupting && g.state.fling.foot.panorama, 'No view from the board')
     check(g.rig.heading === g.rig.yaw && Math.abs(g.rig.heading) < 0.04, 'The view steered the walker')
     z(-89.86)

@@ -218,11 +218,10 @@ export class OnFoot implements Encounters {
     if (t.spec.mark === 'bell' && into > .45) {
       if (this.pulling) return 1
       this.pulling = true
-      if (t.knocked) {
-        this.w.town.tower.ring(into)
-        return .9
-      }
-      const keep = this.hit(t, Math.max(2.6, into), 0.9)
+      const speed = t.knocked ? into : Math.max(2.6, into)
+      this.w.town.tower.ring(speed, true)
+      if (t.knocked) return .9
+      const keep = this.hit(t, speed, 0.9)
       if (t.knocked) {
         this.w.rig.kick(0.55)
         this.peal = 3.75

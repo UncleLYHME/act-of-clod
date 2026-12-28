@@ -121,7 +121,10 @@ export class Trees {
         onSmack: (t, { v, at }) => {
           if (t.state !== 'home') return
           tree.jolt = 1
-          crop?.drop(t)
+          if (crop) {
+            crop.drop(t)
+            s.events.mark('orchard')
+          }
           tree.direction = Math.atan2(v.x, v.z) - (t.spec.ry ?? 0)
           s.sound.play('creak', { at, k: .39 })
           if (this.weather !== 'snow' || tree.caps.visible || tree.icing.visible) this.shake(tree, .52)

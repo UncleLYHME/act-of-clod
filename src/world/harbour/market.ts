@@ -179,7 +179,10 @@ export class Market {
     const p = this.p.clone().setY(1.031)
     s.particles.burst('paper', p, { n: 21, size: .077, speed: 3.45, life: 1.46, color: [0xfeebae, 0xf8ab2e, 0x37d7b1], push: { x: 0, y: 2, z: 0 } })
     s.events.shout(sold ? 'ALL PACKED!' : 'Caught! ' + this.packed + '/' + this.stalls.length, p.clone().setY(2.42))
-    if (!s.events.attribute(lot.t)) s.events.reward(sold ? 'All packed' : 'Special delivery', sold ? 3750 : 750)
+    if (!s.events.attribute(lot.t)) {
+      s.events.mark('packed')
+      s.events.reward(sold ? 'All packed' : 'Special delivery', sold ? 3750 : 750)
+    }
   }
 
   step(h: number): void {

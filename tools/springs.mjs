@@ -56,7 +56,9 @@ try {
       else check(w.grounded && peaks.slice(2).every((v, i) => v < peaks[i + 1] * .75), 'Did not settle ' + peaks)
       return peaks
     }
+    check(!g.state.fling.marks.has('castle'), 'Stair gave a bounce stamp')
     const taps = jump(false, 7)
+    check(g.state.fling.marks.has('castle'), 'Missed the castle landing')
     // Tap just before the second landing, then at the bottom of the
     // third compression. Either should drive the following bounce.
     const tap = () => { input.press('Space'); input.release('Space') }
@@ -83,7 +85,9 @@ try {
     wait(95)
     check(w.on && w.grounded && w.pos.y < 1.2 && w.pos.z > -79, 'Trapped on the castle')
     start(-29.5, 1.12, 31)
+    check(!g.state.fling.marks.has('trampoline'), 'Standing counted as a jump')
     const garden = jump(false, 8)
+    check(g.state.fling.marks.has('trampoline'), 'No garden landing')
     check(garden[1] > taps[1], 'Garden mat should be livelier')
     // Find actual furnished rooms with a free spot on the mattress.
     const indoors = {}

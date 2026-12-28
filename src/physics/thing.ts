@@ -109,6 +109,8 @@ export interface ThingSpec {
   onReset?: (t: Thing) => void
   /** A rotating walking surface about a fixed hub. */
   pivot?: true | { radius: number; deck: number; lip: number }
+  /** The leaf has cleared the doorway after someone turned its handle. */
+  onOpen?: () => void
   onLand?: (at: THREE.Vector3, fall: number) => void
   /** A step or landing on the upper surface. The position is borrowed. */
   onTread?: (at: THREE.Vector3, k: number) => void

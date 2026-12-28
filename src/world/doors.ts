@@ -306,6 +306,7 @@ export class Doors {
       t.body.setRotation(rotation, false)
       this.dirty = true
       t.sync()
+      if (k === 1) t.spec.onOpen?.()
       if (!k) {
         this.moving.delete(t)
         t.stirred = false

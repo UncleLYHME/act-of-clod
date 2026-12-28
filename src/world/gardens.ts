@@ -143,6 +143,7 @@ export class Gardens {
       name: glazed ? 'Greenhouse door' : 'Shed door', nature: 'bolted', value: 205, cover: 'building',
       at: place(x, z, ry)(0, HEIGHT / 2 + .023, D), ry, mass: 17, grip: 39, inward: true, tally: { what: 'doors', id },
       shapes: [{ kind: 'box', half: [HALF, HEIGHT / 2, .055] }], debris: { bit: 'crumb', color: [glazed ? TEAL : 0x79442b], n: 14 },
+      onOpen: glazed ? () => this.s.events.mark('glasshouse') : undefined,
       onKnock: t => this.s.sound.play('door', { at: t.body.translation() }),
       object: prototype('gardenDoor' + glazed, b => doorLeaf(b, HALF * 2, HEIGHT, glazed ? 1 : 0, glazed)),
     })
