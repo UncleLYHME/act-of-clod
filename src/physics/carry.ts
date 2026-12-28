@@ -41,3 +41,17 @@ export function carry(cabin: Carrier, h: number, pos: THREE.Vector3, vel: THREE.
   move.z = local.z
   return landed
 }
+
+const delta = new THREE.Quaternion(), next = new THREE.Quaternion()
+
+/** Kinematic queries see a pivoting floor one physics step behind.
+ * Move the centre of the lower hemisphere into its next frame, so
+ * the seat can't drop out from under a standing player. */
+export function pivot(pos: THREE.Vector3, half: number, t: Thing): void {
+  delta.copy(t.body.rotation() as THREE.Quaternion).invert()
+    .premultiply(next.copy(t.body.nextRotation() as THREE.Quaternion))
+  local.copy(pos).sub(t.home.p)
+  local.y -= half
+  pos.copy(local.applyQuaternion(delta)).add(t.home.p)
+  pos.y += half
+}

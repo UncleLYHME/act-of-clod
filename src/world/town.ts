@@ -33,6 +33,7 @@ import { gnomes, loo, phones } from './hidden.ts'
 import { board } from './signage.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
+import { Park } from './park/park.ts'
 import { Pitch } from './pitch.ts'
 import type { Gardens } from './gardens.ts'
 import { outskirts } from './outskirts.ts'
@@ -72,6 +73,7 @@ export class Town {
   tins!: Tins
   gardens!: Gardens
   pitch!: Pitch
+  playground!: Park
   stunts!: Stunts
   railway!: Railway
   readonly carts = new Carts()
@@ -156,6 +158,7 @@ export class Town {
     this.wash = new Wash(s, courtesy)
     await breathe()
     this.railway = new Railway(s, this.vehicles)
+    this.playground = new Park(s)
     await report(0.585, 'Gluing it all together')
     s.scene.add(s.scenery.mesh(true, true))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
@@ -344,6 +347,7 @@ export class Town {
     this.striker.step(h)
     this.carts.step()
     this.railway.step(h)
+    this.playground.step(h)
     this.wash.step(h, this.driven)
     this.tins.step(h)
     this.spout.step(h)
@@ -467,6 +471,7 @@ export class Town {
     this.tins.reset()
     this.wash.reset()
     this.railway.reset()
+    this.playground.reset()
     yield
     yield* this.site.physics.hush()
     yield* this.life.deal()

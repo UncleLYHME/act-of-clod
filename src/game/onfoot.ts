@@ -244,6 +244,7 @@ export class OnFoot implements Encounters {
   }
   landed(on: Thing | null, fall: number): number {
     const { particles } = this.w, { pos } = this.me
+    if (on?.state === 'home') on.spec.onLand?.(pos, fall)
     if (on?.spec.spring && fall > 2.5) {
       const back = bounce(on.spec.spring, fall, !!this.walk.jumpHeld || this.lastMat !== on)
       this.lastMat = back ? on : null

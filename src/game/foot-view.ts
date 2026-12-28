@@ -19,7 +19,7 @@ export function footView({ walker, town, guide, rig }: Game, { foot, strolling }
   const rail = town.railway.view(pos)
   return {
     at: pos, field: Math.max(town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
-    striker: town.striker.view(pos, yaw),
+    striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
     sidestep: town.stunts.stand.view(pos, yaw) ?? town.wash.pump.side(pos, yaw) ?? town.carts.side(pos, yaw)
       ?? town.railway.sprinkler.side(pos, yaw),
     airborne: !walker.grounded, recovering: walker.recovering, panorama: foot.panorama,

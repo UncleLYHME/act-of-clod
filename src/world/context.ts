@@ -43,7 +43,7 @@ export interface TownEvents {
   /** Where the player is, while a fling is on. */
   claimant(): THREE.Vector3 | null
   /** Someone walking down the street, rather than flying or driving. */
-  pedestrian(): { pos: THREE.Vector3; vel: THREE.Vector3; grounded: boolean } | null
+  pedestrian(): { pos: THREE.Vector3; vel: THREE.Vector3; grounded: boolean; underfoot: Thing | null } | null
   shout(text: string, at: THREE.Vector3): void
   /** One line for the local news. */
   news(text: string): void

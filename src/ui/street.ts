@@ -137,6 +137,8 @@ export class Street {
     if (wash) return wash
     const counter = !drive.car && g.town.carts.hint(g.at)
     if (counter) return counter
+    const park = !drive.car && g.town.playground.hint(g.at)
+    if (park) return park
     const train = !drive.car && g.town.railway.hint(g.at)
     if (train) return train
     const horn = !drive.car && g.town.stunts.stand.hint(g.at)

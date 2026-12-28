@@ -105,6 +105,9 @@ export interface ThingSpec {
   /** Runs once per fling, the first time it takes a real knock. */
   onKnock?: (t: Thing, speed: number) => void
   onReset?: (t: Thing) => void
+  /** A rotating walking surface about a fixed hub. */
+  pivot?: boolean
+  onLand?: (at: THREE.Vector3, fall: number) => void
   /** A step or landing on the upper surface. The position is borrowed. */
   onTread?: (at: THREE.Vector3, k: number) => void
   /** Reaction to the free hand, including gentle knocks that do no damage. */

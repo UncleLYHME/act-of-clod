@@ -9,7 +9,7 @@ import { clamp, damp, wrap } from '../core/math.ts'
 import { FEET, GRAVITY, RAPIER, WALKABLE, type Physics, type Zone } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { PersonId } from '../rules/people.ts'
-import { carry, type Carrier } from '../physics/carry.ts'
+import { carry, pivot, type Carrier } from '../physics/carry.ts'
 import { Rebound, support } from '../physics/rebound.ts'
 import { HEIGHT, JOG, RUN, Stride, TALL } from './stride.ts'
 import { plant } from './kick.ts'
@@ -331,6 +331,8 @@ export class Walker {
       } else { this.bounce.clear(); if (fall > 3) this.stride.impact = clamp((fall - 2) / 6) }
     }
     if (!this.grounded && vel.y < -TOO_FAST) return meet.fell()
+    const stood = this.underfoot
+    if (stood?.spec.pivot) pivot(pos, HALF, stood)
     if (this.jammed > 0.6) this.budge()
     this.body.setNextKinematicTranslation(pos)
     this.look(meet)

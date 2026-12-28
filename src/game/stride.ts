@@ -65,15 +65,16 @@ export class Stride {
     origin.y = w.pos.y
     origin.z = w.pos.z + c * ahead
     const { world } = this.physics
+    const pivot = w.underfoot?.spec.pivot
     const floor = world.castRayAndGetNormal(this.probe, 1.537, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS |
-      RAPIER.QueryFilterFlags.ONLY_FIXED, WALKABLE)
+      (pivot ? RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC : RAPIER.QueryFilterFlags.ONLY_FIXED), WALKABLE)
     if (!floor || floor.normal.y > .998 || floor.normal.y < .58 || floor.timeOfImpact < .266) return
     const owner = this.physics.ownerOf(floor.collider)
     if (owner?.kind !== 'thing' || owner.thing.state !== 'home') return
     const t = owner.thing
     const shape = t.spec.shapes[t.colliders.indexOf(floor.collider)]
     if (!shape || (shape.kind !== 'box' && shape.kind !== 'mesh' && shape.kind !== 'hull')) return
-    if (shape.kind === 'box' && (!shape.rx || shape.half[0] < .35 || shape.half[2] < .35)) return
+    if (shape.kind === 'box' && !t.spec.pivot && (!shape.rx || shape.half[0] < .35 || shape.half[2] < .35)) return
     if (shape.kind === 'hull' && t.spec.nature !== 'fixed') return
     const n = floor.normal
     let along = -(s * n.x + c * n.z) / n.y, across = -(c * n.x - s * n.z) / n.y
@@ -96,6 +97,11 @@ export class Stride {
         along = rate * (s * z - c * x)
         across = rate * (c * z + s * x)
       }
+    } else if (shape.kind === 'box' && t.spec.pivot) {
+      const mid = floor.collider.translation().y + shape.half[1] * n.y - (w.pos.y - HEIGHT)
+      const half = shape.half[2] * Math.abs(n.z)
+      bottom = mid - half
+      top = mid + half
     } else if (shape.kind === 'box' && shape.rx) {
       const mid = base + (shape.at?.[1] ?? 0) + shape.half[1] * Math.cos(shape.rx)
       const half = shape.half[2] * Math.abs(Math.sin(shape.rx))
