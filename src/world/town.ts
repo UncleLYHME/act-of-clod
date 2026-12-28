@@ -307,8 +307,8 @@ export class Town {
     const north: readonly [number, number] = [-33.6, -12.7], east: readonly [number, number] = [31.5, -12.7], hall: readonly [number, number] = [-4.6, -92.6]
     const flats = crate(s, [north[0], KERB + 0.45, north[1]], 1), hotel = crate(s, [east[0], KERB + 0.45, east[1]], 1), tower = crate(s, [hall[0], KERB + 0.45, hall[1]], 0.9)
     const set = (t: Thing) => () => { if (t.state !== 'gone') t.spec.onKnock?.(t, 9) }
-    crate(s, [-7.6, KERB + 0.45, 12.2], 0.6, found(fuses.lay([[-7.2, 11.6], [-7.6, 2], [-8.4, -3], [-11, -12.8], [-24, -12.6], north], 'Flatpack Court', set(flats)), [-7.6, 12.2]))
-    crate(s, [7.4, KERB + 0.45, 5.4], 0.6, found(fuses.lay([[7.2, 4.8], [7.6, 0], [8.6, -3], [11, -12.8], [22, -12.6], east], 'the hotel', set(hotel)), [7.4, 5.4]))
+    crate(s, [-7.6, KERB + 0.45, 12.2], 0.6, found(fuses.lay([[-7.2, 11.6], [-7.6, 2], [-8.4, -3], [-11, -12.8], [-24, -12.6], [-29.4, -12.51], north], 'Flatpack Court', set(flats)), [-7.6, 12.2]))
+    crate(s, [7.4, KERB + 0.45, 5.4], 0.6, found(fuses.lay([[7.2, 4.8], [7.6, 0], [8.6, -3], [11, -12.5], [22, -12.6], [29.5, -12.32], east], 'the hotel', set(hotel)), [7.4, 5.4]))
     crate(s, [6.4, KERB + 0.45, -50.4], 0.6, found(fuses.lay([[6, -51], [12.6, -62], [6, -74.5], [-2.4, -83], hall], 'the clock tower', set(tower)), [6.4, -50.4]))
     // the doughnut shop keeps its oil outside, next to the taxis
     for (const [x, z] of [[8.2, -40.9], [8.9, -41.5], [-9.4, -40.6], [-20, -44.5], [-19.2, -44.1], [17, -57], [-31.8, -69.5], [31.4, -70.5], [23.6, -92.4], [29.5, -12.9], [-29.4, -13.1], [5.9, 27.6], [-6.1, 30.4]] as const) barrel(s, [x, z])

@@ -109,7 +109,29 @@ try {
     start(-7.16, 13.9, -Math.PI / 2)
     sms()
     need(tins().length === 1, 'Empty machine after reset')
-    return { cans, flashes, restocked: tins().length }
+    const restocked = tins().length
+    // Two of the cables start beneath shop awnings. Reach both on foot
+    // and interrupt each burn, then light the third beside the plaza.
+    // The drawn lamp base is wider than the collision pole.
+    const obstacles = g.physics.things.filter(t => t.name === 'Oil drum' || t.name === 'Lamp post')
+    for (const { cable } of g.town.fuses.cords) {
+      for (const p of cable.rings) for (const t of obstacles) {
+        const { x, z } = t.home.p
+        need(Math.hypot(p.x - x, p.z - z) > (t.name === 'Oil drum' ? .44 : .35), 'Cable clipped ' + t.name)
+      }
+    }
+    let lit = 0
+    for (const [x, z, yaw] of [[-6.5, 12.2, -Math.PI / 2], [6.3, 5.4, Math.PI / 2], [5.3, -50.4, Math.PI / 2]]) {
+      g.town.reset()
+      quiet()
+      need(!g.town.fuses.burning, 'A spark survived reset')
+      start(x, z, yaw)
+      sms(22)
+      need(hits[0]?.name.includes('not TNT') && heard.includes('fizz') && g.town.fuses.burning, 'Did not light cable')
+      need(g.save.secrets.filter(id => id === 'fuse').length === 1, 'Red Cable missing or awarded twice')
+      lit++
+    }
+    return { cans, flashes, restocked, lit }
   })
   assert.deepEqual(errors, [])
   console.log('PASS', result)

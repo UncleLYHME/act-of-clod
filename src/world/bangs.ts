@@ -4,7 +4,7 @@ import { sign } from '../gfx/signs.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing, ThingSpec } from '../physics/thing.ts'
 import type { Site } from './context.ts'
-import { groundAt } from '../life/pavement.ts'
+import { RedCable } from './red-cable.ts'
 import { KERB } from './ground.ts'
 
 type Point = readonly [number, number]
@@ -96,8 +96,7 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
 }
 
 interface Cord {
-  path: THREE.Vector3[]
-  length: number
+  cable: RedCable
   end: () => void
   /** Metres burnt, or null when it is not lit. */
   s: number | null
@@ -121,37 +120,19 @@ export class Fuses {
 
   /** Lay a cable to somewhere with a name. Returns the match. */
   lay(points: readonly Point[], to: string, end: () => void): () => void {
-    const lie = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, groundAt(x, z) + 0.05, z), path: THREE.Vector3[] = []
-    points.forEach(([x, z], i) => {
-      const b = lie(x, z), a = path.at(-1)
-      if (a) {
-        const n = Math.ceil(Math.hypot(x - a.x, z - a.z) / 0.1), on = [a]
-        for (let k = 1; k < n; k++) {
-          const p = lie(a.x + ((x - a.x) * k) / n, a.z + ((z - a.z) * k) / n), was = on.at(-1) ?? a
-          // down the kerb, over the road, and up the other side
-          if (p.y !== was.y) on.push(lie(a.x + ((x - a.x) * (k - 1)) / n, a.z + ((z - a.z) * (k - 1)) / n), p)
-        }
-        on.push(b)
-        for (let k = 1; k < on.length; k++) {
-          const p = on[k - 1], q = on[k]
-          if (!p || !q || p.distanceTo(q) < 0.01) continue
-          const slack = Math.min(0.25, p.distanceTo(q) * 0.05) * (i % 2 ? 1 : -1)
-          this.site.scenery.pipe([[p.x, p.y, p.z], [(p.x + q.x) / 2 + slack, (p.y + q.y) / 2, (p.z + q.z) / 2], [q.x, q.y, q.z]], 0.05, 0xd9271e, LOOK.gloss, 10)
-          path.push(q)
-        }
-      } else path.push(b)
-    })
-    const cord: Cord = { path, length: path.reduce((n, p, i) => n + (i ? p.distanceTo(path[i - 1] ?? p) : 0), 0), end, s: null, spent: false, label: new THREE.Vector3() }
+    const cable = new RedCable(this.site.scene, points)
+    const cord: Cord = { cable, end, s: null, spent: false, label: new THREE.Vector3() }
     this.cords.push(cord)
     return () => {
       if (cord.spent) return
       cord.spent = true
       cord.s = 0
+      cable.burn(0, BURN)
       const run = this.site.events.attribute()
       cord.end = run ? () => run(end) : end
       this.site.sound.play('fizz', { at: this.spark(cord) })
       this.site.events.shout(`That lit a fuse. It goes to ${to}.`, cord.label.copy(this.spark(cord)).setY(2.2))
-      this.site.events.watch(() => this.spark(cord), cord.length / BURN + 1.2)
+      this.site.events.watch(() => this.spark(cord), cable.length / BURN + 1.2)
     }
   }
   get burning(): boolean {
@@ -159,29 +140,24 @@ export class Fuses {
   }
 
   private spark(c: Cord): THREE.Vector3 {
-    let left = c.s ?? c.length
-    for (let i = 1; i < c.path.length; i++) {
-      const a = c.path[i - 1], b = c.path[i]
-      if (!a || !b) break
-      const d = a.distanceTo(b)
-      if (left <= d) return a.clone().lerp(b, left / d)
-      left -= d
-    }
-    return (c.path.at(-1) ?? new THREE.Vector3()).clone()
+    return c.cable.at(c.s ?? c.cable.length)
   }
 
   step(h: number): void {
     this.rest -= h
     for (const c of this.cords) {
-      if (c.s === null) continue
+      if (c.s === null) {
+        if (c.spent) c.cable.cool(h, BURN)
+        continue
+      }
       c.s += BURN * h
+      c.cable.burn(c.s, BURN)
       c.label.copy(this.spark(c)).setY(2.2)
       if (this.rest <= 0) {
         const p = this.spark(c)
-        this.site.particles.burst('star', p, { n: 5, speed: 4, size: 0.11, life: 0.45, color: [0xffe9b0, 0xf2a03a] })
         this.site.particles.burst('puff', p, { n: 1, speed: 0.6, size: 0.18, life: 0.8, color: 0xf5e6cf })
       }
-      if (c.s >= c.length) {
+      if (c.s >= c.cable.length) {
         c.s = null
         c.end()
       }
@@ -192,6 +168,7 @@ export class Fuses {
     for (const c of this.cords) {
       c.s = null
       c.spent = false
+      c.cable.reset()
     }
     this.rest = 0
   }
