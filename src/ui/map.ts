@@ -1,3 +1,4 @@
+import { LOOP, STUDIO, SPURS, YARD, BORDER } from '../world/layout.ts'
 import { floorName, roomName, type Address, type Destination, type Guide, type Inside } from '../game/guide.ts'
 import type { Suite } from '../world/shell.ts'
 import { button, h } from './dom.ts'
@@ -5,7 +6,7 @@ import { drawFloor } from './floor-map.ts'
 import { routesPage } from './routes.ts'
 
 const INK = '#1c2444', PAPER = '#fff4d7', STAMP = '#ce382c', GOLD = '#ffd447', GREEN = '#177359'
-const WIDTH = 164, HEIGHT = 210, CENTRE = -12
+const WIDTH = 300, HEIGHT = 440, CENTRE = STUDIO.z
 const direction = (angle: number): number => angle * 180 / Math.PI
 const bounds = ({ building: { spec } }: Address): [number, number] =>
   [spec.x - Math.sin(spec.ry) * spec.d / 2, spec.z - Math.cos(spec.ry) * spec.d / 2]
@@ -45,6 +46,15 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, local: boolean): vo
     c.fillText(s, a, b)
   }
 
+  c.fillStyle = '#88a77b'
+  c.fillRect(-300, -480, 600, 960)
+  c.beginPath()
+  c.ellipse(0, STUDIO.z, STUDIO.rx, STUDIO.rz, 0, 0, Math.PI * 2)
+  c.fillStyle = '#c0d5a2'
+  c.fill()
+  c.strokeStyle = '#728958'
+  c.lineWidth = 1.3
+  c.stroke()
   c.fillStyle = PAPER
   c.fillRect(-36, -98, 72, 58)
   c.fillRect(-24, -40, 48, 87)
@@ -52,7 +62,14 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, local: boolean): vo
   c.fillRect(-26, 47, 52, 25)
   c.lineCap = 'round'
   c.lineJoin = 'round'
-  const lanes = 'M0 47V-40 M-77 -8H77 M-28 67.4H28'
+  const { x: side, north, south, bend } = LOOP
+  const run = side - bend
+  const lanes = `M0 47V-40 M${-BORDER.portal} -8H${BORDER.portal} M${-side} ${YARD}H${side}
+    M${-SPURS.south} ${YARD}V${south} M${SPURS.south} ${YARD}V${south}
+    M${-SPURS.north} ${north}V${SPURS.top}H${SPURS.north}V${north}
+    M${-run} ${north}H${run}Q${side} ${north} ${side} ${north + bend}V${south - bend}
+    Q${side} ${south} ${run} ${south}H${-run}Q${-side} ${south} ${-side} ${south - bend}
+    V${north + bend}Q${-side} ${north} ${-run} ${north}Z`
   path(lanes, '', '#b59d81', 10)
   path(lanes, '', '#e1ceb2', 9)
   c.setLineDash([2, 2])
@@ -63,8 +80,8 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, local: boolean): vo
   dot(0, -62, 1.6, PAPER)
   if (!local) {
     label('PREMIUM PLAZA', 0, -79, 3.8)
-    label('N', 69, -104, 5)
-    path('M69 -100l-3.2 8 3.2 -1.8 3.2 1.8Z', INK, '', 0)
+    label('N', 112, -197, 11)
+    path('M112 -190l-6 16 6 -3.6 6 3.6Z', INK, '', 0)
   }
 
   for (const a of g.addresses) {
@@ -166,7 +183,7 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   const inside = !!g.here && !!g.inside && !g.gear
   if (view === 'routes') return routesPage(g, back, resume, () => change('street'))
   if (view === 'here' && !g.gear && g.here && g.inside) return floorPage(g, g.here, g.inside, back, resume, () => change('street'))
-  const canvas = h('canvas', { width: WIDTH * 6, height: HEIGHT * 6, 'aria-label': 'Street map. Your red arrow points the way you are looking.' })
+  const canvas = h('canvas', { width: WIDTH * 3, height: HEIGHT * 3, 'aria-label': 'Street map. Your red arrow points the way you are looking.' })
   const set = (a: Destination | null): void => {
     if (a && (g.trial || !(a.building ? a.building.structure.standing : g.town.tower.standing))) return
     g.pin(a)

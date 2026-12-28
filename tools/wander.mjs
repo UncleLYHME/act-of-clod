@@ -1,15 +1,18 @@
 // Lets somebody loose in the town on foot, with no idea where they are going. Prints what they earned, and anything that should not have happened.
 // node tools/wander.mjs [seconds of game time per walk]
 import { open } from './browser.mjs'
+import { STUDIO } from '../src/world/layout.ts'
 
-const SECONDS = Number(process.argv[2] ?? 40), WORKERS = 6
-const starts = [[2.7, 15.5, 50], [0, 1, 30], [0, 1, 8], [-20, 1, 6], [22, 1, 6], [0, 1, -30], [25, 1, -50], [-25, 1, -50], [0, 1, -70], [-7, 1, -75], [34, 1, 20], [-34, 1, 20]]
+const SECONDS = Number(process.argv[2] ?? 40), WORKERS = Number(process.env.WORKERS ?? 6)
+if (!Number.isInteger(WORKERS) || WORKERS < 1) throw Error('Bad worker count')
+const starts = [[2.7, 15.5, 50], [0, 1, 30], [0, 1, 8], [-20, 1, 6], [22, 1, 6], [0, 1, -30], [25, 1, -50], [-25, 1, -50], [0, 1, -70], [-7, 1, -75], [34, 1, 20], [-34, 1, 20],
+  [-83, 1, 25], [83, 1, -55], [25, 1, -148], [-25, 1, 108]]
 const results = [], errors = []
 async function worker(index) {
   const session = await open('?manual&q=low&blank', { width: 320, height: 180 })
   for (const [i, from] of starts.entries()) {
     if (i % WORKERS !== index) continue
-    results.push(await session.page.evaluate(([from, seconds, seed]) => {
+    results.push(await session.page.evaluate(([from, seconds, seed, town]) => {
       const { game, step, input, THREE } = clod, w = game.walker, rnd = (() => { let a = seed * 9301 + 7; return () => (a = (a * 16807) % 2147483647) / 2147483647 })()
       bot.clean()
       game.town.life.wild = true
@@ -29,7 +32,7 @@ async function worker(index) {
         const p = game.ragdoll.position(new THREE.Vector3())
         if (![p.x, p.y, p.z].every(Number.isFinite)) { bad.push(`lost at ${n}`); break }
         if (p.y < -0.4) bad.push(`under the ground at ${p.toArray().map((v) => v.toFixed(1))}`)
-        if (Math.hypot(p.x / 74, (p.z + 20) / 122) > 1.01) bad.push(`off the map at ${p.toArray().map((v) => v.toFixed(1))}`)
+        if (Math.hypot(p.x / town.rx, (p.z - town.z) / town.rz) > 1.01) bad.push(`off the map at ${p.toArray().map((v) => v.toFixed(1))}`)
         if (bad.length > 3) break
         f.foot ? seen.up++ : seen.down++
         still = f.foot && w.pos.distanceTo(was) < 0.008 ? still + 1 : 0
@@ -46,7 +49,7 @@ async function worker(index) {
       f.finish()
       step(2, 1 / 60, false)
       return out
-    }, [from, SECONDS, i + 1]))
+    }, [from, SECONDS, i + 1, STUDIO]))
   }
   errors.push(...session.errors)
   await session.browser.close()

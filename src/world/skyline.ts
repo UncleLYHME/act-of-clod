@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { makeRng, type Rng } from '../core/math.ts'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK, looks, PATTERN } from '../gfx/surface.ts'
+import { oval, STUDIO } from './layout.ts'
 import type { Shape } from '../physics/thing.ts'
 
 const COPING = 0xead2b0, SLATE = 0x525369, OXIDE = 0x477978, IRON = 0x424455, BRICK = 0x965543
@@ -73,14 +74,15 @@ function tank(b: Batch, x: number, y: number): void {
   b.cyl(0.08, 1.63, 0.99, x, y + 4.73, z, OXIDE, LOOK.matte, 12)
 }
 
-interface Place { x: number; z: number; ry: number }
-
 /** Low relief on the painted wall. Solid backing all the way through the
  * studio shell, including the steps in the silhouette. */
-export function mural(b: Batch, oval: (t: number, k: number) => Place): Shape[] {
-  const r = makeRng(47), detail = makeRng(438), shapes: Shape[] = [], depth = 3.2
-  for (let i = 0; i < 64; i++) {
-    const t = (i / 64) * Math.PI * 2 + 0.03, p = oval(t, detail.range(0.979, 0.989))
+export function mural(b: Batch): Shape[] {
+  const r = makeRng(47), detail = makeRng(438), shapes: Shape[] = []
+  for (let i = 0; i < 110; i++) {
+    const t = (i / 110) * Math.PI * 2 + 0.03, setback = detail.range(0.979, 0.989), p = oval(t, setback)
+    // The normal distance to the tangent cannot exceed the radial
+    // inset along the long axis. Take the backing past that tangent.
+    const depth = Math.max(3.2, STUDIO.rz * (1 - setback) + .4)
     const w = r.range(8, 13), base = r.range(17, 32), c = r.pick(CITY), style = detail.int(0, 6)
     // Above 34 m the painted sky turns inward. Keep even the tip of a
     // steeple in front of the first sloping panel.

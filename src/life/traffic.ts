@@ -6,10 +6,11 @@ import type { Site } from '../world/context.ts'
 import { CAR_COLORS, carSpec, vanSpec } from '../world/vehicles.ts'
 import { Car } from './car.ts'
 import { Fleet } from './fleet.ts'
-import { ROAD_IDS, ROADS, type Road } from './roads.ts'
+import { LOOP } from '../world/layout.ts'
+import { ROAD_IDS, ROADS, type Pose, type Road } from './roads.ts'
 
 /** One trip over the crossing: where along the road it starts and stops, and where it goes in between. */
-interface Visit { from: number; to: number; path: { x: number; z: number }[] }
+interface Visit { from: number; to: number; path: Pose[]; tramLine: number | null }
 interface Driver {
   car: Car
   /** Metres a second they think is reasonable. */
@@ -48,7 +49,8 @@ export class Traffic {
     this.fleet.join({ thing: tram, wide: 1.2, long: 5.4 })
     this.rng = site.rng
     const specs = [
-      ...CAR_COLORS.map((c) => carSpec([0, 0, 0], 0, c)), carSpec([0, 0, 0], 0, 0xe8b23c, true), carSpec([0, 0, 0], 0, 0xe8b23c, true), carSpec([0, 0, 0], 0, 0xf0ead8),
+      ...[...CAR_COLORS, ...CAR_COLORS].map(c => carSpec([0, 0, 0], 0, c)),
+      carSpec([0, 0, 0], 0, 0xe8b23c, true), carSpec([0, 0, 0], 0, 0xe8b23c, true), carSpec([0, 0, 0], 0, 0xf0ead8),
       vanSpec([0, 0, 0], 0, { name: 'Bakery van', color: 0xf0d9b5, band: 0xb8713a, value: 1600 }), vanSpec([0, 0, 0], 0, { name: 'Ice cream van', color: 0xf7e3ea, band: 0x5fc0d0, value: 1900 }), vanSpec([0, 0, 0], 0, { name: 'Removals, careful', color: 0x5f7f3f, band: 0xf0e2c0, value: 1700 }),
     ]
     for (const spec of specs) {
@@ -160,7 +162,7 @@ export class Traffic {
 
   /** Zebras included: stopping on one of those is how you get talked about. */
   private inside({ x, z }: { x: number; z: number }): boolean {
-    return Math.abs(x) < 10.4 && z > -16.4 && z < 1.2
+    return (Math.abs(x) < 10.4 || Math.abs(Math.abs(x) - LOOP.x) < 10.4) && z > -16.4 && z < 1.2
   }
   /** Waits its turn at the crossing. Anybody whose way does not meet anybody else's can go at the same time. */
   private held(d: Driver, h: number): boolean {
@@ -181,9 +183,9 @@ export class Traffic {
       return false
     }
     d.hold += h
-    const turns = road.gives !== null, p = road.at(next.to + 1.5)
+    const p = road.at(next.to + 1.5)
     // no use to anybody else while there is a tram in the way, or no room on the far side
-    const tram = turns && this.tram.state === 'home' && Math.abs(this.tram.body.translation().x) < 16
+    const tram = next.tramLine !== null && this.tram.state === 'home' && Math.abs(this.tram.body.translation().x - next.tramLine) < 16
     d.ready = tram || this.fleet.clash(car, p.x, p.z, p.yaw, 0.3) ? null : next
     if (!d.ready) return true
     if ([...this.on.values()].some((v) => this.meet(v, next))) return true
@@ -214,7 +216,9 @@ export class Traffic {
       if (now && from === null) [from, path] = [s - 0.4, []]
       if (now) path.push(at)
       if (!now && from !== null) {
-        out.push({ from, to: s, path })
+        const turn = path.find(p => Math.abs(Math.cos(p.yaw)) > .3)
+        const tramLine = !turn ? null : Math.abs(turn.x) < 11 ? 0 : Math.sign(turn.x) * LOOP.x
+        out.push({ from, to: s, path, tramLine })
         from = null
       }
     }

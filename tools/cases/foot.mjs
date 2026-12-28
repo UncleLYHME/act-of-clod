@@ -54,7 +54,7 @@ export default [
       const out = []
       for (const yaw of [0.6, 1.7, 2.9, 4, 5.2]) {
         put(0, 1, -30, yaw); let most = 0
-        for (let i = 0; i < 900; i++) { game.rig.yaw = yaw; if (i % 40 === 0) tap('Space'); input.press('KeyW'); run(1); const p = game.ragdoll.position(new THREE.Vector3()); most = Math.max(most, Math.hypot(p.x / 74, (p.z + 20) / 122)); need(p.y > -0.4, 'under the ground') }
+        for (let i = 0; i < 900; i++) { game.rig.yaw = yaw; if (i % 40 === 0) tap('Space'); input.press('KeyW'); run(1); const p = game.ragdoll.position(new THREE.Vector3()); most = Math.max(most, Math.hypot(p.x / (74 * Math.sqrt(3)), (p.z + 20) / (122 * Math.sqrt(3)))); need(p.y > -0.4, 'under the ground') }
         input.keys.clear(); need(most < 1, 'left town: ' + most); out.push(+most.toFixed(2))
       }
       return out

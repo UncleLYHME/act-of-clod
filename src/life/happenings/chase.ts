@@ -10,7 +10,7 @@ import type { Order } from '../looks.ts'
 import { beside, type RoadId, ROADS } from '../roads.ts'
 import { POLICE, ROBBERS, type Happening, type Player, type Stage } from './stage.ts'
 
-const V = new THREE.Vector3()
+const V = new THREE.Vector3(), SPEED = 16.5
 /** A place on the road, `side` metres off the middle of the lane. */
 const TAUNTS = ['You will never take us alive!', 'Drive! DRIVE!', 'Which one is the clutch?!', 'I said left!', 'We are out of petrol!'] as const
 const ORDERS = ['Stop! Or I will say stop again!', 'Pull over! Please!', 'This is the police! Obviously!'] as const
@@ -61,7 +61,8 @@ export class Chase implements Happening {
     this.van.enter(road, 0.5, 16)
     this.mode = { kind: 'drive', late: r.range(0.7, 1.3), crash: r.chance(0.7) ? road.length * r.range(0.3, 0.75) : Infinity }
     this.t = this.siren = this.jam = this.wait = 0
-    this.stage.traffic.clear(9)
+    // Yield on the approach, then for the first few blocks downtown.
+    this.stage.traffic.clear(Math.abs(road.at(0).x) / SPEED + 4.5)
     this.stage.say(r.pick(TAUNTS), this.van.at, 2)
     return true
   }
@@ -160,7 +161,7 @@ export class Chase implements Happening {
     }
     for (const c of [this.van, this.police]) if (c.driving) {
       this.weave(c, h)
-      c.drive(16.5, h, false)
+      c.drive(SPEED, h, false)
       this.mow(c)
     }
     this.jam = this.van.driving && this.van.v < 0.6 ? this.jam + h : 0

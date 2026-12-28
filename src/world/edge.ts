@@ -9,23 +9,16 @@ import type { Site } from './context.ts'
 import { portal } from './portal.ts'
 import { mural, paintedStreet } from './skyline.ts'
 
-/** The whole town is indoors. This is the studio: an oval wall with the sky painted on it, and a ceiling with more sky. */
-export const STUDIO = { z: -20, rx: 74, rz: 122, wall: 34, top: 80 } as const
+import { BORDER, oval, reach, STUDIO } from './layout.ts'
+export { reach, STUDIO } from './layout.ts'
 
-/** 1 on the wall, less inside. */
-export const reach = (x: number, z: number): number => Math.hypot(x / STUDIO.rx, (z - STUDIO.z) / STUDIO.rz)
-/** Point on the oval at angle `t`, `k` of the way out, and the way it faces (inwards). */
-const oval = (t: number, k: number): { x: number; z: number; ry: number } => {
-  const x = Math.sin(t) * STUDIO.rx * k, z = STUDIO.z + Math.cos(t) * STUDIO.rz * k
-  return { x, z, ry: Math.atan2(-Math.sin(t) / STUDIO.rx, -Math.cos(t) / STUDIO.rz) }
-}
 /** Share of the full width left at height `y`. */
 export const taper = (y: number): number => (y <= STUDIO.wall ? 1 : Math.sqrt(Math.max(0, 1 - ((y - STUDIO.wall) / (STUDIO.top - STUDIO.wall)) ** 2)))
 
 const CENTRE = new THREE.Vector3(0, 4, STUDIO.z)
 /** Height of the painted ceiling above a spot on the ground. */
 const ceiling = (x: number, z: number): number => STUDIO.wall + (STUDIO.top - STUDIO.wall) * Math.sqrt(Math.max(0, 1 - reach(x, z) ** 2))
-const RINGS = [-2, 12, 34, 50, 63, 73, 79, 80] as const, SIDES = 56
+const RINGS = [-2, 12, 34, 50, 63, 73, 79, 80] as const, SIDES = 92
 
 function shell(): { shapes: Shape[]; geometry: THREE.BufferGeometry } {
   const shapes: Shape[] = [], at = (i: number, y: number, out: number): THREE.Vector3 => {
@@ -90,7 +83,7 @@ export function studio(s: Site): () => void {
     chunks.push(s.add({ name: 'Piece of sky', cover: 'building', value: 300, nature: 'loose', offstage: true, rubble: true, at: [0, -30, i * 3], mass: 30, shapes: [{ kind: 'box', half: [0.8, 0.6, 0.13] }], object: b.mesh() }))
   }
   s.add({
-    name: 'The sky', cover: 'building', value: 700, nature: 'fixed', at: [0, 0, 0], shapes: [...shapes, ...mural(s.scenery, oval)], bounce: 0.35, debris: { bit: 'crumb', color: [0x86c5d8, 0xf5ead2, 0xffd3a1], n: 26 },
+    name: 'The sky', cover: 'building', value: 700, nature: 'fixed', at: [0, 0, 0], shapes: [...shapes, ...mural(s.scenery)], bounce: 0.35, debris: { bit: 'crumb', color: [0x86c5d8, 0xf5ead2, 0xffd3a1], n: 26 },
     onStrike: (_, hit) => {
       if (hit.speed < 6 || (hit.by && hit.by.mass < 20) || s.time < rest) return 0
       rest = s.time + 0.3
@@ -128,8 +121,8 @@ export function studio(s: Site): () => void {
 /** The rest of the city. Plywood. Goes over if you lean on it and through if you do not stop. */
 export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => boolean): void {
   const r = makeRng(31)
-  for (let i = 0; i < 46; i++) {
-    const t = (i / 46) * Math.PI * 2, p = oval(t, 0.93), w = r.range(9, 12), h = r.range(13, 25)
+  for (let i = 0; i < 78; i++) {
+    const t = (i / 78) * Math.PI * 2, p = oval(t, 0.952), w = r.range(9, 12), h = r.range(13, 25)
     if (Math.abs(p.z + 8) < 9 || busy(p.x, p.z, 5)) continue
     const shapes: Shape[] = []
     const id = s.goods.of(`flat${i}`, k => shapes.push(...paintedStreet(k, r, w, h)), [p.x, 0, p.z], p.ry)
@@ -154,7 +147,7 @@ export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => b
 
 /** Where the crossing leaves town. The traffic knows something you do not. */
 export function tunnels(s: Site): void {
-  const x = 67.5, half = 5.4, tall = 6.6, model = portal()
+  const x = BORDER.portal, half = 5.4, tall = 6.6, model = portal()
   for (const e of [-1, 1] as const) {
     const g = new THREE.Group(), arch: Shape[] = []
     g.add(model.clone().rotateY((-e * Math.PI) / 2))
@@ -174,7 +167,7 @@ export function tunnels(s: Site): void {
 export function flies(s: Site): void {
   const r = makeRng(9)
   for (let i = 0; i < 11; i++) {
-    const t = (i / 11) * Math.PI * 2 + r.range(-0.2, 0.2), p = oval(t, r.range(0.5, 0.74)), y = r.range(41, 53), kind = i % 3
+    const t = (i / 11) * Math.PI * 2 + r.range(-0.2, 0.2), p = oval(t, r.range(0.5, 0.74) / Math.sqrt(3)), y = r.range(41, 53), kind = i % 3
     const g = new THREE.Group()
     g.add(prototypeCloud(kind))
     // thinner than a dot of a phone is a row of dashes

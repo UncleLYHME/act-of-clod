@@ -35,7 +35,7 @@ export default [
   // the lamp is too high for a beginner: this takes a career and a rocket
   shot('sun', [-1.43, -1.35, -1.5, -1.28, -1.58].flatMap((yaw) => [0.86, 0.8].map((pitch) => ({ yaw, pitch }))), "clod.save.lifetime = 6e5; bot.seat('dusty', { back: 'rocket' });"),
   thing('cloud', 'Cloud, on a string'),
-  { name: 'secret-tunnel', js: `(() => { for (const x of [67, -67]) try { return bot.hunt([x, 3, 0], ${has('tunnel')}) } catch (e) { var last = e } throw last })()` },
+  { name: 'secret-tunnel', js: `(() => { for (const x of [121.67, -121.67]) try { return bot.hunt([x, 3, -8], ${has('tunnel')}) } catch (e) { var last = e } throw last })()` },
   ...Object.entries(SECRET_ROOMS).map(room),
   thing('phone', 'Telephone box'),
   thing('loo', 'Portable toilet', { pulls: [1, 0.96, 0.75, 0.92, 0.5, 0.6, 0.3] }),

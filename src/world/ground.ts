@@ -1,4 +1,6 @@
 import { LOOK } from '../gfx/surface.ts'
+import { boulevard } from './boulevard.ts'
+import { BORDER, LOOP, newRoad, STUDIO } from './layout.ts'
 import { lanes } from './backyards.ts'
 import type { Site } from './context.ts'
 
@@ -24,7 +26,7 @@ export const paved = (x: number, z: number): boolean => SLABS.some(([, x0, x1, z
 /** Height under a shoe. Let the toe climb the bevel before the whole
  * sole is over it, without moving the physical edge of the pavement. */
 export function footing(x: number, z: number): number {
-  const road = (Math.abs(x) < 5.2 && z > -42 && z < 48) || (z > -12.2 && z < -3.8 && Math.abs(x) < 75)
+  const road = (Math.abs(x) < 5.2 && z > -42 && z < 48) || (z > -12.2 && z < -3.8 && Math.abs(x) < BORDER.end) || newRoad(x, z)
   const base = road ? .02 : 0
   if (z < -50 && x * x + (z + 62) ** 2 < 121) return .19
   let edge = -.24
@@ -41,29 +43,30 @@ export function footing(x: number, z: number): number {
 export function ground(s: Site): void {
   const b = s.scenery
   lanes(b)
-  b.box(260, 0.5, 300, 0, -0.27, -20, 0x6f7f58, LOOK.grass, 0)
+  boulevard(b)
+  const width = STUDIO.rx + 2, depth = STUDIO.rz + 2
+  b.box(2 * width, 0.5, 2 * depth, 0, -0.27, STUDIO.z, 0x6f7f58, LOOK.grass, 0)
   b.box(10.4, 0.1, 90, 0, -0.03, 3, 0x8a8086, LOOK.asphalt, 0)
-  b.box(150, 0.1, 8.4, 0, -0.029, -8, 0x8a8086, LOOK.asphalt, 0)
-  s.add({ name: 'The road', cover: 'street', value: 80, nature: 'fixed', at: [0, -1, -20], shapes: [{ kind: 'box', half: [130, 1, 150] }], friction: 0.75, debris: { bit: 'puff', color: [0xb8aca0], n: 3 } })
+  b.box(2 * BORDER.end, 0.1, 8.4, 0, -0.029, -8, 0x8a8086, LOOK.asphalt, 0)
+  s.add({ name: 'The road', cover: 'street', value: 80, nature: 'fixed', at: [0, -1, STUDIO.z], shapes: [{ kind: 'box', half: [width, 1, depth] }], friction: 0.75, debris: { bit: 'puff', color: [0xb8aca0], n: 3 } })
   for (const [name, x0, x1, z0, z1, color] of SLABS) {
     const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2
     b.box(w, 0.4, d, x, KERB - 0.2, z, color, LOOK.paving, 0.03)
     b.box(w + 0.24, 0.36, d + 0.24, x, KERB - 0.225, z, 0xb5a99f, LOOK.matte, 0.04)
     s.add({ name, cover: 'street', value: 60, nature: 'fixed', at: [x, KERB - 0.25, z], shapes: [{ kind: 'box', half: [w / 2, 0.25, d / 2] }], friction: 0.7, debris: { bit: 'puff', color: [0xd9c8b0], n: 3 } })
   }
-  b.box(56, 0.1, 6, 0, -0.028, 67.4, 0x8a8086, LOOK.asphalt, 0)
   b.cyl(11, 11, 0.06, 0, KERB + 0.02, -62, 0xc99f82, LOOK.cobbles, 48)
   b.ring(11, 0.14, 0, KERB + 0.02, -62, 0xa9826c, LOOK.matte, { rx: Math.PI / 2, s: [1, 1, 0.5] }, 56)
 
   // paint on the road
   const white = 0xe2ddd0
   for (let z = 42; z > 0; z -= 4) b.box(0.16, 0.02, 2, 0, 0.03, z, white, LOOK.matte, 0)
-  for (let x = -70; x < 70; x += 4) if (Math.abs(x) > 8) b.box(2, 0.02, 0.14, x, 0.03, -8, white, LOOK.matte, 0)
+  for (let x = -118; x < 118; x += 4) if (Math.abs(x) > 8 && Math.abs(Math.abs(x) - LOOP.x) > 6) b.box(2, 0.02, 0.14, x, 0.03, -8, white, LOOK.matte, 0)
   for (let i = -5; i <= 5; i++) {
     b.box(0.5, 0.02, 2.4, i * 0.92, 0.031, -2, white, LOOK.matte, 0)
     b.box(0.5, 0.02, 2.4, i * 0.92, 0.031, 31, white, LOOK.matte, 0)
   }
   // and over the side street, where people have always crossed
   for (const e of [-1, 1]) for (let i = -4; i <= 4; i++) b.box(2.4, 0.02, 0.5, e * 6.6, 0.031, -8 + i * 0.92, white, LOOK.matte, 0)
-  for (const z of [-7.2, -8.8]) b.box(150, 0.03, 0.09, 0, 0.032, z, 0x8a8790, LOOK.metal, 0)
+  for (const z of [-7.2, -8.8]) b.box(BORDER.portal * 2, 0.03, 0.09, 0, 0.032, z, 0x8a8790, LOOK.metal, 0)
 }

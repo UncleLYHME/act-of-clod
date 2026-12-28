@@ -3,9 +3,10 @@ import type { Thing } from '../physics/thing.ts'
 import { prototype } from '../gfx/batch.ts'
 import { Airship } from './airship.ts'
 import type { Site } from './context.ts'
+import { BORDER } from './layout.ts'
 import { TRAM, tramBody } from './vehicles.ts'
 
-const P = new THREE.Vector3(), END = 62, SPEED = 7, START = 38
+const P = new THREE.Vector3(), END = BORDER.rail, SPEED = 7, START = END - 24
 
 /** The two things in town that belong to the company: a tram on a rail, and an airship that is not. */
 export class Movers {
@@ -18,7 +19,7 @@ export class Movers {
 
   constructor(s: Site) {
     this.tram = s.add({
-      name: 'The number 9 tram', cover: 'motor', value: 2200, nature: 'moved', at: [-60, 1.5, -8], ry: Math.PI / 2, mass: 1500, bounce: 0.3, mark: 'tramhit',
+      name: 'The number 9 tram', cover: 'motor', value: 2200, nature: 'moved', at: [-24, 1.5, -8], ry: Math.PI / 2, mass: 1500, bounce: 0.3, mark: 'tramhit',
       shapes: [{ kind: 'box', half: [1.15, 1.3, 5.2] }], cabin: TRAM, onKnock: (t) => s.sound.play('bell', { at: t.body.translation() }), object: prototype('tram', tramBody),
     })
     this.airship = new Airship(s)

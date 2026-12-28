@@ -1,3 +1,4 @@
+import { BORDER, LOOP } from '../world/layout.ts'
 import { clamp } from '../core/math.ts'
 
 export interface Pose { x: number; z: number; yaw: number }
@@ -6,18 +7,16 @@ type P = readonly [number, number]
 /** A line down the middle of a lane, with the corners taken off. */
 export class Road {
   readonly length: number
-  /** Where it first meets the crossing, if it means to turn there. */
-  readonly gives: number | null
   private readonly pts: { x: number; z: number; s: number }[] = []
 
-  constructor(way: readonly P[], turn = 3) {
+  constructor(way: readonly P[], turn: number | ((i: number) => number) = 3) {
     const out: P[] = [], first = way[0], last = way.at(-1)
     if (!first || !last) throw new Error('A road to nowhere')
     out.push(first)
     for (let i = 1; i < way.length - 1; i++) {
       const a = way[i - 1], b = way[i], c = way[i + 1]
       if (!a || !b || !c) continue
-      const la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), r = Math.min(turn, la / 2, lc / 2)
+      const la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), r = Math.min(typeof turn === 'function' ? turn(i) : turn, la / 2, lc / 2)
       const from: P = [b[0] + ((a[0] - b[0]) / la) * r, b[1] + ((a[1] - b[1]) / la) * r], to: P = [b[0] + ((c[0] - b[0]) / lc) * r, b[1] + ((c[1] - b[1]) / lc) * r]
       for (let k = 0; k <= 8; k++) {
         const t = k / 8, u = 1 - t
@@ -34,17 +33,6 @@ export class Road {
       this.pts.push({ x, z, s })
     })
     this.length = s
-    this.gives = this.entry()
-  }
-  private entry(): number | null {
-    let first: number | null = null, yaw = 0, turns = false
-    for (let s = 0; s < this.length; s += 0.5) {
-      const p = this.at(s)
-      if (Math.abs(p.x) >= 6 || p.z <= -13 || p.z >= -3) continue
-      if (first === null) [first, yaw] = [s, p.yaw]
-      if (Math.abs(Math.sin(p.yaw - yaw)) > 0.4) turns = true
-    }
-    return turns ? first : null
   }
   at(s: number): Pose {
     const { pts } = this, d = clamp(s, 0, this.length)
@@ -62,14 +50,26 @@ export class Road {
 }
 
 /** They drive on the left. Most of them. */
-const E = -10.7, W = -5.3, L = 1.7, END = 74, TOP = 42, NORTH = -36.5
+const E = -10.7, W = -5.3, L = 1.7, END = BORDER.end, TOP = 42, NORTH = -36.5
 const down: readonly P[] = [[L, TOP], [-L, TOP]], up: readonly P[] = [[-L, NORTH], [L, NORTH]]
+/** Drive out of one painted tunnel, round the north or south half of
+ * the ring and into the opposite tunnel. Leave space for both lanes. */
+function circuit(east: boolean, north: boolean): Road {
+  const d = east ? 1 : -1, ahead = east ? E : W, outside = east === north ? LOOP.lane : -LOOP.lane
+  const x = d * (LOOP.x + outside)
+  const z = north ? LOOP.north - outside : LOOP.south + outside
+  return new Road([[-d * END, ahead], [-x, ahead], [-x, z], [x, z], [x, ahead], [d * END, ahead]],
+    i => i === 1 || i === 4 ? 5.35 : (LOOP.bend + outside) * 1.1)
+}
+
 export const ROADS = {
   east: new Road([[-END, E], [END, E]]), west: new Road([[END, W], [-END, W]]),
   avenueFromWest: new Road([[-END, E], [L, E], ...down, [-L, W], [-END, W]]),
   avenueFromEast: new Road([[END, W], [L, W], ...down, [-L, E - 3], ...up, [L, E], [END, E]]),
   northFromWest: new Road([[-END, E], [-L, E], ...up, [L, E], [END, E]]),
   northFromEast: new Road([[END, W], [-L + 0.1, W], [-L, W - 3], ...up, [L, W], ...down, [-L, W], [-END, W]]),
+  harbourFromWest: circuit(true, true), harbourFromEast: circuit(false, true),
+  fairFromWest: circuit(true, false), fairFromEast: circuit(false, false),
 } as const satisfies Record<string, Road>
 export type RoadId = keyof typeof ROADS
 export const ROAD_IDS = Object.keys(ROADS) as [RoadId, ...RoadId[]]

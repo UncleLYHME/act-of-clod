@@ -24,18 +24,18 @@ const ghosts = (k) => ({
     const R = (a) => { const s = Math.sin((i += 1) * 12.9898) * 43758.5453; return (s - Math.floor(s)) * a }
     const end = performance.now() + 14000
     while (performance.now() < end && n < 500) {
-      const o = new THREE.Vector3(R(120) - 60, 1.5 + R(40), R(200) - 118)
-      if (Math.hypot(o.x / 74, (o.z + 20) / 122) > 0.9 || game.town.buildings.some((b) => b.near(o.x, o.z, 1) && o.y < b.spec.h + 3)) continue
+      const o = new THREE.Vector3(R(226) - 113, 1.5 + R(40), R(378) - 209)
+      if (Math.hypot(o.x / (74 * Math.sqrt(3)), (o.z + 20) / (122 * Math.sqrt(3))) > 0.9 || game.town.buildings.some((b) => b.near(o.x, o.z, 1) && o.y < b.spec.h + 3)) continue
       const d = new THREE.Vector3(R(2) - 1, R(1.3) - 0.8, R(2) - 1).normalize()
       ray.set(o, d)
-      const seen = ray.intersectObjects(meshes, false)[0], felt = world.castRay({ origin: o, dir: d, pointAt: () => o }, 300, true)
+      const seen = ray.intersectObjects(meshes, false)[0], felt = world.castRay({ origin: o, dir: d, pointAt: () => o }, 450, true)
       n++
       if (!felt) { bad['a way out'] = [o, d].flatMap((v) => v.toArray().map((x) => +x.toFixed(1))); wrong++; continue }
       if (!seen || felt.timeOfImpact - seen.distance < 0.75 || fluff(seen.point)) continue
       // skimming past the edge of an awning is not going through it: nobody is as thin as a ray
       const side = new THREE.Vector3(d.z, 0, -d.x).normalize(), up = new THREE.Vector3().crossVectors(d, side)
       if ([[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].some(([a, b]) => {
-        const from = o.clone().addScaledVector(side, a * 0.25).addScaledVector(up, b * 0.25), hit = world.castRay({ origin: from, dir: d, pointAt: () => from }, 300, true)
+        const from = o.clone().addScaledVector(side, a * 0.25).addScaledVector(up, b * 0.25), hit = world.castRay({ origin: from, dir: d, pointAt: () => from }, 450, true)
         return hit && hit.timeOfImpact - seen.distance < 0.75
       })) continue
       wrong++
@@ -60,7 +60,7 @@ const contained = (k) => ({
       for (let n = 0; n < 420 && game.state.kind === 'flight'; n++) {
         step(1, 1 / 60, false)
         for (const l of game.physics.limbs) {
-          const p = l.body.translation(), out = Math.hypot(p.x / 74, (p.z + 20) / 122)
+          const p = l.body.translation(), out = Math.hypot(p.x / (74 * Math.sqrt(3)), (p.z + 20) / (122 * Math.sqrt(3)))
           worst = Math.max(worst, out)
           if (out > 1 || p.y < -0.6 || p.y > 81) throw new Error('left the set at ' + [p.x, p.y, p.z].map((v) => v.toFixed(1)) + ' yaw ' + yaw.toFixed(2))
         }
@@ -125,12 +125,13 @@ const alley = {
     game.play('roam')
     const advance = n => step(n, 1 / 60, false)
     advance(4)
-    game.stroll(new THREE.Vector3(-70.863, .91, 12.681), -1.26, false, () => {})
+    game.stroll(new THREE.Vector3(-116, .91, 13.6), -1.26, false, () => {})
     advance(9)
     input.press('KeyW')
     advance(136)
     input.release('KeyW')
     const at = game.walker.pos, start = at.x, lens = camera.position, dir = new THREE.Vector3()
+    if (start > -123) throw Error('did not reach the gap between the painted flats')
     let largest = 0
     input.press('KeyS')
     for (let n = 0; n < 198; n++) {
@@ -148,4 +149,40 @@ const alley = {
     return { travel: +(at.x - start).toFixed(2), largest: +largest.toFixed(3) }
   })()`,
 }
-export default [...[0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)]), sides, alley]
+const limits = {
+  name: 'walk-the-boundary',
+  // Reach all four new outer neighbourhoods under our own steam.
+  js: `(() => {
+    const { game, input, step, THREE } = clod
+    game.setting({ mode: 'roam', time: 'day', weather: 'clear' })
+    game.play('roam')
+    const advance = n => step(n, 1 / 60, false)
+    advance(8)
+    const results = []
+    for (const [x, z, heading] of [[-114, 27.2, -Math.PI/2], [114, 27.2, Math.PI/2], [0, -209, 0], [0, 169, Math.PI]]) {
+      game.stroll(new THREE.Vector3(x, .91, z), heading, false, () => {})
+      advance(20)
+      input.press('KeyW')
+      input.press('ShiftLeft')
+      let furthest = 0
+      for (let i = 0; i < 230; i++) {
+        if (i === 106) { input.press('Space'); input.release('Space') }
+        advance(1)
+        const p = game.walker.pos
+        const r = Math.hypot(p.x / (74 * Math.sqrt(3)), (p.z + 20) / (122 * Math.sqrt(3)))
+        if (r >= 1 || p.y < 0 || !game.walker.on) throw Error('escaped the set at ' + p.toArray())
+        furthest = Math.max(furthest, r)
+      }
+      input.release('KeyW')
+      input.release('ShiftLeft')
+      // Let the last headlong collision finish before checking the landing.
+      advance(80)
+      const p = game.walker.pos
+      if (furthest < .942 || Math.hypot(p.x - x, p.z - z) < 3 || !game.walker.grounded)
+        throw Error('stopped short of the skyline at ' + [x,z] + ' to ' + p.toArray() + ' radius ' + furthest)
+      results.push(+furthest.toFixed(3))
+    }
+    return results
+  })()`,
+}
+export default [limits, ...[0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)]), sides, alley]

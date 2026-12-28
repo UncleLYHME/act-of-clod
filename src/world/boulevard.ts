@@ -1,0 +1,83 @@
+import * as THREE from 'three'
+import type { Batch } from '../gfx/batch.ts'
+import { LOOK } from '../gfx/surface.ts'
+import { CROSS, LOOP, SPURS, YARD } from './layout.ts'
+
+const TAR = 0x747580, PAINT = 0xe9e3d4, STRAW = 0xe5ae52, CURB = 0xc2b29e
+const { x: X, bend: R, half: W, north: N, south: S } = LOOP
+const L = X - R, TOP = N + R, END = S - R
+const pi = Math.PI
+type Gap = readonly [centre: number, width: number]
+
+/** A run of road with holes for intersecting streets. Flat adjacent
+ * strips meet at the same edge, with no overlapping painted surfaces. */
+function between(a: number, b: number, holes: readonly Gap[], build: (start: number, end: number) => void): void {
+  let from = a
+  for (const [mid, width] of holes) {
+    if (mid - width > from) build(from, mid - width)
+    from = mid + width
+  }
+  if (from < b) build(from, b)
+}
+
+export function boulevard(b: Batch): void {
+  const along = (x: number, a: number, c: number, width: number, y: number, color: number) =>
+    b.box(width, .045, c - a, x, y - .0225, (a + c) / 2, color, color === TAR ? LOOK.asphalt : LOOK.matte, 0)
+  const across = (z: number, a: number, c: number, width: number, y: number, color: number) =>
+    b.box(c - a, .045, width, (a + c) / 2, y - .0225, z, color, color === TAR ? LOOK.asphalt : LOOK.matte, 0)
+  const shoulder = W + .71
+  const arc = (x: number, z: number, angle: number, radius: number, width: number, y: number, color: number): void => {
+    b.put(new THREE.RingGeometry(radius - width / 2, radius + width / 2, 24, 1, angle, pi / 2),
+      color, color === TAR ? LOOK.asphalt : LOOK.matte, x, y, z, { rx: -pi / 2 })
+  }
+  for (const e of [-1, 1]) {
+    const x = e * X, z = e < 0 ? N : S, spur = e < 0 ? SPURS.north : SPURS.south
+    between(TOP, END, [[CROSS, 4.2]], (a, c) => along(x, a, c, 2 * W, .02, TAR))
+    across(z, -L, L, W * 2, .02, TAR)
+    for (const side of [-1, 1]) {
+      const gaps: Gap[] = [[CROSS, 5.35]]
+      if (side < 0) gaps.push([YARD, 3.6])
+      between(TOP, END, gaps, (a, c) => {
+        along(x + side * e * (W - .27), a, c, .126, .033, STRAW)
+        along(x + side * e * shoulder, a, c, 1.42, .018, CURB)
+      })
+      between(-L, L, side < 0 ? [[-spur, 4], [spur, 4]] : [], (a, c) => {
+        across(z + side * e * (W - .27), a, c, .126, .033, STRAW)
+        across(z + side * e * shoulder, a, c, 1.42, .018, CURB)
+      })
+      // Quadrant centred on the intersection of the two tangents.
+      const angle = side < 0 ? (e > 0 ? 0 : pi / 2) : (e > 0 ? -pi / 2 : pi)
+      const cx = e * L, cz = side < 0 ? TOP : END
+      arc(cx, cz, angle, R, W * 2, .02, TAR)
+      for (const band of [-1, 1]) {
+        arc(cx, cz, angle, R + band * (W - .27), .126, .033, STRAW)
+        arc(cx, cz, angle, R + band * shoulder, 1.42, .018, CURB)
+      }
+      for (let i = 0; i < 5; ++i) {
+        const a = angle + (i + .5) * pi / 10
+        b.box(.14, .02, 2.36, cx + R * Math.cos(a), .024, cz - R * Math.sin(a), PAINT, LOOK.matte, 0, { ry: a })
+      }
+    }
+    for (let i = TOP + 2; i < END; i += 5)
+      if (Math.abs(i - CROSS) > 7.2 && Math.abs(i - YARD) > 4.5) along(x, i - 1.04, i + 1.04, .145, .034, PAINT)
+    for (let i = -L + 2; i < L; i += 5)
+      if (Math.abs(Math.abs(i) - spur) > 5.5) across(z, i - 1.04, i + 1.04, .145, .034, PAINT)
+    for (const shift of [-1, 1]) {
+      across(CROSS + shift * 5.33, x - 4.2, x + 4.2, .22, .035, PAINT)
+      // A zebra crossing on the approach to the tram line.
+      for (let j = -5; j <= 5; j++) along(x + j * .808, CROSS + shift * 9 - 1.2, CROSS + shift * 9 + 1.2, .43, .037, PAINT)
+    }
+    // The garden lane continues all the way to the loop. Two north
+    // and two south approaches lead back to the old alleys.
+    along(e * SPURS.south, YARD + 3, S - W, 6.9, .02, TAR)
+    along(e * SPURS.north, N + W, SPURS.top - 2.24, 6.9, .02, TAR)
+    for (let j = 0; j < 6; j++) {
+      along(e * SPURS.south, YARD + 5 + j * 5, YARD + 7 + j * 5, .13, .033, PAINT)
+      if (N + 8 + j * 5 < SPURS.top - 2.24) along(e * SPURS.north, N + 6 + j * 5, N + 8 + j * 5, .13, .033, PAINT)
+    }
+  }
+  across(YARD, -X + W, X - W, 6, .022, TAR)
+  across(SPURS.top, -SPURS.north - 3.45, SPURS.north + 3.45, 4.48, .033, TAR)
+  for (let i = -72; i < 73; i += 5)
+    if (Math.abs(Math.abs(i) - SPURS.south) > 4.4 && Math.abs(i) > 15) across(YARD, i - 1, i + 1, .104, .037, PAINT)
+}
