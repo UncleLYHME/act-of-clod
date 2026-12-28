@@ -6,6 +6,7 @@ import { place, type Site } from './context.ts'
 import { doorLeaf } from './joinery.ts'
 import { workshop, wateringCan } from './pegboard.ts'
 import { Mower } from './mower.ts'
+import { Washing } from './washing.ts'
 import type { Spot } from './props.ts'
 
 const CREAM = 0xf6e6bd, DARK = 0x42394a, TEAL = 0x326965
@@ -61,6 +62,7 @@ export class Gardens {
   readonly sheds: Thing[] = []
   readonly glazed: Thing[] = []
   private readonly rooms: Hut[] = []
+  private readonly lines: Washing[] = []
   private readonly mowers: Mower[] = []
   private readonly s: Site
 
@@ -81,6 +83,15 @@ export class Gardens {
 
   step(h: number): void {
     for (const mower of this.mowers) mower.step(h)
+    for (const line of this.lines) line.step(h)
+  }
+
+  line(spot: Spot): void {
+    this.lines.push(new Washing(this.s, spot))
+  }
+
+  draw(wind: number): void {
+    for (const line of this.lines) line.draw(wind)
   }
 
   private door(x: number, z: number, ry: number, w: number, rise: number, glazed: boolean, cover: Thing[]): Thing {

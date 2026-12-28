@@ -351,6 +351,7 @@ export class Town {
     this.site.eye.copy(camera.position)
     this.tracks.age(dt)
     this.pitch.lights()
+    this.gardens.draw(this.life.wipers)
     this.harbour.draw(camera.position)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)

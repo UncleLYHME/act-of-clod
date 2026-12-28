@@ -2,7 +2,7 @@ import { trampoline } from './inflatables.ts'
 import { Gardens } from './gardens.ts'
 import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
-import { place, type Site } from './context.ts'
+import type { Site } from './context.ts'
 import { barrel, combustible, where } from './bangs.ts'
 import { board } from './signage.ts'
 import { cone, type Spot, tree } from './props.ts'
@@ -32,16 +32,6 @@ function hay(s: Site, [x, z]: Spot, y = 0): void {
       for (const e of [-1, 1]) for (const r of [0.2, 0.4, 0.6]) b.ring(r, 0.025, e * 0.65, 0, 0, 0xb8882f, LOOK.matte, { ry: Math.PI / 2 })
     }),
   })
-}
-
-function washing(s: Site, [x, z, ry = 0]: Spot): void {
-  const at = place(x, z, ry)
-  for (const e of [-1, 1]) s.add({ name: 'Washing line post', cover: 'street', value: 90, nature: 'bolted', at: at(e * 3, 1.2, 0), ry, mass: 14, grip: 40, shapes: [{ kind: 'post', r: 0.07, h: 2.4 }], object: prototype('linepost', (b) => b.cyl(0.06, 0.06, 2.4, 0, 0, 0, 0xf0ead8, LOOK.paint, 8).box(0.9, 0.08, 0.08, 0, 1.1, 0, 0xf0ead8, LOOK.paint, 0.02, { ry: Math.PI / 2 })) })
-  const pants: readonly (readonly [number, number])[] = [[0xf5f2ea, 1], [0xe88a9a, 0.8], [0x5f9ac0, 1.25], [0xf2c23a, 0.7]]
-  pants.forEach(([c, k], i) => s.add({
-    name: 'Pants, family size', cover: 'contents', value: 130, nature: 'bolted', at: at(-2 + i * 1.35, 1.95, 0), ry, mass: 3, grip: 4, shapes: [{ kind: 'box', half: [0.45 * k, 0.32 * k, 0.06] }], debris: { bit: 'paper', color: [c], n: 8 }, onKnock: (t) => s.sound.play('paper', { at: t.body.translation() }),
-    object: prototype(`pants${c}`, (b) => { b.box(0.95 * k, 0.32 * k, 0.07, 0, 0.14 * k, 0, c, LOOK.matte, 0.02); for (const e of [-1, 1]) b.box(0.4 * k, 0.32 * k, 0.07, e * 0.26 * k, -0.12 * k, 0, c, LOOK.matte, 0.02, { rz: e * 0.25 }); for (let j = 0; j < 4; j++) b.ball(0.05, -0.3 * k + j * 0.2 * k, 0.12 * k, 0.03, 0xcf3a2f, LOOK.matte) }),
-  }))
 }
 
 /** Holiday home. Contains gas. */
@@ -80,8 +70,8 @@ export function outskirts(s: Site): Gardens {
     gardens.shed([e * 50, 16, (-e * Math.PI) / 2], e < 0 ? 0xb87a44 : 0x7f8fb0)
     gardens.greenhouse([e * 38, 33, 0])
     trampoline(s, [e * 29.5, 31])
-    washing(s, [e * 35, 22, 0.3 * e])
-    washing(s, [e * 33, 50, -0.2 * e])
+    gardens.line([e * 35, 22, 0.3 * e])
+    gardens.line([e * 33, 50, -0.2 * e])
     for (const [x, z] of [[27, 17], [46, 26], [45, 42], [55, 5], [53, 31], [30, 58], [42, 54], [58, 16]] as const) tree(s, [e * x, z], x > 45 ? 1.4 : 1.1)
   }
   for (const [x, z, ry] of [[-41, 43, 1], [-46, 36, 2.4], [-39, 48, 4], [47, 34, 5], [41, 46, 0.6]] as const) cow(s, [x, z, ry])
