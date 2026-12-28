@@ -59,6 +59,7 @@ function leather(b: Batch): void {
 export function football(s: Site): Thing {
   const ball = s.add({ name: 'Match ball', cover: 'street', value: 260, nature: 'loose', wilful: true,
     at: [0, radius + .004, centre], mass: .56, friction: .5, bounce: .66, damping: .79,
+    footprint: { patches: [{ at: [0, 0, 0], rest: radius, diameter: 4 * radius }] },
     shapes: [{ kind: 'ball', r: radius }], object: prototype('match-ball', leather) })
   ball.body.enableCcd(true)
   return ball

@@ -4,7 +4,7 @@ import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import type { Meadow } from '../meadow.ts'
 import type { Spot } from '../props.ts'
-import { holstein, SHOULDER, WITHERS } from './holstein.ts'
+import { holstein, SHOULDER, stance, WITHERS } from './holstein.ts'
 
 const smooth = THREE.MathUtils.smoothstep, { sin, cos } = Math
 const local = new THREE.Vector3(), centre = new THREE.Vector3(), q = new THREE.Quaternion()
@@ -60,7 +60,7 @@ class Cow {
     // sprint or vehicle impact takes her off her feet like any loose prop.
     this.body = s.add({
       name: 'Cow, uninsured', cover: 'people', value: 650, nature: 'bolted', grip: 18, object: this.model.root,
-      at: [x,.98,z], ry, mass: 70, bounce: .7, friction: .7,
+      at: [x,.98,z], ry, mass: 70, bounce: .7, friction: .7, footprint: stance,
       shapes: [
         { kind: 'box', half: [.403,.424,.815], at: [0,.079,-.039] },
         { kind: 'box', half: [.333,.316,.122], at: [0,-.664,.534] },

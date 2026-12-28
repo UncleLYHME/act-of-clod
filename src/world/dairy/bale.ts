@@ -92,6 +92,8 @@ export function hay(s: Site, [x, z]: Spot): void {
     name: 'Hay, round', cover: 'food', value: 190, nature: 'bolted', at: [x,.75,z], ry: s.rng() * 3,
     mass: 126, grip: 27, handImpulse: 2.95, bounce: .23, friction: .83, damping: 1.04,
     shapes: [{ kind: 'post', r: .75, h: 1.3, axis: 'x' }],
+    // Along the axle, so the shade rolls with the cylinder at any angle.
+    footprint: { patches: [-.47, 0, .47].map(u => ({ at: [u, 0, 0] as const, rest: .75, diameter: 1.58, strength: .85 })) },
     debris: { bit: 'crumb', color: HAY, n: 16 }, object: prototype('hay', binding),
     onSmack: (_, { at }) => scatter(at, .88),
     onStrike: (t, { at, by, v, speed }) => {

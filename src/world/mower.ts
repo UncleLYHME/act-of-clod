@@ -81,6 +81,10 @@ export class Mower {
     }
     this.mower = s.add({
       name: 'Lawnmower, petrol', cover: 'hazard', value: 380, nature: 'loose', at, ry, mass: 18, friction: .61, bounce: .08, damping: 2.8,
+      footprint: { patches: [
+        { at: [0, 0, 0], rest: .325, diameter: 1.63 },
+        ...this.wheels.map(w => ({ at: w.position.toArray(), rest: .129, diameter: .49 })),
+      ] },
       shapes: [{ kind: 'box', half: [.356, .272, .429], at: [0, -.053, 0] },
         { kind: 'box', half: [.26, .574, .029], at: [0, .396, .623], rx: .735, massless: true },
         { kind: 'box', half: [.278, .059, .054], at: [0, .837, 1.012], massless: true }],

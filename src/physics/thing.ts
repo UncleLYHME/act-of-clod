@@ -98,8 +98,14 @@ export interface ThingSpec {
   /** Windows, and people behind them. */
   cabin?: Cabin
   axles?: Axles
-  /** Width and depth of the soft patch where a street prop meets the ground. */
-  footprint?: readonly [number, number]
+  /** A fixed width and depth, or round contact patches that travel with
+   * the model. Each centre sits `rest` above the ground when supported. */
+  footprint?: readonly [number, number] | { patches: readonly {
+    at: readonly [number, number, number]
+    rest: number
+    diameter: number
+    strength?: number
+  }[] }
   /** Time between the first sparks and the fuel tank going up. */
   burning?: () => boolean
   /** Reported to the clauses when it is knocked. */

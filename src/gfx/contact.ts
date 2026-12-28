@@ -83,8 +83,24 @@ export class Contact {
     }
     for (const t of town.furniture) {
       const p = t.home.p, size = t.spec.footprint
-      if (!size || t.state !== 'home' || p.distanceToSquared(eye) >= 33 ** 2) continue
-      this.put(p, groundAt(p.x, p.z), t.spec.ry ?? 0, size[0], size[1])
+      if (!size || t.state === 'gone') continue
+      if ('patches' in size) {
+        const o = t.spec.object
+        if (!o) continue
+        const range = 1 - THREE.MathUtils.smoothstep(o.position.distanceToSquared(eye), 26 ** 2, 35 ** 2)
+        if (!range) continue
+        for (const patch of size.patches) {
+          point.fromArray(patch.at).applyQuaternion(o.quaternion).add(o.position)
+          const y = groundAt(point.x, point.z)
+          const rise = Math.max(0, point.y - y - patch.rest)
+          const soft = THREE.MathUtils.smoothstep(rise, 0, Math.max(.62, patch.diameter))
+          if (soft >= 1 || point.y < y - .15) continue
+          const width = patch.diameter * (1 + soft * .46)
+          this.put(point, y, 0, width, width, (patch.strength ?? 1) * range * (1 - soft))
+        }
+      } else if (t.state === 'home' && p.distanceToSquared(eye) < 33 ** 2) {
+        this.put(p, groundAt(p.x, p.z), t.spec.ry ?? 0, size[0], size[1])
+      }
     }
     for (const car of town.vehicles) {
       const o = car.spec.object

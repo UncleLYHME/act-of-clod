@@ -7,6 +7,14 @@ const HOOF = 0x47373b, MUZZLE = 0x663e48, BRASS = 0xfaba49
 const SIDES = [-1, 1] as const
 export const SHOULDER = .174, WITHERS = .507
 const LENGTH = .693
+const feet = SIDES.flatMap(side => [false, true].map(rear => {
+  const x = side * .243, z = (rear ? -.572 : .545) + .045 * side
+  return { x, z, rear, toe: z + (rear ? -.047 : .002) }
+}))
+export const stance = { patches: [
+  ...feet.map(({ x, toe }) => ({ at: [x, -.925, toe] as const, rest: .055, diameter: .52 })),
+  ...[-.39, .4].map(z => ({ at: [0, 0, z] as const, rest: .98, diameter: 1.96, strength: .57 })),
+] }
 
 function legs(b: Batch): void {
   const hind = contours([
@@ -19,17 +27,14 @@ function legs(b: Batch): void {
     [.416,.014,.067,.069], [.478,.008,.074,.086], [.548,.019,.084,.086],
     [.711,.054,.095,.115], [.841,.035,.13,.15], [1.079,.02,.124,.153], [1.214,.01,.083,.097],
   ], 13)
-  for (const side of SIDES) {
-    const x = side * .243
-    for (const rear of [false, true]) {
-      const z = (rear ? -.572 : .545) + .045 * side
-      b.put(rear ? hind : front, IVORY, LOOK.matte, x, -.98, z, { rx: -Math.PI / 2 })
-      const toe = z + (rear ? -.047 : .002)
-      for (const t of SIDES) {
-        b.spin([[.001,0],[.039,.002],[.048,.023],[.042,.077],[.026,.127],[0,.135]],
-          x + t * .041, -.98, toe, HOOF, LOOK.matte, 10, { s: [1,1,2.2], ry: t * .11 })
-      }
+  for (const { rear, x, z, toe } of feet) {
+    b.put(rear ? hind : front, IVORY, LOOK.matte, x, -.98, z, { rx: -Math.PI / 2 })
+    for (const t of SIDES) {
+      b.spin([[.001,0],[.039,.002],[.048,.023],[.042,.077],[.026,.127],[0,.135]],
+        x + t * .041, -.98, toe, HOOF, LOOK.matte, 10, { s: [1,1,2.2], ry: t * .11 })
     }
+  }
+  for (const side of SIDES) {
     b.ball(.17, side * .071, -.35, -.421, 0xe3978d, LOOK.matte, { s: [.78,.92,1.29] })
     for (const z of [-.48, -.347]) {
       b.spin([[0,-.093],[.02,-.087],[.029,-.067],[.032,.01]], .105 * side, -.468, z, 0xe3978d, LOOK.matte, 8)
