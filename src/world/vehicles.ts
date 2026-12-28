@@ -34,9 +34,11 @@ function inside(b: Batch, o: { floor: number; from: number; to: number; w: numbe
     b.box(.15, .103, .024, 0, well.y + .049, well.z + s * .192, DARK, LOOK.matte, .009)
   }
   b.box(o.w - .05, .16, .15, 0, y - .045, o.to - .126, DARK, LOOK.rubber, .032)
-  b.cyl(.036, .044, .35, o.wheel[0], o.wheel[1] - .073, o.wheel[2] + .149, TRIM, LOOK.rubber, 10, { rx: -1.11 })
+  const shaft = van ? .22 : .37
+  b.cyl(.032, .041, shaft, o.wheel[0], o.wheel[1] - .5 * shaft * Math.sin(TILT), o.wheel[2] + .5 * shaft * Math.cos(TILT),
+    TRIM, LOOK.rubber, 16, { rx: TILT - Math.PI / 2 })
   b.box(o.w - 0.08, 0.13, 0.2, 0, y + 0.08, o.to - 0.13, 0x3a3c4a, LOOK.matte, 0.04)
-  b.ring(RIM, 0.022, ...o.wheel, 0x1d1b2b, LOOK.rubber, { rx: TILT }, 20)
+  b.ring(RIM, 0.019, ...o.wheel, 0x242332, LOOK.rubber, { rx: TILT }, 36)
   for (const [x, z, w] of o.seats) {
     if (w > 1) {
       b.box(w, 0.25, 0.12, x, y + 0.123, z, SEAT, LOOK.matte, 0.045)

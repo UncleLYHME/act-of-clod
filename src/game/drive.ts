@@ -330,7 +330,11 @@ export class Drive {
     walker.yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x ** 2 + q.y ** 2))
     if (dt > 0) this.feedback(dt, Math.hypot(walker.vel.x, walker.vel.z))
     const seat = car.spec.cabin?.seats[0]
-    if (car.spec.axles) q.multiply(car.spec.axles.chassis.quaternion)
+    if (car.spec.axles) {
+      car.spec.axles.kph = 3.6 * Math.hypot(walker.vel.x, walker.vel.z)
+      car.spec.axles.revs = this.revs
+      q.multiply(car.spec.axles.chassis.quaternion)
+    }
     if (seat) ragdoll.place(p.set(...seat.at).addScaledVector(down, SEAT_DROP).applyQuaternion(q).add(walker.pos), q, driving(this.angle, seat.at, !!car.spec.axles?.truck))
   }
 }

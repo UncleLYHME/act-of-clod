@@ -4,8 +4,10 @@ import { POSES, type Pose } from './pose.ts'
 import { HAND_DROP } from './ragdoll.ts'
 
 export const DRIVER_SIZE = 0.72, SEAT_DROP = 0.15
-export const RIM = 0.125, TILT = -0.5
-const VAN = [-0.42, 0.85, 1.4] as const, CAR = [-0.36, 0.5, 0.3] as const
+// The column rises towards the driver. Leave enough bend in the
+// elbow to reach the high, forward part of the rim at full lock.
+export const RIM = 0.125, TILT = .41
+const VAN = [-0.42, .819, 1.36] as const, CAR = [-0.36, .475, .268] as const
 export const column = (van: boolean): readonly [number, number, number] => van ? VAN : CAR
 export const steering = (angle: number): number => -angle * 1.83
 

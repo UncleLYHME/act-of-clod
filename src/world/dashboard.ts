@@ -3,6 +3,7 @@ import { column, steering, TILT } from '../actor/steering.ts'
 import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { BLADE } from './windscreen.ts'
+import { Instruments } from './instruments.ts'
 import type { Axles } from './axles.ts'
 import type { Pane } from './cabins.ts'
 
@@ -13,6 +14,7 @@ const TRIM = 0x262536
 export class Dashboard {
   private readonly parts = new THREE.Group()
   private readonly spokes: THREE.Mesh
+  private readonly instruments?: Instruments
   private readonly blades: { glass: Window; arm: THREE.Mesh; rear: boolean }[] = []
   /** Keep the first pair of strokes distinct from later pairs so
    * unswept glass stays wet until the blade reaches it. */
@@ -23,12 +25,21 @@ export class Dashboard {
     this.spokes = prototype('steering', b => {
       b.box(0.25, 0.027, 0.02, 0, 0, 0, TRIM, LOOK.rubber, 0)
       b.box(0.027, 0.125, 0.02, 0, -0.062, 0, TRIM, LOOK.rubber, 0)
-      b.cyl(0.045, 0.045, 0.049, 0, 0, 0, 0x433f54, LOOK.rubber, 9, { rx: Math.PI / 2 })
+      b.cyl(.045, .045, .045, 0, 0, 0, 0x464151, LOOK.rubber, 24, { rx: Math.PI / 2 })
+      b.ring(.036, .0027, 0, 0, -.023, 0xc7c3ba, LOOK.metal, undefined, 28)
+      b.cyl(.031, .031, .006, 0, 0, -.024, 0x212332, LOOK.gloss, 24, { rx: Math.PI / 2 })
+      b.ring(.013, .0026, 0, 0, -.027, 0xf4bf63, LOOK.metal, undefined, 22)
+      b.box(.052, .006, .003, 0, 0, -.029, 0xe4b360, LOOK.metal, .001)
+      for (const s of [-1, 1]) b.box(.042, .006, .005, s * .067, -.001, -.009, 0xadacb1, LOOK.metal, .001)
     })
     this.spokes.position.set(...column(axles.truck))
     this.spokes.rotation.x = TILT
     this.spokes.castShadow = false
     this.parts.add(this.spokes)
+    if (axles.parked) {
+      this.instruments = new Instruments(axles.truck)
+      this.parts.add(this.instruments.group)
+    }
     for (const glass of windows) {
       const { pane, local } = glass
       if (!pane.lean) continue
@@ -60,6 +71,8 @@ export class Dashboard {
     let changed = this.parts.visible !== show
     this.parts.visible = show
     if (show) {
+      const driving = axles.occupied
+      if (this.instruments?.draw(driving || distanceSq < 64, driving ? axles.kph : 0, driving ? .84 + 6.24 * axles.revs : 0)) changed = true
       const turn = steering(axles.steer)
       if (this.spokes.rotation.z !== turn) {
         this.spokes.rotation.z = turn

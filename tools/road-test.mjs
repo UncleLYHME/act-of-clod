@@ -81,6 +81,34 @@ try {
   await tap('c')
   assert.ok(await page.evaluate(() => clod.game.doll.grasp.visible && !clod.game.doll.slot))
 
+  await start('clear')
+  const dials = await page.evaluate(() => {
+    const { game: g, input, step } = clod
+    const drive = g.state.fling.foot.drive
+    const { instruments: d } = g.town.site.cabins.rigs.get(drive.car).dashboard
+    const read = dial => (2.29 - dial.rotation.z) / 4.58
+    let high = 0, back = 0
+    for (const [key, n] of [['KeyW', 56], ['Space', 45], ['KeyS', 36]]) {
+      input.press(key)
+      for (let i = 0; i < n; i++) {
+        step(1, 1 / 60, false)
+        const speed = 100 * read(d.speed)
+        if (!d.group.visible || Math.abs(speed - g.guide.speed) > .51) throw Error('wrong dial speed ' + [speed, g.guide.speed])
+        if (Math.abs(8 * read(d.revs) - (.84 + 6.24 * drive.revs)) > .001) throw Error('revs lagging behind engine')
+        high = Math.max(speed, high)
+        if (drive.gear === 'R') back = Math.max(speed, back)
+      }
+      input.release(key)
+    }
+    input.press('KeyC')
+    input.release('KeyC')
+    step(1, 1 / 60, false)
+    bot.transfer(false)
+    return { high, back, off: [read(d.speed), read(d.revs)] }
+  })
+  assert.ok(dials.high > 25 && dials.back > 8, JSON.stringify(dials))
+  assert.deepEqual(dials.off, [0, 0])
+
   await start('rain')
   const sweep = await page.evaluate(() => {
     const { game: g, step, THREE: T } = clod, car = g.state.fling.foot.drive.car

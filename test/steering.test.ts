@@ -37,6 +37,8 @@ for (const van of [false, true]) {
   })
 
   test(`${spec.name} keeps both hands on the rim from lock to lock`, () => {
+    const upper = new THREE.Vector3(0, RIM, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), TILT)
+    assert.ok(upper.z > .035 && upper.y > .09, 'wheel must slope up towards the windscreen')
     for (let step = -57; step <= 57; step++) {
       const angle = step / 100, pose = driving(angle, seat, van)
       const at = stance(new THREE.Vector3(), new THREE.Quaternion(), pose)
