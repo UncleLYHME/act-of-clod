@@ -16,6 +16,7 @@ import { PLANS } from './plans.ts'
 import { deal } from './rooms/deal.ts'
 import { inLight } from './harbour/spiral.ts'
 import { grounds } from './fair/avenue.ts'
+import { Tins } from './fair/tins.ts'
 import { Strongman } from './fair/strongman.ts'
 import { Skywheel } from './fair/skywheel.ts'
 import { Harbour } from './harbour/harbour.ts'
@@ -60,6 +61,7 @@ export class Town {
   harbour!: Harbour
   wheel!: Skywheel
   striker!: Strongman
+  tins!: Tins
   gardens!: Gardens
   pitch!: Pitch
   spout!: Spout
@@ -125,6 +127,7 @@ export class Town {
     grounds(s)
     this.wheel = new Skywheel(s)
     this.striker = new Strongman(s)
+    this.tins = new Tins(s)
     this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds], this.gardens.glazed)
     await report(0.57, 'Painting the sky')
     this.sky = studio(s, face => this.harbour.water.reflection.add(face))
@@ -311,6 +314,7 @@ export class Town {
     this.harbour.step(this.site.time, h, !!this.driven)
     this.wheel.step(h)
     this.striker.step(h)
+    this.tins.step(h)
     this.spout.step(h)
   }
   /** A building that is making up its mind, or coming down. */
@@ -332,8 +336,12 @@ export class Town {
   later(seconds: number, act: () => void): void {
     this.site.later(seconds, act)
   }
+  atCounter(p: THREE.Vector3): boolean {
+    return this.tins.atCounter(p) || this.harbour.market.atCounter(p)
+  }
+
   sheltered(p: THREE.Vector3): boolean {
-    return this.wheel.inside(p) || this.harbour.market.underRoof(p) || this.gardens.inside(p) || inLight(p)
+    return this.wheel.inside(p) || this.tins.underRoof(p) || this.harbour.market.underRoof(p) || this.gardens.inside(p) || inLight(p)
   }
 
   indoors(p: THREE.Vector3): boolean {
@@ -417,6 +425,7 @@ export class Town {
     this.harbour.reset()
     this.wheel.reset()
     this.striker.reset()
+    this.tins.reset()
     yield
     yield* this.site.physics.hush()
     yield* this.life.deal()

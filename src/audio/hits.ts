@@ -19,6 +19,25 @@ export const HITS = {
       .tone({ hz: [386 * r, 192 * r], dur: .094, vol: .31 * k, wave: 'triangle', at: .007 })
       .noise({ hz: [570, 210], q: 1.8, dur: .11, vol: .57 * k, at: .004 })
   },
+  // Air forced out of a rubber bladder, then drawn back in.
+  squeak: (s, k) => {
+    const r = any(.91, 1.04)
+    s.tone({ hz: [540 * r, 1240 * r, 1016 * r, 832 * r], wave: 'triangle', dur: .135, vol: .354 * k, hold: .42 })
+      .tone({ hz: [714 * r, 1021 * r, 701 * r], wave: 'triangle', dur: .127, at: .145, vol: .232 * k, hold: .37 })
+      .noise({ hz: [957, 2948, 1373], dur: .219, vol: .139 * k, q: .9 })
+  },
+  // A thin rolled rim rings with several inharmonic overtones.
+  // The dented sidewall flexes and sounds a duller second time.
+  clatter: (s, k) => {
+    const r = any(.91, 1.13)
+    for (const [at, scale] of [[0, 1], [.081, .62], [.21, .36]] as const) {
+      const f = any(471, 587) * r
+      s.noise({ hz: [4400, 751], q: 1.17, dur: .071, vol: .62 * k * scale, at })
+        .tone({ hz: [f * 1.15, f, f * .99], dur: .187, vol: .45 * k * scale, at })
+        .tone({ hz: [f * 2.66, f * 2.507], dur: .265, vol: .262 * k * scale, at })
+        .tone({ hz: f * 4.117, dur: .15, vol: .119 * k * scale, at })
+    }
+  },
   // Pull cord, uneven two-stroke ignition, then a dying cough.
   putter: s => {
     s.noise({ hz: [620, 1760, 510], dur: .187, vol: .32, hold: .64 })
