@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { clamp, damp, makeRng } from '../core/math.ts'
+import { STRAW } from './straw.ts'
 import { HOLLOWS, RIPPLES } from './rain.ts'
 
 /** Surface patterns drawn in the shader, in the local space of the mesh. */
-export const PATTERN = { none: 0, brick: 1, plaster: 2, paving: 3, asphalt: 4, towers: 5, wood: 6, grass: 7, tiles: 8, setts: 9, cobbles: 10, stripes: 11, checks: 12, dots: 13, diamonds: 14, waves: 15, panels: 16, squares: 17, zigzag: 18, stars: 19, bricks: 20, tyre: 21, boxwood: 22 } as const
+export const PATTERN = { none: 0, brick: 1, plaster: 2, paving: 3, asphalt: 4, towers: 5, wood: 6, grass: 7, tiles: 8, setts: 9, cobbles: 10, stripes: 11, checks: 12, dots: 13, diamonds: 14, waves: 15, panels: 16, squares: 17, zigzag: 18, stars: 19, bricks: 20, tyre: 21, boxwood: 22, straw: 23 } as const
 
 /** [roughness, metalness, glow, pattern] */
 export type Look = readonly [number, number, number, number]
@@ -25,6 +26,7 @@ export const LOOK = {
   wood: [0.75, 0, 0, PATTERN.wood],
   grass: [0.95, 0, 0, PATTERN.grass],
   boxwood: [0.76, 0, 0, PATTERN.boxwood],
+  straw: [.96, 0, 0, PATTERN.straw],
   tiles: [0.7, 0, 0, PATTERN.tiles],
   setts: [0.82, 0, 0, PATTERN.setts],
   cobbles: [0.85, 0, 0, PATTERN.cobbles],
@@ -243,6 +245,8 @@ const COLOUR = /* glsl */ `
       float fleck = texture2D(uGrain, grass).a;
       c *= 1. + near * ((g2.g - .5) * .36 + (fleck - .5) * .49);
     }
+  } else if (pat == ${PATTERN.straw}) {
+    ${STRAW}
   } else if (pat == ${PATTERN.boxwood}) {
     // Interleave the light-catching tips with the darker cut surface.
     // Two oblique projections keep the flecks continuous on a curved hedge.

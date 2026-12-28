@@ -4,6 +4,14 @@ import { any, scatter, type Sfx } from './synth.ts'
 
 /** Things hitting things, and what comes off them. `k` is how hard. */
 export const HITS = {
+  // A wrapped bundle gives, then a spray of broken straw.
+  chaff: (s, k) => {
+    s.noise({ hz: [540, 221], q: .957, dur: .133, vol: .94 * k })
+      .noise({ hz: [2520, 1460, 710], q: .77, dur: .319, vol: .526 * k, attack: .009 })
+    scatter(9, .011, .227, at => {
+      s.noise({ hz: any(1580, 6720), q: 1.96, dur: any(.021, .057), vol: any(.19, .61) * k, at })
+    })
+  },
   // a sack of laundry with somebody in it
   thud: (s, k) => {
     s.noise({ hz: [460, 180], dur: 0.15, vol: 0.42 * k, at: 0.045, hold: 0.12 })

@@ -5,6 +5,7 @@ type Mix = readonly [gain: number, room: number, hz: number, db: number]
 
 export const MIX = {
   // Leave space below the impact for the collapse that follows it.
+  chaff: [1.13, .18, 900, .9],
   thud: [1.52, 0.09, 185, 2],
   putter: [1.06, .12, 346, 1.5],
   splat: [1.71, .12, 900, 2],

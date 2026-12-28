@@ -1,4 +1,5 @@
 import { trampoline } from './inflatables.ts'
+import { hay } from './dairy/bale.ts'
 import type { Herd } from './dairy/herd.ts'
 import { Gardens } from './gardens.ts'
 import { APPLES, GARDEN_COWS, GLASSHOUSE, ORCHARD_COWS, PITCH_COWS, TRAMPOLINE } from './layout.ts'
@@ -8,16 +9,6 @@ import type { Site } from './context.ts'
 import { barrel, combustible, where } from './bangs.ts'
 import { board } from './signage.ts'
 import { cone, type Spot, tree } from './props.ts'
-
-function hay(s: Site, [x, z]: Spot, y = 0): void {
-  s.add({
-    name: 'Hay, round', cover: 'food', value: 190, nature: 'loose', at: [x, y + 0.75, z], ry: s.rng() * 3, mass: 40, bounce: 0.75, friction: 0.7, shapes: [{ kind: 'post', r: 0.75, h: 1.3, axis: 'x' }], debris: { bit: 'crumb', color: [0xe0b850, 0xc99a3a], n: 34 },
-    object: prototype('hay', (b) => {
-      b.cyl(0.75, 0.75, 1.3, 0, 0, 0, 0xe0b850, LOOK.wood, 22, { rz: Math.PI / 2 })
-      for (const e of [-1, 1]) for (const r of [0.2, 0.4, 0.6]) b.ring(r, 0.025, e * 0.65, 0, 0, 0xb8882f, LOOK.matte, { ry: Math.PI / 2 })
-    }),
-  })
-}
 
 /** Holiday home. Contains gas. */
 function caravan(s: Site, [x, z, ry = 0]: Spot, color: number): void {
