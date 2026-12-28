@@ -11,7 +11,7 @@ import type { Fling, FlingWorld } from './fling.ts'
 const CONTACT = .167, FINISH = .452
 const up = new THREE.Vector3(0, 1, 0), flat = new THREE.Quaternion()
 const ease = THREE.MathUtils.smoothstep
-const sweep = new THREE.Vector3(), turn = new THREE.Quaternion()
+const cap = new THREE.Vector3(), sweep = new THREE.Vector3(), turn = new THREE.Quaternion()
 const wrist = new THREE.Euler(0, 0, 0, 'YXZ')
 
 export interface Contact {
@@ -69,6 +69,8 @@ export class Smack {
   private yaw = 0
   private readonly hand = new Reach()
   private readonly end = new THREE.Vector3()
+  private pressing?: (out: THREE.Vector3) => void
+  private recoilAt = CONTACT
   private struck = false
   private overhand = false
   private running = 0
@@ -81,6 +83,8 @@ export class Smack {
     if (this.t < FINISH) return false
     this.t = 0
     this.yaw = Math.PI - heading
+    this.pressing = undefined
+    this.recoilAt = CONTACT
     this.struck = this.overhand = false
     this.boot = w && atFoot(w, this.yaw)
     this.running = w ? Math.hypot(w.walker.vel.x, w.walker.vel.z) : 0
@@ -96,6 +100,8 @@ export class Smack {
 
   stop(): void {
     this.t = FINISH
+    this.pressing = undefined
+    this.recoilAt = CONTACT
     this.boot = undefined
     this.hand.weight = 0
   }
@@ -126,6 +132,7 @@ export class Smack {
       this.end.set(.04, .34 + clamp(.36 * (rig.pitch + .13), -.29, .19), .742).applyQuaternion(turn)
       if (t > .09) {
         const contact = withinReach(w.physics, me.pos, yaw, rig.pitch)
+        this.pressing = contact?.thing.state === 'home' ? contact.thing.spec.plunger?.(contact.thing, contact.at) : undefined
         this.overhand = !!contact && me.underfoot === contact.thing && !!contact.thing.spec.overhand?.(me.pos, contact.at)
         if (contact) {
           this.end.copy(contact.at).sub(me.pos).addScaledVector(contact.dir, -.012)
@@ -136,7 +143,18 @@ export class Smack {
         }
       }
     }
-    const swing = ease(t, .084, CONTACT), recoil = ease(t, CONTACT, .314)
+    // Stay with a moving cap for the downstroke. Keep the original
+    // hit for physics and scoring, including glancing blows at full reach.
+    if (this.pressing && t <= CONTACT + .069) {
+      this.pressing(cap)
+      cap.sub(me.pos)
+      if (cap.distanceToSquared(this.end) < .27 ** 2 && Math.hypot(cap.x, cap.y - .35, cap.z) <= .82) {
+        this.end.copy(cap).addScaledVector(sweep.set(0, 0, 1).applyQuaternion(turn), -.012)
+      } else this.pressing = undefined
+    }
+    // Losing reach part way through a press must not skip ahead in the rebound.
+    if (prev < CONTACT && t >= CONTACT && this.pressing) this.recoilAt += .054
+    const swing = ease(t, .084, CONTACT), recoil = ease(t, this.recoilAt, .314)
     h.weight = ease(t, 0, .105) * (1 - ease(t, .24, FINISH))
     h.align = ease(h.weight, .03, .88)
     h.curl = .13 * (1 - swing) + .09 * recoil

@@ -125,6 +125,15 @@ export class Railway {
     vel.add(this.van.body.before)
     this.jumped = { heading: Math.PI * 1.5 - this.van.yaw - .378, until: this.s.time + 1.13 }
   }
+  /** Angle past the player's left shoulder while approaching the
+   * whistle. The level camera would put it behind the player's back. */
+  valve(p: THREE.Vector3, yaw: number): number | undefined {
+    if (this.run.phase !== 'ready' || p.x < WEST - 2.3 || p.x > WEST + .59 || p.y < .93 || p.y > 2.1) return
+    const side = Math.abs(p.z - RAIL.stop), turn = Math.sin(yaw)
+    if (side > .81 || turn < .7) return
+    const ease = THREE.MathUtils.smoothstep
+    return ease(p.x - WEST, -2.3, -.066) * (1 - ease(side, .12, .81)) * ease(turn, .7, .95)
+  }
   view(p: THREE.Vector3, down = false) {
     if (!down && this.jumped && this.s.time < this.jumped.until) {
       return { heading: this.jumped.heading, pitch: -1.126 }

@@ -122,6 +122,9 @@ export interface ThingSpec {
   onTread?: (at: THREE.Vector3, k: number) => void
   /** Reaction to the free hand, including gentle knocks that do no damage. */
   onSmack?: (t: Thing, s: Strike) => void
+  /** After a confirmed hit, follow the centre of a spring-loaded button
+   * through its stroke. The returned function writes a world point. */
+  plunger?: (t: Thing, at: THREE.Vector3) => ((out: THREE.Vector3) => void) | undefined
   /** A pad on top of an object. Refine a reachable hit to place the palm flat. */
   overhand?: (from: THREE.Vector3, at: THREE.Vector3) => boolean
   /** Share of the shove transmitted by a flexible handle to the body. */

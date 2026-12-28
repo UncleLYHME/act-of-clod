@@ -77,3 +77,37 @@ test('one impulse at contact, none in the wind-up or on release, even with repea
     assert.equal(sounds.filter(s => s === 'slap').length, 2)
   } finally { physics.world.free() }
 })
+
+test('the palm follows a button through the downstroke once, without chasing a lost target', () => {
+  const physics = new Physics(), swing = new Smack()
+  try {
+    let depth = 0, touches = 0
+    const button = scene(physics, .72, { nature: 'moved', plunger: () => out => out.set(.081, 1.35, .58 + depth) })
+    const w = {
+      physics, walker: { pos: pos.clone(), yaw: 0 }, rig: { pitch: -.14 }, sound: { play() {} },
+    } as unknown as FlingWorld
+    const until = (n: number) => {
+      for (let i = 0; i < n; i++) swing.step(STEP, w, hit => {
+        touches++
+        assert.equal(hit.thing, button)
+        assert.ok(Math.abs(hit.at.x) < .001 && Math.abs(hit.at.z - .58) < .001)
+      })
+    }
+    swing.start(Math.PI)
+    until(21)
+    const first = swing.reach!.at.clone()
+    assert.ok(first.distanceTo(new THREE.Vector3(.081, 1.35, .568)) < .001)
+    depth = .052
+    until(4)
+    assert.ok(swing.reach!.at.distanceTo(first.clone().setZ(first.z + depth)) < .001)
+    const down = swing.reach!.at.clone()
+    // The cap slips just past arm's reach before the hand lets go.
+    depth = .24
+    until(1)
+    assert.ok(swing.reach!.at.distanceTo(down) < .003, 'early recoil on lost contact')
+    assert.ok(swing.reach!.at.distanceTo(pos) < .82)
+    until(39)
+    assert.equal(swing.reach, undefined)
+    assert.equal(touches, 1)
+  } finally { physics.world.free() }
+})

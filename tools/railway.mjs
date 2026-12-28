@@ -37,15 +37,20 @@ try {
         need(t.colliders.some(c => c.containsPoint(p)) === shut, 'door collider disagrees with gate')
       }
     }
-    const place = (px, py) => {
-      g.stroll(new T.Vector3(px, py, z), Math.PI / 2, false, () => {})
+    const place = (px, py, shift = 0) => {
+      g.stroll(new T.Vector3(px, py, z + shift), Math.PI / 2, false, () => {})
       wait(33)
     }
-    const board = () => {
-      place(x - 6.34, .1)
+    const board = (shift = 0) => {
+      place(x - 6.34, .1, shift)
       need(r.hint(w.pos)?.includes('Walk aboard'), 'platform instructions')
       input.press('KeyW')
-      for (let i = 0; i < hz * 3 && w.pos.x < x + .08; ++i) wait()
+      const lens = camera.position.clone()
+      for (let i = 0; i < hz * 3 && w.pos.x < x + .08; ++i) {
+        wait()
+        need(g.rig.reveal === 1 && lens.distanceTo(camera.position) < 14 / hz, 'ducked under the canopy')
+        lens.copy(camera.position)
+      }
       input.release('KeyW')
       wait(17)
       need(w.floor === t && w.grounded && van.clear(w.pos) && run.phase === 'ready' && r.hint(w.pos).includes('whistle'), 'missed van')
@@ -57,7 +62,13 @@ try {
       wait(Math.round(hz * .267))
       need(run.phase === 'closing' && van.button.position.x < -.606, 'whistle did not move')
     }
-    board()
+    board(-.15)
+    wait(17)
+    const watching = camera.quaternion.clone()
+    const nudge = .007 / (.0022 * input.sensitivity)
+    input.look(nudge, nudge)
+    wait(30)
+    need(watching.angleTo(camera.quaternion) < .05, 'small nudge levelled the view')
     start()
     input.press('KeyS')
     for (let i = 0; i < 42; i++) {

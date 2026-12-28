@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { clamp } from '../../core/math.ts'
-import { Batch, prototype } from '../../gfx/batch.ts'
+import { Batch, fine, prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
-import { notice } from '../../gfx/signs.ts'
+import { followCap, plunger } from '../plunger.ts'
 import type { Shape, Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import { Shutters, windows } from './shutters.ts'
@@ -89,19 +89,22 @@ export class Gondola {
       this.shutters = new Shutters(g, shapes)
       const unit = new Batch(), bar = new Batch()
       unit.box(.753, .683, .123, 0, 1.116, .97, INK, LOOK.gloss, .053)
-      unit.cyl(.211, .211, .065, 0, 1.228, .908, GOLD, LOOK.metal, 18, out)
-      unit.cyl(.177, .177, .084, 0, 1.228, .879, 0x7f211a, LOOK.rubber, 18, out)
-      const go = notice(['RIDE'], .472, .15, { ink: '#fff4ce', bg: '#17364a', backlit: true, res: 242 }).face()
-      go.rotation.y = Math.PI
-      go.position.set(0, .895, .901)
-      this.button = new Batch().cyl(.141, .141, .102, 0, 0, 0, 0xff3220, [.18, .04, .31, 0], 22, out).mesh()
+      fine(() => unit.cyl(.211, .211, .065, 0, 1.228, .908, GOLD, LOOK.metal, 44, out)
+        .cyl(.177, .177, .084, 0, 1.228, .879, 0x7f211a, LOOK.rubber, 44, out))
+      for (const u of [-1, 1]) for (const v of [-1, 1]) {
+        const x = u * .315, y = 1.116 + v * .269
+        unit.cyl(.019, .018, .008, x, y, .906, 0xceced1, LOOK.metal, 14, out)
+        unit.box(.024, .004, .002, x, y, .902, 0x332e39, LOOK.paint, 0, { rz: 2.2 * u + v })
+      }
+      this.button = plunger('RIDE')
+      this.button.rotation.y = Math.PI
       this.button.position.set(0, 1.228, .814)
       bar.cyl(.063, .063, 1.38, 0, 0, 0, GOLD, LOOK.gloss, 12, cross)
       bar.cyl(.076, .076, .879, 0, 0, 0, INK, LOOK.rubber, 12, cross)
       for (const e of [-1, 1]) bar.cyl(.091, .091, .148, e * .716, 0, 0, INK, LOOK.metal, 10)
       this.guard = bar.mesh()
       this.guard.position.set(0, 2.115, -1.064)
-      g.add(unit.mesh(), go, this.button, this.guard)
+      g.add(unit.mesh(), this.button, this.guard)
       shapes.push({ kind: 'box', half: [.371, .335, .061], at: [0, 1.11, .963] },
         { kind: 'post', r: .154, h: .162, axis: 'z', at: [0, 1.228, .845] },
         { kind: 'post', r: .081, h: 1.405, axis: 'x', at: [0, 2.115, -1.064] })
@@ -109,6 +112,7 @@ export class Gondola {
     this.body = s.add({
       name: 'Skywheel carriage', nature: 'moved', mass: 810, grip: Infinity, wilful: true, value: 1510, cover: 'motor',
       at: [Math.sin(a) * radius, floor + radius * (1 - Math.cos(a)), z], object: g, shapes,
+      plunger: (t, at) => this.button && this.onButton(at) ? followCap(t, this.button) : undefined,
       onSmack: first ? (_, hit) => {
         if (this.onButton(hit.at)) press()
       } : undefined,

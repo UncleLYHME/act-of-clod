@@ -24,6 +24,7 @@ export interface FootView {
   striker?: number
   railPitch?: number
   lookout?: Lookout
+  valve?: number
   sidestep?: number
   panorama?: boolean
   hand?: THREE.Vector3
@@ -109,6 +110,7 @@ export class Shoulder {
   lift = 0
   field = 0
   striker = 0
+  valve = 0
   railway = 0
   railPitch = 0
   private turn = 0
@@ -129,7 +131,7 @@ export class Shoulder {
   constructor(physics: Physics) { this.physics = physics }
 
   reset(): void {
-    this.railPitch = this.railway = this.striker = this.field = this.lift = this.dip = this.jambYaw = this.leverYaw = this.offset = this.detail = this.panning = 0
+    this.valve = this.railPitch = this.railway = this.striker = this.field = this.lift = this.dip = this.jambYaw = this.leverYaw = this.offset = this.detail = this.panning = 0
     this.takeoff = Infinity
     this.duck = 0
     this.orbitLeft = 0
@@ -195,8 +197,15 @@ export class Shoulder {
     // Take over from the current picture. Unwinding the angle here
     // could overpower a small turn, or swing sideways on a tilt.
     const side = walk?.mowing && turn ? .475 : this.sidestep(walk, idle, calm, dt)
+    // Rise before swinging past the station canopy. Take over both
+    // angles on manual input, or a tiny nudge would level the camera.
+    const valve = calm ? undefined : walk?.valve
+    if (!this.holdSide || valve === undefined && idle > .21) {
+      this.valve = damp(this.valve, idle > .21 ? valve ?? 0 : 0, 6.65, dt)
+    }
+    const approach = valve !== undefined && !this.holdSide ? .69 * this.valve : 0
     const offset = close && hand ? walk.workingHand === 'R' ? across : -across :
-      watch && !jamb && walk?.slope === null && walk.turnTo === undefined ? -clamp(angle * 1.12, -.61, .61) : side + this.field * (.544 - .054 * narrow) + this.striker * (.949 - .155 * narrow)
+      watch && !jamb && walk?.slope === null && walk.turnTo === undefined ? -clamp(angle * 1.12, -.61, .61) : side + approach + this.field * (.544 - .054 * narrow) + this.striker * (.949 - .155 * narrow)
     this.offset += clamp(damp(this.offset, offset, offset ? 9 : 4, dt) - this.offset, -4.1 * dt, 4.1 * dt)
     return yaw
   }
@@ -206,11 +215,11 @@ export class Shoulder {
       this.holdSide = false
       return 0
     }
-    if (walk.sidestep !== undefined && idle === 0) this.holdSide = true
+    if ((walk.sidestep !== undefined || walk.valve !== undefined) && idle === 0) this.holdSide = true
     if (!this.holdSide) return idle > .21 ? walk.sidestep ?? 0 : 0
     // Move the actual angle, not a target ahead of it. Any new input
     // can interrupt the pan right up to the frame it reaches centre.
-    if (walk.sidestep === undefined && idle > .21) {
+    if (walk.sidestep === undefined && walk.valve === undefined && idle > .21) {
       this.offset -= clamp(this.offset, -dt * 1.2, dt * 1.2)
       this.holdSide = this.offset !== 0
     }

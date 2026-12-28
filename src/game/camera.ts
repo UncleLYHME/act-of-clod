@@ -333,7 +333,7 @@ export class Rig {
     this.focus.lerp(T, across ? 1 : 1 - Math.exp(-16 * dt))
     air?.follow(target, speed, vel.y, !inside, this.calm, dt)
     const lean = air?.close ?? 0, side = walk ? this.shoulder.offset : air?.side ?? 0
-    const pitch = Math.max(-1.28, THREE.MathUtils.lerp(this.pitch - .334 * field + (air?.tilt ?? 0), this.shoulder.railPitch, this.shoulder.railway))
+    const pitch = Math.max(-1.28, THREE.MathUtils.lerp(this.pitch - .334 * field - .49 * this.shoulder.valve + (air?.tilt ?? 0), this.shoulder.railPitch, this.shoulder.railway))
     if (!inside && !this.walking && lean < .1 && this.idle > .4) this.yaw += this.bounds.sidestep(this.focus, this.yaw + side, pitch, dt)
     behind(D, this.yaw + side, pitch)
     const pull = THREE.MathUtils.lerp(clamp(speed / 40) * 2.6, -.75, lean)

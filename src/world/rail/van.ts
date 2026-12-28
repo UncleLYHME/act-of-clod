@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { clamp } from '../../core/math.ts'
 import { Batch, prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
-import { sign } from '../../gfx/signs.ts'
+import { followCap, plunger } from '../plunger.ts'
 import type { Carrier } from '../../physics/carry.ts'
 import type { Shape, Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
@@ -11,7 +11,7 @@ import { across, BRASS, CREAM, forward, IRON, LIVERY, runningGear } from './runn
 
 const UP = new THREE.Vector3(0, 1, 0)
 const FIR = 0x0f6251, PLANK = 0xc48d57
-const LIMIT = .744, GATE = .793
+const LIMIT = .744, GATE = .793, RAIL_FACE = -.404, OFFSET = .104
 const smooth = THREE.MathUtils.smoothstep
 
 /** Open brake van. The platform faces the sliding half gates, and
@@ -57,18 +57,25 @@ export class Van implements Carrier {
       }
       shapes.push({ kind: 'box', half: [.05, .459, .424], at: [.794, .459, e * 1.096] })
     }
-    b.box(.131, 1.406, .628, -.755, .702, 0, IRON, LOOK.paint, .069)
-      .box(.152, .713, .65, -.765, 1.157, 0, FIR, LOOK.gloss, .04)
-      .cyl(.212, .212, .059, -.681, 1.223, 0, BRASS, LOOK.metal, 20, across)
-      .cyl(.174, .174, .06, -.656, 1.223, 0, IRON, LOOK.metal, 20, across)
-    const label = sign(['WHISTLE'], .521, .15, { bg: '#173839', ink: '#fff4cc', res: 287, backlit: true })
-    label.position.set(-.683, .908, 0)
-    label.rotation.y = Math.PI / 2
-    this.button = new Batch().cyl(.144, .144, .097, 0, 0, 0, 0xff3220, [.18, .04, .28, 0], 20, across).mesh()
-    this.button.position.set(-.599, 1.223, 0)
-    o.add(b.mesh(), label, this.button)
-    shapes.push({ kind: 'box', half: [.08, .751, .326], at: [-.763, .751, 0] },
-      { kind: 'post', axis: 'x', r: .155, h: .127, at: [-.614, 1.223, 0] })
+    // The guard's brass foot rail leaves room to swing at the valve,
+    // which sits just left of centre under the bare hand.
+    for (const side of [-1, 1]) {
+      b.box(.253, .397, .057, -.57, .233, .238 * side, FIR, LOOK.paint, .014)
+      b.cyl(.064, .064, .053, -.455, .429, .241 * side, IRON, LOOK.metal, 16, forward)
+    }
+    b.cyl(.051, .051, .585, -.455, .429, 0, BRASS, LOOK.metal, 16, forward)
+    b.box(.249, .034, .46, -.573, .354, 0, PLANK, LOOK.wood, .009)
+    b.box(.131, 1.406, .628, -.755, .702, OFFSET, IRON, LOOK.paint, .069)
+      .box(.152, .713, .65, -.765, 1.157, OFFSET, FIR, LOOK.gloss, .04)
+      .cyl(.212, .212, .059, -.681, 1.223, OFFSET, BRASS, LOOK.metal, 20, across)
+      .cyl(.174, .174, .06, -.656, 1.223, OFFSET, IRON, LOOK.metal, 20, across)
+    this.button = plunger('WHISTLE')
+    this.button.rotation.y = Math.PI / 2
+    this.button.position.set(-.599, 1.223, OFFSET)
+    o.add(b.mesh(), this.button)
+    shapes.push({ kind: 'box', half: [.08, .751, .326], at: [-.763, .751, OFFSET] },
+      { kind: 'box', half: [.14, .24, .289], at: [RAIL_FACE - .14, .24, 0] },
+      { kind: 'post', axis: 'x', r: .155, h: .127, at: [-.614, 1.223, OFFSET] })
     for (const e of [-1, 1]) {
       const leaf = prototype('van-gate', b => {
         b.box(.049, .496, .694, 0, -.172, 0, LIVERY, LOOK.gloss, .021)
@@ -83,6 +90,7 @@ export class Van implements Carrier {
     }
     this.body = s.add({ name: 'Guard’s van', nature: 'moved', cover: 'motor', value: 2800, grip: 1570, mass: 535, wilful: true,
       at: [WEST, RAIL.deck, RAIL.stop], ry: Math.PI, object: o, shapes,
+      plunger: (t, at) => this.onButton(at) ? followCap(t, this.button) : undefined,
       onSmack: (t, hit) => {
         if (t.state !== 'home') return
         if (this.onButton(hit.at)) {
@@ -112,7 +120,7 @@ export class Van implements Carrier {
   }
   onButton(at: THREE.Vector3): boolean {
     const p = this.relative(at)
-    return p.x < -.536 && p.x > -.71 && Math.abs(p.z) < .2 && Math.abs(p.y - 1.223) < .208
+    return p.x < -.536 && p.x > -.71 && Math.abs(p.z - OFFSET) < .2 && Math.abs(p.y - 1.223) < .208
   }
   clear(p: THREE.Vector3): boolean {
     const a = this.relative(p)
@@ -157,8 +165,11 @@ export class Van implements Carrier {
     // The whistle and its case rise above the other rails. Let a jump
     // clear the low sides, but keep boots out of the controls.
     if (feet < 1.502 && p.x < 0) {
+      if (feet < .48) cabinet(p, radius, RAIL_FACE, .289)
+      p.z -= OFFSET
       cabinet(p, radius, -.683, .326)
       if (feet < 1.378) cabinet(p, radius, -.55, .155)
+      p.z += OFFSET
     }
     p.applyAxisAngle(UP, this.yaw)
     if (p.y > half) return false
