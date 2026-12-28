@@ -7,7 +7,7 @@ import { launch, ready } from './browser.mjs'
 const SIZES = {
   'tiny-upright': [320, 568, true], 'tiny-side': [568, 320, true], 'small-upright': [360, 640, true], 'small-side': [667, 375, true],
   'phone-upright': [402, 874, true, true], 'phone-side': [874, 402, true, true], 'large-upright': [440, 956, true, true], 'large-side': [956, 440, true, true],
-  'compact-side': [720, 540, true], 'fold-upright': [716, 1000, true], 'fold-side': [1000, 716, true], 'tablet-upright': [820, 1180, true], 'tablet-side': [1180, 820, true],
+  'compact-upright': [540, 720, true], 'compact-side': [720, 540, true], 'fold-upright': [716, 1000, true], 'fold-side': [1000, 716, true], 'tablet-upright': [820, 1180, true], 'tablet-side': [1180, 820, true],
   laptop: [1280, 720, false], desktop: [1920, 1080, false], big: [2560, 1440, false], ultrawide: [3440, 1440, false],
 }
 const FULL = `(() => { const { game } = clod, c = game.hud
@@ -52,7 +52,8 @@ const PAGES = {
   linked: indoor + ';' + linked,
   floorplan: indoor + "; clod.input.press('KeyM'); clod.input.release('KeyM')",
   driving: drive,
-  traffic: drive + ';' + linked,
+  // Finishing the street directory adds a permanent line below the map.
+  traffic: drive + ';clod.game.guide.count = clod.game.guide.addresses.length;' + linked,
   places: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.atlas .places-button').click()",
   map: roam + "clod.input.press('KeyM'); clod.input.release('KeyM')",
   routes: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.routes-button').click()",
@@ -128,7 +129,7 @@ const THERE = {
   title: '.menus .logo', play: '.setup-page', goals: '.clause-list', secrets: '.clause-list', news: '.sheet.panel', store: '.shop-page', settings: '.radio', preferences: '.preferences', hold: '.phone', controls: '.uses', claim: '.form',
   roam: '.hud .street', indoor: '.street.indoors canvas', floorplan: '.floor-plan', driving: '.street .dials', map: '.atlas', places: '.atlas .map-symbol', routes: '.routes',
   linked: '.hud.roaming .chain.on ~ .live.on',
-  traffic: '.hud.roaming:has(.dials:not([hidden]) + .pin:not([hidden])) .chain.on ~ .live.on',
+  traffic: '.hud.roaming:has(.street.filed .dials:not([hidden]) + .pin:not([hidden])) .chain.on ~ .live.on',
   aim: () => clod.game.state.kind === 'aim', walk: () => clod.game.state.kind === 'flight' && !!clod.game.state.fling.foot, flight: () => clod.game.state.kind === 'flight' && !document.querySelector('.menus .sheet'),
 }
 const there = (name) => (typeof THERE[name] === 'string' ? `!!document.querySelector('${THERE[name]}')?.checkVisibility()` : `(${THERE[name]})()`)

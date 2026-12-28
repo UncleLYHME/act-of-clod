@@ -67,11 +67,28 @@ try {
     await step()
     await back()
 
-    await p.locator('.thumb.board').tap()
+    assert.equal(await p.locator('.thumb.board svg').count(), 1, 'vehicle action needs a car icon')
+    await p.getByRole('button', { name: 'Get in', exact: true }).tap()
     await step()
     await p.evaluate(() => bot.transfer(true))
     await step(15)
     assert.ok(await p.evaluate(() => !!clod.game.state.fling.foot.drive.car))
+    await p.locator('.thumb.smack').tap()
+    await step(15)
+    const clearance = await p.evaluate(() => {
+      const { game: g, camera, THREE, step } = clod
+      if (!g.rig.driverView.active) throw Error('no view of the wheel')
+      step(1)
+      const { car } = g.state.fling.foot.drive
+      const { button } = g.town.site.cabins.rigs.get(car).dashboard
+      const point = button.getWorldPosition(new THREE.Vector3()).project(camera)
+      const x = (.5 + point.x * .5) * innerWidth, y = (.5 - point.y * .5) * innerHeight
+      return Math.min(x, innerWidth - x, y, innerHeight - y, ...[...document.querySelectorAll('.thumb:not([hidden])')].map(b => {
+        const r = b.getBoundingClientRect()
+        return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) - Math.max(r.width, r.height) / 2
+      }))
+    })
+    assert.ok(clearance > 24, 'a thumb button covers the centre of the wheel')
     // A second finger can open the map without releasing the wheel first.
     const steering = { id: 1, x: width * .21, y: height * .74 }
     await send('touchStart', steering)

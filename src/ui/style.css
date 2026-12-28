@@ -209,6 +209,9 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
 .thumb.flop { right: 24px; bottom: 24px; width: 98px; height: 98px; background: var(--marker); font-size: 21px; }
 .thumb.smack { right: 24px; bottom: 134px; }
 .thumb:is(.hang, .board) { right: 134px; bottom: 20px; }
+.thumb.board:has(svg) { background: var(--ok); color: white; align-content: center; }
+.thumb.board svg { width: 28px; height: 23px; fill: currentColor; pointer-events: none; }
+.thumb.board.on:has(svg) { background: var(--marker); color: var(--ink); }
 .thumb.pose { right: 116px; bottom: 106px; }
 .thumb.smack:not([hidden]) ~ .rage { right: 116px; bottom: 106px; }
 .thumb.smack:not([hidden]) ~ .pose { right: 116px; bottom: 192px; }
@@ -216,6 +219,25 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
 .thumb.stop { right: 12px; top: 12px; width: 48px; height: 48px; border-radius: 12px; font-size: 18px; }
 .thumb.finish { right: 72px; top: 12px; width: auto; height: 48px; padding: 0 16px; border-radius: 12px; }
 .thumb.finish.ready { background: var(--marker); }
+/* On a narrow phone, wrap the driving controls round the wheel.
+   Rear, Exit and Brake keep the same order as in landscape. */
+@media (max-width: 599px) and (orientation: portrait) {
+  .touch.driving {
+    --key: clamp(54px, 17cqw, 76px);
+    --brake: min(24cqw, 98px);
+    --space: clamp(8px, 2.4cqw, 11px);
+    --inset: 4cqw;
+    --row: calc(16px + var(--brake) + var(--space));
+    .stick.rest { --span: min(24cqw, 110px); left: 3cqw; }
+    .thumb.flop { width: var(--brake); height: var(--brake); right: var(--inset); bottom: 16px; font-size: min(5.4cqw, 21px); }
+    .thumb:is(.pose, .board, .rage, .smack) { width: var(--key); height: var(--key); font-size: min(3.8cqw, 15px); }
+    .thumb.board { right: calc(var(--inset) + var(--brake) + var(--space)); bottom: 16px; }
+    .thumb.pose { right: calc(var(--inset) + var(--brake) + var(--key) + 2 * var(--space)); bottom: 16px; }
+    .thumb.smack, .thumb.rage { right: calc(var(--inset) + (var(--brake) - var(--key)) / 2); }
+    .thumb.rage { bottom: var(--row); }
+    .thumb.smack { bottom: calc(var(--row) + var(--key) + var(--space)); }
+  }
+}
 [data-device='touch'] :is(.keys, kbd) { display: none; }
 [data-device='touch'] .right:not(.zone) { top: 72px; right: 12px; }
 [data-device='touch'] .dares { width: 210px; padding: 6px 10px; font-size: 13px; }

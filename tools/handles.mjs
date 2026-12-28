@@ -178,7 +178,7 @@ try {
       g.stroll(at(1.1, .76), Math.atan2(way.x, -way.z), false, () => {})
       next(10)
       const f = g.state.fling
-      check(g.moment.car === (drive ? 'Drive' : 'Open'), 'wrong handle offered')
+      check(g.moment.car === (drive ? 'Get in' : 'Open'), 'wrong handle offered')
       tap()
       next()
       if (drive) {

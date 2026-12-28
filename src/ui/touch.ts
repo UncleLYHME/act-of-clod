@@ -2,6 +2,7 @@ import type { Input } from '../core/input.ts'
 import { clamp } from '../core/math.ts'
 import { h, svg, within } from './dom.ts'
 import type { Moment } from './hints.ts'
+import { icon } from './icons.ts'
 
 /** How far a thumb has to go for full steering, in pixels. */
 const THROW = 52
@@ -46,7 +47,7 @@ export class TouchPad {
     const tap = (code: string) => (): void => { input.press(code); input.release(code) }, hold = (code: string): [() => void, () => void] => [() => input.press(code), () => input.release(code)]
     this.buttons = {
       // one thumb does it all: hold to pull, slide to aim, let go to fling
-      car: make('board', 'Drive', tap('KeyC')),
+      car: make('board', 'Get in', tap('KeyC')),
       pull: make('pull', 'Pull', ...hold('Pull'), true), cancel: make('cancel', 'Think again', tap('KeyC')),
       smack: make('smack', 'Smack', () => tap(this.driving ? 'KeyV' : 'KeyQ')()),
       flop: make('flop', 'Flop', ...hold('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
@@ -141,15 +142,17 @@ export class TouchPad {
     b.pull.textContent = moment === 'pulling' ? 'Let go' : 'Pull'
     b.cancel.hidden = moment !== 'pulling'
     b.car.hidden = !car
-    b.car.textContent = car ?? 'Drive'
+    b.car.textContent = car ?? ''
+    if (car === 'Get in') b.car.prepend(icon('motor'))
     b.flop.hidden = !flying
     this.driving = driving
+    this.root.classList.toggle('driving', driving)
     const mowing = car === 'Let go'
     this.walking = walking && !driving && !mowing
     // This is a suggestion, not a hit target. A thumb can start anywhere on the left.
     this.rest.hidden = !walking
     this.action.textContent = driving || mowing ? 'Steer' : 'Move'
-    this.tip.textContent = driving ? 'Drag up for gas' : mowing ? 'Drag up to mow' : 'Drag far to run'
+    this.tip.textContent = driving ? 'Up for gas' : mowing ? 'Drag up to mow' : 'Drag far to run'
     this.tip.hidden = !mowing && this.learned.has(driving ? 'drive' : 'walk')
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
     b.pose.hidden = !flying || mowing

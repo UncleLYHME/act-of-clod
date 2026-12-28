@@ -2,7 +2,7 @@ import { isPlayStation, type Device } from '../core/input.ts'
 
 export type Hint = readonly [key: string, label: string, keep?: boolean]
 /** What is going on, as far as the buttons are concerned. */
-export type Moment = { kind: 'boarding' } | { kind: 'aim'; off: boolean } | { kind: 'foot'; car?: 'Drive' | 'Exit' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean } | { kind: 'pulling' } | { kind: 'flight' | 'down'; tantrum: boolean; again: string }
+export type Moment = { kind: 'boarding' } | { kind: 'aim'; off: boolean } | { kind: 'foot'; car?: 'Get in' | 'Exit' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean } | { kind: 'pulling' } | { kind: 'flight' | 'down'; tantrum: boolean; again: string }
 
 /** Which button does what, in the words of whatever is being held. Touch screens have the buttons themselves. */
 export function hints(device: Device, m: Moment): readonly Hint[] {

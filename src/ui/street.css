@@ -138,6 +138,9 @@
     top: max(208px, calc(var(--under, 0px) + 56px)) !important;
     width: auto;
   }
+  .hud.roaming:has(.street.filed .dials:not([hidden])) .live {
+    top: max(230px, calc(var(--under, 0px) + 56px)) !important;
+  }
   .hud.roaming .slip { display: none; }
 }
 @media (max-height: 450px) {

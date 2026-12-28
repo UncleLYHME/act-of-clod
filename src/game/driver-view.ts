@@ -69,10 +69,15 @@ export class DriverView {
     cam.quaternion.copy(root.quaternion).multiply(chassis.quaternion)
     if (truck) cam.position.set(-.389, 1.049, 1.004)
     else cam.position.set(-.36, .73, -.095)
+    // Sit a little higher and closer to the glass on a narrow phone.
+    // Keep the header behind the map, leaving a taller view of the road.
+    const narrow = 1 - THREE.MathUtils.smoothstep(cam.aspect, .49, .89)
+    cam.position.y += narrow * (truck ? .012 : .021)
+    cam.position.z += narrow * (truck ? .061 : .07)
     cam.position.applyQuaternion(cam.quaternion).add(root.position)
     cam.rotateY(Math.PI - this.turn)
-    cam.rotateX(this.pitch - (truck ? .217 : .199))
-    cam.fov = (truck ? 81 : 75) + 24 * clamp((1.32 - cam.aspect) / .8)
+    cam.rotateX(this.pitch - (truck ? .217 : .199) - .034 * narrow)
+    cam.fov = (truck ? 81 : 75) + 24 * clamp((1.32 - cam.aspect) / .8) - (truck ? 7 : 5) * narrow
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     surfaceUniforms.uPeep.value.set(0, 0, 0, 0)

@@ -39,8 +39,8 @@ export class Drive {
   get ankles() {
     return this.transfer && !this.transfer.approaching ? this.transfer.path.feet : this.car ? undefined : this.world.walker.ankles
   }
-  get action(): 'Exit' | 'Drive' | null {
-    return this.busy ? null : this.car ? 'Exit' : this.nearby ? 'Drive' : null
+  get action(): 'Exit' | 'Get in' | null {
+    return this.busy ? null : this.car ? 'Exit' : this.nearby ? 'Get in' : null
   }
   nearby: Thing | null = null
   private steer = 0

@@ -393,7 +393,7 @@ async function thumbs(browser, viewport, name) {
   await tap('.thumb.board')
   need(await page.locator('.stick:not(.rest)').isVisible(), 'the held stick to stay visible while boarding')
   await page.evaluate(() => bot.transfer(true))
-  need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'Drive to board')
+  need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'Get in to board')
   need(await page.locator('.thumb.smack').textContent() === 'View', 'View in place of Smack at the wheel')
   await tap('.thumb.smack')
   need(await page.evaluate('clod.game.rig.driverView.active && !clod.game.state.fling.foot.smack.reach'), 'View to switch to the driver without a smack')
