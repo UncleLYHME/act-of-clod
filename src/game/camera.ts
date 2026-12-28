@@ -250,7 +250,7 @@ export class Rig {
     if (walk?.slope !== null) this.shoulder.lift = 0
     this.yaw = this.shoulder.glance(walk, this.yaw, this.pitch, this.idle, this.calm, dt, this.cam.aspect)
     const leaving = walk?.gate && this.indoors && (this.threshold < 1 || crossing(walk))
-    const atEyeLevel = walk?.turnTo !== undefined && !this.calm && (this.indoors || !this.reveal)
+    const atEyeLevel = walk?.turnTo !== undefined && walk.railPitch === undefined && !this.calm && (this.indoors || !this.reveal)
     if (walk && (walk.slope !== null || leaving || atEyeLevel)) return this.walkInside(walk, target, dt)
     const calmExit = this.indoors && this.calm
     if (this.indoors) {
@@ -281,7 +281,7 @@ export class Rig {
       const jump = this.calm ? 0 : look.jump ?? 0
       this.yaw += clamp(wrap(Math.PI - driver + .64 * jump - this.yaw) * (1 - Math.exp(-6 * dt)), -cap, cap)
       this.pitch = damp(this.pitch, -.31 + .186 * jump + .278 * (look.wash ?? 0), 6, dt)
-    } else if (this.idle > 0.7 && Math.hypot(vel.x, vel.z) > 5) {
+    } else if (walk?.railPitch === undefined && this.idle > 0.7 && Math.hypot(vel.x, vel.z) > 5) {
       const want = Math.atan2(vel.x, -vel.z)
       let turn = want - this.yaw
       turn = wrap(turn)
@@ -293,7 +293,7 @@ export class Rig {
     T.copy(target).addScaledVector(vel, this.walking || inside ? 0.05 : 0.08)
     if (driver !== null) T.y += 0.68
     const field = walk ? this.shoulder.field : 0
-    const standBack = walk && (field || this.shoulder.striker > .001) ? this.shoulder.pitchView(T, this.cam.aspect, this.yaw, this.dist) : 0
+    const standBack = walk && (field || this.shoulder.striker > .001 || this.shoulder.railway > .001) ? this.shoulder.pitchView(T, this.cam.aspect, this.yaw, this.dist) : 0
     // indoors: stand in the street and look in through the window, like the neighbours do
     let across = flip || calmExit
     if (inside && this.idle > 0.4) {
@@ -306,7 +306,7 @@ export class Rig {
     this.focus.lerp(T, across ? 1 : 1 - Math.exp(-16 * dt))
     this.behind(D)
     if (!inside && !this.walking && this.idle > 0.4) this.sidestep(dt)
-    this.behind(D, this.yaw + (walk ? this.shoulder.offset : 0), Math.max(-1.28, this.pitch - .334 * field))
+    this.behind(D, this.yaw + (walk ? this.shoulder.offset : 0), Math.max(-1.28, THREE.MathUtils.lerp(this.pitch - .334 * field, this.shoulder.railPitch, this.shoulder.railway)))
     const want = driver !== null ? 6.8 + clamp(speed / 22) * 1.8
       : 4.6 + standBack - (walk ? this.shoulder.closer : 0) + clamp(speed / 40) * 2.6 + (this.walking ? 0 : 1.8 * this.shake)
     if (this.leavingDoor) {

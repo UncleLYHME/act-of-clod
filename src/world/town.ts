@@ -8,6 +8,7 @@ import type { Tier } from '../gfx/tier.ts'
 import { piggy } from './piggy.ts'
 import { Doors } from './doors.ts'
 import { Panels } from './panels.ts'
+import { Railway } from './rail/train.ts'
 import { Carts } from './franks.ts'
 import { Wash, courtesyCar } from './wash/wash.ts'
 import { stuntCar, Stunts } from './stunts.ts'
@@ -70,6 +71,7 @@ export class Town {
   gardens!: Gardens
   pitch!: Pitch
   stunts!: Stunts
+  railway!: Railway
   readonly carts = new Carts()
   wash!: Wash
   spout!: Spout
@@ -149,6 +151,8 @@ export class Town {
     this.stunts = new Stunts(s, road)
     const courtesy = this.park(courtesyCar())
     this.wash = new Wash(s, courtesy)
+    await breathe()
+    this.railway = new Railway(s, this.vehicles)
     await report(0.585, 'Gluing it all together')
     s.scene.add(s.scenery.mesh(true, true))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
@@ -336,6 +340,7 @@ export class Town {
     this.wheel.step(h)
     this.striker.step(h)
     this.carts.step()
+    this.railway.step(h)
     this.wash.step(h, this.driven)
     this.tins.step(h)
     this.spout.step(h)
@@ -404,6 +409,7 @@ export class Town {
     this.wheel.draw(dt)
     this.striker.draw()
     this.wash.draw()
+    this.railway.draw(dt)
     this.stunts.stand.draw(this.site, this.driven)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)
@@ -455,6 +461,7 @@ export class Town {
     this.striker.reset()
     this.tins.reset()
     this.wash.reset()
+    this.railway.reset()
     yield
     yield* this.site.physics.hush()
     yield* this.life.deal()

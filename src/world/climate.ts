@@ -13,7 +13,7 @@ import { Glints } from './glints.ts'
 const BOX = new THREE.Vector3(46, 32, 46)
 /** Strikes per fling. After that the sky has made its point. */
 const STRIKES = 7
-const V = new THREE.Vector3(), W = new THREE.Vector3(), M = new THREE.Matrix4(), GONE = new THREE.Matrix4().makeScale(0, 0, 0)
+const V = new THREE.Vector3(), M = new THREE.Matrix4(), GONE = new THREE.Matrix4().makeScale(0, 0, 0)
 
 const drops = (points: boolean): string => /* glsl */ `
 uniform float uTime, fall, size; uniform vec3 box, eye; uniform vec2 drift; attribute float tail; varying float fade;
@@ -152,7 +152,7 @@ export class Climate {
   /** Once a frame. `eye` is the camera; nobody gets rained on indoors. */
   draw(dt: number, eye: THREE.Vector3, indoors: boolean): void {
     this.shelter = damp(this.shelter, indoors ? 1 : 0, 7, dt)
-    this.wind(W)
+    this.wind(this.site.breeze)
     for (const m of [this.rain, this.snow]) if (m.visible) {
       const u = m.material.uniforms
       if (u.eye) u.eye.value.copy(eye)

@@ -1,9 +1,10 @@
 import { LATCHES } from './latches.ts'
+import { RAIL_SOUNDS } from './rail.ts'
 import { HITS } from './hits.ts'
 import { JINGLES } from './jingles.ts'
 import { CREATURES } from './voices.ts'
 
-export const EFFECTS = { ...HITS, ...LATCHES, ...CREATURES, ...JINGLES }
+export const EFFECTS = { ...HITS, ...RAIL_SOUNDS, ...LATCHES, ...CREATURES, ...JINGLES }
 export type Effect = keyof typeof EFFECTS
 
 /** Minimum interval between repeats, and how long to quiet the band, in seconds. */

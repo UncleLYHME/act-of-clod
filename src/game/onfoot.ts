@@ -139,11 +139,15 @@ export class OnFoot implements Encounters {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
     const wish = this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.smack.stop()
-    const { facing, boot } = this.smack
+    const { wheel, railway } = this.w.town
+    const carrier = railway.carrier(this.me.pos)
+    const { boot } = this.smack
+    const facing = this.smack.facing ?? (carrier && !wish.x && !wish.z ? railway.van.yaw - Math.PI / 2 : wish.facing)
     const plant = boot && facing !== undefined
     this.me.want(boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
-    this.me.step(h, this, this.w.town.wheel.carrier(this.me.pos))
+    this.me.step(h, this, carrier ?? wheel.carrier(this.me.pos))
+    if (carrier && this.me.on && !railway.carrier(this.me.pos)) railway.disembark(this.me.vel)
     if (this.me.on && !this.doorway.busy) this.smack.step(h, this.w, this.then.smack)
   }
 
@@ -159,7 +163,10 @@ export class OnFoot implements Encounters {
       this.w.town.spout.salute(true)
       return this.then.topple(this.w.town.tower.board.throw(this.me.pos), false)
     }
-    this.then.topple(V.set(Math.sin(yaw) * k + vel.x * 0.35, Math.max(0, vel.y) + THROW.up * this.gear.spring, Math.cos(yaw) * k + vel.z * 0.35).clone(), false)
+    const launch = new THREE.Vector3(Math.sin(yaw) * k + vel.x * .35, Math.max(0, vel.y) + THROW.up * this.gear.spring, Math.cos(yaw) * k + vel.z * .35)
+    const train = this.w.town.railway.carrier(this.me.pos)
+    if (train) launch.add(train.body.before)
+    this.then.topple(launch, false)
   }
 
   bump(t: Thing, into: number): number | null {

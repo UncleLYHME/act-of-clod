@@ -115,6 +115,8 @@ export class Site {
   mess = 1
   /** Where the town is being looked at from. */
   readonly eye = new THREE.Vector3()
+  /** Wind where the set is open to the weather. */
+  readonly breeze = new THREE.Vector3()
   /** Seconds since the town was built. */
   time = 0
   private readonly timers: { left: number; act: () => void }[] = []

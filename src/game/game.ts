@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { incline } from '../world/harbour/spiral.ts'
+import { footView } from './foot-view.ts'
 import { Replay } from './replay.ts'
 import { Guide } from './guide.ts'
 import { Doll } from '../actor/doll.ts'
@@ -671,17 +671,7 @@ export class Game {
         const foot = this.state.fling.foot
         const change = foot?.drive.transfer
         if (change) return this.rig.boarding(change.focus, change.yaw, change.view, c.lookX, c.lookY, dt, this.walker.pos)
-        const walk = foot && !foot.drive.car ? {
-          at: this.walker.pos, field: this.town.pitch.view(this.walker.pos), striker: this.town.striker.view(this.walker.pos, this.rig.yaw),
-          sidestep: this.town.stunts.stand.view(this.walker.pos, this.rig.yaw) ?? this.town.wash.pump.side(this.walker.pos, this.rig.yaw)
-            ?? this.town.carts.side(this.walker.pos, this.rig.yaw),
-          airborne: !this.walker.grounded, recovering: this.walker.recovering, panorama: foot.panorama,
-          hand: foot.doorway.focus, turnTo: foot.doorway.heading ?? foot.stairHeading ?? this.town.wheel.heading(this.walker.pos), workingHand: foot.doorway.workingHand,
-          gate: this.town.doors.entranceAt(this.walker.pos, 5.5),
-          slope: this.town.wheel.incline(this.walker.pos, this.rig.yaw) ??
-            (foot.doorway.drawingShut || this.town.gardens.inside(this.walker.pos) || this.town.atCounter(this.walker.pos)
-              ? 0 : this.guide.inside || this.guide.tower ? this.guide.slope(this.rig.yaw) : incline(this.walker.pos, this.rig.yaw)),
-        } : undefined
+        const walk = footView(this, this.state.fling, at)
         if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && !this.state.fling.strolling && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
         const cabin = !foot && this.state.fling.strolling ? this.town.wheel.cabin(at, this.camera.position) : undefined
         // A view over the driver's shoulder would brush one of the

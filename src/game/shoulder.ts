@@ -18,6 +18,7 @@ export interface FootView {
   recovering?: boolean
   field?: number
   striker?: number
+  railPitch?: number
   sidestep?: number
   panorama?: boolean
   hand?: THREE.Vector3
@@ -127,6 +128,8 @@ export class Shoulder {
   lift = 0
   field = 0
   striker = 0
+  railway = 0
+  railPitch = 0
   private turn = 0
   private tilt = 0
   dip = 0
@@ -142,7 +145,7 @@ export class Shoulder {
   constructor(physics: Physics) { this.physics = physics }
 
   reset(): void {
-    this.striker = this.field = this.lift = this.dip = this.jambYaw = this.leverYaw = this.offset = this.detail = this.panning = 0
+    this.railPitch = this.railway = this.striker = this.field = this.lift = this.dip = this.jambYaw = this.leverYaw = this.offset = this.detail = this.panning = 0
     this.takeoff = Infinity
     this.duck = 0
     this.manual = false
@@ -161,6 +164,10 @@ export class Shoulder {
     if (walk?.turnTo === undefined) this.manual = false
     else if (idle === 0) this.manual = true
     const turn = walk?.turnTo !== undefined && !this.manual && !calm && idle > .12
+    this.railway = damp(this.railway, turn && walk.railPitch !== undefined ? 1 : 0, 3, dt)
+    if (walk?.railPitch !== undefined) {
+      this.railPitch = this.railway < .09 ? walk.railPitch : damp(this.railPitch, walk.railPitch, 4.631, dt)
+    }
     this.panning = turn ? Math.min(.13, this.panning + dt) : 0
     if (turn) {
       // Ease into the turn while the player is still striding across
@@ -234,7 +241,7 @@ export class Shoulder {
     // The striker pad is at the wrist, the bell five metres up.
     // Keep both in view, including while the weight comes back down.
     focus.y += 2.021 * this.striker - .264 * k
-    return this.field * (2.15 + 3.05 * narrow) + this.striker * (3.597 + .276 * narrow)
+    return this.railway * (4.133 + narrow * 4.7) + this.field * (2.15 + 3.05 * narrow) + this.striker * (3.597 + .276 * narrow)
   }
 
   get closer(): number {
