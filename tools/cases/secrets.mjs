@@ -45,7 +45,9 @@ export default [
   },
   {
     name: 'secret-fuse',
-    js: `(() => bot.hunt([-7.6, 0.8, 12.2], ${has('fuse')}, { pulls: [0.7, 0.5, 0.9] }))()`,
+    // The two high street crates are under awnings. Aim for the
+    // tower cable beside the fountain for a clear shot from the roof.
+    js: `(() => bot.hunt([6.4, 0.8, -50.4], ${has('fuse')}, { pulls: [0.9, 0.88, 0.92, 1] }))()`,
   },
   ...Array.from({ length: 10 }, (_, i) => ({
     name: `secret-gnome${i}`,

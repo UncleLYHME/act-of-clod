@@ -77,7 +77,7 @@ export default [
       const { game, THREE } = clod, { pool, scene } = game, M = new THREE.Matrix4()
       game.play('single')
       bot.fling({ yaw: 0.02, pitch: 0.05 })
-      let checked = 0
+      let checked = 0, tiny = 0
       ${COUNT}
       try { for (let n = 0; n < 6; n++) {
         clod.step(30, 1 / 60, false)
@@ -85,8 +85,14 @@ export default [
         for (const { all, members } of pool.tubs) for (const m of members) {
           let shown = !m.mesh.layers.isEnabled(1)
           for (let o = m.mesh; o; o = o.parent) { shown &&= o.visible; if (!o.parent) shown &&= o === scene }
-          if (all.getVisibleAt(m.id) !== shown) throw new Error('seen ' + !shown + ', should be ' + shown)
+          if (m.seen !== shown) throw new Error('scene visibility disagrees with pool')
+          // Tiny details like the buttons on Fizzo vanish down the road.
+          // They should still track their parent, ready to come back.
+          const shape = m.shapes[m.level]
+          if (shown && (shape === undefined || (shape === null && m.level === 0))) throw new Error('missing detail level')
+          if (all.getVisibleAt(m.id) !== (shown && shape !== null)) throw new Error('wrong visibility at level ' + m.level)
           if (!shown) continue
+          if (shape === null) tiny++
           all.getMatrixAt(m.id, M)
           if (M.elements.some((e, i) => Math.abs(e - m.mesh.matrixWorld.elements[i]) > 1e-3)) throw new Error('left behind')
           checked++
@@ -94,7 +100,7 @@ export default [
       } } finally { C.stop() }
       if (!C.draws) throw new Error('nothing was drawn')
       if (pool.size < 500 || checked < 500) throw new Error('nobody in the pool: ' + [pool.size, checked])
-      return { size: pool.size, checked }
+      return { size: pool.size, checked, tiny }
     })()`,
   },
   {
