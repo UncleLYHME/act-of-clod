@@ -8,6 +8,7 @@ import type { Tier } from '../gfx/tier.ts'
 import { piggy } from './piggy.ts'
 import { Doors } from './doors.ts'
 import { Panels } from './panels.ts'
+import { Wash, courtesyCar } from './wash/wash.ts'
 import { stuntCar, Stunts } from './stunts.ts'
 import { Tracks } from './tracks.ts'
 import { Blinds } from './blinds.ts'
@@ -67,6 +68,7 @@ export class Town {
   gardens!: Gardens
   pitch!: Pitch
   stunts!: Stunts
+  wash!: Wash
   spout!: Spout
   tower!: Tower
   /** Everybody who lives here. */
@@ -142,6 +144,8 @@ export class Town {
     parkway(s)
     this.park(stuntCar())
     this.stunts = new Stunts(s, road)
+    const courtesy = this.park(courtesyCar())
+    this.wash = new Wash(s, courtesy)
     await report(0.585, 'Gluing it all together')
     s.scene.add(s.scenery.mesh(true, true))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
@@ -225,6 +229,7 @@ export class Town {
     this.stunts.cancel()
     // The four rounded contacts roll freely while the driver supplies the tyre forces.
     // Handbrake back on before abandoning a car, even when a reset interrupts a drive.
+    if (this.driven) this.wash.leave(this.driven)
     this.driven?.spec.axles?.input(null)
     this.handbrake(true)
     this.driven = car
@@ -233,11 +238,13 @@ export class Town {
     this.site.cabins.out(car)
   }
 
-  private park(spec: ThingSpec): void {
+  private park(spec: ThingSpec): Thing {
     if (spec.axles) spec.axles.parked = true
     const body = { ...spec, shapes: [...spec.shapes, ...spec.axles?.contacts ?? []] }
-    this.parked.push(this.site.add(combustible(this.site, body, t => this.upset(t),
-      (car, ground, speed) => car === this.driven && this.stunts.landing(ground, speed))))
+    const parked = this.site.add(combustible(this.site, body, t => this.upset(t),
+      (car, ground, speed) => car === this.driven && this.stunts.landing(ground, speed)))
+    this.parked.push(parked)
+    return parked
   }
 
   private *plaza(): Generator<void, Thing[]> {
@@ -324,6 +331,7 @@ export class Town {
     this.harbour.step(this.site.time, h, !!this.driven)
     this.wheel.step(h)
     this.striker.step(h)
+    this.wash.step(h, this.driven)
     this.tins.step(h)
     this.spout.step(h)
   }
@@ -390,13 +398,14 @@ export class Town {
     this.harbour.draw(dt, camera.position)
     this.wheel.draw(dt)
     this.striker.draw()
+    this.wash.draw()
     this.stunts.stand.draw(this.site, this.driven)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)
     this.panels.draw(camera)
     this.tower.draw(this.site, camera.position)
     this.site.mats.draw(this.site.time, camera.position)
-    this.site.cabins.draw(dt, camera.position, this.life.wipers)
+    this.site.cabins.draw(dt, camera.position, this.life.wipers, this.life.lights.calm)
     this.blinds.update(camera.position, cut)
     this.life.draw(dt, camera)
     this.site.masonry.view(camera.position)
@@ -439,6 +448,7 @@ export class Town {
     this.wheel.reset()
     this.striker.reset()
     this.tins.reset()
+    this.wash.reset()
     yield
     yield* this.site.physics.hush()
     yield* this.life.deal()

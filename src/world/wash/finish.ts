@@ -1,0 +1,110 @@
+import * as THREE from 'three'
+import { clamp } from '../../core/math.ts'
+import { surface, variant } from '../../gfx/surface.ts'
+import { onRoad } from '../../life/pavement.ts'
+import type { Thing } from '../../physics/thing.ts'
+import { paved } from '../ground.ts'
+import { WASH } from '../layout.ts'
+import { SIDE, type Visitor } from './cycle.ts'
+
+/** Dirt belongs to the panel, so a spray mark straddling a door seam
+ * splits with the door. Reuse the paint shader's noise texture. */
+function coat(car: Thing): THREE.Vector3 {
+  const state = new THREE.Vector3()
+  const paint = variant(), standard = paint.onBeforeCompile
+  paint.customProgramCacheKey = () => 'clod-road-film'
+  paint.onBeforeCompile = (shader, renderer) => {
+    standard.call(paint, shader, renderer)
+    shader.uniforms.coat = { value: state }
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 coat;')
+      .replace('#include <roughnessmap_fragment>', /* glsl */ `
+        if (vLook.x < .56 && vLook.y < .1 && vLook.z < .01 && dot(coat,coat) > .00001) {
+          vec3 face = abs(vLN);
+          vec2 uv = face.y > .67 ? vLP.xz : face.x > face.z ? vLP.zy : vLP.xy;
+          vec4 grain = texture2D(uGrain, uv * .324);
+          vec4 grit = texture2D(uGrain, uv * vec2(2.61,2.32) + grain.br * .193);
+          float skirt = 1. - smoothstep(-.43, .58, vLP.y);
+          float worn = smoothstep(.738,.975,grain.r + .46 * grit.b + .31 * skirt);
+          float flick = smoothstep(.674,.721,grit.a + .15 * grain.g);
+          float mud = clamp(.73 * worn + .16 * skirt + .69 * flick,0.,1.) * coat.x;
+          vec3 clay = mix(vec3(.073,.029,.016),vec3(.57,.296,.12),grain.g);
+          diffuseColor.rgb = mix(diffuseColor.rgb,clay,mud);
+          float froth = smoothstep(.58,.83,grain.b + .329 * grit.r) * coat.z;
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.77,.936,1.),froth);
+          float bead = smoothstep(.731,.796,grit.g) * coat.y;
+          diffuseColor.rgb += vec3(.187,.32,.4) * bead;
+          localRough += .46 * mud + .41 * froth - .233 * coat.y;
+        }
+        #include <roughnessmap_fragment>
+      `)
+  }
+  car.spec.axles!.chassis.traverse(part => {
+    if (part instanceof THREE.Mesh && part.material === surface()) part.material = paint
+  })
+  return state
+}
+
+/** Dirt, water, soap. Dirt lasts until the next wash. Water dries
+ * more slowly than foam and keeps drying after the driver gets out. */
+export class Finish {
+  private readonly finishes = new Map<Thing, THREE.Vector3>()
+  private readonly first: Thing
+  private readonly drying = new Set<THREE.Vector3>()
+
+  constructor(courtesy: Thing) {
+    this.first = courtesy
+    this.film(courtesy)
+    this.reset()
+  }
+
+  /** Leave the shared, distance-graded paint on clean cars. Pool.sync
+   * releases the body and doors on the first speck of dirt or spray. */
+  private film(car: Thing): THREE.Vector3 {
+    let state = this.finishes.get(car)
+    if (!state) {
+      state = coat(car)
+      this.finishes.set(car, state)
+      car.spec.axles!.root.userData.stir++
+    }
+    return state
+  }
+  reset(): void {
+    for (const [car, state] of this.finishes) state.set(car === this.first ? 1 : 0, 0, 0)
+    this.drying.clear()
+  }
+  step(dt: number, car: Thing | null, v: Visitor | null, pump: number): void {
+    for (const state of this.drying) {
+      state.y = Math.max(0, state.y - dt * .071)
+      state.z = Math.max(0, state.z - dt * .17)
+      if (!state.y && !state.z) this.drying.delete(state)
+    }
+    if (!car?.spec.axles || car.state !== 'home') return
+    if (!v) {
+      const p = car.body.translation()
+      if (p.y < .59 || p.y > .91 || this.finishes.get(car)?.x === 1 || onRoad(p.x, p.z) || paved(p.x, p.z)) return
+      const speed = car.body.linvel()
+      const dirt = dt * Math.max(0, Math.hypot(speed.x, speed.z) - 1.9) * .0068
+      if (dirt <= 0) return
+      const state = this.film(car)
+      state.x = clamp(state.x + dirt)
+      return
+    }
+    this.rinse(dt, car, v, pump)
+  }
+  rinse(dt: number, car: Thing, v: Visitor, pump: number): void {
+    if (!car.spec.axles || pump <= .12 || Math.abs(v.x) > 2.03 || v.y > 1.72) return
+    const spray = Math.abs(Math.abs(v.z) - WASH.gate) < v.half + .11
+    const scrub = Math.abs(v.z - SIDE) < v.half + .74
+    if (!spray && !scrub) return
+    const state = this.film(car)
+    state.x = Math.max(0, state.x - dt * pump * (scrub ? 1.58 : .3))
+    state.y = 1
+    this.drying.add(state)
+    if (spray) {
+      car.spec.axles!.wet = 2.47
+      state.z = Math.max(0, state.z - dt * 1.75)
+    }
+    if (scrub) state.z = Math.min(.95, state.z + dt * 1.94 * pump)
+  }
+}

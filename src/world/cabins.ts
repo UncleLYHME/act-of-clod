@@ -209,7 +209,7 @@ export class Cabins {
   }
 
   /** Once a frame, before the crowd is drawn. */
-  draw(dt: number, eye: THREE.Vector3, wipers: number): void {
+  draw(dt: number, eye: THREE.Vector3, wipers: number, calm: boolean): void {
     const you = this.site.events.claimant(), frame = this.frame++
     let moved = false, k = 0
     for (const rig of this.rigs.values()) {
@@ -232,7 +232,8 @@ export class Cabins {
       }
       if (axles) {
         const running = thing.state === 'home' && (axles.occupied || thing.spec.nature === 'moved')
-        rig.dashboard?.draw(axles, far, running ? wipers * (0.95 + (thing.id % 7) * 0.017) : 0, dt)
+        const sweep = !calm && axles.wet > 0 ? Math.max(1.41, wipers) : wipers
+        rig.dashboard?.draw(axles, far, running ? sweep * (0.95 + (thing.id % 7) * 0.017) : 0, dt)
       }
       // Only tyre motion is measured on the unsprung frame. The windows
       // and seats follow the body even as it settles after a complete stop.

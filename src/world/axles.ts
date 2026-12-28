@@ -28,6 +28,8 @@ function rim(b: Batch, radius: number): void {
 /** Positive local Z is forwards. The wheels on the inside of a corner travel less far. */
 export class Axles {
   readonly root = new THREE.Group()
+  /** Include roof racks and taxi signs in the clearance under a roller. */
+  roof: number
   readonly chassis: THREE.Object3D
   readonly contacts: Shape[] = []
   readonly doors: CarDoor[] = []
@@ -50,6 +52,8 @@ export class Axles {
   private previous = 0
   private lit = 0
   private alarm = 0
+  /** Time before the windscreen dries after a soaking. */
+  wet = 0
   private readonly hazards: THREE.Mesh
   private angle = 0
   private driver: number | null = null
@@ -57,6 +61,7 @@ export class Axles {
   constructor(chassis: THREE.Object3D, truck: boolean) {
     this.chassis = chassis
     this.truck = truck
+    this.roof = truck ? 1.39 : 1.08
     this.root.userData.stir = 0
     this.radius = truck ? 0.38 : 0.34
     this.base = truck ? 2.5 : 2.2
@@ -98,7 +103,7 @@ export class Axles {
 
   reset(): void {
     for (const door of this.doors) door.pose(0)
-    this.alarm = 0
+    this.wet = this.alarm = 0
     this.hazards.visible = false
     this.previous = this.angle = this.lit = 0
     this.nose = this.sway = this.pitchRate = this.rollRate = 0
@@ -129,6 +134,7 @@ export class Axles {
   /** Damped springs, at the physics rate. No fresh load (e.g. mid-air,
    * parked or just abandoned) lets the suspension return to rest. */
   settle(h: number): void {
+    if (this.wet > 0) this.wet = Math.max(0, this.wet - h)
     if (this.alarm > 0) {
       this.alarm = this.occupied ? 0 : Math.max(0, this.alarm - h)
       const on = this.alarm % .42 > .218

@@ -141,6 +141,16 @@ export const HITS = {
     const r = any(0.9, 1.1)
     s.noise({ hz: 1700 * r, q: 0.5, dur: 0.045, vol: 1.7 }).noise({ hz: 700, q: 1, dur: 0.09, vol: 0.7, at: 0.004 }).tone({ hz: [320 * r, 110], dur: 0.08, vol: 0.55 })
   },
+  scrub: (s, k) => {
+    const r = any(.96, 1.04)
+    s.tone({ hz: [93, 105 * r, 101], dur: .586, vol: .212 * k, attack: .082, hold: .69, wave: 'triangle' })
+      .noise({ hz: [172, 279, 146], q: 1.26, dur: .591, attack: .071, hold: .51, vol: .96 * k })
+    // Three folds of wet cloth slapping the panel, a half-turn apart as a group.
+    for (const at of [0, .17, .35]) {
+      s.noise({ hz: [380, 880 * r, 270], q: .61, dur: .21, attack: .045, hold: .33, vol: .74 * k, at })
+        .noise({ hz: [2440 * r, 1440], q: .5, dur: .126, attack: .023, vol: .34 * k, at: at + .047 })
+    }
+  },
   wash: (s, k) => {
     s.noise({ hz: [510, 1140, 860, 440], q: .61, dur: .769, vol: .79 * k, attack: .152, hold: .43 })
       .noise({ hz: [2800, 2400, 3100, 1500], q: .58, dur: .623, vol: .48 * k, attack: .093, hold: .46 })

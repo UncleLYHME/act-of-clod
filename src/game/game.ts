@@ -673,7 +673,7 @@ export class Game {
         if (change) return this.rig.boarding(change.focus, change.yaw, change.view, c.lookX, c.lookY, dt, this.walker.pos)
         const walk = foot && !foot.drive.car ? {
           at: this.walker.pos, field: this.town.pitch.view(this.walker.pos), striker: this.town.striker.view(this.walker.pos, this.rig.yaw),
-          sidestep: this.town.stunts.stand.view(this.walker.pos, this.rig.yaw), airborne: !this.walker.grounded, recovering: this.walker.recovering, panorama: foot.panorama,
+          sidestep: this.town.stunts.stand.view(this.walker.pos, this.rig.yaw) ?? this.town.wash.pump.side(this.walker.pos, this.rig.yaw), airborne: !this.walker.grounded, recovering: this.walker.recovering, panorama: foot.panorama,
           hand: foot.doorway.focus, turnTo: foot.doorway.heading ?? foot.stairHeading ?? this.town.wheel.heading(this.walker.pos), workingHand: foot.doorway.workingHand,
           gate: this.town.doors.entranceAt(this.walker.pos, 5.5),
           slope: this.town.wheel.incline(this.walker.pos, this.rig.yaw) ??
@@ -682,7 +682,12 @@ export class Game {
         } : undefined
         if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && !this.state.fling.strolling && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
         const cabin = !foot && this.state.fling.strolling ? this.town.wheel.cabin(at, this.camera.position) : undefined
-        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY, rear: c.grab, jump: this.town.stunts.view(at) }, dt, foot ? null : cabin ?? this.town.outlook(at), foot?.drive.car ? this.walker.yaw : null, walk)
+        // A view over the driver's shoulder would brush one of the
+        // moving drums. Line up behind the centre of the car instead.
+        const wash = foot?.drive.car ? this.town.wash.view(this.walker.pos) : 0
+        at.x += (this.walker.pos.x - at.x) * wash
+        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY, rear: c.grab, jump: this.town.stunts.view(at), wash }, dt,
+          foot ? null : cabin ?? this.town.outlook(at), foot?.drive.car ? this.walker.yaw : null, walk)
         break
       }
       case 'claim':

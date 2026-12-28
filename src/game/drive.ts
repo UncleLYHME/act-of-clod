@@ -7,6 +7,7 @@ import { clamp, damp } from '../core/math.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import { shallows, TIDE } from '../world/harbour/chart.ts'
+import { guide, onBelt } from '../world/wash/cycle.ts'
 import { paved } from '../world/ground.ts'
 import { handleCost } from './doorway.ts'
 import type { FlingWorld } from './fling.ts'
@@ -139,10 +140,11 @@ export class Drive {
     }
     // A sideways drag rarely follows a perfectly horizontal line.
     this.gas = this.leaving || Math.abs(c.y) <= 0.08 ? 0 : c.y
-    this.steer = damp(this.steer, -c.x, c.x ? 11 : 15, dt)
     this.brake = this.leaving || c.pull || c.flop
     const speed = walker.vel.length()
     const yaw = walker.yaw, forwardSpeed = walker.vel.x * Math.sin(yaw) + walker.vel.z * Math.cos(yaw)
+    const turn = this.brake ? -c.x : guide(walker.pos, yaw, forwardSpeed, -c.x)
+    this.steer = damp(this.steer, turn, c.x ? 11 : 15, dt)
     this.angle = this.steer * (0.57 / Math.sqrt(1 + (speed / 6.85) ** 2))
     this.car.spec.axles?.input(this.angle, this.brake || this.gas * forwardSpeed < -0.6, !this.brake && this.gas < 0 && forwardSpeed < 0.6)
     this.world.doll.head.mood = this.brake && walker.vel.lengthSq() > 64 ? 'scream' : 'smug'
@@ -224,12 +226,14 @@ export class Drive {
     forward.set(0, 0, 1).applyQuaternion(q).setY(0).normalize()
     const v = body.linvel(), speed = v.x * forward.x + v.z * forward.z
     const pos = body.translation(), fording = pos.y < TIDE + .63 && shallows(pos.x, pos.z)
-    const target = this.brake ? 0 : this.gas * (this.gas < 0 ? 7 : van ? 18 : 22) * (fording ? .41 : 1)
+    const belt = onBelt(pos)
+    const target = this.brake ? 0 : this.gas * (belt ? 3.46 : this.gas < 0 ? 7 : van ? 18 : 22) * (fording ? .41 : 1)
     const grip = Math.sqrt(this.world.walker.grip), stop = this.brake || speed * target < 0
     const thrust = (van ? 8.6 : 10.8) * (0.69 + 0.31 * grip) * (1 - 0.28 * clamp(Math.abs(speed) / 22))
-    const coast = fording ? 6.8 : 1.6, pedal = this.brake ? 1 : Math.abs(this.gas)
+    const coast = fording ? 6.8 : belt ? 4.1 : 1.6, pedal = this.brake ? 1 : Math.abs(this.gas)
     const rate = coast + ((stop ? 7 + 15 * grip : thrust) - coast) * pedal
-    const next = speed + clamp(target - speed, -rate * h, rate * h)
+    const limit = h * (belt && Math.abs(speed) > 3.46 ? Math.max(13.5, rate) : rate)
+    const next = speed + clamp(target - speed, -limit, limit)
     const yaw = next * Math.tan(this.angle) / base
     // Turn about the rear axle at parking speeds. The tyres can only pull the
     // velocity into line so quickly, especially on ice.
@@ -297,7 +301,7 @@ export class Drive {
       }
       return
     }
-    const snow = walker.grip < 0.2, wet = walker.grip < 0.8 && !snow, sliding = this.slip > 2.6
+    const snow = walker.grip < 0.2, wet = !snow && (walker.grip < 0.8 || !!axles?.wet), sliding = this.slip > 2.6
     if (sliding && this.skid <= 0) {
       this.skid = 1.05
       sound.play('skid', { at: walker.pos, k: clamp(this.slip / 6, 0.36, 1) })

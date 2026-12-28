@@ -133,6 +133,8 @@ export class Street {
     if (striker) return striker
     const tins = !drive.car && g.town.tins.hint(g.at)
     if (tins) return tins
+    const wash = g.town.wash.hint(g.at, !!drive.car)
+    if (wash) return wash
     const horn = !drive.car && g.town.stunts.stand.hint(g.at)
     if (horn) return horn
     const match = !drive.car && g.town.pitch.hint(g.at)

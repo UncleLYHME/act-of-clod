@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
 import { surfaceUniforms } from '../gfx/surface.ts'
 import { onRoad } from '../life/pavement.ts'
+import { onRails } from './wash/cycle.ts'
 import type { Axles } from './axles.ts'
 
 /** Two rear tyres. At full speed the oldest marks have faded before
@@ -100,7 +101,7 @@ export class Tracks {
 
   roll(axles: Axles, at: THREE.Vector3, q: THREE.Quaternion, speed: number, slip: number, grip: number): void {
     const rubber = clamp((slip - 2.25) / 1.6)
-    const snow = grip < 0.2, wet = !snow && grip < 0.8
+    const snow = grip < 0.2, wet = !snow && (grip < 0.8 || axles.wet > 0)
     const ink = (snow ? 0.31 + 0.16 * rubber : wet ? 0.12 + 0.2 * rubber : 0.64 * rubber) * clamp((speed - 1.6) / 2.8)
     if (ink < 0.01) return this.leave()
     across.set(HALF_WIDTH, 0, 0).applyQuaternion(q)
@@ -108,7 +109,7 @@ export class Tracks {
       if (wheel.position.z >= 0) continue
       const end = this.ends[wheel.position.x < 0 ? 0 : 1]!
       p.copy(wheel.position).applyQuaternion(q).add(at)
-      if (Math.abs(p.y - axles.radius) > 0.055 || !onRoad(p.x, p.z)) {
+      if (Math.abs(p.y - axles.radius) > 0.055 || onRails(p) || !onRoad(p.x, p.z)) {
         end.live = false
         continue
       }

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import * as THREE from 'three'
 import { WEATHER } from '../src/rules/conditions.ts'
 import { Axles } from '../src/world/axles.ts'
+import { WASH } from '../src/world/layout.ts'
 import { Tracks } from '../src/world/tracks.ts'
 
 function rig(truck = false) {
@@ -102,4 +103,19 @@ test('even with no render, wrapping the track buffer stops growing the upload li
   for (const attr of [position, trace]) assert.deepEqual(attr.updateRanges, [{ start: 0, count: attr.array.length }])
   tracks.reset()
   assert.equal(position.updateRanges.length + trace.updateRanges.length, 0)
+})
+
+test('wet tyres start printing beyond the guide rails and stop when dry, on a dry road', () => {
+  const { p, q, axles, move, strips } = rig()
+  p.set(WASH.x, .68, WASH.z - 1.4)
+  q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
+  axles.wet = 2
+  for (let i = 0; i < 14; i++) move(0)
+  assert.equal(strips(), 0)
+  for (let i = 0; i < 16; i++) move(0)
+  const printed = strips()
+  assert.ok(printed >= 4 && printed <= 22)
+  axles.wet = 0
+  for (let i = 0; i < 5; i++) move(0)
+  assert.equal(strips(), printed)
 })

@@ -259,6 +259,7 @@ export class OnFoot implements Encounters {
     const { town, sound } = this.w
     const step = this.me.onStairs ? TREAD.stairs : town.indoors(this.me.pos) ? TREAD.indoor
       : town.spout.wade(at, .39 + k * 1.19) || town.harbour.water.wade(at, .39 + k * 1.19) ? TREAD.pool
+      : town.wash.splash(at, k) ? TREAD.wet
       : this.me.grip < .2 ? TREAD.snow : this.me.grip < .8 ? TREAD.wet : TREAD.pavement
     sound.play('step', { k, at, step })
     return step

@@ -58,14 +58,15 @@ function inside(b: Batch, o: { floor: number; from: number; to: number; w: numbe
 }
 
 // Each paint job shares one mesh in storage and on the road.
+const MOVING = 0x5f9a8a
 const tags: Record<number, string> = {
-  0x3a82af: 'FL1P', 0xd9583f: 'D3NT', 0x3f7f9f: 'GL1DE', 0x5f9a8a: 'G0G0', 0xe0c9a0: 'EX1T', 0x7a5f8f: 'CL0D',
+  0x159a9b: 'CL34N', 0x3a82af: 'FL1P', 0xd9583f: 'D3NT', 0x3f7f9f: 'GL1DE', 0x5f9a8a: 'G0G0', 0xe0c9a0: 'EX1T', 0x7a5f8f: 'CL0D',
   0xf4f4f0: '911', 0x4f8f9f: 'F1X1T', 0xe8e0d0: 'L1VE', 0x3f3a7a: 'L1T',
   0xf0d9b5: '1C1NG', 0xf7e3ea: '1CE', 0x5f7f3f: 'L1FT', 0x2f313c: 'G0NE',
 }
 
 /** A two-tone city car, nose towards +z. */
-const roofPaint = (color: number) => color === 0x3f7f9f || color === 0xd9583f ? 0xf6e7c9 : color
+const roofPaint = (color: number) => color === 0x3f7f9f || color === 0xd9583f || color === 0x159a9b ? 0xf6e7c9 : color
 function hatch(b: Batch, color: number, taxi: boolean): void {
   const tag = taxi ? 'T4XI' : tags[color] ?? 'L8'
   wings(b, color, false)
@@ -99,7 +100,7 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
   }
   if (taxi) {
     b.box(0.72, 0.2, 0.26, 0, 1.17, -0.3, 0xfff0c4, LOOK.glow, 0.05)
-  } else if (color === 0x5f9a8a) {
+  } else if (color === MOVING) {
     // somebody is moving house
     b.box(0.9, 0.34, 1.2, 0, 1.24, -0.3, 0x8a5227, LOOK.wood, 0.05)
     b.box(0.6, 0.26, 0.8, 0.1, 1.53, -0.3, 0xcf8a5a, LOOK.paint, 0.05, { ry: 0.2 })
@@ -155,10 +156,12 @@ const CAB: Cabin = {
 export const CAR_COLORS = [0xd9583f, 0x3f7f9f, 0x5f9a8a, 0xe0c9a0, 0x7a5f8f] as const
 
 export function carSpec(at: readonly [number, number, number], ry: number, color: number, taxi = false): ThingSpec {
+  const car = rolling(prototype(`car${color}${taxi}`, b => hatch(b, color, taxi)), false, color, roofPaint(color), taxi)
+  if (taxi || color === MOVING) car.axles!.roof = taxi ? 1.27 : 1.66
   return {
     name: taxi ? 'Taxi (meter running)' : 'Family hatchback', cover: 'motor', value: taxi ? 1500 : 1200, nature: 'loose', at: [at[0], at[1] + 0.68, at[2]], ry, mass: 340, bounce: 0.3, friction: 0.5,
     shapes: [{ kind: 'box', half: [0.87, 0.42, 1.75], at: [0, -0.1, 0] }, { kind: 'box', half: [0.76, 0.4, 0.92], at: [0, 0.68, -0.33] }], cabin: HATCH,
-    debris: { bit: 'shard', color: [0xbfe3ea, color, 0xd0ccc0], n: 16 }, ...rolling(prototype(`car${color}${taxi}`, (b) => hatch(b, color, taxi)), false, color, roofPaint(color), taxi),
+    debris: { bit: 'shard', color: [0xbfe3ea, color, 0xd0ccc0], n: 16 }, ...car,
   }
 }
 
