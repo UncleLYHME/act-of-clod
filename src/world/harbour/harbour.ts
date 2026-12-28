@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { Site } from '../context.ts'
+import { Flock } from './flock.ts'
 import { Market } from './market.ts'
 import { Lighthouse } from './lighthouse.ts'
 import { Ferry } from './ferry.ts'
@@ -12,14 +13,17 @@ export class Harbour {
   readonly ferry: Ferry
   readonly light: Lighthouse
   readonly market: Market
+  private readonly gulls: Flock
   private readonly moorings: Moorings
 
   constructor(s: Site) {
     this.water = new Water(s)
     quay(s, this.water)
     this.market = new Market(s, this.water.reflection)
-    this.light = new Lighthouse(s, this.water.reflection)
-    this.ferry = new Ferry(s, this.water)
+    this.gulls = new Flock(s, this.water.reflection)
+    const startle = (x: number, z: number) => this.gulls.scatter(x, z)
+    this.light = new Lighthouse(s, this.water.reflection, startle)
+    this.ferry = new Ferry(s, this.water, startle)
     this.moorings = new Moorings(s, this.water)
   }
 
@@ -32,6 +36,7 @@ export class Harbour {
 
   draw(dt: number, eye: THREE.Vector3): void {
     this.market.draw(dt, eye)
+    this.gulls.draw(dt, eye)
     this.moorings.draw(eye)
     this.light.draw(eye)
   }
@@ -40,5 +45,6 @@ export class Harbour {
     this.water.reset()
     this.ferry.reset()
     this.market.reset()
+    this.gulls.reset()
   }
 }

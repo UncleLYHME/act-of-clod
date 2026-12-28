@@ -18,6 +18,7 @@ export class Ferry {
   readonly route = new Crossing()
   private readonly boxes: CallBox[]
   private readonly s: Site
+  private readonly startle: (x: number, z: number) => void
   private readonly water: Water
   private readonly at = new THREE.Vector3()
   private horn = -10
@@ -25,7 +26,8 @@ export class Ferry {
   private wash = 0
   private boarded = false
 
-  constructor(s: Site, water: Water) {
+  constructor(s: Site, water: Water, startle: (x: number, z: number) => void) {
+    this.startle = startle
     this.s = s
     this.water = water
     const box = (side: 1 | -1) => callBox(s, side, water.reflection, bank => this.boat.state === 'home' ? this.route.call(bank) : 'closed')
@@ -46,7 +48,9 @@ export class Ferry {
   private whistle(): void {
     if (this.boat.state !== 'home' || this.s.time - this.horn < 1.97) return
     this.horn = this.s.time
-    this.s.sound.play('foghorn', { at: this.boat.body.translation() })
+    const at = this.boat.body.translation()
+    this.s.sound.play('foghorn', { at })
+    this.startle(at.x, at.z)
   }
 
   private aboard(p: THREE.Vector3, margin: number): boolean {

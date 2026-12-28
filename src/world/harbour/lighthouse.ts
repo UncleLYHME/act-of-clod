@@ -120,7 +120,7 @@ export class Lighthouse {
   private readonly button: THREE.Mesh
   private hit = -10
 
-  constructor(s: Site, mirror: Reflection) {
+  constructor(s: Site, mirror: Reflection, startle: (x: number, z: number) => void) {
     this.s = s
     const object = new THREE.Group(), b = new Batch(), shapes: Shape[] = []
     shaft(s, b, shapes)
@@ -159,6 +159,7 @@ export class Lighthouse {
       const at = this.horn.home.p
       s.sound.play('tick', { at })
       s.sound.play('foghorn', { at })
+      startle(at.x, at.z)
       if (!s.events.attribute() && !s.events.marked('foghorn')) {
         s.events.mark('foghorn')
         s.events.reward('Sound advice', 1875)

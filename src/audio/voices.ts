@@ -29,6 +29,17 @@ export const plea = (s: Synth, who: PersonId): void => {
 
 /** Bystanders, motorists and livestock. */
 export const CREATURES = {
+  // Two rising yelps, with a narrow band of air in the throat.
+  gull: (s, k) => {
+    const f = any(731, 862)
+    for (const [at, dur, r] of [[0, .336, 1], [.367, .248, .902]] as const) {
+      const hz = f * r
+      s.tone({ hz: [.611 * hz, hz, 1.246 * hz, 1.206 * hz, .915 * hz, .751 * hz],
+        dur, at, attack: .033, hold: .61, wave: 'triangle', vol: .461 * k })
+        .tone({ hz: [hz * 1.52, hz * 2.483, hz * 2.42, hz * 1.81], dur: dur * .89, at: at + .033, attack: .031, hold: .46, vol: .121 * k })
+        .noise({ hz: [hz * 2, hz * 3.14, hz], q: 4, dur, at, attack: .025, hold: .57, vol: .122 * k })
+    }
+  },
   // A small terrace, not quite in unison. A few late claps.
   roar: (s, k) => {
     for (let i = 0; i < 6; i++) {
