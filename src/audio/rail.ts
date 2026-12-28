@@ -26,6 +26,26 @@ export const RAIL_SOUNDS = {
         .noise({ hz: f * 2.98, q: 10, dur: .802, vol: lvl * .473 * k, hold: .47, attack: .12, at: .071 })
     }
   },
+  // The spring arm knocks against the brass stop. The pawl catches
+  // a fraction later, with a little spray from the deflector.
+  sprinkler: (s, k, stroke) => {
+    const f = any(1308, 1354) * (stroke % 2 ? 1.036 : 1)
+    s.noise({ hz: [3517, 1289, 706], q: 1.34, vol: k * .76, dur: .033 })
+      .tone({ hz: [f * 1.42, f, f], vol: .227 * k, dur: .058 })
+      .tone({ hz: [719, 526], vol: .21 * k, dur: .044, at: .025 })
+      .noise({ hz: [1983, 3280, 4900], q: .83, vol: .278 * k, attack: .011, dur: .15 })
+      .noise({ hz: 4844, q: 2.35, vol: .488 * k, dur: .023, at: .018 })
+  },
+  // The jet breaking against a coat, without the bass of a dive.
+  spatter: (s, k) => {
+    s.noise({ hz: [529, 1130, 718], q: .67, vol: .753 * k, dur: .183, attack: .014 })
+      .noise({ hz: [3663, 1930, 4760], q: .79, vol: .423 * k, dur: .233, attack: .008 })
+    for (let i = 0; i < 7; ++i) {
+      const hz = any(517, 1768), at = any(.003, .158)
+      s.tone({ hz: [hz, hz * 1.49], dur: .036, vol: .119 * k, at })
+        .noise({ hz: hz * 2.9, q: 3, vol: .327 * k, dur: .027, at })
+    }
+  },
   // Alternating gates share a single, slightly beating metal bowl.
   crossing: (s, k) => {
     const f = any(841, 852)

@@ -10,6 +10,7 @@ import { halt } from './halt.ts'
 import { CROSSINGS, Journey, LAP, nearest, railAt, RAIL, round, WEST } from './line.ts'
 import { parterre } from './parterre.ts'
 import { Signals } from './signals.ts'
+import { Sprinkler } from './sprinkler.ts'
 import { Steam } from './steam.ts'
 import { NOSE, Stock } from './stock.ts'
 import { track } from './track.ts'
@@ -55,6 +56,7 @@ export class Railway {
   readonly signals: Signals
   readonly clock: FloralClock
   readonly topiary: Topiary
+  readonly sprinkler: Sprinkler
   private readonly steam: Steam
   private readonly seats: (dt: number) => void
   private readonly s: Site
@@ -79,6 +81,7 @@ export class Railway {
     this.clock = new FloralClock(s)
     this.topiary = new Topiary(s)
     parterre(s)
+    this.sprinkler = new Sprinkler(s)
     this.seats = passengers(s, this.loco.body, this.coach.body)
   }
   reset(): void {
@@ -90,6 +93,7 @@ export class Railway {
     this.steam.reset()
     this.signals.reset()
     this.clock.reset()
+    this.sprinkler.reset()
     this.loco.reset()
     this.coach.reset()
     this.van.reset()
@@ -104,7 +108,7 @@ export class Railway {
       if (run.phase === 'ready') return 'Smack the whistle to ride'
       return 'End of the line'
     }
-    if (Math.abs(p.z - RAIL.stop) > 7.6 || p.x - WEST > 2 || p.x < WEST - 9 || p.y > 4.5) return this.signals.hint(p) ?? this.clock.hint(p)
+    if (Math.abs(p.z - RAIL.stop) > 7.6 || p.x - WEST > 2 || p.x < WEST - 9 || p.y > 4.5) return this.signals.hint(p) ?? this.clock.hint(p) ?? this.sprinkler.hint(p)
     if (run.phase === 'halted') return 'Short Line out of service'
     return run.phase === 'ready' ? 'Garden Halt · Walk aboard' : 'Garden Halt · Wait for the train'
   }
@@ -182,6 +186,7 @@ export class Railway {
     const { van, run, loco, coach, s } = this
     if (run.phase !== 'halted' && (van.body.state !== 'home' || loco.body.state !== 'home' || coach.body.state !== 'home')) this.stop()
     this.topiary.step()
+    this.sprinkler.step(h)
     this.clock.step(h)
     const signal = this.signals.step(run, h)
     if (run.phase !== 'halted') this.steam.step(this.distance, run.speed)
@@ -235,6 +240,7 @@ export class Railway {
   draw(dt: number): void {
     this.seats(dt)
     this.topiary.draw()
+    this.sprinkler.draw()
     this.steam.draw()
     this.loco.draw()
     this.coach.draw()
