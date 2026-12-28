@@ -24,6 +24,13 @@ try {
       if (!ok) throw Error(why + ' ' + JSON.stringify({ p: w.pos, v: w.vel, on: w.floor?.name, phase: run.phase, t: run.elapsed,
         car: body.translation(), lens: camera.position, bonus: bonuses }))
     }
+    const sealed = (closed) => {
+      const q = body.translation()
+      for (const x of [-.24, .24]) for (const y of [.39, 1.58]) {
+        const p = new THREE.Vector3(x, y, -1.198).applyQuaternion(body.rotation()).add(q)
+        need(first.body.colliders.some(c => c.containsPoint(p)) === closed, 'door clearance ' + y)
+      }
+    }
     const board = () => {
       g.stroll(new THREE.Vector3(0, .09, start.z - 9), Math.PI, false, () => {})
       wait(24)
@@ -34,6 +41,7 @@ try {
       need(w.floor === first.body && wheel.clear() && run.phase === 'ready' && !g.rig.reveal, 'missed button')
     }
     board()
+    sealed(false)
     tap('KeyQ')
     wait(16)
     need(run.phase === 'closing' && first.button.position.z > .83, 'button did not move')
@@ -42,6 +50,7 @@ try {
     input.release('KeyS')
     wait(54)
     need(run.phase === 'ready' && !run.angle && !run.bar && w.pos.z < start.z - 1.25, 'pinned by the moving guard')
+    sealed(false)
     board()
     const point = w.pos.clone().sub(start)
     tap('KeyQ')
@@ -56,6 +65,7 @@ try {
         drift = Math.max(drift, at.copy(w.pos).sub(p).distanceTo(point))
         shift = Math.max(shift, camera.position.distanceTo(last))
         need(wheel.aboard && w.grounded && w.floor === first.body && drift < .01 && !g.rig.reveal, 'slid off')
+        if (!(riding % 90)) sealed(true)
         need(run.bar === 1 && Math.abs(first.guard.position.y - .946) < .001, 'unlatched')
         if (run.elapsed > 3) need(Math.cos(g.rig.yaw) > .99, 'facing away from the town')
         riding++
@@ -63,6 +73,7 @@ try {
       last.copy(camera.position)
       if (riding && run.phase === 'ready') break
     }
+    sealed(false)
     need(riding > 1800 && top > 26.79 && shift < .1 && run.phase === 'ready', 'did not complete a smooth revolution')
     need(bonuses.join() === '1500' && ['ding', 'roller', 'latch'].every(e => heard.includes(e)), 'no reward or bell')
     input.press('KeyW')
@@ -141,6 +152,10 @@ try {
     first.body.loosen()
     wait(6)
     need(wheel.crashed && run.phase === 'halted' && !wheel.aboard && !wheel.carrier(w.pos) && bonuses.length === 1, 'followed a wrecked car')
+    sealed(true)
+    wait(140)
+    sealed(false)
+    need(!run.bar && first.guard.position.y > 2.1 && !run.start(), 'trapped in the wreck')
     // The rider can tumble, lose the prize and still stand back up on
     // the moving floor. In particular, don't leave the pose in midair.
     town.reset()
@@ -148,6 +163,7 @@ try {
     board()
     tap('KeyQ')
     wait(445)
+    sealed(true)
     tap('KeyF')
     let down = 0, sway = 0, delta = 0, peakOpacity = 0, alpha = g.doll.opacity
     for (let i = 0; i < 624; i++) {
@@ -156,13 +172,52 @@ try {
       delta = Math.max(delta, Math.abs(alpha - g.doll.opacity))
       alpha = g.doll.opacity
       peakOpacity = Math.max(peakOpacity, alpha)
-      if (!w.on) down++
+      if (!w.on) {
+        down++
+        const eye = camera.position.clone().sub(body.translation())
+        need(Math.abs(eye.x) < 1.17 && Math.abs(eye.z) < .9 && eye.y > 1 && eye.y < 2.07, 'camera outside the car')
+      }
       else if (w.recovering) sway = Math.max(sway, Math.abs(p.x))
-      need(p.y > -.1 && p.y < 2.4 && Math.abs(p.x) < 1.36, 'lost the cabin after a dive')
+      need(p.y > -.1 && p.y < 2.4 && Math.abs(p.x) < 1.36 && Math.abs(p.z) < 1.17,
+        'lost the cabin after a dive ' + p.toArray().join(','))
     }
     need(down && !wheel.aboard && w.on && w.floor === first.body && bonuses.length === 1 && run.phase === 'ready', 'dive recovery')
     need(peakOpacity === 1 && alpha === 0 && delta <= 8 / hz, 'abrupt fade ' + JSON.stringify({ peakOpacity, alpha, delta }))
-    return { top, drift, shift, air, peak, forward, across, down, sway, delta, bonuses }
+    hz = 60
+    board()
+    tap('KeyQ')
+    wait(1944)
+    need(run.elapsed > 31 && run.phase === 'rolling', 'missed approach')
+    tap('KeyF')
+    let visible = 0
+    for (let i = 0; i < 90; i++) {
+      wait()
+      if (w.on || run.phase !== 'opening' || i < 32) continue
+      const p = g.ragdoll.position(at).sub(body.translation())
+      if (Math.abs(p.z) > 1.16 || p.y > .78) continue
+      need(g.doll.opacity > .86 && camera.position.y > start.y + 1.71, 'vanished when the doors opened')
+      visible++
+    }
+    need(visible >= 8 && run.phase === 'ready', 'late dive did not overlap opening ' + visible)
+    // Diving through an open door from the ramp must not cut the
+    // chase camera straight through the lintel into the corner.
+    g.stroll(new THREE.Vector3(0, .09, start.z - 9), Math.PI, false, () => {})
+    wait(24)
+    input.press('KeyW')
+    for (let i = 0; i < 212 && w.pos.z < start.z - 1.54; i++) wait()
+    need(!wheel.inside(w.pos) && camera.position.z < start.z - 4, 'missed ramp')
+    tap('KeyF')
+    last.copy(camera.position)
+    let entered = false, ramp = 0
+    for (let i = 0; i < 164; i++) {
+      wait()
+      if (i === 3) input.release('KeyW')
+      ramp = Math.max(ramp, last.distanceTo(camera.position))
+      last.copy(camera.position)
+      if (!w.on && g.ragdoll.position(at).z > start.z - .35) entered = true
+    }
+    need(entered && ramp < .31, 'cut from the ramp into the car ' + ramp)
+    return { top, drift, shift, air, peak, forward, across, down, sway, delta, visible, ramp, bonuses }
   })
   assert.deepEqual(errors, [])
   console.log('PASS', result)

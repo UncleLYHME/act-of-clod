@@ -5,6 +5,7 @@ import { LOOK } from '../../gfx/surface.ts'
 import { notice } from '../../gfx/signs.ts'
 import type { Shape, Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
+import { Shutters, windows } from './shutters.ts'
 import { SPACING, WHEEL } from './revolution.ts'
 
 const INK = 0x17364a, IVORY = 0xffedbe, GOLD = 0xffba43, WALNUT = 0x935140
@@ -63,25 +64,27 @@ function shell(paint: number, first: boolean): THREE.Mesh {
  * actual rail collider with the brasswork so there is no invisible door. */
 export class Gondola {
   readonly body: Thing
+  private readonly shutters?: Shutters
   private readonly guard?: THREE.Mesh
   private readonly button?: THREE.Mesh
 
   constructor(s: Site, i: number, press: () => void) {
     const g = new THREE.Group(), a = SPACING * i, first = i === 0
-    g.add(shell(CARS[i % CARS.length]!, first))
+    g.add(shell(CARS[i % CARS.length]!, first), windows(first))
     const shapes: Shape[] = [
       { kind: 'box', half: [1.421, .153, 1.11], at: [0, -.153, 0] },
       { kind: 'box', half: [1.52, .145, 1.228], at: [0, 2.35, 0] },
-      { kind: 'box', half: [1.39, .54, .065], at: [0, .54, 1.063] },
+      { kind: 'box', half: [1.39, ROOF / 2, .065], at: [0, ROOF / 2, 1.063] },
       { kind: 'post', r: .124, h: 3.041, axis: 'z', at: [0, hanger, 0] },
     ]
     for (const e of [-1, 1]) {
-      shapes.push({ kind: 'box', half: [.075, .54, 1.112], at: [1.355 * e, .54, 0] },
+      shapes.push({ kind: 'box', half: [.075, ROOF / 2, 1.112], at: [1.355 * e, ROOF / 2, 0] },
         { kind: 'box', half: [.219, .229, .962], at: [1.167 * e, .229, 0] },
-        { kind: 'box', half: [.375, .535, .067], at: [1.04 * e, .535, -1.062] })
+        { kind: 'box', half: [.375, ROOF / 2, .067], at: [1.04 * e, ROOF / 2, -1.062] })
       for (const side of [-1, 1]) shapes.push({ kind: 'post', r: .055, h: 1.19, at: [.716 * e, 1.614, side * 1.064] })
     }
     if (first) {
+      this.shutters = new Shutters(g, shapes)
       const unit = new Batch(), bar = new Batch()
       unit.box(.753, .683, .123, 0, 1.116, .97, INK, LOOK.gloss, .053)
       unit.cyl(.211, .211, .065, 0, 1.228, .908, GOLD, LOOK.metal, 18, out)
@@ -100,7 +103,7 @@ export class Gondola {
       shapes.push({ kind: 'box', half: [.371, .335, .061], at: [0, 1.11, .963] },
         { kind: 'post', r: .154, h: .162, axis: 'z', at: [0, 1.228, .845] },
         { kind: 'post', r: .081, h: 1.405, axis: 'x', at: [0, 2.115, -1.064] })
-    } else shapes.push({ kind: 'box', half: [.693, .536, .059], at: [0, .535, -1.064] })
+    } else shapes.push({ kind: 'box', half: [.693, ROOF / 2, .059], at: [0, ROOF / 2, -1.064] })
     this.body = s.add({
       name: 'Skywheel carriage', nature: 'moved', mass: 810, grip: Infinity, wilful: true, value: 1510, cover: 'motor',
       at: [Math.sin(a) * radius, floor + radius * (1 - Math.cos(a)), z], object: g, shapes,
@@ -129,6 +132,7 @@ export class Gondola {
     this.button.position.z = .814 + depth * .063
     const y = 2.115 - 1.169 * shut
     if (this.guard.position.y === y) return
+    this.shutters?.close(shut, this.body)
     this.guard.position.y = y
     this.body.colliders.at(-1)!.setTranslationWrtParent(this.guard.position)
   }

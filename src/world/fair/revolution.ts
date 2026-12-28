@@ -42,6 +42,11 @@ export class Revolution {
     this.angle = this.elapsed = this.shut = 0
   }
 
+  /** The bar and the doors can still be freed with the drive locked. */
+  release(h: number): void {
+    this.shut = Math.max(0, Math.min(CLOSE, this.shut) - h * CLOSE / OPEN)
+  }
+
   step(h: number, safe: boolean): Change | undefined {
     if (this.phase === 'closing') {
       if (!safe) {
@@ -63,7 +68,7 @@ export class Revolution {
         return 'arrive'
       }
     } else if (this.phase === 'opening') {
-      this.shut = Math.max(0, this.shut - h * CLOSE / OPEN)
+      this.release(h)
       if (!this.shut) {
         this.reset()
         return 'open'

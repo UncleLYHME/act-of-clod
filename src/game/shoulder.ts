@@ -33,6 +33,31 @@ export function tumbleFade(previous: number, wanted: number, gap: number, dt: nu
   return Math.min(fade, THREE.MathUtils.smoothstep(gap, .36, .61))
 }
 
+/** In a glazed carriage a normal chase boom would be pressed against
+ * the rider. Lift the camera into the upper corner behind the rider
+ * instead, moving in the frame of the cabin even at the top of its arc. */
+export function cabinView(cam: THREE.Vector3, floor: THREE.Vector3Like, yaw: number, dt: number): void {
+  P.set(-1.06 * Math.sin(yaw + .56), 1.95, .74 * Math.cos(yaw + .56))
+  cam.sub(floor)
+  if (cam.z < -.771) {
+    // A dive through the open doors can start a whole boom length
+    // away. Track in along the ramp, below the bar, before lifting.
+    const entrance = 1 - THREE.MathUtils.smoothstep(cam.z, -1.3, -.79)
+    P.x *= 1 - entrance
+    P.y -= .35 * entrance
+    cam.z = Math.min(-.77, cam.z + 8.6 * dt)
+    cam.x = damp(cam.x, P.x, 12, dt)
+    cam.y = damp(cam.y, P.y, 12, dt)
+    cam.add(floor)
+    return
+  }
+  cam.lerp(P, 1 - Math.exp(-8 * dt))
+  cam.x = clamp(cam.x, -1.1, 1.1)
+  cam.y = clamp(cam.y, 1.3, 1.98)
+  cam.z = clamp(cam.z, -.77, .77)
+  cam.add(floor)
+}
+
 /** Room bounds end on different sides of the wall at the front and rear
  * entrances. Stay at eye level until both shoulders have cleared the jamb. */
 export function crossing({ at, gate }: FootView): boolean {

@@ -48,6 +48,19 @@ export class Skywheel {
     this.wheel.draw(0, this.s.time)
   }
 
+  /** A fallen rider's chest may be below the seat cushion. */
+  cabin(p: THREE.Vector3, eye: THREE.Vector3): { cabin: THREE.Vector3Like } | undefined {
+    // The doors can be opening while the rider is still down.
+    if (abs(p.z - z) > 1.18 || this.first.body.state !== 'home') return
+    const cabin = this.first.body.body.translation()
+    // Admit a chase camera through the open doorway from the ramp.
+    // A lens off to one side stays with its ordinary collision sweep.
+    const ramp = !this.run.bar && eye.z < z - .77 && eye.z > z - 7.8 && abs(eye.x - cabin.x) < .82
+    if (!ramp && this.run.phase !== 'rolling' &&
+      (abs(eye.x - cabin.x) > 1.17 || abs(eye.z - z) > .9 || eye.y < cabin.y + 1 || eye.y > cabin.y + 2.05)) return
+    if (abs(cabin.x - p.x) < 1.4 && p.y > cabin.y && p.y < cabin.y + 2.18) return { cabin }
+  }
+
   inside(p: THREE.Vector3): boolean {
     if (abs(p.z - z) > 1.14 || this.first.body.state !== 'home') return false
     const q = this.first.body.body.translation()
@@ -100,6 +113,7 @@ export class Skywheel {
     this.crashed = true
     this.aboard = false
     this.run.phase = 'halted'
+    this.last = this.s.time
     for (const { body } of this.cars) if (body.state === 'home') {
       body.before.setScalar(0)
       body.body.setNextKinematicTranslation(body.body.translation())
@@ -110,7 +124,20 @@ export class Skywheel {
 
   step(h: number): void {
     const { run, cars, s } = this
-    if (this.crashed) return
+    if (this.crashed) {
+      // Let the loose car land before releasing the catch. Even a
+      // wreck rocking on debris must eventually let its rider out.
+      if (!run.bar) return
+      const elapsed = s.time - this.last, body = this.first.body.body
+      if (this.last >= 0) {
+        if (elapsed < .3 || elapsed < 3 && this.at.copy(body.linvel()).lengthSq() > 1) return
+        s.sound.play('latch', { at: body.translation() })
+        this.last = -1
+      }
+      run.release(h)
+      this.first.panel(run.bar, 0)
+      return
+    }
     // With a damaged neighbour, finish bringing an occupied car down.
     // A carriage that has broken loose is under gravity from here on.
     this.damaged ||= cars.some(c => c.body.state !== 'home')

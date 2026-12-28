@@ -48,3 +48,19 @@ test('the car stops at the sill and the catch stays closed throughout the trip',
   assert.equal(angleAt(-1), 0)
   assert.equal(angleAt(100), TAU)
 })
+
+test('the emergency release raises the bar without restarting a broken wheel', () => {
+  const r = new Revolution()
+  r.start()
+  r.step(1, true)
+  r.step(12, true)
+  r.phase = 'halted'
+  const stopped = r.angle
+  for (let i = 0; i < 60; i++) {
+    r.release(1 / 60)
+    assert.equal(r.start(), false)
+    assert.equal(r.angle, stopped)
+    if (i === 23) assert.ok(Math.abs(r.bar - .5) < .001)
+  }
+  assert.equal(r.bar, 0)
+})

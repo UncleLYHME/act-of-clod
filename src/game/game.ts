@@ -680,7 +680,8 @@ export class Game {
               ? 0 : this.guide.inside || this.guide.tower ? this.guide.slope(this.rig.yaw) : incline(this.walker.pos, this.rig.yaw)),
         } : undefined
         if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && !this.state.fling.strolling && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
-        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY, rear: c.grab }, dt, foot ? null : this.town.outlook(at), foot?.drive.car ? this.walker.yaw : null, walk)
+        const cabin = !foot && this.state.fling.strolling ? this.town.wheel.cabin(at, this.camera.position) : undefined
+        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY, rear: c.grab }, dt, foot ? null : cabin ?? this.town.outlook(at), foot?.drive.car ? this.walker.yaw : null, walk)
         break
       }
       case 'claim':

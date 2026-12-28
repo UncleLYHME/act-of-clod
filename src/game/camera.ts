@@ -5,7 +5,7 @@ import { RAPIER, type Physics } from '../physics/physics.ts'
 import { BASIN_Z } from '../world/basin.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
 import { clear, overlook } from './overlook.ts'
-import { Shoulder, crossing, room, tumbleFade, type FootView } from './shoulder.ts'
+import { Shoulder, cabinView, crossing, room, tumbleFade, type FootView } from './shoulder.ts'
 
 /** Whatever stands still and is not made of air. */
 const SOLID = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.ONLY_FIXED
@@ -239,7 +239,7 @@ export class Rig {
     this.finish(this.calm ? 58 : 74, dt)
   }
 
-  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean }, dt: number, inside: { out: THREE.Vector3; depth: number } | null = null, driver: number | null = null, walk?: FootView): void {
+  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like } | null = null, driver: number | null = null, walk?: FootView): void {
     const speed = vel.length()
     this.idle = look.x || look.y ? 0 : this.idle + dt
     if (this.atDoor && driver !== null) this.shoulder.depart(this.focus, target, this.yaw, driver)
@@ -258,6 +258,17 @@ export class Rig {
       this.indoors = false
       this.incline = 0
       this.threshold = this.eyes && this.walking && !calmExit ? 1 : 0
+    }
+    if (inside && 'cabin' in inside) {
+      this.view = null
+      this.peep = 0
+      this.hole(null, 0)
+      this.focus.lerp(target, 1 - Math.exp(-18 * dt))
+      cabinView(this.cam.position, inside.cabin, this.yaw, dt)
+      this.dist = this.cam.position.distanceTo(target)
+      this.reveal = tumbleFade(this.reveal, THREE.MathUtils.smoothstep(this.dist, .67, 1.18), this.dist, dt)
+      this.threshold = Math.max(0, this.threshold - dt / .46)
+      return this.finish(this.calm ? 58 : 72, dt, this.threshold)
     }
     // Cut between two chase views. Orbiting through 180° takes eyes off the road.
     const rear = driver !== null && !!look.rear, flip = rear !== this.rear

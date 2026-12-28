@@ -473,3 +473,24 @@ test('jumping beside a shop keeps the head in shot below the awning, even when l
     physics.world.free()
   }
 })
+
+test('the camera stays inside a moving cabin and shows a fallen rider at the door', () => {
+  for (const hz of [30, 60, 120]) {
+    const { rig, cam, physics } = scene(), look = { x: 0, y: 0 }, vel = new THREE.Vector3(3, 0, 0)
+    const cabin = new THREE.Vector3(0, 25, 0), at = cabin.clone().add(new THREE.Vector3(0, .88, .4))
+    rig.onFoot(at, 0)
+    for (let i = 0; i < hz; i++) rig.follow(at, vel, look, 1 / hz, null, null, { at, slope: 0 })
+    assert.equal(rig.reveal, 0)
+    for (let i = 0; i < hz; i++) {
+      const last: number = rig.reveal
+      cabin.x += vel.x / hz
+      at.copy(cabin).add(new THREE.Vector3(.6, .29, -.68))
+      rig.follow(at, vel, look, 1 / hz, { cabin })
+      const p = cam.position.clone().sub(cabin)
+      assert.ok(Math.abs(p.x) < 1.11 && Math.abs(p.z) < .78 && p.y > 1.29 && p.y < 2)
+      assert.ok(Math.abs(rig.reveal - last) < 6.01 / hz)
+    }
+    assert.equal(rig.reveal, 1)
+    physics.world.free()
+  }
+})
