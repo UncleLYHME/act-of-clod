@@ -43,6 +43,9 @@ try {
   await symbol(-105, -18)
   assert.equal(await here(), 'Stunt strip')
   await key('m')
+  await symbol(105, -19)
+  assert.equal(await here(), 'Splash & Dash')
+  await key('m')
   await symbol(0, 159)
   assert.equal(await here(), 'Skywheel')
   await key('m')
@@ -68,7 +71,7 @@ try {
   assert.equal(await here(), 'Bouncy castle')
   await page.setViewportSize({ width: 1024, height: 720 })
   const result = await page.evaluate(() => {
-    const { game: g, step, save, THREE } = clod
+    const { game: g, step, save, THREE, input } = clod
     const { guide: a, town, walker } = g, wait = n => step(n, 1 / 60, false)
     const need = (ok, why) => {
       if (!ok) throw Error(why + JSON.stringify({ p: walker.pos, on: walker.floor?.name,
@@ -85,6 +88,26 @@ try {
     }
     for (const p of a.places) if (p !== a.lookout) arrive(p, p.front)
     arrive(ferry, ferry.other)
+    for (const symbol of ['ramp', 'wash']) {
+      const spot = a.places.find(p => p.symbol === symbol), { x, z } = spot.front
+      g.stroll(new THREE.Vector3(x, .12, z), -Math.PI / 2, false, () => {})
+      wait(45)
+      input.press('KeyC')
+      input.release('KeyC')
+      wait(1)
+      bot.transfer(true)
+      wait(24)
+      a.pin(spot)
+      wait(2)
+      need(g.state.fling.foot.drive.car && !a.target, 'driver still pinned ' + symbol)
+      a.pin(sky)
+      wait(2)
+      need(a.target === sky, 'wrong stop cleared')
+      input.press('KeyC')
+      input.release('KeyC')
+      wait(1)
+      bot.transfer(false)
+    }
     need(!a.count && !save.visits.length, 'paid a field visit')
     const base = town.tower.blocks[0]
     a.pin(sky)

@@ -148,7 +148,7 @@ export class Street {
     if (g.target) {
       if (g.target === g.lookout) return 'Ring the bell'
       if (g.room) return roomName(g.room)
-      if (!g.target.building && g.metres(g.target) < 9) return drive.car ? 'Park and get out' : g.target.tip
+      if (!g.target.building && g.metres(g.target) < 9) return drive.car && !g.driveUp ? 'Park and get out' : g.target.tip
       if (this.aim.hidden) return g.target.name
       if (g.metres(g.target) < 8) return drive.car ? 'Park and get out' : 'Walk through the door'
     }

@@ -201,6 +201,11 @@ export class Guide {
     }
   }
 
+  get driveUp(): boolean {
+    const a = this.target
+    return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp')
+  }
+
   available(a: Destination): boolean {
     if (a.building) return !!a.building.structure.standing
     if (a === this.lookout) return this.town.tower.standing
@@ -270,7 +275,12 @@ export class Guide {
       this.cue = 'denied'
     }
     if (this.target === this.lookout && this.tower?.deck && this.town.tower.bell.knocked) this.arrive(fling)
-    if (!fling.foot || drive?.car || fling.done) return null
+    if (!fling.foot || fling.done) return null
+    if (drive?.car) {
+      // Allow a lane beside the parked car, which may still be at its mark.
+      if (this.driveUp && this.target && this.at.distanceTo(this.door(this.target)) < 4.25) this.arrive(fling)
+      return null
+    }
     if (this.target && !this.target.building && this.target !== this.lookout && walker.grounded &&
       !this.inside && !this.tower && this.at.distanceTo(this.door(this.target)) < 3.2) this.arrive(fling)
     const a = this.here
