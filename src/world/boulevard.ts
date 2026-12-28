@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
-import { CROSS, LOOP, SPURS, YARD } from './layout.ts'
+import { CROSS, LOOP, SPURS, YARD, ZEBRA } from './layout.ts'
 
 const TAR = 0x747580, PAINT = 0xe9e3d4, STRAW = 0xe5ae52, CURB = 0xc2b29e
 const { x: X, bend: R, half: W, north: N, south: S } = LOOP
@@ -59,13 +59,14 @@ export function boulevard(b: Batch): void {
       }
     }
     for (let i = TOP + 2; i < END; i += 5)
-      if (Math.abs(i - CROSS) > 7.2 && Math.abs(i - YARD) > 4.5) along(x, i - 1.04, i + 1.04, .145, .034, PAINT)
+      if (Math.abs(i - CROSS) > ZEBRA + 1.6 && Math.abs(i - YARD) > 4.5) along(x, i - 1.04, i + 1.04, .145, .034, PAINT)
     for (let i = -L + 2; i < L; i += 5)
       if (Math.abs(Math.abs(i) - spur) > 5.5) across(z, i - 1.04, i + 1.04, .145, .034, PAINT)
     for (const shift of [-1, 1]) {
-      across(CROSS + shift * 5.33, x - 4.2, x + 4.2, .22, .035, PAINT)
+      const middle = x - shift * 2.14
+      across(CROSS + shift * (ZEBRA + .42), middle - 2.08, middle + 2.08, .22, .035, PAINT)
       // A zebra crossing on the approach to the tram line.
-      for (let j = -5; j <= 5; j++) along(x + j * .808, CROSS + shift * 9 - 1.2, CROSS + shift * 9 + 1.2, .43, .037, PAINT)
+      for (let j = -5; j <= 5; j++) along(x + j * .808, CROSS + shift * (ZEBRA - 1.2) - 1.2, CROSS + shift * (ZEBRA - 1.2) + 1.2, .43, .037, PAINT)
     }
     // The garden lane continues all the way to the loop. Two north
     // and two south approaches lead back to the old alleys.

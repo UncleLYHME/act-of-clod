@@ -6,7 +6,8 @@ import type { Site } from '../world/context.ts'
 import { CAR_COLORS, carSpec, vanSpec } from '../world/vehicles.ts'
 import { Car } from './car.ts'
 import { Fleet } from './fleet.ts'
-import { LOOP } from '../world/layout.ts'
+import { Crossing } from '../world/crossings.ts'
+import { CROSS, LOOP, ZEBRA } from '../world/layout.ts'
 import { ROAD_IDS, ROADS, type Pose, type Road } from './roads.ts'
 
 /** One trip over the crossing: where along the road it starts and stops, and where it goes in between. */
@@ -40,12 +41,14 @@ export class Traffic {
   /** Whoever has the crossing. */
   private readonly on = new Map<Driver, Visit>()
   private readonly site: Site
+  private readonly crossings: Crossing[]
   private readonly tram: Thing
   private rng: Rng
 
   constructor(site: Site, tram: Thing, upset: (t: Thing) => void) {
     this.site = site
     this.tram = tram
+    this.crossings = [new Crossing(site, -LOOP.x), new Crossing(site, LOOP.x)]
     this.fleet.join({ thing: tram, wide: 1.2, long: 5.4 })
     this.rng = site.rng
     const specs = [
@@ -65,6 +68,7 @@ export class Traffic {
     this.rng = r
     this.most = Math.max(2, Math.round(this.drivers.length * share))
     this.on.clear()
+    for (const signal of this.crossings) signal.reset()
     for (const c of [...this.drivers.map((d) => d.car), ...this.guests]) c.leave()
     this.guests.length = this.pulled = 0
     for (const d of this.drivers) {
@@ -130,7 +134,7 @@ export class Traffic {
         continue
       }
       // pushing past only works on things that can be pushed
-      const cross = d.waited > d.patience && (car.ahead === null || car.ahead.body.isDynamic())
+      const cross = want > 0 && d.waited > d.patience && (car.ahead === null || car.ahead.body.isDynamic())
       if (d.waited > d.patience + 5 && car.ahead?.cover === 'motor') {
         d.back = this.rng.range(0.8, 1.8)
         d.waited = this.rng.range(-3, 0)
@@ -147,6 +151,10 @@ export class Traffic {
         if (was < d.patience && d.waited >= d.patience) this.honk(d)
       } else if (car.v > 2) d.waited = 0
     }
+    for (const signal of this.crossings) {
+      const occupied = signal.waiting && [...this.on.values()].some(v => v.tramLine === signal.x)
+      signal.step(h, occupied)
+    }
   }
   private honk({ car }: Driver): void {
     AT.set(car.at.x, 1, car.at.z)
@@ -162,7 +170,10 @@ export class Traffic {
 
   /** Zebras included: stopping on one of those is how you get talked about. */
   private inside({ x, z }: { x: number; z: number }): boolean {
-    return (Math.abs(x) < 10.4 || Math.abs(Math.abs(x) - LOOP.x) < 10.4) && z > -16.4 && z < 1.2
+    if (Math.abs(x) < 10.4) return z > -16.4 && z < 1.2
+    // Road distances measure the centre. Leave a van's nose, plus a
+    // little space for a pedestrian stepping off the kerb.
+    return Math.abs(Math.abs(x) - LOOP.x) < 10.4 && Math.abs(z - CROSS) < ZEBRA + 2.5
   }
   /** Waits its turn at the crossing. Anybody whose way does not meet anybody else's can go at the same time. */
   private held(d: Driver, h: number): boolean {
@@ -175,8 +186,11 @@ export class Traffic {
       d.ready = null
       return false
     }
+    const granted = this.on.get(d)
     this.on.delete(d)
-    const next = this.visits(road).find((v) => v.from > car.s - 0.3)
+    // The visit begins .4 m before the first inside sample. Keep the
+    // reservation for that entire lead-in, even at a crawl.
+    const next = this.visits(road).find((v) => v.from > car.s - .41)
     if (!next || next.from - car.s > (car.v * car.v) / 22 + 0.6) {
       d.hold = 0
       d.ready = null
@@ -186,7 +200,10 @@ export class Traffic {
     const p = road.at(next.to + 1.5)
     // no use to anybody else while there is a tram in the way, or no room on the far side
     const tram = next.tramLine !== null && this.tram.state === 'home' && Math.abs(this.tram.body.translation().x - next.tramLine) < 16
-    d.ready = tram || this.fleet.clash(car, p.x, p.z, p.yaw, 0.3) ? null : next
+    // Let a driver already authorised into the junction finish the
+    // turn. The walk signal waits for the last such vehicle to leave.
+    const crossing = next !== granted && this.crossings.some(c => c.x === next.tramLine && c.waiting)
+    d.ready = tram || crossing || this.fleet.clash(car, p.x, p.z, p.yaw, 0.3) ? null : next
     if (!d.ready) return true
     if ([...this.on.values()].some((v) => this.meet(v, next))) return true
     // whoever has waited longest

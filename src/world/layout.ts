@@ -9,6 +9,8 @@ export const BORDER = {
 } as const
 export const LOOP = { x: 81, north: -148, south: 108, bend: 17, half: 4.7, lane: 2.14 }
 export const CROSS = -8
+/** Outer edge of a 2.4 m wide crossing, measured from the rails. */
+export const ZEBRA = 10.2
 export const YARD = 67.4
 export const SPURS = { south: 41, north: 29, top: -114.4 }
 
