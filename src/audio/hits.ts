@@ -79,6 +79,12 @@ export const HITS = {
     s.noise({ hz: 3000 * r, q: 0.8, dur: 0.025, vol: 1.4 }).pluck({ hz: 210 * r, dur: 0.14, vol: 0.8 }).tone({ hz: [420 * r, 120], dur: 0.07, vol: 0.4, wave: 'triangle' })
     scatter(3, 0.05, 0.22, (at) => s.noise({ hz: any(1500, 3000), q: 5, dur: 0.02, vol: 0.4, at }))
   },
+  // A sleeve accelerating past the ear. Leave a short gap for the impact.
+  swish: (s) => {
+    const r = any(.92, 1.08)
+    s.noise({ hz: [370, 1620 * r, 270], q: .84, dur: .164, attack: .052, hold: .12, vol: .53 })
+      .noise({ hz: [1140, 3620 * r, 910], q: .6, dur: .125, attack: .033, at: .021, vol: .21 })
+  },
   slap: (s) => {
     s.noise({ hz: [3200, 880], q: 1.7, dur: 0.055, vol: 0.56, at: 0.013 })
     const r = any(0.9, 1.1)

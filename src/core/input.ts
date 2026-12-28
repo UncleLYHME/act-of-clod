@@ -20,6 +20,7 @@ export interface Controls {
   /** Pressed this frame. */
   flop: boolean
   jumpHeld: boolean
+  smack: boolean
   /** Once per fling: everything at once. */
   tantrum: boolean
   retry: boolean
@@ -92,6 +93,7 @@ export class Input {
       if (e.pointerType === 'touch' || !this.wantLock) return
       this.use('keys')
       if (!this.locked) this.lock()
+      else if (e.button === 0) this.tapped.add('MouseLeft')
       if (e.button === 0) this.button = true
     })
     // a second button going down while the first is held is not a new pointer
@@ -196,7 +198,7 @@ export class Input {
     else if (this.device === 'touch' && k > 0.35) navigator.vibrate?.(Math.round(12 + k * 40))
   }
 
-  read(dt: number, driving = false): Controls {
+  read(dt: number, driving = false, walking = false): Controls {
     const k = this.keys, hit = (...c: string[]): boolean => c.some((x) => this.tapped.has(x)), held = (...c: string[]): boolean => c.some((x) => k.has(x))
     const turn = 0.0022 * this.sensitivity
     // Independent aim and movement for keyboards and browsers without pointer lock.
@@ -209,19 +211,20 @@ export class Input {
       y: clamp((held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0) + this.stick.y, -1, 1),
       lookX: this.dx * turn + look('KeyL', 'KeyJ') * Math.PI * 0.75,
       lookY: this.dy * turn + look('KeyK', 'KeyI') * Math.PI * 0.5,
-      pull: this.button || held('Space', 'Pull'), grab: (!driving && this.button) || held('ShiftLeft', 'ShiftRight', 'Grab'),
+      pull: this.button || held('Space', 'Pull'), grab: (!driving && !walking && this.button) || held('ShiftLeft', 'ShiftRight', 'Grab'),
+      smack: walking && hit('KeyQ', 'MouseLeft'),
       flop: hit('Space'), jumpHeld: held('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter', 'KeyE'), cancel: hit('RightMouse', 'KeyC'), pause: hit('Escape', 'KeyP'),
       stunt: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex((d) => k.has(d)),
       map: hit('KeyM'),
     }
     this.tapped.clear()
     this.dx = this.dy = 0
-    this.gamepad(c, dt, driving)
+    this.gamepad(c, dt, driving, walking)
     if (this.invert) c.lookY = -c.lookY
     return c
   }
 
-  private gamepad(c: Controls, dt: number, driving: boolean): void {
+  private gamepad(c: Controls, dt: number, driving: boolean, walking: boolean): void {
     const pad = currentPad()
     if (!pad) return
     pad.buttons.forEach((b, i) => { if (!b.pressed) this.stale.delete(i) })
@@ -253,7 +256,8 @@ export class Input {
     } else {
       c.pull ||= down(PAD.rt) || down(PAD.a)
       c.grab ||= down(PAD.rt) || down(PAD.lt)
-      c.tantrum ||= right || left
+      c.tantrum ||= right || (!walking && left)
+      c.smack ||= walking && left
     }
     c.flop = tap(PAD.a) || c.flop
     c.jumpHeld ||= down(PAD.a)

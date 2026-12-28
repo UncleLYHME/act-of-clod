@@ -1,0 +1,157 @@
+import * as THREE from 'three'
+import { PULL } from '../world/peal.ts'
+import { Reach } from '../actor/reach.ts'
+import { clamp, wrap } from '../core/math.ts'
+import { FEET, RAPIER, type Physics } from '../physics/physics.ts'
+import type { Thing } from '../physics/thing.ts'
+import type { Fling, FlingWorld } from './fling.ts'
+
+const CONTACT = .167, FINISH = .452
+const up = new THREE.Vector3(0, 1, 0), flat = new THREE.Quaternion()
+const ease = THREE.MathUtils.smoothstep
+const sweep = new THREE.Vector3(), turn = new THREE.Quaternion()
+const wrist = new THREE.Euler(0, 0, 0, 'YXZ')
+
+export interface Contact {
+  thing: Thing
+  at: THREE.Vector3
+  dir: THREE.Vector3
+}
+
+/** One open-handed sweep. Aim at the closest part of each shape in the
+ * forward arc, then check the line from the chest to that exact spot.
+ * A window is a sensor but still stops a hand. Never mutate a body
+ * inside a Rapier query. */
+export function withinReach(physics: Physics, pos: THREE.Vector3, yaw: number, pitch: number): Contact | undefined {
+  const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
+  const chest = pos.clone().setY(pos.y + .35)
+  const aim = chest.clone().addScaledVector(dir, .226)
+  aim.y += clamp(.48 * (pitch + .14), -.34, .24)
+  let best = Infinity
+  const point = new THREE.Vector3(), to = new THREE.Vector3()
+  physics.world.intersectionsWithShape(chest, flat, new RAPIER.Ball(.9), c => {
+    if (physics.ownerOf(c)?.kind !== 'thing') return true
+    const p = c.projectPoint(aim, false)?.point
+    if (!p) return true
+    to.set(p.x, p.y, p.z).sub(chest)
+    const ahead = to.dot(dir), side = Math.abs(to.x * dir.z - to.z * dir.x)
+    if (ahead < .06 || side > Math.min(.42, ahead * .58 + .09) || to.lengthSq() > .82 ** 2) return true
+    const cost = to.length() + side * .76 + Math.abs(p.y - aim.y) * .47
+    if (cost < best) {
+      best = cost
+      point.copy(to)
+    }
+    return true
+  }, undefined, FEET)
+  if (!isFinite(best)) return
+  const ray = new RAPIER.Ray(chest, point)
+  const hit = physics.world.castRay(ray, 1.015, true, undefined, FEET, undefined, undefined, c => physics.ownerOf(c)?.kind === 'thing')
+  if (!hit) return
+  const owner = physics.ownerOf(hit.collider)
+  if (owner?.kind !== 'thing' || owner.thing.state === 'gone') return
+  const thing = owner.thing, at = chest.addScaledVector(point, hit.timeOfImpact)
+  if (thing.spec.mark === 'bell' && thing.state === 'home') {
+    // The walking collider gives the cord a wider berth than the
+    // brass loop. Bring the palm right up to the lower edge of the loop.
+    const p = thing.home.p
+    at.set(p.x + clamp(pos.x - p.x, -.11, .11), p.y - 1.31, p.z + PULL + Math.sign(pos.z - p.z - PULL) * .026)
+    if (at.distanceToSquared(pos) > 1.02 ** 2) return
+  }
+  return { thing, at, dir }
+}
+
+/** Start on a button edge. Turn the feet first, then wind up, swat once
+ * and recover, even if the button was released between physics ticks. */
+export class Smack {
+  private t = FINISH
+  private yaw = 0
+  private readonly hand = new Reach()
+  private readonly end = new THREE.Vector3()
+  private struck = false
+
+  get reach(): Reach | undefined { return this.hand.weight ? this.hand : undefined }
+  get facing(): number | undefined { return this.t < .27 ? this.yaw : undefined }
+
+  start(heading: number): void {
+    if (this.t < FINISH) return
+    this.t = 0
+    this.yaw = Math.PI - heading
+    this.struck = false
+  }
+
+  stop(): void {
+    this.t = FINISH
+    this.hand.weight = 0
+  }
+
+  step(dt: number, w: FlingWorld, hit: (target: Contact) => void): void {
+    if (this.t >= FINISH) return
+    const { walker: me, rig, sound } = w
+    if (this.t === 0 && Math.abs(wrap(me.yaw - this.yaw)) > .88) return
+    const prev = this.t, t = this.t += dt, h = this.hand
+    if (prev < .083 && t >= .083) sound.play('swish', { at: me.pos })
+    const yaw = me.yaw
+    turn.setFromAxisAngle(up, yaw)
+    if (prev < CONTACT) {
+      this.end.set(.04, .34 + clamp(.36 * (rig.pitch + .13), -.29, .19), .742).applyQuaternion(turn)
+      if (t > .09) {
+        const contact = withinReach(w.physics, me.pos, yaw, rig.pitch)
+        if (contact) {
+          this.end.copy(contact.at).sub(me.pos).addScaledVector(contact.dir, -.012)
+          if (t >= CONTACT) {
+            this.struck = true
+            hit(contact)
+          }
+        }
+      }
+    }
+    const swing = ease(t, .084, CONTACT), recoil = ease(t, CONTACT, .314)
+    h.weight = ease(t, 0, .105) * (1 - ease(t, .24, FINISH))
+    h.align = ease(h.weight, .03, .88)
+    h.curl = .13 * (1 - swing) + .09 * recoil
+    h.sweep = -.42 + 1.42 * ease(t, .052, CONTACT) - .52 * recoil
+    h.at.set(.746, .435, .108).applyQuaternion(turn).lerp(this.end, swing)
+    // In free air the palm follows through. On a hard surface it rebounds.
+    sweep.set(this.struck ? .195 : -.262, -.155, this.struck ? -.149 : -.24).applyQuaternion(turn)
+    h.at.addScaledVector(sweep, recoil).add(me.pos)
+    const dip = ease(me.pos.y + .28 - h.at.y, .05, .29)
+    h.frame.setFromEuler(wrist.set(Math.PI / 2 - dip * 1.55, yaw + Math.PI + .84 - .84 * swing - .38 * recoil, 0))
+    h.at.addScaledVector(up, dip * .053).addScaledVector(sweep.set(0, 0, 1).applyQuaternion(turn), -dip * .055)
+    h.trail = .4 * (1 - swing)
+  }
+}
+
+/** A knock on a door stays a knock. A light object tips at the contact
+ * point and can carry the claim on to the next thing it hits. */
+export function smack(f: Fling, w: FlingWorld, { thing: t, at, dir }: Contact): void {
+  const { spec } = t
+  const speed = 6.1 + clamp(w.walker.vel.dot(dir) * .32, 0, 2.7)
+  const v = dir.clone().multiplyScalar(speed)
+  w.rig.kick(.23)
+  if (t.brittle) {
+    f.blame.on(t, true)
+    f.shatter(t, v)
+    f.write(f.claim.knockOn(t, speed, t.name), at, speed)
+    return
+  }
+  const door = spec.tally?.what === 'doors'
+  const loose = t.state === 'loose' || spec.nature === 'loose'
+  const light = !door && (spec.nature === 'bolted' || spec.nature === 'moved') && (spec.grip ?? 40) < speed * 5.4
+  const bell = spec.mark === 'bell'
+  w.sound.play(door ? 'door' : spec.spring ? 'boing' : loose || light || bell ? 'slap' : 'thud', { at, k: speed * .101 })
+  w.particles.burst('star', at, { n: 4, speed: 1.6, size: .046, life: .21, color: [0xffdf67, 0xfff3d4] })
+  if (!loose && !light && !bell) return
+  f.blame.on(t, true)
+  if (bell) spec.onStrike?.(t, { at, v, speed, by: null })
+  if (light && !loose) t.loosen()
+  if (t.body.isDynamic()) {
+    const impulse = Math.min(5.4, .69 * t.mass) * speed
+    const p = t.body.worldCom()
+    // Limit torque on small, hollow props like cups and signs.
+    const arm = at.clone().lerp(new THREE.Vector3(p.x, p.y, p.z), .47)
+    t.body.applyImpulseAtPoint(dir.clone().setY(.26).multiplyScalar(impulse), arm, true)
+  }
+  if (t.knocked) return
+  f.first(t, speed)
+  if (t.knocked) f.write(f.claim.knockOn(t, speed, t.name), at, speed)
+}

@@ -3,6 +3,7 @@ import { PULL } from '../world/peal.ts'
 import { TREAD } from '../audio/tread.ts'
 import { bounce } from '../physics/rebound.ts'
 import { Doorway } from './doorway.ts'
+import { Smack, type Contact } from './smack.ts'
 import { Drive } from './drive.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Controls } from '../core/input.ts'
@@ -28,6 +29,7 @@ export interface Consequences {
   topple(v: THREE.Vector3, bruised: boolean): void
   /** Something has been shoved out of the way. */
   push(t: Thing): void
+  smack(target: Contact): void
 }
 
 /** The part between getting off the sling and being hit by a tram. */
@@ -35,6 +37,7 @@ export class OnFoot implements Encounters {
   private readonly w: FlingWorld
   private readonly gear: Gear
   private readonly then: Consequences
+  readonly smack = new Smack()
   readonly drive: Drive
   readonly doorway: Doorway
   private walk: Wish = { x: 0, z: 0, run: 0, pose: null, jump: false }
@@ -72,9 +75,11 @@ export class OnFoot implements Encounters {
   }
 
   control(c: Controls, heading: number, dt: number): void {
-    const door = this.drive.car || this.drive.busy ? 0 : this.doorway.offer(heading)
+    const free = !this.drive.car && !this.drive.busy
+    const door = free ? this.doorway.offer(heading) : 0
     if (this.drive.control(c, dt, heading, door)) {
       this.doorway.stop()
+      this.smack.stop()
       this.walk = { x: 0, z: 0, run: 0, pose: null, jump: false }
       return
     }
@@ -83,6 +88,7 @@ export class OnFoot implements Encounters {
     // A fast display can submit two input frames before the next physics step.
     this.walk = { ...steer(c.x, c.y, heading), run, jump: c.flop || this.walk.jump, jumpHeld: c.jumpHeld, pose: stunt?.pose ?? null }
     if (!this.drive.nearby) this.doorway.use(c.cancel, this.walk)
+    if (free && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) this.smack.start(heading)
     if (this.pulling) {
       const { x, z } = this.w.town.tower.bell.home.p, p = this.me.pos
       if (Math.hypot(p.x - x, p.z - z - PULL) > .63) this.pulling = false
@@ -104,9 +110,13 @@ export class OnFoot implements Encounters {
   }
   step(h: number): void {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
-    this.me.want(this.doorway.step(h, this.walk))
+    const wish = this.doorway.step(h, this.walk)
+    if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.smack.stop()
+    const facing = this.smack.facing
+    this.me.want(facing === undefined ? wish : { ...wish, facing })
     this.walk.jump = false
     this.me.step(h, this)
+    if (this.me.on && !this.doorway.busy) this.smack.step(h, this.w, this.then.smack)
   }
 
   /** Nobody is going to throw them, so they do it themselves. */

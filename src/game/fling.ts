@@ -10,6 +10,7 @@ import { clamp, damp, steer } from '../core/math.ts'
 import type { Particles } from '../gfx/particles.ts'
 import { GRAVITY, type Limb, type Owner, type Physics } from '../physics/physics.ts'
 import { Lit } from './lit.ts'
+import { smack } from './smack.ts'
 import { OnFoot } from './onfoot.ts'
 import { clear } from './overlook.ts'
 import type { Walker } from './walker.ts'
@@ -227,7 +228,7 @@ export class Fling implements Shaken {
   private up(at: THREE.Vector3, yaw: number, lying: boolean): void {
     const { walker, sound } = this.w
     walker.start(at, yaw, lying)
-    this.foot = new OnFoot(this.w, this.gear, this.worn, { crash: (part, t, speed, v) => this.barge(part, t, speed, v), topple: (v, bruised) => this.topple(v, bruised), push: (t) => this.blame.push(t) })
+    this.foot = new OnFoot(this.w, this.gear, this.worn, { crash: (part, t, speed, v) => this.barge(part, t, speed, v), topple: (v, bruised) => this.topple(v, bruised), push: (t) => this.blame.push(t), smack: target => smack(this, this.w, target) })
     if (lying) this.foot.doorway.pass.resume(this.w.doll.carryingLeft)
     this.stunt = -1
     this.air = this.quiet = this.settled = 0

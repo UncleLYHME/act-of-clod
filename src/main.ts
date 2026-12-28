@@ -286,7 +286,10 @@ async function boot(): Promise<void> {
     nav.update(dt, currentPad())
     menus.tick(dt, input)
     grip()
-    const c = input.read(dt, game.state.kind === 'flight' && !!game.state.fling.foot?.drive.car)
+    const foot = game.state.kind === 'flight' ? game.state.fling.foot : null
+    // Still on foot while approaching a car. The transfer consumes the
+    // action, and LB must not turn into the airborne tantrum (a dive).
+    const c = input.read(dt, !!foot?.drive.car, !!foot && !foot.drive.car)
     if (game.replay.screen) return
     if (c.map && game.state.kind === 'flight' && game.state.fling.foot) {
       if (!paused) pause(true)

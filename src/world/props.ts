@@ -11,7 +11,7 @@ export type Spot = readonly [number, number, number?]
 export function bin(s: Site, [x, z, ry = 0]: Spot): Thing {
   return s.add({
     name: 'Council bin', footprint: [1.45, 1.45], cover: 'street', value: 160, nature: 'bolted', at: [x, KERB + 0.5, z], ry, mass: 16, grip: 30,
-    shapes: [{ kind: 'post', r: 0.36, h: 1 }], debris: { bit: 'paper', color: [0xe8e0cc, 0xd96a4a, 0x7fb0b8], n: 9 },
+    shapes: [{ kind: 'post', r: 0.36, h: .855, at: [0, -.0725, 0] }], debris: { bit: 'paper', color: [0xe8e0cc, 0xd96a4a, 0x7fb0b8], n: 9 },
     object: prototype('bin', (b) => {
       b.spin([[0.28, -0.5], [0.34, -0.48], [0.37, 0.3], [0.35, 0.34], [0.3, 0.34], [0.3, 0.1], [0, 0.1]], 0, 0, 0, 0x2f6f5f, LOOK.paint, 18)
       b.ring(0.36, 0.035, 0, 0.32, 0, 0xd9b04a, LOOK.metal, { rx: Math.PI / 2 })

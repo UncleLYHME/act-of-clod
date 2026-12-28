@@ -114,7 +114,7 @@ export class Street {
         const { board } = g.town.tower
         if (board.above(g.at)) return 'Dive into the fountain!'
         if (board.unlocked) return 'Dive from the gold arrows'
-        return g.downTower ? 'Exit below' : 'Walk into the red pull'
+        return g.downTower ? 'Exit below' : 'Smack or walk into the red pull'
       }
       return `Clock tower · ${tower.stage}/6`
     }

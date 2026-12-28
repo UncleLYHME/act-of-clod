@@ -101,6 +101,16 @@ export function prepareReach(pose: Pose, hips: THREE.Vector3, yaw: number, tuck:
   }
   if (!reach) return
   const k = reach.weight, side = reach.side === 'L' ? 1 : -1
+  if (reach.sweep !== undefined) {
+    // Wind the free shoulder back, then bring the chest through with
+    // the palm. For something low, bend from the hips above fixed feet.
+    const lead = reach.sweep * k, low = clamp((hips.y + .31 - reach.at.y) * 2.2)
+    const far = THREE.MathUtils.smoothstep(direction.copy(reach.at).sub(hips).setY(0).length(), .32, .75)
+    const tilt = lead * (.27 * far + .39 * low)
+    pose.waist = [pose.waist[0] + tilt, pose.waist[1] - lead * (.38 + .43 * far), pose.waist[2] + .085 * lead]
+    pose.neck = [pose.neck[0] - .58 * tilt, pose.neck[1] + .48 * lead, pose.neck[2]]
+    return
+  }
   const behind = THREE.MathUtils.smoothstep(-direction.copy(reach.at).sub(hips).applyAxisAngle(down, yaw).z, -.2, .08)
   pose.waist = [pose.waist[0] + k * (.068 - .198 * behind), pose.waist[1] + k * side * (.8 * behind - .16), pose.waist[2] - k * side * .11]
   pose.neck = [pose.neck[0] + .14 * k, pose.neck[1] + side * .29 * k, pose.neck[2]]
@@ -127,6 +137,8 @@ export class Reach {
   get alignment(): number { return this.lever ? THREE.MathUtils.smoothstep(this.weight, .025, .735) : this.align }
   /** Draw the elbow back to let the wrist pass around a projecting edge. */
   trail = 0
+  /** Signed lead of the striking shoulder, from wind-up to follow-through. */
+  sweep?: number
   /** A swinging latch can move beyond the span of a straight arm. */
   follow = false
   handoff?: 'pass' | 'lift'
@@ -166,7 +178,7 @@ export class Reach {
     bend.normalize()
     // A released elbow softens before full extension. A closed hand must
     // still meet the real handle all the way out to the arm's full length.
-    const pad = .105 * (1 - this.curl)
+    const pad = .105 * (1 - (this.sweep === undefined ? this.curl : clamp(this.sweep)))
     const start = UPPER + LOWER - pad
     const d = distance > start && pad ? start + pad * (1 - Math.exp((start - distance) / pad)) : clamp(distance, .22, UPPER + LOWER)
     const projection = (d * d + UPPER ** 2 - LOWER ** 2) / (2 * d)

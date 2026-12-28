@@ -576,7 +576,7 @@ export class Game {
     // before the camera looks for them
     const driver = this.state.kind === 'claim' ? this.state.driver : fling?.foot?.drive, doorway = fling?.foot?.doorway
     if (driver?.car || driver?.transfer) driver.draw(fling && !fling.done ? dt * slow : 0, fling?.foot?.foot)
-    else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot, doorway?.reach, doorway?.tuck, doorway?.pass)
+    else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot, doorway?.reach ?? fling.foot.smack.reach, doorway?.tuck, doorway?.pass)
     const car = driver?.car
     // Match the scale of the other occupants, about the seated pelvis.
     const scale = driver?.scale ?? 1

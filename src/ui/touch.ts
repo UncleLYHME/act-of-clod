@@ -21,7 +21,7 @@ export class TouchPad {
   private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
-  private readonly buttons: Record<'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'pose' | 'rage' | 'done' | 'pause', HTMLButtonElement>
+  private readonly buttons: Record<'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'pose' | 'rage' | 'done' | 'pause', HTMLButtonElement>
   private pose = 0
   private posing = false
   private driving = false
@@ -45,6 +45,7 @@ export class TouchPad {
       // one thumb does it all: hold to pull, slide to aim, let go to fling
       car: make('board', 'Drive', tap('KeyC')),
       pull: make('pull', 'Pull', ...hold('Pull'), true), cancel: make('cancel', 'Think again', tap('KeyC')),
+      smack: make('smack', 'Smack', tap('KeyQ')),
       flop: make('flop', 'Flop', ...hold('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
       pose: make('pose', 'Pose', () => {
         this.posing = !this.driving
@@ -130,6 +131,7 @@ export class TouchPad {
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     // pushing the stick all the way is running
     b.grab.hidden = !flying || walking
+    b.smack.hidden = !this.walking
     b.done.hidden = !flying && !off
     b.rage.hidden = !flying || !(tantrum || walking)
     b.flop.textContent = driving ? 'Brake' : walking ? 'Jump' : 'Flop'
