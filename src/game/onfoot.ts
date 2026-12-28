@@ -9,6 +9,7 @@ import { Doorway } from './doorway.ts'
 import { atFoot } from './kick.ts'
 import { Smack, type Contact } from './smack.ts'
 import { Drive } from './drive.ts'
+import { Mowing } from './mowing.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Controls } from '../core/input.ts'
 import { clamp, steer } from '../core/math.ts'
@@ -43,6 +44,7 @@ export class OnFoot implements Encounters {
   private readonly then: Consequences
   readonly smack = new Smack()
   readonly drive: Drive
+  readonly mowing: Mowing
   readonly doorway: Doorway
   private looking = false
   stairHeading?: number
@@ -55,7 +57,7 @@ export class OnFoot implements Encounters {
   private queued = false
   private lastMat: Thing | null = null
   aim(heading: number): number | undefined {
-    if (this.drive.car || this.drive.busy || this.me.recovering || this.doorway.busy || this.smack.boot) return
+    if (this.drive.car || this.drive.busy || this.mowing.busy || this.me.recovering || this.doorway.busy || this.smack.boot) return
     const yaw = Math.PI - heading
     return atFoot(this.w, yaw) ? yaw : undefined
   }
@@ -74,6 +76,7 @@ export class OnFoot implements Encounters {
     this.then = then
     this.doorway = new Doorway(w)
     this.drive = new Drive(w, this.doorway.pass)
+    this.mowing = new Mowing(w)
     this.me = w.walker
     this.me.soles = w.doll?.soles
     this.me.spring = gear.spring
@@ -89,10 +92,11 @@ export class OnFoot implements Encounters {
 
   control(c: Controls, heading: number, dt: number): void {
     this.stairHeading = undefined
-    const free = !this.drive.car && !this.drive.busy
+    const free = !this.drive.car && !this.drive.busy && !this.mowing.busy
     const door = free ? this.doorway.offer(heading) : 0
-    if (this.drive.control(c, dt, heading, door)) {
+    if (!this.mowing.busy && this.drive.control(c, dt, heading, door)) {
       this.doorway.stop()
+      this.mowing.stop()
       this.smack.stop()
       this.walk = { x: 0, z: 0, run: 0, pose: null, jump: false }
       return
@@ -113,8 +117,12 @@ export class OnFoot implements Encounters {
       this.walk.z *= .68
       this.walk.run *= .58
     }
-    if (!this.drive.nearby) this.doorway.use(c.cancel, this.walk)
-    if (free && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) {
+    this.mowing.control(c, free && !this.drive.nearby && !this.doorway.action && !this.doorway.busy && !this.doorway.pass.moving, this.walk)
+    if (this.mowing.busy) {
+      this.doorway.stop()
+      this.smack.stop()
+    } else if (free && !this.drive.nearby) this.doorway.use(c.cancel, this.walk)
+    if (free && !this.mowing.busy && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) {
       const { whirl } = this.w.town.playground
       const aim = this.me.underfoot === whirl.disc ? Math.PI - (whirl.pumpAt(p) ?? this.me.yaw) : heading
       if (this.smack.start(aim, this.w)) this.w.town.striker.aim(p)
@@ -141,7 +149,7 @@ export class OnFoot implements Encounters {
   }
   step(h: number): void {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
-    const wish = this.doorway.step(h, this.walk)
+    const wish = this.mowing.step(h) ?? this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.smack.stop()
     const { wheel, railway, playground: { whirl } } = this.w.town
     const riding = this.me.underfoot === whirl.disc
@@ -204,7 +212,7 @@ export class OnFoot implements Encounters {
         if (t.knocked) this.w.town.doors.splinter(t, this.me.vel, this.w.particles, this.w.sound)
         return keep
       }
-      if (!this.me.grounded || into <= .05) return null
+      if (this.mowing.busy || !this.me.grounded || into <= .05) return null
       return this.doorway.approach(t, this.walk) ? 1 : null
     }
     if (t.spec.mark === 'bell' && into > .45) {

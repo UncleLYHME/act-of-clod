@@ -473,7 +473,7 @@ export class Walker {
     const v = Math.hypot(this.vel.x, this.vel.z)
     const moving = this.stride.move(this, dt, {
       t: this.t, speed: v, airborne: !this.grounded && this.late <= 0, mat: this.bounce, boot: this.wish.boot,
-      adjust: (this.grounded || this.late > 0 || this.vel.y < 0) && !this.lying && !this.wish.boot && (!reach || reach.sweep !== undefined) &&
+      adjust: (this.grounded || this.late > 0 || this.vel.y < 0) && !this.lying && !this.wish.boot && (!reach || reach.brace || reach.sweep !== undefined) &&
         (this.onStairs || this.normal.y < .998 || this.underfoot?.spec.nature === 'fixed'),
     })
     if (this.rising >= 1) this.lying = null

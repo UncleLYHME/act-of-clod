@@ -579,7 +579,7 @@ export class Game {
     // before the camera looks for them
     const driver = this.state.kind === 'claim' ? this.state.driver : fling?.foot?.drive, doorway = fling?.foot?.doorway
     if (driver?.car || driver?.transfer) driver.draw(fling && !fling.done ? dt * slow : 0, fling?.foot?.foot)
-    else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot, doorway?.reach ?? fling.foot.smack.reach, doorway?.tuck, doorway?.pass)
+    else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot, doorway?.reach ?? fling.foot.mowing.reach ?? fling.foot.smack.reach, doorway?.tuck, doorway?.pass)
     const car = driver?.car
     // Match the scale of the other occupants, about the seated pelvis.
     const scale = driver?.scale ?? 1
@@ -622,7 +622,7 @@ export class Game {
     this.doll.update(this.ragdoll, dt * slow, gaze, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0, fling?.foot ? driver?.ankles : undefined, floor, this.camera)
     weatherOnClothes(this, wet, dt * slow)
     this.town.harbour.water.reflection.visit(this.doll.root, car?.spec.object)
-    this.sound.update({ speed, engine: car ? fling?.foot?.drive.revs : undefined, pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
+    this.sound.update({ speed, engine: car ? fling?.foot?.drive.revs : fling?.foot?.mowing.revs, pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
     this.showHud(dt, fling, c.device)
     this.hud.follow(dt, (p, speech) => {
       if (speech && fling?.foot && clear(this.physics, this.camera.position, p) < 0.97) return null
@@ -700,7 +700,7 @@ export class Game {
     if (this.state.kind !== 'flight') return null
     const f = this.state.fling
     if (f.foot?.drive.busy) return { kind: 'boarding' }
-    if (f.foot) return { kind: 'foot', car: f.foot.drive.action ?? f.foot.doorway.action, inside: !!this.guide.inside, highDive: f.foot.highDive }
+    if (f.foot) return { kind: 'foot', car: f.foot.drive.action ?? f.foot.doorway.action ?? f.foot.mowing.action, inside: !!this.guide.inside, highDive: f.foot.highDive }
     if (f.strolling) return { kind: f.settled > 0.2 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling' }
     return { kind: f.settled > 0.5 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.keepsDamage ? 'End fling' : 'Retry' }
   }

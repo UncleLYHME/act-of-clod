@@ -259,6 +259,7 @@ export class Fling implements Shaken {
     const { walker, ragdoll: r } = this.w
     if (this.foot.drive.car) this.w.town.takeWheel(null)
     this.foot.drive.stop()
+    this.foot.mowing.stop()
     this.foot.doorway.stop()
     this.foot = null
     walker.stop()
@@ -458,6 +459,7 @@ export class Fling implements Shaken {
     if (this.stunt >= 0) this.cashStunt()
     this.w.ragdoll.release()
     this.foot?.drive.stop()
+    this.foot?.mowing.stop()
     this.foot?.doorway.stop()
     // The claim camera still sees the driver in the seat. Keep the limbs
     // non-colliding until the next round takes the occupant out of the car.

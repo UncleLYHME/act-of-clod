@@ -277,6 +277,7 @@ export class Doll {
       this.moves[part]?.(dt, ankles || this.wheel !== undefined ? this.soles?.pair[index] : undefined)
     }
     const hand = r.reach
+    const gripFor = (side: 'L' | 'R') => hand?.side === side ? hand : hand?.brace && hand.other?.side === side ? hand.other : undefined
     const carried = this.carrying && !this.slot
     const left = this.caseLeft
     if (left) for (const wrist of [this.bag.parent!, this.grasp.parent!]) {
@@ -294,7 +295,7 @@ export class Doll {
       for (const s of ['L', 'R'] as const) this.hands[s].pose(rim.copy(column).multiply(palms[s]), 1, 1)
     } else {
       for (const s of ['L', 'R'] as const) {
-        const grip = hand?.side === s ? hand : undefined
+        const grip = gripFor(s)
         if (grip?.lever) this.hands[s].lever(grip)
         else this.hands[s].pose(grip?.frame, grip?.alignment ?? 0, grip?.curl ?? 0)
       }
@@ -317,8 +318,7 @@ export class Doll {
     if (this.opacity < 1) {
       const base = this.opacity > 0 ? LAYER.portrait : LAYER.away
       for (const s of ['L', 'R'] as const) {
-        const visible = hand?.side === s
-        this.hands[s].layers.set(visible ? LAYER.shown : base)
+        this.hands[s].layers.set(gripFor(s) ? LAYER.shown : base)
       }
       if (hand) this.root.visible = true
     }
@@ -338,7 +338,7 @@ export class Doll {
       }
       SIDE.set(1, 0, 0).applyQuaternion(Q)
       if (this.opacity < 1 && l.upper.startsWith('arm')) {
-        const showing = hand && l.upper === 'arm' + hand.side
+        const showing = gripFor(l.upper === 'armL' ? 'L' : 'R')
         l.limb.mesh.layers.set(showing ? LAYER.shown : this.opacity ? LAYER.portrait : LAYER.away)
         if (eye && showing) {
           // A first-person sleeve needs to enter from below the lens.
@@ -346,7 +346,7 @@ export class Doll {
           // while looking down. Keep the wrist at the exact world grip.
           const k = 1 - Math.min(THREE.MathUtils.smoothstep(eye.position.distanceTo(A), .45, 1.05),
             THREE.MathUtils.smoothstep(this.opacity, .24, .85))
-          sleeve.set(hand.side === 'L' ? -.27 : .27, -.37, .06).applyQuaternion(eye.quaternion).add(eye.position).sub(A)
+          sleeve.set(showing.side === 'L' ? -.27 : .27, -.37, .06).applyQuaternion(eye.quaternion).add(eye.position).sub(A)
           A.addScaledVector(sleeve, k)
           M.addScaledVector(sleeve, .42 * k)
         }

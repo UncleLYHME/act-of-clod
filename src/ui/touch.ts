@@ -120,14 +120,15 @@ export class TouchPad {
     b.car.textContent = car ?? 'Drive'
     b.flop.hidden = !flying
     this.driving = driving
-    this.walking = walking && !driving
+    const mowing = car === 'Let go'
+    this.walking = walking && !driving && !mowing
     // This is a suggestion, not a hit target. A thumb can start anywhere on the left.
     this.rest.hidden = !walking
-    this.action.textContent = driving ? 'Steer' : 'Move'
-    this.tip.textContent = driving ? 'Drag up for gas' : 'Drag far to run'
-    this.tip.hidden = this.learned.has(driving ? 'drive' : 'walk')
+    this.action.textContent = driving || mowing ? 'Steer' : 'Move'
+    this.tip.textContent = driving ? 'Drag up for gas' : mowing ? 'Drag up to mow' : 'Drag far to run'
+    this.tip.hidden = !mowing && this.learned.has(driving ? 'drive' : 'walk')
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
-    b.pose.hidden = !flying
+    b.pose.hidden = !flying || mowing
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     // pushing the stick all the way is running
     b.grab.hidden = !flying || walking

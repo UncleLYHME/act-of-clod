@@ -8,18 +8,21 @@ import type { Meadow } from './meadow.ts'
 
 const body = 0x23704c, dark = 0x2b2933, silver = 0xa39e99
 const q = new THREE.Quaternion(), p = new THREE.Vector3(), v = new THREE.Vector3()
+const OPEN = .125
 
 /** A sputtering pull starter, a short burst of exhaust and a flywheel
  * that coasts to rest. The tyres turn with the distance actually rolled. */
 export class Mower {
   private readonly wheels: THREE.Mesh[] = []
   private readonly starter: THREE.Mesh
-  private readonly mower: Thing
+  readonly mower: Thing
   private readonly site: Site
   private readonly root = new THREE.Group()
   private rev = 0
   private next = 0
-  private readonly forwardDrive: boolean
+  readonly forwardDrive: boolean
+  private readonly bail: THREE.Mesh
+  private burst = false
   private readonly last = new THREE.Vector3(Infinity, 0, 0)
   private spray = 0
 
@@ -42,10 +45,21 @@ export class Mower {
         b.pipe([[e * .269, -.07, .212], [e * .246, .312, .594], [e * .24, .816, 1.007]], .022, silver, LOOK.metal, 7)
         b.cyl(.043, .043, .05, e * .267, .277, .548, 0xfbd347, LOOK.paint, 7, { rz: Math.PI / 2 })
       }
-      b.cyl(.044, .044, .556, 0, .816, 1.007, dark, LOOK.rubber, 9, { rz: Math.PI / 2 })
-      b.pipe([[-.194, .746, .958], [-.194, .881, 1.034], [.194, .881, 1.034], [.194, .746, .958]], .021, 0xd54832, LOOK.gloss, 6)
+      b.cyl(.0235, .0235, .556, 0, .816, 1.007, dark, LOOK.rubber, 12, { rz: Math.PI / 2 })
       b.pipe([[-.16, .18, .048], [-.256, .3, .549], [-.25, .76, .958]], .011, dark, LOOK.rubber, 5)
     }))
+    this.bail = prototype('deadMan', b => {
+      const red = 0xd54832
+      b.cyl(.008, .008, .48, 0, .139, 0, red, LOOK.gloss, 8, { rz: Math.PI / 2 })
+      for (const x of [-.24, .24]) {
+        b.cyl(.008, .008, .139, x, .0695, 0, red, LOOK.gloss, 8)
+        b.ball(.008, x, .139, 0, red, LOOK.gloss)
+        b.cyl(.028, .028, .062, x, 0, 0, dark, LOOK.rubber, 8, { rz: Math.PI / 2 })
+      }
+    })
+    this.bail.position.set(0, .703, .92)
+    this.bail.rotation.x = OPEN
+    o.add(this.bail)
     this.starter = prototype('flywheel', b => {
       b.cyl(.13, .135, .042, 0, 0, 0, dark, LOOK.metal, 14)
       for (let i = 0; i < 9; i++) b.at(0, 0, 0, i * .698, () => b.box(.019, .008, .064, 0, .022, .081, silver, LOOK.metal, 0))
@@ -72,6 +86,7 @@ export class Mower {
       touchy: 9.1, handImpulse: .186, debris: { bit: 'puff', color: [0x4a4450], n: 8 }, object: o,
       onSmack: t => {
         if (this.rev > 0) return
+        this.burst = true
         this.rev = 1.21
         this.next = 0
         s.sound.play('putter', { at: t.body.translation() })
@@ -79,11 +94,27 @@ export class Mower {
       onKnock: t => { this.rev = 0; s.events.explode(where(t), .42); t.remove() },
       onReset: () => {
         this.rev = this.spray = 0
+        this.burst = false
+        this.bail.rotation.x = OPEN
         this.last.x = Infinity
         for (const part of [...this.wheels, this.starter]) part.rotation.set(0, 0, 0)
         o.userData.stir++
       },
     })
+  }
+
+  /** Release the safety bar and the blade coasts to a stop. The
+   * self-propelled burst is only for a smack on the starter. */
+  squeeze(k: number): void {
+    this.bail.rotation.x = OPEN + .325 * k
+    this.root.userData.stir++
+    if (k < 1) return
+    this.burst = false
+    if (!this.rev) {
+      this.next = 0
+      this.site.sound.play('putter', { at: this.mower.body.translation() })
+    }
+    this.rev = .35
   }
 
   step(h: number, grass: Meadow): void {
@@ -92,8 +123,8 @@ export class Mower {
     q.copy(t.body.rotation() as THREE.Quaternion)
     const forward = v.set(0, 0, 1).applyQuaternion(q)
     const speed = forward.dot(t.body.linvel() as THREE.Vector3)
-    const roll = speed * h / .129
-    for (const tyre of this.wheels) tyre.rotation.x += roll
+    const spin = t.body.angvel().y
+    for (const tyre of this.wheels) tyre.rotation.x += (speed - spin * tyre.position.x) * h / .129
     if (this.rev > 0) {
       this.rev = Math.max(0, this.rev - h)
       this.starter.rotation.y += h * 67 * Math.min(1, this.rev * 3)
@@ -101,7 +132,7 @@ export class Mower {
       const at = t.body.translation()
       if (this.rev < 1.09 && at.y < .37 && q.x * q.x + q.z * q.z < .01) {
         const yaw = Math.atan2(forward.x, forward.z)
-        if (this.forwardDrive && this.rev > .15 && Math.abs(speed) < 1.87) {
+        if (this.forwardDrive && this.burst && this.rev > .15 && Math.abs(speed) < 1.87) {
           const vel = t.body.linvel(), go = Math.min(1.87, -speed + h * 18)
           t.body.setLinvel({ x: -forward.x * go, y: vel.y, z: -forward.z * go }, true)
         }

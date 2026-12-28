@@ -16,6 +16,7 @@ export interface FootView {
   slope: number | null
   airborne?: boolean
   recovering?: boolean
+  mowing?: boolean
   field?: number
   orbit?: { x: number; z: number; weight: number }
   striker?: number
@@ -183,7 +184,7 @@ export class Shoulder {
     // than it is on approach. Keep the hall in view during the turn.
     const depression = hand ? Math.atan2(walk!.at.y + .61 - hand.y, Math.hypot(hand.x - walk!.at.x, hand.z - walk!.at.z)) : 0
     const watchHand = watch ? clamp(depression + pitch, 0, .52) * (1 - THREE.MathUtils.smoothstep(Math.abs(angle), 1, 1.8)) : 0
-    this.dip = damp(this.dip, watchHand, watch ? 9 : 6, dt)
+    this.dip = damp(this.dip, walk?.mowing && turn ? clamp(.63 + pitch, 0, .61) : watchHand, watch ? 9 : 6, dt)
     // In portrait, pushing through a doorway at eye level can put the
     // lever past the edge of the screen. Turn the head, never the stride.
     const narrow = 1 - THREE.MathUtils.smoothstep(aspect, .46, .8)
@@ -205,7 +206,7 @@ export class Shoulder {
     const across = turn ? .66 : jamb ? .47 : 1
     // Take over from the current picture. Unwinding the angle here
     // could overpower a small turn, or swing sideways on a tilt.
-    const side = this.sidestep(walk, idle, calm, dt)
+    const side = walk?.mowing && turn ? .475 : this.sidestep(walk, idle, calm, dt)
     const offset = close && hand ? walk.workingHand === 'R' ? across : -across :
       watch && !jamb && walk?.slope === null && walk.turnTo === undefined ? -clamp(angle * 1.12, -.61, .61) : side + this.field * (.544 - .054 * narrow) + this.striker * (.949 - .155 * narrow)
     this.offset += clamp(damp(this.offset, offset, offset ? 9 : 4, dt) - this.offset, -4.1 * dt, 4.1 * dt)

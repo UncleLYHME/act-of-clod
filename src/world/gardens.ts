@@ -64,7 +64,7 @@ export class Gardens {
   readonly glazed: Thing[] = []
   private readonly rooms: Hut[] = []
   private readonly lines: Washing[] = []
-  private readonly mowers: Mower[] = []
+  readonly mowers: Mower[] = []
   private readonly s: Site
 
   constructor(s: Site) { this.s = s }

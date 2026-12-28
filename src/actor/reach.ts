@@ -101,6 +101,11 @@ export function prepareReach(pose: Pose, hips: THREE.Vector3, yaw: number, tuck:
   }
   if (!reach) return
   const k = reach.weight, side = reach.side === 'L' ? 1 : -1
+  if (reach.brace) {
+    pose.waist = [ease(pose.waist[0], .27, k), pose.waist[1] * (1 - k), pose.waist[2] * (1 - k)]
+    pose.neck = [ease(pose.neck[0], .025, k), pose.neck[1], pose.neck[2]]
+    return
+  }
   if (reach.sweep !== undefined) {
     // Wind the free shoulder back, then bring the chest through with
     // the palm. For something low, bend from the hips above fixed feet.
@@ -139,6 +144,8 @@ export class Reach {
   trail = 0
   /** Signed lead of the striking shoulder, from wind-up to follow-through. */
   sweep?: number
+  /** Square both shoulders behind a moving handle. */
+  brace = false
   /** A swinging latch can move beyond the span of a straight arm. */
   follow = false
   handoff?: 'pass' | 'lift'
