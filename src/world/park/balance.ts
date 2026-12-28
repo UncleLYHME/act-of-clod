@@ -1,7 +1,7 @@
 import { clamp } from '../../core/math.ts'
 
 export const COURT = {
-  x: -55.3, z: 86.6, axle: .633, tilt: .166, end: 2.95,
+  x: -55.3, z: 86.6, takeoff: 4.888, axle: .633, tilt: .166, end: 2.95,
   seat: 2.306, rim: 3.139, goal: 5.98, radius: .55, ball: .221,
 } as const
 const { tilt, seat, rim, radius, ball } = COURT

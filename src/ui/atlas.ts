@@ -1,6 +1,8 @@
 import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, TRAMPOLINE } from '../world/layout.ts'
 import { NORTH, SOUTH, EAST, LIGHT, WHARF } from '../world/harbour/chart.ts'
 import { RAIL, WEST } from '../world/rail/line.ts'
+import { COURT } from '../world/park/balance.ts'
+import { DISC } from '../world/park/spin.ts'
 import { FIELD } from '../world/football.ts'
 import type { Address, Destination, Guide } from '../game/guide.ts'
 import type { Landmark, Symbol } from '../game/places.ts'
@@ -19,6 +21,7 @@ const bounds = ({ building: { spec } }: Address): [number, number] =>
 // short leader back to the approach used by the pin and the pocket map.
 const keyPoints: Record<Symbol, [number, number]> = {
   ramp: [STUNT.x, STUNT.start], wash: [WASH.x, WASH.start],
+  spin: [-90, 91], duck: [-33, 91],
   train: [33, RAIL.stop + 9], wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
@@ -184,6 +187,17 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   }
   for (const e of [-1, 1]) path(`M${WASH.x - 3.75} ${WASH.z + e * WASH.gate}h7.5`, '', '#116380', 2.35)
   for (let j = 0; j < 2; j++) path(`M${STUNT.x - 3} ${STUNT.lip + 4 * j}l3 -2 3 2`, '', STAMP, 1.7)
+  if (!local || x < -1 && z > 23 && z < 151) {
+    // Leave gaps at both entrances and on the two side paths.
+    path('M-62 73H-74V85M-74 88V93L-66 100H-62 M-60 100H-47V88M-47 85V73H-60', '', GREEN, .84)
+    path('M-61 70V103M-69 76H-48M-69 96H-48', '', PAPER, 1.44)
+    dot(DISC.x, DISC.z, 5.4, '#2f8684', PAPER, .62)
+    dot(DISC.x, DISC.z, DISC.line, STAMP, GOLD, .53)
+    const { x: cx, z: cz } = COURT
+    path(`M${cx - 5} ${cz - 8.6}h10v16h-10Z`, '#2f8684', PAPER, .58)
+    path(`M${cx} ${cz - 6}v9`, '', INK, 1.09)
+    dot(cx, cz + COURT.seat, 1.3, STAMP, PAPER)
+  }
   if (!local || x > WEST - 51 && z > RAIL.north - RAIL.radius - 51 && z < RAIL.south + RAIL.radius + 51) {
     const { north: n, south: s, radius: r } = RAIL
     const track = `M${WEST} ${s}V${n}a${r} ${r} 0 0 1 ${2 * r} 0V${s}a${r} ${r} 0 0 1 ${-2 * r} 0Z`

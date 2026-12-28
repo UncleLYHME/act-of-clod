@@ -36,7 +36,7 @@ export function court(s: Site): void {
     }
     // Painted soles, toes towards the seat. The chevrons also
     // give the approach a direction when the game is in snow.
-    const takeoff = 4.888
+    const { takeoff } = COURT
     b.cyl(.662, .665, .027, 0, -.012, takeoff, NAVY, LOOK.asphalt, 28)
     arc(.622, .072, .011, takeoff, SUN)
     for (const e of [-1, 1]) {

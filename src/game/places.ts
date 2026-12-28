@@ -7,9 +7,11 @@ import { GLASSHOUSE, STUNT, TRAMPOLINE, WASH } from '../world/layout.ts'
 import { FIELD } from '../world/football.ts'
 import { DECK, LIGHT, NORTH, SOUTH } from '../world/harbour/chart.ts'
 import { RAIL, WEST } from '../world/rail/line.ts'
+import { COURT } from '../world/park/balance.ts'
+import { DISC } from '../world/park/spin.ts'
 import { CASTLE } from '../world/inflatables.ts'
 
-export type Symbol = 'clock' | 'castle' | 'trampoline' | 'ball' | 'apple' | 'garden' | 'wheel' | 'hammer' | 'tins' | 'ferry' | 'light' | 'fish' | 'ramp' | 'wash' | 'train'
+export type Symbol = 'clock' | 'castle' | 'trampoline' | 'ball' | 'apple' | 'garden' | 'wheel' | 'hammer' | 'tins' | 'ferry' | 'light' | 'fish' | 'ramp' | 'wash' | 'train' | 'duck' | 'spin'
 
 export interface Landmark {
   symbol: Symbol
@@ -39,6 +41,8 @@ export function attractions() {
     stop('ramp', 'Stunt strip', 'Drive off the ramp and clear ' + STUNT.goal + ' m', STUNT.x, STUNT.start + .43),
     stop('wash', 'Splash & Dash', 'Drive or walk through the wash', WASH.x + 1.68, WASH.start + .43),
     stop('train', 'Garden Halt', 'Walk aboard and smack the whistle', WEST - 2.72, RAIL.stop, RAIL.deck),
+    stop('duck', 'Slam Duck', 'Jump from the gold prints onto the red seat', COURT.x, COURT.z + COURT.takeoff),
+    stop('spin', 'Roundabout', 'Smack the pump twice and jump on green', DISC.x, DISC.z + 5.14),
     stop('wheel', 'Skywheel', 'Board the car and smack the red button', 0, WHEEL.z - 6.3),
     stop('hammer', 'High striker', 'Smack the pad on green', STRIKER.x, STRIKER.z - 1.5),
     stop('tins', 'Tin Can Alley', 'Smack the balls to win a bear', ALLEY.x, ALLEY.z - 1),
