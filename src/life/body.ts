@@ -14,7 +14,7 @@ type Tone = keyof typeof TONES
 
 /** Everything somebody can have on or about them. 0 is always nothing. */
 export const HATS = ['none', 'bowler', 'bobble', 'hard', 'police', 'chef', 'cap', 'balaclava', 'nightcap', 'party', 'headphones', 'top', 'sun', 'glasses', 'crown'] as const
-export const PROPS = ['none', 'phone', 'mug', 'case', 'sack', 'baton', 'paper', 'umbrella', 'broom', 'pan', 'balloon', 'bags', 'brush', 'spoon', 'mallet'] as const
+export const PROPS = ['none', 'phone', 'mug', 'case', 'sack', 'baton', 'paper', 'umbrella', 'broom', 'pan', 'balloon', 'bags', 'brush', 'spoon', 'mallet', 'foam'] as const
 export const GARMENTS = ['none', 'coat', 'dress', 'apron', 'hivis', 'tie', 'dungarees', 'scarf', 'tunic', 'bib', 'rucksack', 'gown', 'lap'] as const
 export const HAIRS = ['bald', 'short', 'long', 'bun', 'quiff', 'afro', 'fringe', 'pigtails', 'ring'] as const
 export type Hat = (typeof HATS)[number]
@@ -214,6 +214,24 @@ export function wardrobe(plain = false): THREE.BufferGeometry {
   hold('bags', (b) => luggage(b, true))
   hold('brush', (b) => b.cyl(0.015, 0.015, 0.3, X, Y, 0.14, 0xb87a44, LOOK.wood, 5, { rx: 1.57 }).box(0.04, 0.04, 0.08, X, Y, 0.31, 0x5f9ac0, LOOK.matte, 0))
   hold('spoon', (b) => { b.cyl(0.018, 0.018, 0.42, X, Y - 0.12, 0.08, 0xc98f5a, LOOK.wood, 5, { rx: -0.3 }); dot(b, 0.05, X, Y - 0.32, 0.14, 0xc98f5a, LOOK.wood) })
+  hold('foam', (b) => {
+    // One silhouette from cuff to fingertip. The palm points away
+    // from the forearm, so the number reads upright when raised.
+    const rim = [[-.092,.102],[.09,.102],[.12,-.078],[.092,-.398],[.07,-.426],[.026,-.421],
+      [.014,-.39],[.02,-.185],[-.013,-.193],[-.046,-.178],[-.062,-.15],[-.092,-.144],[-.105,-.11],
+      [-.132,-.094],[-.137,-.045]]
+    const face = new THREE.Shape(rim.map(([x, y]) => new THREE.Vector2(x, y)))
+    const mitt = new THREE.ExtrudeGeometry(face, { depth: .114, bevelSize: .012, bevelThickness: .012, bevelSegments: 1 })
+    b.put(mitt, 0xe92f19, LOOK.matte, X, Y, -.057)
+    for (const e of [-1, 1]) {
+      const z = e * .071
+      b.box(.177, .016, .006, X, Y + .075, z, CREAM, LOOK.matte, 0)
+      b.box(.034, .147, .006, X, Y - .052, z, WHITE, LOOK.matte, 0)
+      b.box(.049, .028, .006, X + e * .019, Y - .107, z, WHITE, LOOK.matte, 0, { rz: e * .73 })
+      b.box(.098, .024, .006, X, Y + .013, z, WHITE, LOOK.matte, 0)
+      b.box(.016, .177, .006, X + .054, Y - .299, z, CREAM, LOOK.matte, 0)
+    }
+  })
   hold('mallet', (b) => b.cyl(0.025, 0.025, 0.5, X, Y, 0.2, 0xb87a44, LOOK.wood, 6, { rx: 1.57 }).cyl(0.11, 0.11, 0.26, X, Y, 0.47, RED, LOOK.gloss, 9))
 
   return merge(done)

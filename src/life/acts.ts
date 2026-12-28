@@ -108,6 +108,12 @@ export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate
     w.kneeL = 1.45 + sin(t * 1.7) * 0.06
     w.kneeR = 1.39
     if (act === 'cheer' || act === 'sit') w.nod = 0.278 - w.lean
+    if (prop === 'foam') {
+      const raise = act === 'cheer' ? now(t, 6, .4) : 0
+      w.elbowR = 1.63 - 1.29 * raise
+      w.outR = .17 - .386 * raise
+      w.outL = .21 - .45 * raise
+    }
     w.up = act === 'cheer' ? w.up * 0.34 : 0
   }
   WANT.turn += look.turn

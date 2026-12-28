@@ -158,6 +158,7 @@ export class Town {
     this.life = new Life(s)
     await gradually(this.life.moveIn(this.buildings, this.movers.tram, (t) => this.upset(t)))
     this.pitch.supporters()
+    this.stunts.stand.fill(s)
     this.harbour.market.staff()
     this.pedestrians.push(...this.life.streets.people.map(p => p.actor), ...s.extras)
     for (const t of s.physics.things) {
@@ -350,7 +351,8 @@ export class Town {
   }
 
   sheltered(p: THREE.Vector3): boolean {
-    return this.wheel.inside(p) || this.tins.underRoof(p) || this.harbour.market.underRoof(p) || this.gardens.inside(p) || inLight(p)
+    return this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
+      this.harbour.market.underRoof(p) || this.gardens.inside(p) || inLight(p)
   }
 
   indoors(p: THREE.Vector3): boolean {
@@ -388,6 +390,7 @@ export class Town {
     this.harbour.draw(dt, camera.position)
     this.wheel.draw(dt)
     this.striker.draw()
+    this.stunts.stand.draw(this.site, this.driven)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)
     this.panels.draw(camera)

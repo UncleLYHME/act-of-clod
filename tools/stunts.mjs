@@ -80,12 +80,14 @@ try {
     startRun()
     const full = drive(60)
     need(full.metres >= goal && bonuses.join() === '3000' && heard.includes('roar'), 'missed bonus')
+    need(area.stand.fans.some(f => f.act === 'cheer') && area.stand.fans.some(f => f.act === 'film'), 'missed crowd')
     lineUp(start, x + 1.24)
     const again = drive(30)
     need(again.metres >= goal && bonuses.length === 1, 'repeat bonus')
     lineUp(lip + 19)
     const short = drive(120)
     need(short.metres < goal && !heard.includes('roar') && area.best === Math.max(full.metres, again.metres), 'short jump')
+    need(area.stand.fans.some(f => f.act === 'slump') && !area.stand.fans.some(f => f.act === 'cheer'), 'crowd missed shortfall')
     // Bringing the same car back to the starting grid must not accumulate
     // engine damage from clean tyre landings on the tarmac.
     for (let i = 0; i < 28; i++) {

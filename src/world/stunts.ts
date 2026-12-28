@@ -4,6 +4,7 @@ import { LOOK } from '../gfx/surface.ts'
 import { letter } from './plates.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
+import { Grandstand } from './grandstand.ts'
 import { STUNT } from './layout.ts'
 import { runway, takeoff } from './runway.ts'
 import { carSpec } from './vehicles.ts'
@@ -43,6 +44,7 @@ export function stuntCar() {
 /** Take-off and landing are measured where the tyres actually meet
  * the two surfaces. No impulse or steering correction during flight. */
 export class Stunts {
+  readonly stand: Grandstand
   last = 0
   best = 0
   private armed = false
@@ -59,6 +61,7 @@ export class Stunts {
     this.road = road
     this.ramp = takeoff(s)
     this.display = runway(s)
+    this.stand = new Grandstand(s)
   }
 
   /** Slide toward the empty side of the course as the front
@@ -83,6 +86,7 @@ export class Stunts {
 
   reset(): void {
     this.cancel()
+    this.stand.reset()
     if (this.best) this.display.write(['LANDING', '–  –  m'])
     this.last = this.best = 0
   }
@@ -146,6 +150,7 @@ export class Stunts {
     s.particles.burst('puff', at, { n: 12, size: .174, life: .57, spread: .43, speed: 1.93,
       color: [0x9e9688, 0xc9c7c3], push: { x: 0, y: .91, z: 2.46 } })
     s.events.shout(text, at.clone().setY(2.44))
+    this.stand.respond(s, this.last >= goal)
     if (this.last < goal) return
     s.sound.play('roar', { at, k: .73 })
     for (const e of [-1, 1]) s.particles.burst('paper', at.clone().setX(x + e * lane), {

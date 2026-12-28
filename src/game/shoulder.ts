@@ -18,6 +18,7 @@ export interface FootView {
   recovering?: boolean
   field?: number
   striker?: number
+  sidestep?: number
   panorama?: boolean
   hand?: THREE.Vector3
   workingHand?: 'L' | 'R'
@@ -134,6 +135,7 @@ export class Shoulder {
   offset = 0
   private detail = 0
   private manual = false
+  private holdSide = false
   private panning = 0
   private takeoff = Infinity
   private duck = 0
@@ -144,6 +146,7 @@ export class Shoulder {
     this.takeoff = Infinity
     this.duck = 0
     this.manual = false
+    this.holdSide = false
   }
 
   /** Look down at the brass while reaching. An explicit Close brings the
@@ -192,10 +195,29 @@ export class Shoulder {
     // Come back round as soon as the latch clears. A wide leaf can
     // otherwise swing through the sight line before the arm lets go.
     const across = turn ? .66 : jamb ? .47 : 1
+    // Take over from the current picture. Unwinding the angle here
+    // could overpower a small turn, or swing sideways on a tilt.
+    const side = this.sidestep(walk, idle, calm, dt)
     const offset = close && hand ? walk.workingHand === 'R' ? across : -across :
-      watch && !jamb && walk?.slope === null && walk.turnTo === undefined ? -clamp(angle * 1.12, -.61, .61) : this.field * (.544 - .054 * narrow) + this.striker * (.949 - .155 * narrow)
+      watch && !jamb && walk?.slope === null && walk.turnTo === undefined ? -clamp(angle * 1.12, -.61, .61) : side + this.field * (.544 - .054 * narrow) + this.striker * (.949 - .155 * narrow)
     this.offset += clamp(damp(this.offset, offset, offset ? 9 : 4, dt) - this.offset, -4.1 * dt, 4.1 * dt)
     return yaw
+  }
+
+  private sidestep(walk: FootView | undefined, idle: number, calm: boolean, dt: number): number {
+    if (!walk || calm || walk.hand || walk.field || walk.striker || walk.slope !== null) {
+      this.holdSide = false
+      return 0
+    }
+    if (walk.sidestep !== undefined && idle === 0) this.holdSide = true
+    if (!this.holdSide) return idle > .21 ? walk.sidestep ?? 0 : 0
+    // Move the actual angle, not a target ahead of it. Any new input
+    // can interrupt the pan right up to the frame it reaches centre.
+    if (walk.sidestep === undefined && idle > .21) {
+      this.offset -= clamp(this.offset, -dt * 1.2, dt * 1.2)
+      this.holdSide = this.offset !== 0
+    }
+    return this.offset
   }
 
   // Carry the same head turn across the threshold. Only the outdoor
