@@ -293,7 +293,7 @@ export class Rig {
     T.copy(target).addScaledVector(vel, this.walking || inside ? 0.05 : 0.08)
     if (driver !== null) T.y += 0.68
     const field = walk ? this.shoulder.field : 0
-    const standBack = walk && (field || this.shoulder.striker > .001 || this.shoulder.railway > .001) ? this.shoulder.pitchView(T, this.cam.aspect, this.yaw, this.dist) : 0
+    const standBack = walk && (field || this.shoulder.striker > .001 || this.shoulder.railway > .001) ? this.shoulder.pitchView(T, this.cam.aspect, this.yaw, this.dist, walk.orbit) : 0
     // indoors: stand in the street and look in through the window, like the neighbours do
     let across = flip || calmExit
     if (inside && this.idle > 0.4) {

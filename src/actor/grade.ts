@@ -21,6 +21,7 @@ export interface Grade {
   /** The actual ramp ends in this coordinate system. */
   bottom: number
   top: number
+  rim?: number
   treads?: Treads
   landings?: Landings
   /** Shorter strides as the grade steepens. */
@@ -60,7 +61,24 @@ export function plant(g: Grade, foot: Foot, side: number, across: number, forwar
   const along = g.along * forward
   const level = (z: number) => g.plane + along * z + g.across *
     (side * (.12 + .14 * Math.abs(across)) + clamp(z, -.144, .144) * across)
-  if (t) {
+  if (g.rim) {
+    // Fit the whole sole over a rounded lip, including the high
+    // point between heel and toe as the foot clears the corner.
+    const radius = g.rim
+    const x = side * (.12 + .14 * Math.abs(across)) + clamp(travel, -.144, .144) * across
+    const dx = Math.max(0, Math.abs(radius * g.across - x) - .076)
+    const dz = radius * g.along - travel * forward
+    const at = (z: number) => clamp(g.plane + radius - Math.hypot(dx, dz - z), g.bottom, g.top)
+    const pitch = (foot.pitch - Math.atan((at(.207) - at(-.107)) / .314)) * g.weight
+    const c = Math.cos(pitch), s = Math.sin(pitch)
+    let level = g.bottom
+    for (let i = 0; i <= 8; ++i) {
+      const z = -.107 + .314 * i / 8
+      level = Math.max(level, at(z * c - .071 * s) + z * s - .071 * (1 - c))
+    }
+    foot.lift += g.weight * level
+    foot.pitch = pitch + (1 - g.weight) * foot.pitch
+  } else if (t) {
     // Predict both ends of the stride. As the body moves on, the
     // two landing points stay put. Only the foot moves between them.
     const u = stride < .06 ? undefined : foot.swing

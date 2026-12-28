@@ -37,6 +37,8 @@ export class Stride {
   private surface?: Grade
   private blend = 0
   private readonly last = new THREE.Vector3()
+  private readonly inward = new THREE.Vector3()
+  private turn = 0
   private readonly travel = new THREE.Vector3(0, 0, 1)
   private readonly probe = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
   private readonly down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
@@ -52,6 +54,8 @@ export class Stride {
     this.phase = this.impact = this.air = this.pace = this.squat = 0
     this.marks = this.surface = undefined
     this.blend = 0
+    this.inward.set(0, 0, 0)
+    this.turn = 0
     this.travel.set(0, 0, 1)
     this.last.copy(p)
   }
@@ -127,6 +131,22 @@ export class Stride {
     return { along, across, y: y * weight, plane, weight, stride, bottom, top, treads }
   }
 
+  /** A short circular bevel can fall entirely between two raycasts.
+   * Project its radial slope into the walking frame even while the
+   * leading shoe is on the deck and the capsule still on the grass. */
+  private rim(w: Walker): Grade | undefined {
+    const floor = w.carrier, plate = floor?.spec.pivot
+    if (!w.grounded || !floor || !plate || plate === true) return
+    const x = floor.home.p.x - w.pos.x, z = floor.home.p.z - w.pos.z, r = Math.hypot(x, z)
+    const bottom = floor.home.p.y + HEIGHT - w.pos.y, top = bottom + plate.deck
+    const d = r - plate.radius + plate.lip
+    if (top < -.03 || d < -.783 || d > 1.064) return
+    const s = Math.sin(w.yaw), c = Math.cos(w.yaw)
+    const along = (s * x + c * z) / r, across = (c * x - s * z) / r
+    const weight = THREE.MathUtils.smoothstep(d, -.783, -.41) * (1 - THREE.MathUtils.smoothstep(d, .621, 1.064))
+    return { y: 0, plane: top - d, along, across, weight, bottom, top, stride: 1 - .244 * weight, rim: r }
+  }
+
   /** Preserve the take-off pose as a jump, latch or kick takes
    * over. An ordinary swat and a held pose leave the legs alone. */
   private ground(w: Walker, dt: number, adjust: boolean): Grade | undefined {
@@ -169,7 +189,7 @@ export class Stride {
     if (speed > .1) v.copy(w.vel).setY(0).normalize().applyAxisAngle(up, -w.yaw)
     else v.set(0, 0, 1)
     this.travel.lerp(v, 1 - Math.exp(-21 * dt))
-    const grade = this.ground(w, dt, adjust)
+    const grade = this.rim(w) ?? this.ground(w, dt, adjust)
     if (grade?.treads) {
       if (this.marks?.treads !== grade.treads) this.marks = new Landings(grade.treads)
       this.marks.limit = 17 * dt
@@ -178,19 +198,33 @@ export class Stride {
     const { soles } = w
     // Jumping on a moving deck leaves the ground but not the train.
     const floor = w.underfoot ?? w.carrier
+    // Brace toward the hub, with the head anticipating the turn.
+    // Only a planted shoe can take the load. Ease off at takeoff.
+    const plate = w.underfoot
+    const spin = plate?.spec.pivot ? plate.body.angvel().y : 0
+    if (plate && Math.abs(spin) > .01) {
+      v.copy(plate.home.p).sub(w.pos).setY(0).applyAxisAngle(up, -w.yaw)
+      v.setLength(clamp(v.length() * spin * spin / 21))
+    } else v.set(0, 0, 0)
+    this.inward.lerp(v, 1 - Math.exp(-12 * dt))
+    this.turn = damp(this.turn, Math.sign(spin) * v.length(), 13, dt)
+    const stress = this.inward.length()
+    const brace = stress > .001 ? { x: this.inward.x, z: this.inward.z, turn: this.turn, stress } : undefined
     soles?.push(dt, this.pace, this.travel.z, adjust && !grade && !airborne && !w.onStairs,
       floor?.spec.nature === 'moved' ? floor.body : undefined)
     if (this.air < 1) {
       // A display frame can contain zero or several physics steps.
       // Count all the actual travel, only trimming position resets.
       const moved = Math.hypot(w.pos.x - this.last.x, w.pos.z - this.last.z)
-      const distance = grade && speed > .01 ? Math.min(RUN * (dt + STEP), moved) : speed * dt
+      // On a turntable the body travels in a circle even with both
+      // shoes planted. The walker's velocity is relative to the deck.
+      const distance = grade && !floor?.spec.pivot && speed > .01 ? Math.min(RUN * (dt + STEP), moved) : speed * dt
       const stride = strideOf(who, this.pace, this.travel.x) * (grade?.stride ?? 1) * (1 + .55 * (soles?.glide ?? 0))
       this.phase += distance / stride * Math.PI * 2
     }
     this.last.copy(w.pos)
     const motion = gait(who, { boot, grade, soles, phase: this.phase, pace: this.pace, travel: this.travel, rise: airborne ? w.vel.y : null,
-      air: this.air, rebound: mat.aloft, leftLead: this.leftLead, t, squat: Math.max(this.squat, mat.bend), limp: w.limp })
+      air: this.air, rebound: mat.aloft, leftLead: this.leftLead, t, brace, squat: Math.max(this.squat, mat.bend, stress * .41), limp: w.limp })
     if (adjust && w.pos.y < HEIGHT + .212 && w.underfoot?.spec.cover === 'street') {
       // Painted asphalt and kerb bevels sit a little above their collider.
       const lift = footing(w.pos.x, w.pos.z) + HEIGHT - w.pos.y

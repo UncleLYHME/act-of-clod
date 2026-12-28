@@ -5,6 +5,7 @@ import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import { Balance, COURT, launch, through } from './balance.ts'
 import { basket } from './basket.ts'
+import { Roundabout } from './roundabout.ts'
 import { court } from './court.ts'
 import { duck, MILK, SEA, SUN, teeter } from './teeter.ts'
 
@@ -21,6 +22,7 @@ const LOAD = ball + .17
 export class Park {
   private readonly s: Site
   private readonly hoop: ReturnType<typeof basket>
+  readonly whirl: Roundabout
   readonly beam: Thing
   readonly toy: Thing
   readonly swing = new Balance()
@@ -41,6 +43,7 @@ export class Park {
 
   constructor(s: Site) {
     this.s = s
+    this.whirl = new Roundabout(s)
     court(s)
     this.hoop = basket(s)
     this.beam = teeter(s, this.swing)
@@ -56,6 +59,7 @@ export class Park {
   }
 
   reset(): void {
+    this.whirl.reset()
     this.swing.reset()
     this.elapsed = this.count = this.ripple = this.celebrate = 0
     this.sent = this.scored = false
@@ -72,6 +76,8 @@ export class Park {
   }
 
   hint(p: THREE.Vector3): string | undefined {
+    const whirl = this.whirl.hint(p)
+    if (whirl) return whirl
     if (this.beam.state !== 'home') return
     if (abs(p.x - x) > 4.357 || p.z < z - goal - 2.1 || p.z > z + 8.68 || p.y > 5.3) return
     if (this.celebrate > 0) return 'Slam duck! · ' + this.count + (this.count === 1 ? ' basket' : ' baskets')
@@ -187,6 +193,7 @@ export class Park {
   }
 
   step(h: number): void {
+    this.whirl.step(h)
     const { s, swing, beam, toy, socket, turn } = this
     if (beam.state !== 'home') {
       // A blast can reach the beam without touching its load.

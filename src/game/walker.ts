@@ -278,11 +278,8 @@ export class Walker {
     this.shrug(m, h)
     const was = this.grounded, fall = -vel.y
     this.grounded = (grounded || legs.computedGrounded()) && vel.y <= 0
-    if (cabin && carry(cabin, h, pos, vel, WIDE + .02, HEIGHT, was && this.floor === carrier, m)) {
-      this.grounded = true
-      this.floor = cabin.body
-      this.normal.copy(UP)
-    }
+    const riding = cabin && carry(cabin, h, pos, vel, WIDE + .02, HEIGHT, was && this.floor === carrier, m)
+    if (riding) this.grounded = true
     // Rapier adds a tiny downhill separation at every contact, even at rest.
     // Keep the feet planted on a solid stair. A shove or a lost floor still wins.
     if (was && this.grounded && this.onStairs && !vel.x && !vel.z && Math.hypot(m.x, m.y, m.z) < 0.001) m.x = m.y = m.z = 0
@@ -308,6 +305,11 @@ export class Walker {
       // it may have ended there
       if (!this.on) return
     }
+    // At a flush boarding edge the surrounding ground can touch too.
+    if (riding) {
+      this.floor = cabin.body
+      this.normal.copy(UP)
+    }
     if (kept < 1 && this.stun <= 0) {
       vel.x *= kept
       vel.z *= kept
@@ -332,7 +334,7 @@ export class Walker {
     }
     if (!this.grounded && vel.y < -TOO_FAST) return meet.fell()
     const stood = this.underfoot
-    if (stood?.spec.pivot) pivot(pos, HALF, stood)
+    if (stood?.spec.pivot) this.yaw += pivot(pos, HALF, stood, this.lying)
     if (this.jammed > 0.6) this.budge()
     this.body.setNextKinematicTranslation(pos)
     this.look(meet)

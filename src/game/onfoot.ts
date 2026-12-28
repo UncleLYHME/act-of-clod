@@ -114,7 +114,9 @@ export class OnFoot implements Encounters {
     }
     if (!this.drive.nearby) this.doorway.use(c.cancel, this.walk)
     if (free && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) {
-      if (this.smack.start(heading, this.w)) this.w.town.striker.aim(p)
+      const { whirl } = this.w.town.playground
+      const aim = this.me.underfoot === whirl.disc ? Math.PI - (whirl.pumpAt(p) ?? this.me.yaw) : heading
+      if (this.smack.start(aim, this.w)) this.w.town.striker.aim(p)
     }
     if (this.pulling) {
       const { x, z } = this.w.town.tower.bell.home.p, p = this.me.pos
@@ -140,14 +142,19 @@ export class OnFoot implements Encounters {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
     const wish = this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.smack.stop()
-    const { wheel, railway } = this.w.town
+    const { wheel, railway, playground: { whirl } } = this.w.town
+    const riding = this.me.underfoot === whirl.disc
     const carrier = railway.carrier(this.me.pos)
     const { boot } = this.smack
     const facing = this.smack.facing ?? (carrier && !wish.x && !wish.z ? railway.van.yaw - Math.PI / 2 : wish.facing)
     const plant = boot && facing !== undefined
     this.me.want(boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
-    this.me.step(h, this, carrier ?? wheel.carrier(this.me.pos))
+    this.me.step(h, this, carrier ?? wheel.carrier(this.me.pos) ?? whirl.carrier(this.me.pos))
+    if (this.me.on && riding) {
+      if (this.me.underfoot !== whirl.disc) whirl.release(this.me.pos, this.me.vel, this.me.vel.y > 0)
+      else this.smack.turn(whirl.sweep)
+    }
     if (carrier && this.me.on && !railway.carrier(this.me.pos)) railway.disembark(this.me.vel)
     if (this.me.on && !this.doorway.busy) this.smack.step(h, this.w, this.then.smack)
   }
@@ -167,6 +174,8 @@ export class OnFoot implements Encounters {
     const launch = new THREE.Vector3(Math.sin(yaw) * k + vel.x * .35, Math.max(0, vel.y) + THROW.up * this.gear.spring, Math.cos(yaw) * k + vel.z * .35)
     const train = this.w.town.railway.carrier(this.me.pos)
     if (train) launch.add(train.body.before)
+    const { whirl } = this.w.town.playground
+    if (this.me.underfoot === whirl.disc) whirl.release(this.me.pos, launch, false)
     this.then.topple(launch, false)
   }
 

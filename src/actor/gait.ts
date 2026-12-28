@@ -7,6 +7,7 @@ import type { Pose } from './pose.ts'
 export interface Step {
   boot?: Boot
   grade?: Grade
+  brace?: { x: number; z: number; turn: number; stress: number }
   soles?: Soles
   /** Travel in the actor's frame when facing a handle during a side step. */
   travel?: { x: number; z: number }
@@ -244,6 +245,15 @@ export function gait(who: PersonId, s: Step): Motion & { heel: number } {
     pose.waist = mix3(pose.waist, [.18 + .206 * rush, Math.sin(s.phase) * .214, Math.cos(s.phase) * .156], glide)
     pose.arm = mix3(pose.arm, [-.052 + swing * 1.16, 0, .33 + .2 * rush], glide)
     pose.right!.arm = mix3(right, [-.043 - swing, 0, .26], glide)
+  }
+  if (s.brace) {
+    const { x, z, turn, stress } = s.brace
+    pose.waist = [pose.waist[0] + .23 * z - .16 * stress, pose.waist[1] - .123 * turn, pose.waist[2] - .32 * x]
+    pose.neck = [pose.neck[0] - .135 * z, lerp(pose.neck[1], 0, stress) - .32 * turn, pose.neck[2] + .14 * x]
+    pose.arm = mix3(pose.arm, [-.478, 0, .786 - .131 * turn], stress)
+    pose.elbow = lerp(pose.elbow, -.898, stress)
+    pose.right!.arm = mix3(pose.right!.arm!, [.34, 0, .512 + .17 * turn], stress)
+    pose.right!.elbow = lerp(bendR, -.486, stress)
   }
   const hips = HIP + height + SOLE + (grade?.y ?? 0)
   if (s.rise === null || s.air <= 0) {

@@ -502,7 +502,7 @@ export class Fling implements Shaken {
       this.write(this.claim.impact(limb.part, t, Math.max(speed, 9)), at, speed)
       return 0.94
     }
-    const keep = t.spec.onStrike?.(t, { at, v: limb.before.clone(), speed, by: null }) ?? 0
+    const keep = t.spec.onStrike?.(t, { at, v: limb.before.clone(), speed, by: null, limbMass: limb.mass }) ?? 0
     if (keep > 0) ragdoll.carryOn(keep)
     if (t.spec.spring && this.falling > 2.5 && this.springRest <= 0) {
       this.springRest = 0.35

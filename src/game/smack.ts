@@ -70,6 +70,7 @@ export class Smack {
   private readonly hand = new Reach()
   private readonly end = new THREE.Vector3()
   private struck = false
+  private overhand = false
   private running = 0
   boot?: Boot
 
@@ -80,10 +81,17 @@ export class Smack {
     if (this.t < FINISH) return false
     this.t = 0
     this.yaw = Math.PI - heading
-    this.struck = false
+    this.struck = this.overhand = false
     this.boot = w && atFoot(w, this.yaw)
     this.running = w ? Math.hypot(w.walker.vel.x, w.walker.vel.z) : 0
     return true
+  }
+
+  /** A rider and their aim turn together with the floor. */
+  turn(a: number): void {
+    if (this.t >= FINISH || !a) return
+    this.yaw += a
+    if (this.t >= CONTACT) this.end.applyAxisAngle(up, a)
   }
 
   stop(): void {
@@ -118,6 +126,7 @@ export class Smack {
       this.end.set(.04, .34 + clamp(.36 * (rig.pitch + .13), -.29, .19), .742).applyQuaternion(turn)
       if (t > .09) {
         const contact = withinReach(w.physics, me.pos, yaw, rig.pitch)
+        this.overhand = !!contact && me.underfoot === contact.thing && !!contact.thing.spec.overhand?.(me.pos, contact.at)
         if (contact) {
           this.end.copy(contact.at).sub(me.pos).addScaledVector(contact.dir, -.012)
           if (t >= CONTACT) {
@@ -136,8 +145,10 @@ export class Smack {
     // In free air the palm follows through. On a hard surface it rebounds.
     sweep.set(this.struck ? .195 : -.262, -.155, this.struck ? -.149 : -.24).applyQuaternion(turn)
     h.at.addScaledVector(sweep, recoil).add(me.pos)
+    const flat = this.overhand ? ease(t, .091, .132) : 0
+    h.at.y += flat * (.232 * (1 - ease(t, .11, CONTACT)) + .271 * recoil)
     const dip = ease(me.pos.y + .28 - h.at.y, .05, .29)
-    h.frame.setFromEuler(wrist.set(Math.PI / 2 - dip * 1.55, yaw + Math.PI + .84 - .84 * swing - .38 * recoil, 0))
+    h.frame.setFromEuler(wrist.set(Math.PI / 2 - Math.max(dip, flat) * 1.55, yaw + Math.PI + .84 - .84 * swing - .38 * recoil, 0))
     h.at.addScaledVector(up, dip * .053).addScaledVector(sweep.set(0, 0, 1).applyQuaternion(turn), -dip * .055)
     h.trail = .4 * (1 - swing)
   }

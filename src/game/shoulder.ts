@@ -17,6 +17,7 @@ export interface FootView {
   airborne?: boolean
   recovering?: boolean
   field?: number
+  orbit?: { x: number; z: number; weight: number }
   striker?: number
   railPitch?: number
   sidestep?: number
@@ -233,15 +234,21 @@ export class Shoulder {
 
   /** See both the instep and the goal without rotating the direction
    * of the stick. Back up further in portrait so both posts fit. */
-  pitchView(focus: THREE.Vector3, aspect: number, yaw: number, dist: number): number {
+  pitchView(focus: THREE.Vector3, aspect: number, yaw: number, dist: number, orbit?: FootView['orbit']): number {
     const narrow = 1 - THREE.MathUtils.smoothstep(aspect, .46, .82)
     // Look ahead only after the camera has backed out of the net.
     const k = this.field * THREE.MathUtils.smoothstep(dist, 2.45, 4.6)
-    focus.addScaledVector(D.set(Math.sin(yaw), 0, -Math.cos(yaw)), (1.32 + 2.06 * narrow) * k)
+    // Hold on the hub. Tracking a revolving passenger at the rim
+    // can reverse the direction of the camera four times a second.
+    if (orbit) {
+      const w = orbit.weight ** 4
+      focus.x += (orbit.x - focus.x) * w
+      focus.z += (orbit.z - focus.z) * w
+    } else focus.addScaledVector(D.set(Math.sin(yaw), 0, -Math.cos(yaw)), (1.32 + 2.06 * narrow) * k)
     // The striker pad is at the wrist, the bell five metres up.
     // Keep both in view, including while the weight comes back down.
     focus.y += 2.021 * this.striker - .264 * k
-    return this.railway * (4.133 + narrow * 4.7) + this.field * (2.15 + 3.05 * narrow) + this.striker * (3.597 + .276 * narrow)
+    return (orbit?.weight ?? 0) * 1.5 + this.railway * (4.133 + narrow * 4.7) + this.field * (2.15 + 3.05 * narrow) + this.striker * (3.597 + .276 * narrow)
   }
 
   get closer(): number {

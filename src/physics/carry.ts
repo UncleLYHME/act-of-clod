@@ -1,12 +1,13 @@
 import { clamp } from '../core/math.ts'
 import * as THREE from 'three'
+import type { Stance } from '../actor/stance.ts'
 import type { Thing } from './thing.ts'
 
 /** A closed, level cabin whose walls travel together. Clip a passenger
  * against the inside in local metres, reporting contact with the floor. */
 export interface Carrier {
   body: Thing
-  enclose?(p: THREE.Vector3, radius: number, half: number): boolean
+  enclose?(p: THREE.Vector3, radius: number, half: number, planted: boolean, rise: number): boolean
 }
 const local = new THREE.Vector3(), base = new THREE.Vector3()
 
@@ -29,7 +30,7 @@ export function carry(cabin: Carrier, h: number, pos: THREE.Vector3, vel: THREE.
   }
   local.set(pos.x + move.x, pos.y + move.y, pos.z + move.z).sub(base)
   const { x, y, z } = local
-  const landed = cabin.enclose(local, radius, half)
+  const landed = cabin.enclose(local, radius, half, planted, vel.y)
   // Cancel only the blocked component. Don't build up a running
   // start against the guard or carry an upward speed through the roof.
   if ((x - local.x) * vel.x > 0) vel.x = 0
@@ -47,11 +48,19 @@ const delta = new THREE.Quaternion(), next = new THREE.Quaternion()
 /** Kinematic queries see a pivoting floor one physics step behind.
  * Move the centre of the lower hemisphere into its next frame, so
  * the seat can't drop out from under a standing player. */
-export function pivot(pos: THREE.Vector3, half: number, t: Thing): void {
+export function pivot(pos: THREE.Vector3, half: number, t: Thing, rising?: Stance | null): number {
   delta.copy(t.body.rotation() as THREE.Quaternion).invert()
     .premultiply(next.copy(t.body.nextRotation() as THREE.Quaternion))
   local.copy(pos).sub(t.home.p)
   local.y -= half
   pos.copy(local.applyQuaternion(delta)).add(t.home.p)
   pos.y += half
+  // Blend out of the fallen pose in the moving frame. Leaving it
+  // behind would drag the pelvis across the floor during recovery.
+  if (rising) for (const bone of rising.values()) {
+    bone.p.sub(t.home.p).applyQuaternion(delta).add(t.home.p)
+    bone.q.premultiply(delta).normalize()
+  }
+  // Rapier may return the opposite sign of the same quaternion.
+  return 2 * Math.atan(delta.y / delta.w)
 }

@@ -16,9 +16,9 @@ export function footView({ walker, town, guide, rig }: Game, { foot, strolling }
   }
   if (foot.drive.car) return
   const { pos } = walker, { yaw } = rig, { doorway } = foot
-  const rail = town.railway.view(pos)
+  const rail = town.railway.view(pos), orbit = town.playground.whirl.view(pos)
   return {
-    at: pos, field: Math.max(town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
+    at: pos, orbit, field: Math.max(orbit?.weight ?? 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
     striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
     sidestep: town.stunts.stand.view(pos, yaw) ?? town.wash.pump.side(pos, yaw) ?? town.carts.side(pos, yaw)
       ?? town.railway.sprinkler.side(pos, yaw),
