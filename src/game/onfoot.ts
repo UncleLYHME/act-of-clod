@@ -271,7 +271,7 @@ export class OnFoot implements Encounters {
       : town.spout.wade(at, .39 + k * 1.19) || town.harbour.water.wade(at, .39 + k * 1.19) ? TREAD.pool
       : town.wash.splash(at, k) || town.railway.sprinkler.splash(at, k) ? TREAD.wet
       : this.me.grip < .2 ? TREAD.snow : this.me.grip < .8 ? TREAD.wet : TREAD.pavement
-    town.footprints.strike(at, this.me.yaw, step, left)
+    town.footprints.strike(at, this.me.yaw, step, left, this.me.soles)
     sound.play('step', { k, at, step: treadOf(step, this.me.soles?.kind) })
     return step
   }

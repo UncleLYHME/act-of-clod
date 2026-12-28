@@ -53,6 +53,7 @@ function skates(side: number): PairPart {
   // lifted the wheels carry their own speed until they touch down.
   const here = new THREE.Vector3(), was = new THREE.Vector3(), along = new THREE.Vector3()
   const q = new THREE.Quaternion()
+  const wheel = { at: here, yaw: 0 }
   let deck: Sole['floor'], first = true, speed = 0, angle = 0
   const move: MoveShoe = (dt, sole) => {
     mesh.updateWorldMatrix(true, false)
@@ -61,6 +62,10 @@ function skates(side: number): PairPart {
     // Measure in the deck frame on a train or ferry. The passenger
     // turns with the deck, even when neither skate has rolled.
     const floor = sole?.floor
+    if (sole) {
+      wheel.yaw = Math.atan2(along.x, along.z)
+      sole.wheel = floor ? undefined : wheel
+    }
     if (floor) {
       q.copy(floor.rotation()).invert()
       here.sub(floor.translation()).applyQuaternion(q)

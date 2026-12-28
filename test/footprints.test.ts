@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { TREAD } from '../src/audio/tread.ts'
 import { Physics, RAPIER } from '../src/physics/physics.ts'
 import { Thing, type ThingSpec } from '../src/physics/thing.ts'
+import { PRINT } from '../src/world/impressions.ts'
+import { Soles } from '../src/actor/soles.ts'
 import { Footprints } from '../src/world/footprints.ts'
 
 await RAPIER.init()
@@ -94,4 +96,95 @@ test('removing a roof section erases its marks before the next picture', () => {
   floor.setEnabled(true)
   trail.age(.016)
   assert.equal(at(0)[9], 0)
+})
+
+test('a wet landing uses the contact patch of each pair of shoes', () => {
+  const { trail, mesh, at, p } = rig()
+  for (const name of ['springs', 'slippers', 'flippers', 'skates'] as const) {
+    const soles = new Soles(name)
+    const start = mesh.count
+    trail.strike(p, 0, TREAD.snow, undefined, soles)
+    trail.strike(p, 0, TREAD.wet, true, soles)
+    assert.equal(mesh.count, start + 3)
+    assert.equal(at(start)[10], 2 * PRINT[name] + 1)
+    assert.equal(at(start + 1)[10], 2 * PRINT[name] + 1)
+    assert.equal(at(start + 2)[10], 2 * PRINT[name])
+    assert.ok(Math.abs(at(start)[14] - p.z - (name === 'springs' ? .042 : .05)) < .0001)
+  }
+})
+
+test('both wheel tracks meet at a turning axle and break at a lift, jump, reset or moving deck', () => {
+  const { trail, mesh, at, p } = rig(), skates = new Soles('skates')
+  skates.glide = .9
+  const sole = skates.pair[0], wheel = sole.wheel = { at: p, yaw: 0 }
+  sole.pressure = .92
+  const snow = () => trail.roll(skates, .12)
+  snow()
+  wheel.yaw = .19
+  p.z += .253
+  snow()
+  p.x += .103
+  p.z += .222
+  wheel.yaw = .46
+  snow()
+  assert.equal(mesh.count, 2)
+  const seam = mesh.geometry.getAttribute('angles')
+  for (const sign of [-1, 1]) {
+    function point(i: number, end: boolean) {
+      const turn = end ? seam.getY(i) : seam.getX(i), m = at(i)
+      const k = Math.hypot(m[4], m[6]), x = sign * .074
+      return new THREE.Vector3(x * Math.cos(turn), .21 * (end ? 1 : -1) + x * Math.sin(turn) / k, 0)
+        .applyMatrix4(new THREE.Matrix4().fromArray(m))
+    }
+    assert.ok(point(0, true).distanceTo(point(1, false)) < 1e-5)
+  }
+  sole.pressure = 0
+  snow()
+  p.z += .29
+  sole.pressure = 1
+  snow()
+  assert.equal(mesh.count, 2)
+  p.z += .24
+  snow()
+  assert.equal(mesh.count, 3)
+  assert.equal(at(2)[10], 2 * PRINT.roll + 1)
+  trail.roll(undefined, .12)
+  p.z += .2
+  snow()
+  assert.equal(mesh.count, 3)
+  p.z += 1.2
+  snow()
+  assert.equal(mesh.count, 3)
+  trail.reset()
+  p.z += .25
+  snow()
+  assert.equal(mesh.count, 0)
+  p.z += .25
+  trail.roll(skates, 1)
+  assert.equal(mesh.count, 0)
+  const platform = rig('moved')
+  wheel.at = platform.p
+  platform.trail.roll(skates, .12)
+  platform.p.z += .32
+  platform.trail.roll(skates, .12)
+  assert.equal(platform.mesh.count, 0)
+})
+
+test('losing the bay under just the toe clears a mark spanning a join', () => {
+  const { physics, trail, mesh, at, p } = rig()
+  physics.add(new Thing(physics, {
+    name: 'Second landing', nature: 'fixed', at: [0, -.1, 22], value: 0, cover: 'street',
+    shapes: [{ kind: 'box', half: [3, .1, 4] }],
+  }))
+  physics.world.step()
+  p.z = 17.32
+  trail.strike(p, 0, TREAD.snow, false)
+  p.z = 17.89
+  trail.strike(p, 0, TREAD.snow, true)
+  assert.equal(mesh.count, 2)
+  assert.ok(at(1)[9] > 0)
+  physics.things[1]!.colliders[0]!.setEnabled(false)
+  trail.age(.02)
+  assert.ok(at(0)[9] < 0)
+  assert.equal(at(1)[9], 0)
 })

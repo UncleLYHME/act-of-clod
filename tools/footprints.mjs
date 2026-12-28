@@ -1,11 +1,12 @@
 // Read the same transforms as the rendered impressions after real steps.
 import assert from 'node:assert/strict'
 import { TREAD } from '../src/audio/tread.ts'
+import { PRINT } from '../src/world/impressions.ts'
 import { open } from './browser.mjs'
 
 const { page, browser, errors } = await open('?manual&q=low&blank', { width: 876, height: 518 })
 try {
-  const result = await page.evaluate(t => {
+  const result = await page.evaluate(({ t, print }) => {
     bot.clean()
     const { game: g, input, step, THREE: T } = clod
     const { footprints: trail, spout } = g.town, { mesh } = trail.trail
@@ -68,8 +69,47 @@ try {
     const slip = walk(224)
     need(slip.some(p => p.along > .23) && slip.some(p => p.along < -.38), 'marks missed a slope')
     need(slip.every(p => p.z > -160 || p.y > .68), 'underwater footprints')
-    return { snow: snow.length, pair: [l.strength, r.strength], spill: fountain.length, slip: slip.length }
-  }, TREAD)
+    const sets = {}, rolls = []
+    for (const [id, feet] of [['dusty', 'springs'], ['nana', 'slippers'], ['unit', 'flippers']]) {
+      bot.seat(id, { feet })
+      start('snow', 0, .08, 24.3, 0)
+      const list = walk(112)
+      need(list.length >= 5 && list.every(m => m.snow === 2 * print[feet] + 1), 'wrong sole on ' + feet)
+      sets[feet] = list.length
+    }
+    bot.seat('gary', { feet: 'skates' })
+    for (const hz of [30, 60, 120]) {
+      start('snow', 0, .08, 24.3, 0)
+      const w = g.walker
+      let distance = 0, traces = 0, airborne = 0
+      input.press('KeyW')
+      for (let frame = 0; frame < 2.8 * hz; frame++) {
+        if (frame === 2 * hz) { input.press('Space'); input.release('Space') }
+        const n = mesh.count
+        step(1, 1 / hz, false)
+        if (!w.grounded) {
+          airborne++
+          need(mesh.count === n, 'skates drew through jump')
+        }
+        for (let j = n; j < mesh.count; ++j) {
+          const m = new T.Matrix4()
+          mesh.getMatrixAt(j, m)
+          const a = m.elements
+          if (a[10] === 2 * print.skates + 1) continue
+          need(a[10] === 2 * print.roll + 1, 'shoe print under wheels')
+          const { wheel, pressure } = g.doll.soles.pair[a[9] > 0 ? 0 : 1]
+          const tip = new T.Vector3(0, .21, 0).applyMatrix4(m)
+          need(pressure >= .34 && Math.hypot(tip.x - wheel.at.x, tip.z - wheel.at.z) < .001, 'disconnected track')
+          distance += .42 * Math.hypot(a[4], a[6])
+          traces++
+        }
+      }
+      input.release('KeyW')
+      need(traces > 15 && distance > 4.7 && airborne > .47 * hz, 'missing tracks ' + JSON.stringify({ traces, distance, airborne }))
+      rolls.push({ hz, traces, metres: +distance.toFixed(2) })
+    }
+    return { snow: snow.length, pair: [l.strength, r.strength], spill: fountain.length, slip: slip.length, sets, rolls }
+  }, { t: TREAD, print: PRINT })
   assert.deepEqual(errors, [])
   console.log('PASS', result)
 } finally { await browser.close() }

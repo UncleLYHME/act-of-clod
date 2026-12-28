@@ -45,7 +45,7 @@ import { goodNews, settleFling, settleWalk, type Extras } from './books.ts'
 import { Fling, type Start } from './fling.ts'
 import { MODES, type Mode, type ModeId } from './modes.ts'
 import { Walker } from './walker.ts'
-import { drench } from './drench.ts'
+import { drench, weatherOnClothes } from './drench.ts'
 import type { Drive } from './drive.ts'
 import { clear } from './overlook.ts'
 
@@ -620,8 +620,7 @@ export class Game {
     const gaze = this.state.kind === 'menu' ? Math.sin(this.t * 0.7) * 0.4 : fling?.foot?.drive.car ? -c.x * 0.48 : 0
     const wet = drench(this, V, indoors, !!car)
     this.doll.update(this.ragdoll, dt * slow, gaze, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0, fling?.foot ? driver?.ankles : undefined, floor, this.camera)
-    this.climate.cover(this.doll.damp.brolly)
-    if (wet) this.doll.damp.step(dt * slow, wet.line, wet.spray, wet.rain, wet.spot, this.particles)
+    weatherOnClothes(this, wet, dt * slow)
     this.town.harbour.water.reflection.visit(this.doll.root, car?.spec.object)
     this.sound.update({ speed, engine: car ? fling?.foot?.drive.revs : undefined, pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
     this.showHud(dt, fling, c.device)

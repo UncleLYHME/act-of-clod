@@ -11,6 +11,7 @@ export interface Sole {
   height: number
   pressure: number
   swing: number
+  wheel?: { at: THREE.Vector3; yaw: number }
   floor?: RigidBody
   kick?: number
 }
@@ -33,7 +34,7 @@ export class Soles {
   settle() {
     this.glide = 0
     for (const sole of this.pair) {
-      sole.floor = undefined
+      sole.floor = sole.wheel = undefined
       sole.kick = 0
       sole.height = this.sole
       sole.pressure = sole.swing = 0

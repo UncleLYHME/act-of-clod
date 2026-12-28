@@ -40,11 +40,24 @@ export function drench(g: Game, p: Vector3, shelter: boolean, driving: boolean) 
   }
   const basin = p.x ** 2 + (p.z - BASIN_Z) ** 2 < RIM ** 2
   const line = !driving && p.y < 2.19 ? (basin ? WATER : shallows(p.x, p.z) ? TIDE : 0) : 0
-  if (line) town.footprints.immerse(g.ragdoll, line)
+  if (line) town.footprints.immerse(g.ragdoll, line, g.doll.soles)
   const fountain = basin && town.spout.erupting && p.y < 7 && p.y > WATER - .28
   const arch = Math.abs(p.x - WASH.x) < 2.16 && Math.abs(Math.abs(p.z - WASH.z) - WASH.gate) < .734 && p.y < 3.93
   const spray = driving ? 0 : fountain ? 1 : arch ? town.wash.cycle.spray : 0
   const spot = driving ? null : sprinkler.spot
   head.squint = !driving && (sprinkler.splashedFace || spray > .42)
   return { line, spray, rain, spot }
+}
+
+/** The sleeves and trucks are now in their final drawn positions. */
+export function weatherOnClothes(g: Game, wet: ReturnType<typeof drench>, dt: number) {
+  const { damp, soles } = g.doll
+  g.climate.cover(damp.brolly)
+  if (!wet) return
+  damp.step(dt, wet.line, wet.spray, wet.rain, wet.spot, g.particles)
+  if (soles?.kind === 'skates') {
+    const foot = g.state.kind === 'flight' && g.state.fling.foot
+    const moving = foot && !foot.drive.car && !foot.drive.busy && g.walker.grounded && !g.walker.onStairs && !g.town.indoors(g.walker.pos)
+    g.town.footprints.roll(moving ? soles : undefined, g.walker.grip)
+  }
 }
