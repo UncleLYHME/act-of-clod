@@ -16,6 +16,7 @@ export interface FootView {
   slope: number | null
   airborne?: boolean
   field?: number
+  striker?: number
   panorama?: boolean
   hand?: THREE.Vector3
   workingHand?: 'L' | 'R'
@@ -90,6 +91,7 @@ export class Shoulder {
   private readonly physics: Physics
   lift = 0
   field = 0
+  striker = 0
   private turn = 0
   private tilt = 0
   dip = 0
@@ -104,7 +106,7 @@ export class Shoulder {
   constructor(physics: Physics) { this.physics = physics }
 
   reset(): void {
-    this.field = this.lift = this.dip = this.jambYaw = this.leverYaw = this.offset = this.detail = this.panning = 0
+    this.striker = this.field = this.lift = this.dip = this.jambYaw = this.leverYaw = this.offset = this.detail = this.panning = 0
     this.takeoff = Infinity
     this.duck = 0
     this.manual = false
@@ -118,6 +120,7 @@ export class Shoulder {
       this.duck = 0
     }
     this.field = damp(this.field, walk?.field ?? 0, 5.6, dt)
+    this.striker = damp(this.striker, walk?.striker ?? 0, 6.8, dt)
     if (walk?.turnTo === undefined) this.manual = false
     else if (idle === 0) this.manual = true
     const turn = walk?.turnTo !== undefined && !this.manual && !calm && idle > .12
@@ -156,7 +159,7 @@ export class Shoulder {
     // otherwise swing through the sight line before the arm lets go.
     const across = turn ? .66 : jamb ? .47 : 1
     const offset = close && hand ? walk.workingHand === 'R' ? across : -across :
-      watch && !jamb && walk?.slope === null && walk.turnTo === undefined ? -clamp(angle * 1.12, -.61, .61) : this.field * (.544 - .054 * narrow)
+      watch && !jamb && walk?.slope === null && walk.turnTo === undefined ? -clamp(angle * 1.12, -.61, .61) : this.field * (.544 - .054 * narrow) + this.striker * (.949 - .155 * narrow)
     this.offset += clamp(damp(this.offset, offset, offset ? 9 : 4, dt) - this.offset, -4.1 * dt, 4.1 * dt)
     return yaw
   }
@@ -172,8 +175,10 @@ export class Shoulder {
     // Look ahead only after the camera has backed out of the net.
     const k = this.field * THREE.MathUtils.smoothstep(dist, 2.45, 4.6)
     focus.addScaledVector(D.set(Math.sin(yaw), 0, -Math.cos(yaw)), (1.32 + 2.06 * narrow) * k)
-    focus.y -= .264 * k
-    return this.field * (2.15 + 3.05 * narrow)
+    // The striker pad is at the wrist, the bell five metres up.
+    // Keep both in view, including while the weight comes back down.
+    focus.y += 2.021 * this.striker - .264 * k
+    return this.field * (2.15 + 3.05 * narrow) + this.striker * (3.597 + .276 * narrow)
   }
 
   get closer(): number {

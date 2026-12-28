@@ -126,6 +126,8 @@ export class Street {
     }
     const wheel = !drive.car && g.town.wheel.hint(g.at)
     if (wheel) return wheel
+    const striker = !drive.car && g.town.striker.hint(g.at)
+    if (striker) return striker
     const match = !drive.car && g.town.pitch.hint(g.at)
     if (match) return match
     const beacon = !drive.car && g.town.harbour.light.hint(g.at)

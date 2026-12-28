@@ -76,13 +76,14 @@ export class Smack {
   get reach(): Reach | undefined { return this.hand.weight ? this.hand : undefined }
   get facing(): number | undefined { return this.t < .27 ? this.yaw : undefined }
 
-  start(heading: number, w?: FlingWorld): void {
-    if (this.t < FINISH) return
+  start(heading: number, w?: FlingWorld): boolean {
+    if (this.t < FINISH) return false
     this.t = 0
     this.yaw = Math.PI - heading
     this.struck = false
     this.boot = w && atFoot(w, this.yaw)
     this.running = w ? Math.hypot(w.walker.vel.x, w.walker.vel.z) : 0
+    return true
   }
 
   stop(): void {

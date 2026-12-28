@@ -112,7 +112,9 @@ export class OnFoot implements Encounters {
       this.walk.run *= .58
     }
     if (!this.drive.nearby) this.doorway.use(c.cancel, this.walk)
-    if (free && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) this.smack.start(heading, this.w)
+    if (free && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) {
+      if (this.smack.start(heading, this.w)) this.w.town.striker.aim(p)
+    }
     if (this.pulling) {
       const { x, z } = this.w.town.tower.bell.home.p, p = this.me.pos
       if (Math.hypot(p.x - x, p.z - z - PULL) > .63) this.pulling = false

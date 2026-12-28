@@ -15,6 +15,7 @@ import type { Site } from './context.ts'
 import { PLANS } from './plans.ts'
 import { deal } from './rooms/deal.ts'
 import { inLight } from './harbour/spiral.ts'
+import { Strongman } from './fair/strongman.ts'
 import { Skywheel } from './fair/skywheel.ts'
 import { Harbour } from './harbour/harbour.ts'
 import { Spout } from './spout.ts'
@@ -57,6 +58,7 @@ export class Town {
   movers!: Movers
   harbour!: Harbour
   wheel!: Skywheel
+  striker!: Strongman
   gardens!: Gardens
   pitch!: Pitch
   spout!: Spout
@@ -119,6 +121,7 @@ export class Town {
     await breathe()
     this.harbour = new Harbour(s)
     this.wheel = new Skywheel(s)
+    this.striker = new Strongman(s)
     this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds], this.gardens.glazed)
     await report(0.57, 'Painting the sky')
     this.sky = studio(s, face => this.harbour.water.reflection.add(face))
@@ -304,6 +307,7 @@ export class Town {
     this.pitch.step(h)
     this.harbour.step(this.site.time, h, !!this.driven)
     this.wheel.step(h)
+    this.striker.step(h)
     this.spout.step(h)
   }
   /** A building that is making up its mind, or coming down. */
@@ -363,6 +367,7 @@ export class Town {
     this.gardens.draw(this.life.wipers)
     this.harbour.draw(dt, camera.position)
     this.wheel.draw(dt)
+    this.striker.draw()
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)
     this.panels.draw(camera)
@@ -408,6 +413,7 @@ export class Town {
     this.pitch.reset()
     this.harbour.reset()
     this.wheel.reset()
+    this.striker.reset()
     yield
     yield* this.site.physics.hush()
     yield* this.life.deal()
