@@ -1,20 +1,19 @@
 import * as THREE from 'three'
 import { clamp, damp, wrap } from '../core/math.ts'
 import { surfaceUniforms } from '../gfx/surface.ts'
-import { RAPIER, type Physics } from '../physics/physics.ts'
+import type { Physics } from '../physics/physics.ts'
 import { BASIN_Z } from '../world/basin.ts'
-import { reach, STUDIO, taper } from '../world/edge.ts'
+import { behind, CameraBounds } from './camera-bounds.ts'
 import { clear, overlook } from './overlook.ts'
 import { DriverView } from './driver-view.ts'
+import { AirView, lineUp } from './air-view.ts'
 import { Shoulder, cabinView, crossing, room, tumbleFade, type FootView } from './shoulder.ts'
 
-/** Whatever stands still and is not made of air. */
-const SOLID = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.ONLY_FIXED
-const UP = new THREE.Vector3(0, 1, 0)
 const T = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3()
 const previous = new THREE.Quaternion()
 
 export class Rig {
+  private readonly air = new AirView()
   readonly driverView = new DriverView()
   yaw = 0
   pitch = -0.2
@@ -37,7 +36,7 @@ export class Rig {
   /** How far open the peephole is, 0..1. See `surface.ts`. */
   private peep = 0
   private t = 0
-  private cramped = 0
+  private readonly bounds: CameraBounds
   private indoors = false
   private incline = 0
   private readonly approach = new THREE.Vector3()
@@ -50,6 +49,7 @@ export class Rig {
   constructor(cam: THREE.PerspectiveCamera, physics: Physics) {
     this.cam = cam
     this.physics = physics
+    this.bounds = new CameraBounds(physics, cam.position)
     this.shoulder = new Shoulder(physics)
   }
 
@@ -103,7 +103,7 @@ export class Rig {
     this.pitch = -0.125
     this.walking = true
     this.focus.copy(at)
-    this.behind(D)
+    behind(D, this.yaw, this.pitch)
     this.dist = this.shoulder.distance(at, D, 4.6, 4.6, 0, 0)
     P.copy(at).addScaledVector(D, this.dist)
     P.y += this.dist ? 0.25 : .68
@@ -111,6 +111,8 @@ export class Rig {
     this.finish(58, 0, this.closeUp(at), true)
   }
   forget(): void {
+    this.air.active = false
+    this.bounds.cramped = 0
     this.driverView.restore(this.cam)
     this.driverView.reset()
     this.rear = this.atDoor = false
@@ -131,8 +133,9 @@ export class Rig {
     v.age += dt
     if (v.left <= 0) {
       this.view = null
+      this.air.centre()
       // back to the player: walk there if the way is clear, cut if it is not
-      this.behind(D)
+      behind(D, this.yaw, this.pitch)
       this.focus.copy(target)
       this.dist = room(this.physics, target, D, 6)
       P.copy(target).addScaledVector(D, this.dist)
@@ -153,7 +156,7 @@ export class Rig {
     T.copy(at).lerp(target, 0.35)
     this.focus.lerp(T, 1 - Math.exp(-4 * dt))
     this.cam.position.lerp(v.spot, 1 - Math.exp(-1.6 * dt))
-    this.dodge(v.spot, target)
+    this.bounds.dodge(v.spot, target)
     this.finish(56, dt)
     this.peek(target, dt)
     return true
@@ -185,16 +188,18 @@ export class Rig {
   aim(pouch: THREE.Vector3, dir: THREE.Vector3, pull: number, dt: number): void {
     this.yaw = Math.atan2(dir.x, -dir.z)
     this.pitch = -0.12
-    P.copy(pouch).addScaledVector(dir, -4.3 - pull * 0.9)
-    P.y = Math.max(P.y + 1.5, pouch.y + 1.15)
-    P.x += Math.cos(this.yaw) * 1.05
-    P.z += Math.sin(this.yaw) * 1.05
-    const k = 1 - Math.exp(-9 * dt)
-    this.cam.position.lerp(P, k)
-    T.copy(pouch).addScaledVector(dir, 16)
-    T.y += 0.9
-    this.focus.lerp(T, k)
-    this.finish(56 + pull * 12, dt)
+    this.finish(lineUp(this.cam.position, this.focus, pouch, dir, this.yaw, pull, dt), dt)
+  }
+
+  /** Rebase the chase on the passenger. The aiming point is far down
+   * the street and would pull the camera through them on release. */
+  launch(at: THREE.Vector3, yaw: number): void {
+    this.yaw = yaw
+    this.pitch = -.16
+    this.dist = clamp(at.distanceTo(this.cam.position), 3.8, 5.5)
+    this.focus.sub(this.cam.position).setLength(this.dist)
+    this.air.launch(this.focus)
+    this.focus.add(this.cam.position)
   }
 
   /** Look along the stairs when nobody is aiming the camera up or down.
@@ -249,7 +254,7 @@ export class Rig {
     this.finish(this.calm ? 58 : 74, dt)
   }
 
-  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number; wash?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like; ramp?: boolean } | null = null, driver: number | null = null, walk?: FootView): void {
+  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number; wash?: number; slow?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like; ramp?: boolean } | null = null, driver: number | null = null, walk?: FootView): void {
     const speed = vel.length()
     this.idle = look.x || look.y ? 0 : this.idle + dt
     if (this.atDoor && driver !== null) this.shoulder.depart(this.focus, target, this.yaw, driver)
@@ -301,7 +306,10 @@ export class Rig {
     }
     if (rear) this.view = null
     if (this.crane(target, dt)) return
-    T.copy(target).addScaledVector(vel, this.walking || inside ? 0.05 : 0.08)
+    // Lead the throw by the distance it will travel, even when a hit
+    // slows down the action. Otherwise we overtake Gary at the impact.
+    const air = this.air.active && !this.walking ? this.air : undefined
+    T.copy(target).addScaledVector(vel, (this.walking || inside ? .05 : .08) * (air ? look.slow ?? 1 : 1))
     if (driver !== null) T.y += 0.68
     const field = walk ? this.shoulder.field : 0
     const standBack = walk && (field || this.shoulder.striker > .001 || this.shoulder.railway > .001) ? this.shoulder.pitchView(T, this.cam.aspect, this.yaw, this.dist, walk.orbit) : 0
@@ -315,11 +323,14 @@ export class Rig {
       this.pitch = across ? -0.04 : damp(this.pitch, -0.04, 5, dt)
     }
     this.focus.lerp(T, across ? 1 : 1 - Math.exp(-16 * dt))
-    this.behind(D)
-    if (!inside && !this.walking && this.idle > 0.4) this.sidestep(dt)
-    this.behind(D, this.yaw + (walk ? this.shoulder.offset : 0), Math.max(-1.28, THREE.MathUtils.lerp(this.pitch - .334 * field, this.shoulder.railPitch, this.shoulder.railway)))
+    air?.follow(target, speed, vel.y, !inside, this.calm, dt)
+    const lean = air?.close ?? 0, side = walk ? this.shoulder.offset : air?.side ?? 0
+    const pitch = Math.max(-1.28, THREE.MathUtils.lerp(this.pitch - .334 * field + (air?.tilt ?? 0), this.shoulder.railPitch, this.shoulder.railway))
+    if (!inside && !this.walking && lean < .1 && this.idle > .4) this.yaw += this.bounds.sidestep(this.focus, this.yaw + side, pitch, dt)
+    behind(D, this.yaw + side, pitch)
+    const pull = THREE.MathUtils.lerp(clamp(speed / 40) * 2.6, -.75, lean)
     const want = driver !== null ? 6.8 + clamp(speed / 22) * 1.8
-      : 4.6 + standBack - (walk ? this.shoulder.closer : 0) + clamp(speed / 40) * 2.6 + (this.walking ? 0 : 1.8 * this.shake)
+      : 4.6 + standBack - (walk ? this.shoulder.closer : 0) + pull + (this.walking ? 0 : 1.8 * this.shake)
     if (this.leavingDoor) {
       this.dist = this.shoulder.pullAway(this.cam.position, this.focus, D, this.dist, want, this.viewAge, dt)
       return this.finish(58, dt, this.reveal < 1 ? this.backOut(target) : 0)
@@ -328,6 +339,7 @@ export class Rig {
     // from outside the wall, as far back as the building across the way allows
     let free = walk ? this.shoulder.distance(walk.at, D, want, this.dist, this.yaw + this.shoulder.offset - was, dt, walk)
       : peek ? inside.depth + 0.6 + room(this.physics, T.copy(this.focus).addScaledVector(D, inside.depth + 0.6), D, 4.6) : room(this.physics, this.focus, D, want)
+    if (lean >= .1 && free < 3.5) free = this.bounds.impact(this.focus, D, free, want)
     // A bin or a parked van behind the player should lift the lens, not fill it with a shirt.
     if (this.walking && !walk && !inside && free < 2.6) {
       const raised = T.copy(D).setY(1.35).normalize()
@@ -353,7 +365,7 @@ export class Rig {
     if (framing) this.shoulder.approach(this.cam.position, walk.at, P, dt)
     else if (rising) pan = this.shoulder.rise(this.cam.position, P, this.dist, Math.hypot(look.x, look.y), dt)
     else this.cam.position.lerp(P, across ? 1 : 1 - Math.exp(-22 * dt))
-    if (!walk && this.dodge(P.copy(this.focus).addScaledVector(D, Math.min(free, this.dist)), target)) this.dist = this.cam.position.distanceTo(this.focus)
+    if (!walk && this.bounds.dodge(P.copy(this.focus).addScaledVector(D, Math.min(free, this.dist)), target)) this.dist = this.cam.position.distanceTo(this.focus)
     this.eyes &&= this.walking && driver === null && this.cam.position.distanceToSquared(target) < 1.72
     const last = this.reveal
     this.reveal = this.eyes || this.threshold > 0 ? THREE.MathUtils.smoothstep(this.cam.position.distanceTo(target), 1, 2.96) : 1
@@ -363,7 +375,7 @@ export class Rig {
     }
     this.threshold = Math.max(0, this.threshold - dt / 0.46)
     if (framing || rising) previous.copy(this.cam.quaternion)
-    const extra = this.calm ? 0 : clamp((speed - 12) / 32) * 20 + (this.walking ? 0 : 7 * this.shake)
+    const extra = this.calm ? 0 : clamp((speed - 12) / 32) * (20 - 9 * lean) + (this.walking ? 0 : 7 * this.shake)
     this.finish(58 + 6 * field + extra, dt, Math.max(near, this.threshold), !!walk)
     // The lens cuts inside a fast turn, so it has to pivot faster than the boom.
     if (framing || rising) this.cam.quaternion.copy(previous.rotateTowards(this.cam.quaternion, dt * 5.4 + 2 * pan))
@@ -375,7 +387,7 @@ export class Rig {
 
   /** Retract to a steady eye point and keep looking along the street. */
   private closeUp(at: THREE.Vector3): number {
-    const cam = this.onset(true), clipped = this.shoulder.clip(at, cam)
+    const cam = this.bounds.onset(true), clipped = this.shoulder.clip(at, cam)
     T.copy(at).y += .68
     const gap = cam.distanceTo(T)
     if (clipped) this.dist = Math.min(this.dist, gap)
@@ -418,7 +430,7 @@ export class Rig {
       this.pitch = damp(this.pitch, -.166, this.dist > 4.6 ? 12 : 5, dt)
     }
     this.focus.lerp(at, 1 - Math.exp(-8 * dt))
-    this.behind(D)
+    behind(D, this.yaw, this.pitch)
     this.dist = this.shoulder.boarding(this.cam.position, this.focus, D, this.dist, this.calm ? 4.6 : 3.55, dt)
     this.finish(this.calm ? 58 : clamp(48 + (3.34 - this.dist) * 16, 48, 74), dt, close ? this.backOut(walker) : 0)
   }
@@ -432,67 +444,9 @@ export class Rig {
     this.hole(null, 0)
     const k = 1 - Math.exp(-stiff * dt)
     this.cam.position.lerp(P, k)
-    this.dodge(P, centre)
+    this.bounds.dodge(P, centre)
     this.focus.lerp(centre, k)
     this.finish(fov, dt)
-  }
-
-  /** Which way the camera is from whoever it looks at. */
-  private behind(out: THREE.Vector3, yaw = this.yaw, pitch = this.pitch): void {
-    out.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
-  }
-  /** Backed into a corner: walk round until there is something to see. */
-  private sidestep(dt: number): void {
-    this.cramped = damp(this.cramped, room(this.physics, this.focus, D, 4) < 2.8 ? 1 : 0, 6, dt)
-    if (this.cramped < 0.3) return
-    let best = 0, most = -1
-    for (let i = 1; i <= 12; i++) {
-      const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.52
-      this.behind(P, this.yaw + turn)
-      const free = room(this.physics, this.focus, P, 5) - Math.abs(turn) * 0.5
-      if (free > most) {
-        most = free
-        best = turn
-      }
-    }
-    this.yaw += best * (1 - Math.exp(-3.5 * dt))
-  }
-
-  /** Moving smoothly takes the camera through whatever has come in between. Cut to `goal` instead of filming the inside of a wall, or to somewhere else round `who` if that is in one as well. */
-  private dodge(goal: THREE.Vector3, who: THREE.Vector3): boolean {
-    const p = this.onset()
-    if (!this.walled(p)) return false
-    p.copy(goal)
-    if (!this.walled(this.onset())) return true
-    // nearer first, then further round, and from higher up if need be: the first with a clear view of them, or else the first that is not in a wall
-    // `goal` can be right behind them, with a wall in between: that says which way to look, not how far
-    const spare = new THREE.Vector3(), back = Math.max(4, goal.distanceTo(who))
-    let found = false
-    for (const lift of [0, 2.5]) for (let i = 0; i < 12; i++) for (const share of [0.75, 0.5, 0.35, 1]) {
-      const turn = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.52
-      p.copy(goal).sub(who).applyAxisAngle(UP, turn).setLength(back * share).add(who)
-      p.y += lift
-      if (this.walled(this.onset()) || p.distanceTo(who) < 1.2) continue
-      if (clear(this.physics, who, p) === 1) return true
-      if (!found) spare.copy(p)
-      found = true
-    }
-    p.copy(found ? spare : goal)
-    if (!found) this.onset()
-    return true
-  }
-  /** Whatever else happens, the camera stays on the set. */
-  private onset(onFoot = false): THREE.Vector3 {
-    // The outer alley can be closer to the wall than the chase camera's margin.
-    const p = this.cam.position, out = reach(p.x, p.z), most = (onFoot ? .996 : .965) * taper(p.y)
-    if (out > most) p.set((p.x / out) * most, p.y, STUDIO.z + ((p.z - STUDIO.z) / out) * most)
-    p.y = clamp(p.y, 0.4, STUDIO.top - 4)
-    return p
-  }
-  private walled(p: THREE.Vector3): boolean {
-    let inside = false
-    this.physics.world.intersectionsWithPoint(p, () => !(inside = true), SOLID)
-    return inside
   }
 
   cut(at: THREE.Vector3, look: THREE.Vector3): void {
@@ -503,7 +457,8 @@ export class Rig {
 
   /** Put this shot aside, whatever it was of. Call what comes back to return to it. */
   bookmark(): () => void {
-    const { cam, yaw, pitch, dist, lens, view, share, idle, rear, cramped, peep, shake, atDoor, viewAge } = this
+    const { cam, yaw, pitch, dist, lens, view, share, idle, rear, peep, shake, atDoor, viewAge } = this
+    const { cramped } = this.bounds, air = { ...this.air }, t = this.t
     const { eyes, indoors, threshold, incline, reveal } = this, lift = this.shoulder.lift
     const at = cam.position.clone(), look = this.focus.clone(), q = cam.quaternion.clone(), fov = cam.fov
     const hole = surfaceUniforms.uPeep.value.clone(), feet = surfaceUniforms.uFeet.value
@@ -511,7 +466,10 @@ export class Rig {
     return () => {
       this.cut(at, look)
       this.shoulder.lift = lift
-      Object.assign(this, { yaw, pitch, dist, lens, view, idle, rear, cramped, peep, shake, atDoor, viewAge, eyes, indoors, threshold, incline, reveal })
+      this.bounds.cramped = cramped
+      Object.assign(this.air, air)
+      this.t = t
+      Object.assign(this, { yaw, pitch, dist, lens, view, idle, rear, peep, shake, atDoor, viewAge, eyes, indoors, threshold, incline, reveal })
       // Resume can draw once before simulating another frame. Restore the
       // lens, rotation and cutaway now, including after a window resize.
       cam.quaternion.copy(q)
@@ -539,12 +497,12 @@ export class Rig {
 
   private finish(fov: number, dt: number, leaving = 0, onFoot = false): void {
     this.t += dt
-    this.onset(onFoot)
+    this.bounds.onset(onFoot)
     this.shake = this.calm ? 0 : damp(this.shake, 0, 5, dt)
     if (leaving > 0) {
       // At eye level the pelvis is straight down. Keep looking ahead while
       // the camera backs up far enough for the over-shoulder view.
-      this.behind(D, this.yaw + (onFoot ? this.shoulder.glanceYaw : 0), this.pitch - (onFoot ? this.shoulder.dip : 0))
+      behind(D, this.yaw + (onFoot ? this.shoulder.glanceYaw : 0), this.pitch - (onFoot ? this.shoulder.dip : 0))
       T.copy(this.cam.position).addScaledVector(D, -2)
       this.cam.lookAt(T.lerp(this.focus, 1 - leaving))
     } else this.cam.lookAt(this.focus)

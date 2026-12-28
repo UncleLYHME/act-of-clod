@@ -438,8 +438,7 @@ export class Game {
     const dir = this.sling.direction(new THREE.Vector3()), speed = this.sling.launchSpeed, pull = this.sling.pull
     this.fly({ by: 'sling', dir, speed }, extras)
     this.sling.release()
-    this.rig.yaw = this.sling.yaw
-    this.rig.pitch = -0.16
+    this.rig.launch(this.ragdoll.position(V), this.sling.yaw)
     this.rig.kick(0.3 + pull * 0.5)
     this.sound.launch(pull)
     this.particles.burst('paper', this.sling.pouch, { n: 16, speed: 5, size: 0.09, life: 3, color: 0xf5efe0, push: { x: dir.x * 9, y: 3, z: dir.z * 9 } })
@@ -604,6 +603,9 @@ export class Game {
       if (this.guide.cue || stamp) this.sound.play(this.guide.cue ?? 'stamp')
     }
     this.moveCamera(dt, c, V.clone(), W.clone())
+    // lookAt updates the quaternion after the world matrix. Project labels
+    // and position the listener with the same rotation as this frame.
+    this.camera.updateMatrixWorld()
     // Culling, reflection patches and contact shadows use the camera we are about to draw.
     const watch = driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor)
     const swing = !!driver?.transfer || this.rig.leavingDoor || !!doorway?.busy

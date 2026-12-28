@@ -44,7 +44,7 @@ export function followFlight(game: Game, fling: Fling, camera: THREE.Perspective
   // Line up behind the centre of the car to miss the moving brushes.
   const wash = foot?.drive.car ? town.wash.view(walker.pos) : 0
   at.x += (walker.pos.x - at.x) * wash
-  rig.follow(at, vel, { x: seat ? 0 : c.lookX, y: seat ? 0 : c.lookY, rear: c.grab, jump: town.stunts.view(at), wash }, dt,
+  rig.follow(at, vel, { x: seat ? 0 : c.lookX, y: seat ? 0 : c.lookY, rear: c.grab, jump: town.stunts.view(at), wash, slow: fling.slow }, dt,
     foot ? null : cabin ?? town.outlook(at), foot?.drive.car ? walker.yaw : null, walk)
   if (seat) rig.driverView.draw(camera, seat, c, rig.calm, dt)
 }
