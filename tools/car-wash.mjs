@@ -60,7 +60,8 @@ try {
         wait(115)
       } else need(finish.finishes.size === 1 && coat().x > .95, 'no dirt at start')
       hz = rate
-      const { blades } = site.cabins.rigs.get(car).dashboard
+      const { dashboard: { blades }, windows } = site.cabins.rigs.get(car)
+      const rinse = () => site.cabins.mesh.geometry.getAttribute('aSweep').getW(windows[0].slot)
       const lights = g.town.life.lights
       lights.calm = van
       let sweep = 0, lamp = false, linedUp = 0, correction = 0
@@ -78,6 +79,7 @@ try {
         foam = Math.max(foam, coat()?.z ?? 0)
         if (Math.abs(p.z - z) < 3) rake = Math.max(rake, g.walker.vel.length())
         if (axles.wet) wipers++
+        need(Math.abs(rinse() - Math.min(1, axles.wet)) < .0001, 'wash water detached from glass')
         sweep = Math.max(sweep, blades[0].arm.rotation.z)
         lamp ||= wash.bay.signals[1].visible
         if (Math.abs(p.z - z) <= gate) linedUp = Math.max(linedUp, Math.abs(p.x - x))
@@ -125,7 +127,7 @@ try {
       wait(hz)
       input.release('Space')
       need(worst < 1.9 && p.x < boulevard + 4.1 && Math.abs(p.z - exit) < 1.51 && driver.car, 'missed bend ' + worst)
-      need(!axles.wet && !cycle.power && !car.spec.burning(), 'still washing')
+      need(!axles.wet && !rinse() && !cycle.power && !car.spec.burning(), 'still washing')
       need(wash.bay.signals[0].visible && blades[0].arm.rotation.z < .09, 'light or wipers stuck')
       const report = { van, hz, height, foam, distance, sweep, linedUp, worst, end: p.toArray() }
       g.toMenu()

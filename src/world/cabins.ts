@@ -7,6 +7,7 @@ import { somebody, type Character, type Order } from '../life/looks.ts'
 import type { Strike, Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
 import { Dashboard } from './dashboard.ts'
+import { BLADE, SHOW_WATER, WATER } from './windscreen.ts'
 
 type Spot = readonly [number, number, number]
 /** `ry` is the way it faces and `lean` how far it leans back. A windscreen is two sheets with glue between them: it cracks, and stays. Everything else is toughened, and goes everywhere. */
@@ -47,6 +48,7 @@ export class Cabins {
   private readonly rigs = new Map<Thing, Rig>()
   private readonly mesh: THREE.InstancedMesh
   private readonly hits: THREE.InstancedBufferAttribute
+  private readonly sweeps = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage)
   private used = 0
   private frame = 0
 
@@ -55,13 +57,20 @@ export class Cabins {
     const g = pane(new THREE.PlaneGeometry(1, 1))
     this.hits = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage)
     g.setAttribute('aHit', this.hits)
-    const m = glass(0.46), usual = m.onBeforeCompile
+    g.setAttribute('aSweep', this.sweeps)
+    const m = glass(.235), usual = m.onBeforeCompile
+    m.defines = { ...m.defines, CAR_GLASS: '' }
     m.side = THREE.DoubleSide
     m.onBeforeCompile = (s, r) => {
       usual.call(m, s, r)
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aHit; varying vec4 vHit; varying vec2 vPane;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit = aHit; vPane = position.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));')
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vHit; varying vec2 vPane;').replace('#include <alphatest_fragment>', `${WEB}#include <alphatest_fragment>`)
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aHit, aSweep; varying vec4 vHit, vSweep; varying vec2 vPane, vSize; varying float vSalt;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vHit = aHit; vSweep = aSweep; vSalt = float(gl_InstanceID);
+          vSize = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+          vPane = position.xy * vSize;`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vHit; varying vec2 vPane;\n' + WATER)
+        .replace('#include <alphatest_fragment>', `${WEB}#include <alphatest_fragment>`)
+        .replace('#include <opaque_fragment>', `${SHOW_WATER}#include <opaque_fragment>`)
     }
     m.customProgramCacheKey = () => 'clod-cabin'
     this.mesh = new THREE.InstancedMesh(g, m, MOST)
@@ -77,7 +86,8 @@ export class Cabins {
       if (slot >= MOST) throw new Error('Too many car windows: raise MOST')
       const local = new THREE.Matrix4().compose(V.set(...pane.at), Q.setFromEuler(E.set(-(pane.lean ?? 0), pane.ry, 0)), ONE)
       this.mesh.setMatrixAt(slot, HIDE)
-      this.mesh.setColorAt(slot, new THREE.Color(0x2f4a63))
+      this.mesh.setColorAt(slot, new THREE.Color(0x34494e))
+      this.sweeps.setX(slot, pane.lean && thing.spec.axles ? (pane.screen ? BLADE.front : -BLADE.rear) : 0)
       return { id: -30000 - slot, pane, slot, local, back: local.clone().invert(), broken: 0 }
     })
     this.mesh.count = this.used
@@ -211,7 +221,7 @@ export class Cabins {
   /** Once a frame, before the crowd is drawn. */
   draw(dt: number, eye: THREE.Vector3, wipers: number, calm: boolean): void {
     const you = this.site.events.claimant(), frame = this.frame++
-    let moved = false, k = 0
+    let moved = false, wiped = false, k = 0
     for (const rig of this.rigs.values()) {
       const { thing } = rig, o = thing.spec.object, far = o ? o.position.distanceToSquared(eye) : Infinity, on = !!o && thing.state !== 'gone' && far < GLASS ** 2
       k++
@@ -230,10 +240,17 @@ export class Cabins {
         const turn = E.setFromQuaternion(Q.multiply(o.quaternion), 'YXZ').y
         if (local.lengthSq() < 16) axles.draw(local.z, turn, dt)
       }
-      if (axles) {
+      if (axles && rig.dashboard) {
         const running = thing.state === 'home' && (axles.occupied || thing.spec.nature === 'moved')
         const sweep = !calm && axles.wet > 0 ? Math.max(1.41, wipers) : wipers
-        rig.dashboard?.draw(axles, far, running ? sweep * (0.95 + (thing.id % 7) * 0.017) : 0, dt)
+        rig.dashboard.draw(axles, far, running ? sweep * (0.95 + (thing.id % 7) * 0.017) : 0, dt)
+        const phase = Math.fround(rig.dashboard.phase), parked = Math.fround(rig.dashboard.parked)
+        const rinse = Math.fround(clamp(axles.wet))
+        const first = rig.windows[0]?.slot
+        if (first !== undefined && (this.sweeps.getY(first) !== phase || this.sweeps.getZ(first) !== parked || this.sweeps.getW(first) !== rinse)) {
+          for (const { slot } of rig.windows) this.sweeps.setY(slot, phase).setZ(slot, parked).setW(slot, rinse)
+          wiped = true
+        }
       }
       // Only tyre motion is measured on the unsprung frame. The windows
       // and seats follow the body even as it settles after a complete stop.
@@ -280,6 +297,7 @@ export class Cabins {
       }
     }
     if (moved) this.mesh.instanceMatrix.needsUpdate = true
+    if (wiped) this.sweeps.needsUpdate = true
   }
 
   /** For the tests. */

@@ -430,7 +430,15 @@ const SHINE = /* glsl */ `#include <lights_fragment_end>
 #if defined(BRISK) || defined(MIRROR)
 {
   vec3 ref = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix); float facing = 1. - saturate(dot(geometryNormal, geometryViewDir)); facing *= facing; facing *= facing;
-  #ifdef MIRROR
+  #ifdef CAR_GLASS
+  // Broad reflections on curved windscreens. Moving the horizon
+  // across a passenger's face shouldn't cut a hard stripe through it.
+  vec3 seen = clodSky(ref, .13);
+  float row = smoothstep(-.17, .09, ref.y) * (1. - smoothstep(.07, .43, ref.y));
+  seen = mix(seen, uHorizon * vec3(.43, .4, .42), row * (.65 + .15 * sin(dot(ref.xz, vec2(17., 8.)))));
+  glassy = min(.76, .062 + facing * .95);
+  reflectedLight.directDiffuse *= 1. - glassy; reflectedLight.indirectSpecular = seen * glassy;
+  #elif defined(MIRROR)
   vec3 seen = clodSky(ref, 0.); float turn = atan(ref.x, ref.z) * 7., roof = .1 + .22 * fract(sin(floor(turn) * 91.7) * 437.5);
   vec3 town = mix(uHorizon, uMid, .35) * vec3(.5, .42, .44) * (.75 + .4 * fract(sin(floor(turn) * 47.1) * 91.3));
   seen = mix(seen, town, smoothstep(roof + .02, roof - .02, ref.y) * step(-.05, ref.y));
