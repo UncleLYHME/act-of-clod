@@ -3,7 +3,7 @@ import { surfaceUniforms, variant } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
 import { verges, type Tuft } from './verge.ts'
-import { turf } from './turf.ts'
+import { turf, type Stripes } from './turf.ts'
 import { bunch } from './wildflowers.ts'
 
 interface Growth extends Tuft {
@@ -11,6 +11,7 @@ interface Growth extends Tuft {
   dz: number
   when: number
   blossom: number
+  cut: boolean
 }
 interface Plot {
   x: number
@@ -124,7 +125,7 @@ class Bed {
   plant(t: Growth): number {
     const at = this.active.length
     this.active.push(t)
-    this.stalk.setXYZW(at, t.x, t.z, t.size, t.spin)
+    this.stalk.setXYZW(at, t.x, t.z, t.cut ? Math.min(.227, t.size) : t.size, t.spin)
     this.press(at, t)
     return at
   }
@@ -153,6 +154,7 @@ class Bed {
 export class Meadow {
   private readonly beds: Bed[]
   private readonly plots: Plot[]
+  private readonly stripes: Stripes
   private readonly cached = new THREE.Vector3(Infinity, 0, 0)
   private readonly breeze = new THREE.Vector3()
   range = 46
@@ -160,12 +162,12 @@ export class Meadow {
   constructor(scene: THREE.Scene, roots: readonly THREE.Vector3[]) {
     const all = new Map<string, Plot>(), totals = [0, 0, 0, 0]
     const plants = verges(roots)
-    turf(scene, plants)
+    this.stripes = turf(scene, plants)
     for (const t of plants) {
       const x = TILE * Math.round(t.x / TILE), z = TILE * Math.round(t.z / TILE), key = x + ',' + z
       let plot = all.get(key)
       if (!plot) all.set(key, plot = { x, z, plants: [] })
-      plot.plants.push({ ...t, dx: 0, dz: 0, when: -5, blossom: -1 })
+      plot.plants.push({ ...t, dx: 0, dz: 0, when: -5, blossom: -1, cut: false })
       totals[0]!++
       if (t.bloom) totals[t.bloom]!++
     }
@@ -184,7 +186,7 @@ export class Meadow {
       for (const t of plot.plants) {
         if ((eye.x - t.x) ** 2 + (eye.z - t.z) ** 2 + eye.y ** 2 > far * far) continue
         this.beds[0]!.plant(t)
-        if (t.bloom) t.blossom = this.beds[t.bloom]!.plant(t)
+        if (t.bloom && !t.cut) t.blossom = this.beds[t.bloom]!.plant(t)
       }
     }
   }
@@ -195,10 +197,26 @@ export class Meadow {
     for (const plot of this.plots) {
       if (Math.abs(plot.x - x) > TILE / 2 + .48 || Math.abs(plot.z - z) > TILE / 2 + .48) continue
       for (const t of plot.plants) {
-        if (t.size >= .25 && (t.x - x) ** 2 + (t.z - z) ** 2 < .48 ** 2) return true
+        if (!t.cut && t.size >= .25 && (t.x - x) ** 2 + (t.z - z) ** 2 < .48 ** 2) return true
       }
     }
     return false
+  }
+
+  /** The blade cuts a 65 cm circle independently of the camera. */
+  mow(x: number, z: number, yaw: number): number {
+    let cut = 0
+    for (const plot of this.plots) {
+      if (Math.abs(plot.x - x) > TILE / 2 + .325 || Math.abs(plot.z - z) > TILE / 2 + .325) continue
+      for (const t of plot.plants) {
+        if (t.cut || (t.x - x) ** 2 + (t.z - z) ** 2 > .325 ** 2) continue
+        t.cut = true
+        cut++
+      }
+    }
+    this.stripes.roll(x, z, yaw)
+    if (cut) this.cached.x = Infinity
+    return cut
   }
 
   draw(site: Site, car: Thing | null, wind: number, calm: boolean): void {
@@ -229,7 +247,7 @@ export class Meadow {
       const d = THREE.MathUtils.clamp(x * front.x + z * front.z, -1.56, 1.56)
       if (!bend(t, x - d * front.x, z - d * front.z, radius, site.time, dt)) continue
       grass.press(i, t)
-      if (t.bloom) this.beds[t.bloom]!.press(t.blossom, t)
+      if (t.bloom && !t.cut) this.beds[t.bloom]!.press(t.blossom, t)
       changed = true
     }
     for (const bed of this.beds) bed.show(refill, changed)
@@ -240,6 +258,10 @@ export class Meadow {
 
   reset() {
     this.cached.x = Infinity
-    for (const p of this.plots) for (const t of p.plants) t.when = -5
+    this.stripes.reset()
+    for (const p of this.plots) for (const t of p.plants) {
+      t.when = -5
+      t.cut = false
+    }
   }
 }

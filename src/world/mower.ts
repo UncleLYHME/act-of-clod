@@ -4,6 +4,7 @@ import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import { where } from './bangs.ts'
 import type { Site } from './context.ts'
+import type { Meadow } from './meadow.ts'
 
 const body = 0x23704c, dark = 0x2b2933, silver = 0xa39e99
 const q = new THREE.Quaternion(), p = new THREE.Vector3(), v = new THREE.Vector3()
@@ -18,9 +19,13 @@ export class Mower {
   private readonly root = new THREE.Group()
   private rev = 0
   private next = 0
+  private readonly forwardDrive: boolean
+  private readonly last = new THREE.Vector3(Infinity, 0, 0)
+  private spray = 0
 
-  constructor(s: Site, at: [number, number, number], ry: number) {
+  constructor(s: Site, at: [number, number, number], ry: number, forwardDrive = false) {
     this.site = s
+    this.forwardDrive = forwardDrive
     const o = this.root
     o.userData.stir = 0
     o.add(prototype('grassMotor', b => {
@@ -73,23 +78,44 @@ export class Mower {
       },
       onKnock: t => { this.rev = 0; s.events.explode(where(t), .42); t.remove() },
       onReset: () => {
-        this.rev = 0
+        this.rev = this.spray = 0
+        this.last.x = Infinity
         for (const part of [...this.wheels, this.starter]) part.rotation.set(0, 0, 0)
         o.userData.stir++
       },
     })
   }
 
-  step(h: number): void {
+  step(h: number, grass: Meadow): void {
     const t = this.mower
     if (t.state === 'gone' || (!this.rev && !t.moving)) return
     q.copy(t.body.rotation() as THREE.Quaternion)
     const forward = v.set(0, 0, 1).applyQuaternion(q)
-    const roll = forward.dot(t.body.linvel() as THREE.Vector3) * h / .129
+    const speed = forward.dot(t.body.linvel() as THREE.Vector3)
+    const roll = speed * h / .129
     for (const tyre of this.wheels) tyre.rotation.x += roll
     if (this.rev > 0) {
       this.rev = Math.max(0, this.rev - h)
       this.starter.rotation.y += h * 67 * Math.min(1, this.rev * 3)
+      this.spray -= h
+      const at = t.body.translation()
+      if (this.rev < 1.09 && at.y < .37 && q.x * q.x + q.z * q.z < .01) {
+        const yaw = Math.atan2(forward.x, forward.z)
+        if (this.forwardDrive && this.rev > .15 && Math.abs(speed) < 1.87) {
+          const vel = t.body.linvel(), go = Math.min(1.87, -speed + h * 18)
+          t.body.setLinvel({ x: -forward.x * go, y: vel.y, z: -forward.z * go }, true)
+        }
+        if (this.last.distanceToSquared(at as THREE.Vector3) >= .028 ** 2) {
+          this.last.copy(at as THREE.Vector3)
+          const count = grass.mow(at.x, at.z, yaw)
+          if (count && this.spray <= 0) {
+            this.spray = .069
+            p.set(.315, -.177, .02).applyQuaternion(q).add(this.last)
+            this.site.particles.burst('leaf', p, { n: Math.min(13, 3 + count), speed: 1.13, size: .047,
+              life: .46, spread: .07, color: [0x8eaf45, 0xd3d868, 0x659039], push: v.set(1.05, .96, .21).applyQuaternion(q) })
+          }
+        }
+      } else this.last.x = Infinity
       if ((this.next -= h) < 0) {
         this.next = .133
         p.set(-.286, .087, .106).applyQuaternion(q).add(t.body.translation() as THREE.Vector3)

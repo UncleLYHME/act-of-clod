@@ -154,6 +154,7 @@ export class Town {
     flies(s)
     parkway(s)
     this.meadow = new Meadow(s.scene, s.trees.roots())
+    this.gardens.onLawn()
     await breathe()
     this.park(stuntCar())
     this.stunts = new Stunts(s, road)
@@ -324,7 +325,7 @@ export class Town {
   step(h: number): void {
     this.doors.step(h)
     this.movers.step(h)
-    this.gardens.step(h)
+    this.gardens.step(h, this.meadow)
     this.site.tick(h)
     this.site.rubble.step(h)
     this.fuses.step(h)

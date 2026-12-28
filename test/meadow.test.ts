@@ -74,3 +74,28 @@ test('a running step presses the stem and petals together without flipping them 
   draw()
   assert.ok(petals.getW(0) > 0 && petals.getY(0) < 0)
 })
+
+test('cut flowers stay down through a camera change and grow back with the town', () => {
+  const scene = new THREE.Scene(), meadow = new Meadow(scene, [])
+  const [, grass, flowers] = scene.children as THREE.Mesh<THREE.InstancedBufferGeometry>[]
+  const eye = new THREE.Vector3(-61, 2, 56)
+  const site = { eye, time: 1, events: { pedestrian: () => null } } as unknown as Site
+  const draw = () => meadow.draw(site, null, 0, false)
+  draw()
+  const g = grass!.geometry, f = flowers!.geometry, stalk = g.getAttribute('stalk')
+  const flower = f.getAttribute('stalk'), count = f.instanceCount
+  const x = flower.getX(0), z = flower.getY(0)
+  const slot = Array.from({ length: g.instanceCount }, (_, i) => i).find(i => stalk.getX(i) === x && stalk.getY(i) === z)!
+  const height = stalk.getZ(slot)
+  eye.set(0, 102, 0)
+  draw()
+  assert.ok(meadow.mow(x, z, 0) > 0)
+  assert.equal(meadow.mow(x, z, Math.PI), 0)
+  eye.set(-61, 2, 56)
+  draw()
+  assert.ok(f.instanceCount < count && stalk.getZ(slot) <= .228)
+  meadow.reset()
+  draw()
+  assert.equal(f.instanceCount, count)
+  assert.equal(stalk.getZ(slot), height)
+})

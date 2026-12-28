@@ -6,6 +6,7 @@ import { place, type Site } from './context.ts'
 import { doorLeaf } from './joinery.ts'
 import { workshop, wateringCan } from './pegboard.ts'
 import { Mower } from './mower.ts'
+import type { Meadow } from './meadow.ts'
 import { Washing } from './washing.ts'
 import type { Spot } from './props.ts'
 
@@ -81,8 +82,13 @@ export class Gardens {
     return false
   }
 
-  step(h: number): void {
-    for (const mower of this.mowers) mower.step(h)
+  onLawn(): void {
+    this.mowers.push(new Mower(this.s, [-61, .325, 56.84], 0, true),
+      new Mower(this.s, [-20, .325, 98.46], 0, true))
+  }
+
+  step(h: number, grass: Meadow): void {
+    for (const mower of this.mowers) mower.step(h, grass)
     for (const line of this.lines) line.step(h)
   }
 
