@@ -5,6 +5,7 @@ import type { Rng } from '../core/math.ts'
 import { Batch } from '../gfx/batch.ts'
 import { Distance } from '../gfx/distance.ts'
 import { Kit } from '../gfx/kit.ts'
+import type { WriteSign } from '../gfx/signs.ts'
 import { RoomLights } from '../gfx/lights.ts'
 import { glass, pane } from '../gfx/surface.ts'
 import type { Particles } from '../gfx/particles.ts'
@@ -89,10 +90,10 @@ export class Site {
   readonly cabins: Cabins
   readonly trees: Trees
   /** Signs that can be rewritten, by name. Signs with the same name always say the same. */
-  readonly boards = new Map<string, { lines: readonly string[]; at: { x: number; y: number; z: number }; write: (lines: readonly string[]) => void }>()
-  board(name: string, lines: readonly string[], [x, y, z]: readonly [number, number, number], write: (lines: readonly string[]) => void): void {
+  readonly boards = new Map<string, { lines: readonly string[]; at: { x: number; y: number; z: number }; write: WriteSign }>()
+  board(name: string, lines: readonly string[], [x, y, z]: readonly [number, number, number], write: WriteSign): void {
     const had = this.boards.get(name)
-    this.boards.set(name, { lines, at: { x, y, z }, write: had ? (l) => { had.write(l); write(l) } : write })
+    this.boards.set(name, { lines, at: { x, y, z }, write: had ? (l, roll) => { had.write(l, roll); write(l, roll) } : write })
   }
 
   constructor(o: { scene: THREE.Scene; physics: Physics; particles: Particles; sound: Sound; events: TownEvents; rng: Rng }) {

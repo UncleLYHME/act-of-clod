@@ -5,7 +5,7 @@ import { open } from './browser.mjs'
 
 const { browser, page, errors } = await open('?manual&q=high', { width: 960, height: 540 })
 try {
-  const { first, changed, restored, bleed, largest, scanlines, error } = await page.evaluate(() => {
+  const { first, turning, changed, restored, bleed, largest, scanlines, error } = await page.evaluate(() => {
     const { game, post, camera, renderer, step } = clod, gl = renderer.getContext()
     bot.clean()
     game.play('roam')
@@ -44,18 +44,22 @@ try {
       // Glow reaches the banner from a distant rooftop. Allow one shade
       // of rounding in the final colour when other lettering changes.
       const bleed = crop().some((v, i) => Math.abs(v - baseline[i]) > 1)
+      const next = ['BREAKING NEWS', 'GOOSE ELECTED MAYOR']
+      banner.write(banner.lines, { next, progress: .5 })
+      const turning = frame()
       banner.write(['STOP PRESS', 'REPLACED BEFORE PRINTING'])
-      banner.write(['BREAKING NEWS', 'GOOSE ELECTED MAYOR'])
+      banner.write(next)
       const changed = frame()
       banner.write(banner.lines)
       const restored = frame()
-      return { first, changed, restored, bleed, largest, scanlines, error: gl.getError() }
+      return { first, turning, changed, restored, bleed, largest, scanlines, error: gl.getError() }
     } finally { gl.texSubImage2D = send }
   })
-  if (process.env.OUT) for (const [key, image] of Object.entries({ first, changed, restored })) {
+  if (process.env.OUT) for (const [key, image] of Object.entries({ first, turning, changed, restored })) {
     writeFileSync(process.env.OUT + '/sign-' + key + '.png', Buffer.from(image, 'base64'))
   }
   assert.ok(first !== changed, 'the banner never changed')
+  assert.ok(turning !== first && turning !== changed, 'no middle frame')
   assert.ok(first === restored, 'the original lettering did not come back')
   assert.ok(!bleed, 'updating other boards changed the banner')
   assert.ok(largest > 0 && largest < 2048 * 512, 'uploaded a whole sheet for a change of lettering')

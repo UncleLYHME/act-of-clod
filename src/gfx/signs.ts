@@ -13,6 +13,9 @@ export interface SignStyle {
   backlit?: boolean
 }
 
+interface Roll { next: readonly string[]; progress: number }
+export type WriteSign = (lines: readonly string[], roll?: Roll) => void
+
 /** Every board in town is painted on the same few sheets, so that they can all be drawn in one go. */
 const LONG = 2048, HIGH = 512, GAP = 8
 interface Sheet {
@@ -90,18 +93,18 @@ export function sign(lines: readonly string[], w: number, h: number, style: Sign
 const copies = new Map<string, ReturnType<typeof notice>>()
 
 /** The same, but it can be painted over, and `face` can be asked for only part of it, from left to right. */
-export function notice(lines: readonly string[], w: number, h: number, style: SignStyle): { face: (from?: number, to?: number) => THREE.Mesh; write: (lines: readonly string[]) => void } {
+export function notice(lines: readonly string[], w: number, h: number, style: SignStyle): { face: (from?: number, to?: number) => THREE.Mesh; write: WriteSign } {
   const res = style.res ?? 96, wide = Math.min(LONG - GAP * 2, Math.round(w * res)), high = Math.min(HIGH - GAP * 2, Math.round(h * res)), { on, x, y } = room(wide, high), { map, material } = on
   const width = wide + 2 * GAP, height = high + 2 * GAP
   const region = new THREE.Box2(new THREE.Vector2(x - GAP, HIGH - y - high - GAP), new THREE.Vector2(x + wide + GAP, HIGH - y + GAP))
-  const write = (text: readonly string[]): void => {
+  const write: WriteSign = (text, roll) => {
     const g = drawing()
     g.save()
     // its own colour goes a little over the edge, or from far away the neighbours show
     g.fillStyle = style.border ?? style.bg
     g.fillRect(0, 0, width, height)
     g.translate(GAP, GAP)
-    paint(g, wide, high, text, style)
+    paint(g, wide, high, text, style, roll)
     g.restore()
     const ink = g.getImageData(0, 0, width, height).data
     // There may be several changes before a sheet is next visible.
@@ -130,7 +133,7 @@ export function notice(lines: readonly string[], w: number, h: number, style: Si
   return { face, write }
 }
 
-function paint(g: CanvasRenderingContext2D, wide: number, high: number, lines: readonly string[], style: SignStyle): void {
+function paint(g: CanvasRenderingContext2D, wide: number, high: number, lines: readonly string[], style: SignStyle, roll?: Roll): void {
   g.fillStyle = style.bg
   g.fillRect(0, 0, wide, high)
   if (style.border) {
@@ -139,6 +142,30 @@ function paint(g: CanvasRenderingContext2D, wide: number, high: number, lines: r
     g.lineWidth = t
     g.strokeRect(t, t, wide - t * 2, high - t * 2)
   }
+  if (!roll) return lettering(g, wide, high, lines, style)
+  // A pair of printed faces turn together inside a fixed frame. Keep
+  // words intact even in the middle of a slow-motion replay.
+  const t = THREE.MathUtils.smoothstep(roll.progress, 0, 1)
+  const inset = style.border ? high * .09 : 0
+  const edge = inset + (high - 2 * inset) * t
+  const face = (text: readonly string[], top: number, scale: number, shade: number) => {
+    g.save()
+    g.translate(0, top - inset * scale)
+    g.scale(1, scale)
+    lettering(g, wide, high, text, style)
+    g.restore()
+    g.fillStyle = `rgba(24,16,38,${shade})`
+    g.fillRect(inset, top, wide - 2 * inset, (high - 2 * inset) * scale)
+  }
+  face(roll.next, inset, t, .32 * (1 - t))
+  face(lines, edge, 1 - t, .52 * t)
+  g.fillStyle = '#1c1a33aa'
+  g.fillRect(inset, edge, wide - 2 * inset, Math.max(1, high * .012))
+  g.fillStyle = '#fff6da99'
+  g.fillRect(inset, edge - high * .007, wide - 2 * inset, high * .007)
+}
+
+function lettering(g: CanvasRenderingContext2D, wide: number, high: number, lines: readonly string[], style: SignStyle): void {
   g.fillStyle = style.ink
   g.textAlign = 'center'
   g.textBaseline = 'middle'

@@ -67,18 +67,21 @@ export default [
     // a reset in the middle of changing a sign does not leave half of it up
     js: `(() => { ${NEED}
       const b = town.site.boards.get('Welcome banner'), { write } = b
-      let up = null
-      b.write = (lines) => { up = lines; write(lines) }
+      let up = null, turning
+      b.write = (lines, roll) => { up = lines; turning = roll; write(lines, roll) }
       try {
         game.play('single'); notices.news('Nothing has happened')
+        const starting = notices.now.get('Welcome banner')
         for (let i = 0; i < 60 && !(notices.flipping?.name === 'Welcome banner' && notices.flipping.left === 3); i++) run(1)
         need(up && up.join() !== notices.now.get('Welcome banner').join(), 'not half way: ' + up)
+        need(up.join() === starting.join() && turning?.progress === .5, 'old lettering lost during turn')
+        need(turning.next.join() === 'BREAKING NEWS,NOTHING HAS HAPPENED', 'garbled news')
         // and back to what it said this morning, which is as far as it gets
         run(60); notices.queue.push({ name: 'Welcome banner', to: b.lines })
         for (let i = 0; i < 60 && !(notices.flipping?.name === 'Welcome banner' && notices.flipping.left === 3); i++) run(1)
         need(notices.now.get('Welcome banner') === b.lines && up.join() !== b.lines.join(), 'not half way back: ' + up)
         life.reset()
-        need(up.join() === notices.now.get('Welcome banner').join(), 'left as it was: ' + up)
+        need(!turning && up.join() === notices.now.get('Welcome banner').join(), 'left as it was: ' + up)
         run(120); need(up.every((l) => b.lines.includes(l)), 'somebody else has been at it: ' + up)
       } finally { b.write = write }
       return up

@@ -32,7 +32,6 @@ const SHOP = (name: string): Say => ({ r, time, weather }) => [r.chance(0.5) ? n
   time === 'night' ? 'CLOSED. GO TO BED' : 'OPEN, REGRETTABLY', time === 'morning' ? 'OPENING, SLOWLY' : 'EVERYTHING MUST GO', time === 'sunset' ? 'LAST ORDERS' : 'NOW WITH STOCK', 'MIND THE WINDOW',
   ...(isWet(weather) ? ['UMBRELLAS $90', 'COME IN, IT IS RAINING'] : []), ...(weather === 'snow' ? ['SHOVELS SOLD OUT', 'WARM INSIDE. ISH'] : []), ...(weather === 'fog' ? ['OVER HERE!'] : []), ...(weather === 'clear' ? ['SUMMER SALE'] : []),
 ])]
-const JUMBLE = 'ABCDEFGHIKLMNOPRSTUVWY0123456789&$'
 /** Seconds between one picture of a flipping board and the next, and how many. */
 const FLIP = 0.07, FLIPS = 6
 
@@ -41,7 +40,7 @@ export class Notices {
   private readonly site: Site
   private scene: Omit<Scene, 'r'> = { time: 'day', weather: 'clear', flings: 0 }
   private readonly now = new Map<string, Lines>()
-  private flipping: { name: string; to: Lines; left: number; wait: number } | null = null
+  private flipping: { name: string; from: Lines; to: Lines; left: number; wait: number } | null = null
   private readonly queue: { name: string; to: Lines }[] = []
   private next = 3
   private flying = false
@@ -95,7 +94,8 @@ export class Notices {
     if (!f) {
       const q = this.queue.shift()
       if (!q || (this.now.get(q.name) ?? []).join() === q.to.join()) return
-      this.flipping = { ...q, left: FLIPS, wait: 0 }
+      const from = this.now.get(q.name) ?? this.site.boards.get(q.name)?.lines ?? []
+      this.flipping = { ...q, from, left: FLIPS, wait: 0 }
       this.now.set(q.name, q.to)
       const at = this.site.boards.get(q.name)?.at
       if (at) sound.play('typewriter', { k: 0.5, at })
@@ -104,9 +104,12 @@ export class Notices {
     if ((f.wait -= h) > 0) return
     f.wait = FLIP
     f.left--
-    // letters settle from the left, like at a station
-    this.write(f.name, f.left <= 0 ? f.to : f.to.map((l) => [...l].map((c, i) => (c === ' ' || i / l.length < 1 - f.left / FLIPS ? c : JUMBLE[rng.int(0, JUMBLE.length - 1)] ?? c)).join('')))
-    if (f.left <= 0) this.flipping = null
+    if (f.left > 0) {
+      this.site.boards.get(f.name)?.write(f.from, { next: f.to, progress: 1 - f.left / FLIPS })
+    } else {
+      this.write(f.name, f.to)
+      this.flipping = null
+    }
   }
   tally(): string[] {
     return [...this.now].map(([name, lines]) => `${name}: ${lines.join(' / ')}`)
