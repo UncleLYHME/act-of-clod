@@ -1,7 +1,7 @@
 import type { Collider } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { clamp, makeRng } from '../../core/math.ts'
-import { FEET, GRAVITY, RAPIER } from '../../physics/physics.ts'
+import { FEET, GRAVITY, RAPIER, STEP } from '../../physics/physics.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import { beads } from './drops.ts'
@@ -14,6 +14,10 @@ const LIMIT = 238
 const surface = (c: Collider) => c.collisionGroups() !== FEET
 const START = new THREE.Vector3(), DIR = new THREE.Vector3()
 const RAY = new RAPIER.Ray(START, DIR)
+
+function outlet(p: THREE.Vector3, a: number, { z, rise }: typeof NOZZLE) {
+  p.set(CENTRE.x + Math.sin(a) * z, HEAD + Math.abs(z) * rise, CENTRE.z + Math.cos(a) * z)
+}
 
 class Drop {
   p = new THREE.Vector3()
@@ -31,9 +35,12 @@ class Drop {
  * Re-use the bead for its short ricochet instead of spawning more. */
 export class Spray {
   private drops = Array.from({ length: LIMIT }, () => new Drop())
-  private picture = beads(LIMIT)
+  private picture = beads(LIMIT + 2)
+  private tip = new Drop()
+  private angle = 0
   readonly paving = puddle()
   private next = 0
+  private carry = 0
   private alive = 0
   private serial = 0
   private front?: Drop
@@ -51,14 +58,14 @@ export class Spray {
     s.scene.add(this.picture.object, this.paving.object)
   }
   reset() {
-    this.next = this.alive = 0
+    this.carry = this.next = this.alive = 0
     this.front = this.back = undefined
     this.soaked = this.lastSplash = this.lastPat = -Infinity
     this.paving.reset()
     this.picture.show(0)
   }
 
-  private emit(head: Impulse, rear: boolean) {
+  private emit(head: Impulse, rear: boolean, age: number) {
     if (this.alive === LIMIT) return
     const b = this.drops[this.alive++]!, r = this.r
     const nozzle = rear ? BLEED : NOZZLE
@@ -67,8 +74,7 @@ export class Spray {
     if (rear) this.back = b
     else this.front = b
     const a = head.angle
-    b.p.set(CENTRE.x + Math.sin(a) * nozzle.z, HEAD + Math.abs(nozzle.z) * nozzle.rise,
-      CENTRE.z + Math.cos(a) * nozzle.z)
+    outlet(b.p, a, nozzle)
     b.last.copy(b.p)
     // The spoon cuts through the jet on each return. A brief, low fan
     // sprays the near side of the beds before the stream clears it.
@@ -79,6 +85,7 @@ export class Spray {
     b.v.set(Math.sin(turn) * speed, speed * rise, Math.cos(turn) * speed)
     b.r = (rear ? .012 : cut ? .021 : .0239) * r.range(.899, 1.123)
     b.age = b.bounce = 0
+    if (age) this.travel(b, age)
   }
 
   private hit(b: Drop, person: boolean) {
@@ -142,10 +149,34 @@ export class Spray {
       this.drops[i] = this.drops[--this.alive]!
       this.drops[this.alive] = b
     }
-    if (head.pressure < .08 || this.post.state !== 'home') return
-    this.emit(head, false)
-    if (++this.next % 2 === 0) this.emit(head, true)
+    if (head.pressure < .08 || this.post.state !== 'home') {
+      this.front = this.back = undefined
+      this.carry = 0
+      return
+    }
+    this.angle = head.angle
+    // A slow-motion hit shrinks h. A late frame does the opposite.
+    // Meter by game time, staggering parcels within a long step.
+    this.carry += h
+    while (this.carry >= STEP) {
+      this.carry -= STEP
+      this.emit(head, false, this.carry)
+      if (++this.next % 2 === 0) this.emit(head, true, this.carry)
+    }
   }
+  /** Fill just the fraction of the stream still attached to each
+   * outlet. In slow motion this can span several rendered frames. */
+  private lip(n: number, first: Drop | undefined, nozzle: typeof NOZZLE): number {
+    if (!first?.serial || first.bounce || first.age > 2 * STEP) return n
+    const b = this.tip
+    outlet(b.p, this.angle, nozzle)
+    if (first.p.distanceToSquared(b.p) < 1e-10) return n
+    b.v.copy(first.v)
+    b.r = first.r
+    this.picture.set(n, b, first, .977)
+    return n + 1
+  }
+
   draw() {
     this.paving.draw()
     for (let i = 0; i < this.alive; ++i) {
@@ -155,6 +186,7 @@ export class Spray {
         ahead.p.distanceToSquared(b.p) < .137 ** 2 && ahead.age - b.age < .026 && DIR.subVectors(ahead.p, b.p).dot(b.v) > 0
       this.picture.set(i, b, joined ? ahead : undefined, b.bounce ? clamp(b.bounce * 8.53) : .977)
     }
-    this.picture.show(this.alive)
+    const n = this.lip(this.alive, this.front, NOZZLE)
+    this.picture.show(this.lip(n, this.back, BLEED))
   }
 }

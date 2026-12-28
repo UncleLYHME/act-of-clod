@@ -102,7 +102,37 @@ try {
     seconds(10)
     need(!jet.paving.object.visible && !s.splash(spot, .48), 'did not drain')
 
+    // Keep the flow constant per game second when a hit slows
+    // everything down, and again under the longer steps of a late frame.
     approach(4)
+    seconds(1.3)
+    const checkLip = (length, rise) => {
+      const frame = jet.picture.object.geometry, start = frame.getAttribute('origin')
+      const tip = new T.Vector3(x + length * Math.sin(m.angle), 1.316 + Math.abs(length) * rise, z + length * Math.cos(m.angle))
+      const p = new T.Vector3()
+      for (let j = 0; j < frame.instanceCount; ++j) {
+        if (p.fromBufferAttribute(start, j).distanceTo(tip) < .0001) return
+      }
+      need(false, 'gap between the outlet and the jet at ' + length)
+    }
+    const flow = n => {
+      const start = site.time, before = jet.serial
+      for (let i = 0; i < n; i++) {
+        wait()
+        checkLip(.247, .457)
+        checkLip(-.173, .167)
+        need(jet.alive < jet.drops.length && jet.alive > 24, 'spray ran dry or exhausted the pool')
+      }
+      const rate = (jet.serial - before) / (site.time - start)
+      need(Math.abs(rate - 180) < 8, 'flow changed with step size ' + rate)
+      return Math.round(rate)
+    }
+    const rates = [flow(60)]
+    g.state.fling.linger(1)
+    rates.push(flow(59))
+    hz = 20
+    rates.push(flow(80))
+    hz = 60
     input.press('KeyS')
     seconds(.73)
     input.release('KeyS')
@@ -122,7 +152,7 @@ try {
     town.reset()
     wait(3)
     need(!m.open && !jet.alive && !jet.picture.object.visible, 'spray survived a reset')
-    return { count, maxError, closest, full, steps }
+    return { count, maxError, closest, full, steps, rates }
   }, TREAD.wet)
   assert.deepEqual(errors, [])
   console.log(proof)
