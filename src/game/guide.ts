@@ -3,6 +3,7 @@ import { clamp } from '../core/math.ts'
 import { refreshSave, sitter, storeSave, type Save } from '../core/save.ts'
 import { fieldNumber } from '../world/plans.ts'
 import { stopwatch, type Route } from '../rules/routes.ts'
+import { collect } from '../rules/outings.ts'
 import { Inspections, type Stamp } from './inspections.ts'
 import { closed, courses, Trial, type Course } from './trial.ts'
 import { boardroomAbove, FLIGHT, HALL_END, levelOf } from '../world/interiors.ts'
@@ -77,6 +78,8 @@ export class Guide {
   private until = 0
   cue: 'found' | 'stamp' | 'denied' | null = null
   private entrance: THREE.Vector3 | null = null
+  private seen?: ReadonlySet<string>
+  private recorded = 0
   count = 0
   private readonly save: Save
 
@@ -207,6 +210,29 @@ export class Guide {
     return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp')
   }
 
+  get completed(): number { return this.save.outings?.length ?? 0 }
+  stamped(a: Landmark): boolean { return !!this.save.outings?.includes(a.symbol) }
+
+  /** A shot at goal can land after the shooter has taken a tumble.
+   * Check the whole walk, including frames without a standing walker. */
+  private outings(fling: Fling): Stamp | null {
+    const { marks } = fling
+    if (!marks.size || this.seen === marks && this.recorded === marks.size) return null
+    this.seen = marks
+    this.recorded = marks.size
+    refreshSave(this.save)
+    const earned = collect(this.save.outings ?? [], marks)
+    if (!earned) return null
+    this.save.outings = earned.stamps
+    const n = this.completed, total = this.places.length
+    if (earned.fee) {
+      this.pay(fling, n === total ? 'Every place in town' : `Town tour · ${n} places`, earned.fee)
+      this.cue = 'found'
+    }
+    storeSave(this.save)
+    return { mark: n === total ? 'All places' : `${n}/${total}` + (earned.fee ? '' : ' places'), fee: earned.fee }
+  }
+
   available(a: Destination): boolean {
     if (a.building) return !!a.building.structure.standing
     if (a === this.lookout) return this.town.tower.standing
@@ -253,6 +279,11 @@ export class Guide {
   /** A stamp is paid and saved on entry, like finding a gnome. Filing later cannot pay it twice. */
   update(fling: Fling, walker: Walker): Stamp | null {
     this.cue = null
+    const visit = fling.foot ? this.walk(fling, walker) : null
+    return !fling.done && fling.strolling ? this.outings(fling) ?? visit : visit
+  }
+
+  private walk(fling: Fling, walker: Walker): Stamp | null {
     this.trial?.tick(fling.time)
     if (this.result && fling.time > this.until) this.result = ''
     // Reaching over the threshold to pull a door shut isn't a return

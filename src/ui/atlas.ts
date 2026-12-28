@@ -317,6 +317,10 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
         mark(c, a.symbol, 0, 0, r * .74, selected ? INK : PAPER)
         c.restore()
       } else mark(c, a.symbol, u, v, r * .78, selected ? INK : PAPER)
+      if (wide && g.stamped(a)) {
+        dot(u + 9, v + 9, 6.6, GREEN, PAPER, 1.3)
+        path(`M${u+5.4} ${v+9}l2.6 3 4.8 -5.6`, '', PAPER, 2.1)
+      }
     }
   }
   if (g.target && (local || g.target.building || !wide && g.target === g.lookout)) {

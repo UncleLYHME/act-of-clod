@@ -129,7 +129,7 @@ export class Hud {
     if (this.tally.textContent !== text) this.tally.textContent = text
   }
   inspected(stamp: Stamp): void {
-    this.directory.file(`✓ ${stamp.mark} +${money(stamp.fee)}`)
+    this.directory.file(`✓ ${stamp.mark}` + (stamp.fee ? ` +${money(stamp.fee)}` : ''))
   }
 
   street(dt: number, guide: Guide, drive?: Drive, highDive = false): void {

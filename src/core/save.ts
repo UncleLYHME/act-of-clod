@@ -6,6 +6,7 @@ import { PARTS } from '../rules/claim.ts'
 import { isDare, type Dare } from '../rules/dares.ts'
 import { ITEMS, shelf } from '../rules/catalogue.ts'
 import { isPerson, PERSON_IDS, type PersonId } from '../rules/people.ts'
+import { isOuting, type Outing } from '../rules/outings.ts'
 import { ROUTES, type Times } from '../rules/routes.ts'
 import { emptyWallet, EXTRAS, UPGRADES, type Wallet } from '../rules/shop.ts'
 import type { Wear } from '../rules/wear.ts'
@@ -48,6 +49,8 @@ export interface Save {
   secrets: string[]
   /** Ground-floor addresses inspected on foot. */
   visits: string[]
+  /** Activities completed while exploring on foot or behind the wheel. */
+  outings?: Outing[]
   /** Permanent room visits, independent of a particular fling. */
   inspections?: string[]
   /** A career exported before routes were introduced has no clock. */
@@ -106,6 +109,7 @@ export function parseSave(raw: string | null): Save {
   if (Array.isArray(v.clauses)) s.clauses = v.clauses.filter((c): c is string => typeof c === 'string')
   if (Array.isArray(v.secrets)) s.secrets = [...new Set(v.secrets.filter((c): c is string => typeof c === 'string'))]
   if (Array.isArray(v.visits)) s.visits = [...new Set(v.visits.filter((c): c is string => typeof c === 'string' && c.length > 0 && c.length < 80))]
+  if (Array.isArray(v.outings)) s.outings = [...new Set(v.outings.filter(isOuting))]
   if (Array.isArray(v.inspections)) s.inspections = [...new Set(v.inspections.filter((key): key is string =>
     typeof key === 'string' && /^[^#]{1,80}#[1-9]\d{0,2}$/.test(key)))]
   if (isRecord(v.times) && !Array.isArray(v.times)) {
@@ -144,7 +148,7 @@ export function parseSave(raw: string | null): Save {
 /** Whoever is in the chair. */
 export const sitter = (s: Save): Person => s.people[s.outfit]
 
-const both = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])]
+const both = <T extends string>(a: readonly T[], b: readonly T[]): T[] => [...new Set([...a, ...b])]
 /** What somebody else has, and whatever was earned or spent here since `was`. */
 const since = (was: number, mine: number, theirs: number): number => Math.max(0, theirs + mine - was)
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -161,6 +165,7 @@ export function mergeSave(s: Save, was: Save, theirs: Save): void {
   s.clauses = both(theirs.clauses, s.clauses)
   s.secrets = both(theirs.secrets, s.secrets)
   s.visits = both(theirs.visits, s.visits)
+  if (theirs.outings) s.outings = both(theirs.outings, s.outings ?? [])
   if (theirs.inspections) s.inspections = both(theirs.inspections, s.inspections ?? [])
   for (const { id } of ROUTES) {
     const time = theirs.times?.[id]

@@ -596,7 +596,7 @@ export class Game {
     if (fling?.foot) W.copy(this.walker.vel)
     else this.ragdoll.velocity(W)
     const speed = this.ragdoll.held && !fling?.foot ? 0 : W.length()
-    if (fling?.strolling && fling.foot) {
+    if (fling?.strolling) {
       const stamp = this.guide.update(fling, this.walker)
       if (stamp) this.hud.inspected(stamp)
       if (this.guide.cue || stamp) this.sound.play(this.guide.cue ?? 'stamp')

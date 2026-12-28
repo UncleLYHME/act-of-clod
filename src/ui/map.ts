@@ -6,6 +6,8 @@ import { routesPage } from './routes.ts'
 import { downtown, drawMap, hit, projection, type Area } from './atlas.ts'
 import { ink, key } from './pictograms.ts'
 import type { Landmark } from '../game/places.ts'
+import { PRIZES } from '../rules/outings.ts'
+import { money } from '../core/math.ts'
 
 const direction = (angle: number): number => angle * 180 / Math.PI
 
@@ -50,7 +52,9 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   }
   const list = h('ol', { class: 'directory', 'aria-label': g.trial ? 'Finish or end the route to move the pin.' : wide ? 'Pick a place to pin' : 'Pick an address to pin' })
   const progress = g.inspections
-  const hint = wide ? 'Pin a destination for directions.'
+  const bonus = PRIZES.find(p => p.at > g.completed)
+  const trip = bonus ? `Finish activities for stamps. ${money(bonus.fee)} at ${bonus.at}.` : 'Every place stamped! Pin one to play again.'
+  const hint = wide ? trip
     : progress.count === progress.total ? `All ${progress.total} rooms inspected!`
     : progress.count ? `${progress.count}/${progress.total} rooms · Visit a whole floor for a bonus.` : 'Pin a stop. Walk through its door to earn a stamp.'
   const caption = h('p', { class: 'byline' }, g.trial ? routeNote(g) : hint)
@@ -93,12 +97,13 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   })
   const add = (a: Landmark): void => {
     const open = g.available(a), chosen = a === g.target, metres = g.metres(a)
+    const done = g.stamped(a)
     const tag = !open ? 'Closed' : chosen ? 'Pinned' : wide ? `${metres} m` : 'Bell'
     const icon = h('b', { class: 'map-symbol' }, key(a.symbol))
     icon.style.backgroundColor = open ? ink(a.symbol) : '#696965'
-    const item = h('button', { type: 'button', disabled: !open, 'aria-pressed': String(chosen),
-      'aria-disabled': g.trial ? 'true' : undefined, 'aria-label': `${a.name}. ${a.tip}. ${tag}` },
-      icon, h('span', {}, a.name), h('small', {}, tag))
+    const item = h('button', { type: 'button', disabled: !open, 'aria-pressed': String(chosen), class: done ? 'checked' : '',
+      'aria-disabled': g.trial ? 'true' : undefined, 'aria-label': `${a.name}. ${a.tip}. ${done ? 'Completed. ' : ''}${tag}` },
+      icon, h('span', {}, a.name), h('small', {}, done ? '✓ ' + tag : tag))
     row(item, a)
   }
   if (wide) g.places.forEach(add)
@@ -114,8 +119,8 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   canvas.addEventListener('pointerleave', () => highlight())
   drawMap(canvas, g, area)
   const switcher = button(wide ? 'Addresses' : 'Places', () => change(wide ? 'street' : 'places'), { class: 'places-button' })
-  const total = wide ? `${g.places.length} places` : `${g.count} / ${g.addresses.length}`
-  const arrow = !wide && out ? 'Open Places to see your position.' : 'The red arrow shows where you are.'
+  const total = wide ? `${g.completed} / ${g.places.length} places` : `${g.count} / ${g.addresses.length}`
+  const arrow = wide ? 'Pin a place for directions.' : out ? 'Open Places to see your position.' : 'The red arrow shows where you are.'
   return h('section', { class: g.trial ? 'atlas survey on-route' : 'atlas survey' }, h('header', {}, heading, h('b', {}, total)),
     caption, h('div', { class: 'fold' }, canvas, list),
     h('footer', { class: 'row' }, back, !g.trial && switcher, inside && button('Rooms', () => change('here')),
