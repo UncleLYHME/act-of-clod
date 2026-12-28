@@ -5,6 +5,7 @@ import { sign } from '../gfx/signs.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { Actor } from '../life/actor.ts'
 import { somebody } from '../life/looks.ts'
+import { TREADS, UNDERFOOT } from '../physics/physics.ts'
 import type { Shape, Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
 import { flag } from './flag.ts'
@@ -25,12 +26,30 @@ function stand(s: Site): void {
     b.box(w, h, d, u, y, v, ink, LOOK.metal, .009)
     shapes.push({ kind: 'box', half: [w / 2, h / 2, d / 2], at: [u, y, v] })
   }
+  // A single incline joins the aisle to the back row. The seven
+  // separate steel treads carry the soles and the coloured nosings.
+  const going = 1.09 / 3, up = .182, run = going * 7, rise = up * 7
+  const rxAisle = Math.atan2(rise, run), front = 1.821 + going / 2
+  const ramp = s.add({ name: 'Grandstand', cover: 'building', nature: 'fixed', value: 0, stairs: true,
+    at: [X, 0, Z], ry: TURN, groups: UNDERFOOT, shapes: [
+      { kind: 'box', half: [.865, .089, Math.hypot(run, rise) / 2], rx: rxAisle,
+        at: [0, rise / 2 - .089 / Math.cos(rxAisle), front - run / 2],
+        treads: { bottom: 0, up, count: 7, lip: up / 2 + .003 } },
+    ] })
+  // Default props have all membership bits. Keep the ramp out
+  // of the impulse solver even for them.
+  ramp.colliders[0]!.setSolverGroups(0)
+  const steps: Shape[] = []
   for (let j = 0; j <= 6; j++) {
-    const h = (j + 1) * .182, v = 1.821 - j * 1.09 / 3
-    plate(1.73, h, j < 6 ? 1.09 / 3 : .764, 0, h * .5, j === 6 ? v - .2 : v, STEEL)
+    const h = (j + 1) * up, v = 1.821 - j * going
+    b.box(1.73, h, j < 6 ? going : .764, 0, h * .5, j === 6 ? v - .2 : v, STEEL, LOOK.metal, .009)
+    steps.push({ kind: 'box', half: [.865, h / 2, going / 2], at: [0, h / 2, v] })
     b.box(1.72, .019, .07, 0, h, v + .144, GOLD, LOOK.paint, 0)
   }
-  plate(1.73, step(2), 1.07, 0, step(2) / 2, -1.47, STEEL)
+  s.add({ name: 'Steel steps', cover: 'building', nature: 'fixed', value: 0, at: [X, 0, Z], ry: TURN, groups: TREADS, shapes: steps })
+  b.box(1.73, rise, 1.07, 0, rise / 2, -1.47, STEEL, LOOK.metal, .009)
+  const rear = front - run
+  shapes.push({ kind: 'box', half: [.865, rise / 2, (2.005 + rear) / 2], at: [0, rise / 2, (rear - 2.005) / 2] })
   for (const e of [-1, 1]) {
     for (let j = 0; j < 3; j++) {
       const u = 4.27 * e, y = step(j), v = seat(j)
@@ -78,7 +97,7 @@ function stand(s: Site): void {
   name.position.set(0, 4.65, 2.516)
   b.box(9.19, .802, .121, 0, 4.65, 2.444, BLUE, LOOK.metal, .02)
   object.add(b.mesh(), name)
-  s.add({ name: 'Grandstand', cover: 'building', nature: 'fixed', value: 0, at: [X, 0, Z], ry: TURN, object, shapes })
+  s.add({ name: 'Grandstand', cover: 'building', nature: 'fixed', stairs: true, value: 0, at: [X, 0, Z], ry: TURN, object, shapes })
 }
 
 /** A pair of compressed air horns. The wide plastic lips and inside

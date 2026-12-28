@@ -1,7 +1,7 @@
 import type { Collider } from '@dimforge/rapier3d-compat'
 import { Vector3 } from 'three'
 import { clamp } from '../core/math.ts'
-import { FEET, RAPIER, type Physics } from './physics.ts'
+import { RAPIER, WALKABLE, type Physics } from './physics.ts'
 import type { Thing } from './thing.ts'
 
 const down = new Vector3(0, -1, 0), upright = { x: 0, y: 0, z: 0, w: 1 }
@@ -11,7 +11,7 @@ const sole = new Vector3()
  * the shoe counts, but a wall or a sensor beside it does not. */
 export function support(physics: Physics, at: Vector3, capsule: Collider, heel: InstanceType<typeof RAPIER.Ball>, drop: number): Thing | null {
   const from = sole.copy(at).setY(at.y - drop + .05)
-  const hit = physics.world.castShape(from, upright, down, heel, 0, .17, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, capsule)
+  const hit = physics.world.castShape(from, upright, down, heel, 0, .17, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, WALKABLE, capsule)
   if (!hit || hit.normal1.y < .58) return null
   const who = physics.ownerOf(hit.collider)
   return who?.kind === 'thing' ? who.thing : null

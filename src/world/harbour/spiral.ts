@@ -54,7 +54,7 @@ function ramp(): Shape {
     }
   }
   const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3)).setIndex(faces)
-  return { kind: 'mesh', geometry }
+  return { kind: 'mesh', geometry, treads: { bottom: 0, up: UP, count: STEPS, lip: .01, spiral: { start: START, arc: ARC } } }
 }
 
 export function stairwell(shapes: Shape[]): THREE.Mesh {

@@ -29,6 +29,10 @@ export const STEP = 1 / 120
 export const CONTENTS = (0x0009 << 16) | 0xffff, RESIDENTS = (0x0005 << 16) | 0xfff6
 /** Somebody on foot, and what is only in the way of people on foot: the pencils would stop whoever is being thrown between them. */
 export const FEET = (0x0022 << 16) | 0x0011, UNDERFOOT = (0x0010 << 16) | 0x0020
+/** The capsule and the ragdoll share bit 2. Only the walking
+ * controller queries with bit 32 alone, so the same stair can have
+ * a smooth path for feet and a solid edge for tumbling bodies. */
+export const WALKABLE = (0x0020 << 16) | 0x0011, TREADS = (0x0001 << 16) | 0xffdf
 /** Bits of building go through each other: a pile that has to be worked out brick by brick never lies still. The rooms on their way down push everything but the bits. */
 export const BITS = (0x0001 << 16) | 0xfffe, MASONRY = (0x0001 << 16) | 0xffff
 

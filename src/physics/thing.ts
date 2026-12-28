@@ -7,11 +7,21 @@ import type { Bit } from '../gfx/particles.ts'
 import type { Cover } from '../rules/cover.ts'
 import { RAPIER, type Physics } from './physics.ts'
 
+/** The walk controller rides a continuous surface. Where there are
+ * steps, the renderer needs the nosings above that same surface. */
+export interface Treads {
+  bottom: number
+  up: number
+  count: number
+  lip: number
+  spiral?: { start: number; arc: number }
+}
+
 export type Shape =
-  | { kind: 'box'; half: readonly [number, number, number]; at?: readonly [number, number, number]; ry?: number; rx?: number; massless?: boolean }
+  | { kind: 'box'; half: readonly [number, number, number]; at?: readonly [number, number, number]; ry?: number; rx?: number; massless?: boolean; treads?: Treads }
   | { kind: 'ball'; r: number; at?: readonly [number, number, number] }
   | { kind: 'post'; r: number; h: number; at?: readonly [number, number, number]; axis?: 'x' | 'y' | 'z' }
-  | { kind: 'mesh'; geometry: THREE.BufferGeometry }
+  | { kind: 'mesh'; geometry: THREE.BufferGeometry; treads?: Treads }
   /** Smallest solid around some points. */
   | { kind: 'hull'; points: readonly THREE.Vector3[] }
 

@@ -36,10 +36,21 @@ export default [
       const y = w.pos.y; let top = 0
       tap('Space'); for (let i = 0; i < 70; i++) { run(1); top = Math.max(top, w.pos.y - y) }
       need(top > 0.9 && top < 1.7 && w.grounded, 'jumped ' + top)
-      // the feet stay where the ground is, whatever the legs are doing
+      // The asphalt at YARD is 22 mm above its slab. Measure the
+      // visible sole directly, even when the controller sinks into it.
       input.press('KeyW'); let low = 9, high = -9
-      for (let i = 0; i < 60; i++) { run(1); const f = Math.min(...['shinL', 'shinR'].map((p) => { const b = game.ragdoll.limbs[p].body, t = b.translation(), v = new THREE.Vector3(0, -0.23, 0).applyQuaternion(b.rotation()); return t.y + v.y })) - (w.pos.y - 0.88); low = Math.min(low, f); high = Math.max(high, f) }
-      need(low > -0.08 && high < 0.12, 'feet between ' + low + ' and ' + high)
+      const end = new THREE.Vector3()
+      for (let i = 0; i < 60; i++) {
+        run(1)
+        let f = Infinity
+        for (const part of ['shinL', 'shinR']) {
+          const shoe = game.doll.feet[part]
+          shoe.updateWorldMatrix(true, false)
+          for (const z of [-.107, .207]) f = Math.min(f, end.set(0, -.071, z).applyMatrix4(shoe.matrixWorld).y - .022)
+        }
+        low = Math.min(low, f); high = Math.max(high, f)
+      }
+      need(low > -.008 && low < .006 && high < .07, 'feet between ' + low + ' and ' + high)
       return { jog, sprint, top, low, high }
     })()`,
   },

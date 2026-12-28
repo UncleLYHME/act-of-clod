@@ -79,7 +79,8 @@ export function flight(b: Batch, shapes: Shape[], x: number, from: number, turn:
   const cx = x + side * span / 2, cy = from + rise / 2, z = -(turn + start) / 2
   const rx = -side * Math.atan2(rise, run), length = Math.hypot(run, rise)
   const drop = 0.09 / Math.cos(rx)
-  shapes.push({ kind: 'box', half: [span / 2, 0.09, length / 2], at: [cx, cy - drop, z], rx })
+  shapes.push({ kind: 'box', half: [span / 2, 0.09, length / 2], at: [cx, cy - drop, z], rx,
+    treads: { bottom: from, up, count: steps, lip: .027 } })
   // The stepped ends stand proud of the support. Matching widths shimmer
   // where the angled board meets each riser when seen from the other flight.
   b.box(span - 0.052, 0.17, length, cx, cy - drop, z, 0x99653e, TREAD, 0, { rx })

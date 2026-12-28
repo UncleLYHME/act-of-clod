@@ -1,9 +1,11 @@
 import { clamp, lerp, wrap } from '../core/math.ts'
+import { bend, plant, type Grade, type Foot } from './grade.ts'
 import type { PersonId } from '../rules/people.ts'
 import type { Pose } from './pose.ts'
 
 export interface Step {
   boot?: Boot
+  grade?: Grade
   /** Travel in the actor's frame when facing a handle during a side step. */
   travel?: { x: number; z: number }
   /** Where they are in the stride, in radians. Two steps to the turn. */
@@ -62,8 +64,6 @@ export function strideOf(who: PersonId, pace: number, across = 0): number {
   return stride * (1 - .36 * Math.abs(across))
 }
 
-interface Foot { forward: number; lift: number; pitch: number }
-
 function foot(phase: number, stride: number, support: number, rush: number, bend: number, go: number, sore: number): Foot {
   const u = wrap(phase - Math.PI) / TURN
   // While the sole is down, move the ankle back exactly as far as the body advances.
@@ -77,11 +77,11 @@ function foot(phase: number, stride: number, support: number, rush: number, bend
   const spring = go * (1 - 0.45 * sore) * (0.54 + bend * 0.4)
   const lift = arc * (0.19 + 0.16 * rush) * spring * (1 + 0.62 * back)
   const pitch = arc * (0.22 + 0.57 * rush) * spring * (0.4 + back)
-  return { forward, lift, pitch }
+  return { forward, lift, pitch, swing: t }
 }
 
 /** Solve from shoe to hip, keeping the joint lengths fixed. */
-function leg(at: Foot, height: number, across = 0, forward = 1, lateral?: number): { thigh: number; knee: number; ankle: number; roll: number } {
+function leg(at: Foot, height: number, across = 0, forward = 1, lateral?: number) {
   // Lead sideways with the outside foot. The other comes up beside it
   // without crossing at the ankle. Allow for the tilted edge of the sole.
   const side = lateral ?? (.14 * Math.abs(across) + clamp(at.forward, -.144, .144) * across)
@@ -95,7 +95,7 @@ function leg(at: Foot, height: number, across = 0, forward = 1, lateral?: number
   const tilt = Math.asin(clamp(side / Math.max(.2, span), -.58, .58))
   const thigh = -Math.atan2(x, y) - Math.atan2(CALF * Math.sin(knee), span * Math.cos(tilt))
   const pitch = tilt ? Math.atan2(Math.sin(thigh), Math.cos(thigh) * Math.cos(tilt)) : thigh
-  return { thigh, knee, ankle: at.pitch - pitch - knee, roll: .03 + tilt }
+  return { thigh, knee, ankle: at.pitch - pitch - knee, roll: .03 + tilt, planted: at.swing === undefined && y >= drop - edge }
 }
 
 const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)
@@ -170,18 +170,28 @@ export function getUp(to: Motion, progress: number): Motion & { roll: number } {
 export function gait(who: PersonId, s: Step): Motion & { heel: number } {
   const m = MANNERS[who], go = Math.min(1, s.pace * 2), rush = clamp(s.pace - 1)
   const across = s.travel?.x ?? 0, forward = s.travel?.z ?? 1
-  const stride = strideOf(who, s.pace, across) * clamp(s.pace / 0.09)
+  const grade = s.grade
+  const stride = strideOf(who, s.pace, across) * clamp(s.pace / 0.09) * (grade?.stride ?? 1)
   const support = Math.min(lerp(.198, .094, rush), .337 / stride)
   const leftFoot = foot(s.phase, stride, support, rush, m.knees, go, s.limp[0])
   const rightFoot = foot(s.phase + Math.PI, stride, support, rush, m.knees, go, s.limp[1])
   const bounce = Math.sin(s.phase) ** 2
   const stand = lerp(REACH, lerp(0.748 - 0.077 * bounce, 0.663 + 0.122 * bounce, rush), go)
-  const height = stand - s.squat * 0.18
+  const height = stand - s.squat * 0.18 - (grade ? bend(grade, go) : 0)
+  if (grade) {
+    plant(grade, leftFoot, 1, across * go, forward, stride, support)
+    plant(grade, rightFoot, -1, across * go, forward, stride, support)
+    // Leave enough space to fold the knee before an uphill swing
+    // reaches the hip. Crossing that point would invert the shin.
+    const space = (f: Foot) => Math.sqrt(Math.max(.029, .1 - (f.forward * forward) ** 2))
+    leftFoot.lift = Math.min(leftFoot.lift, height - space(leftFoot))
+    rightFoot.lift = Math.min(rightFoot.lift, height - space(rightFoot))
+  }
   // A straight leg can still be above the road. Delay the heel strike
   // until the ankle can reach the floor at this hip height. Odd = left.
-  const reach = Math.sqrt(Math.max(0, REACH ** 2 - height ** 2))
-  const heel = Math.floor(s.phase / Math.PI + (stride ? 2 * Math.min(support, reach / stride) : 0))
   const l = leg(leftFoot, height, across * go, forward), r = leg(rightFoot, height, -across * go, forward)
+  const half = Math.floor(s.phase / Math.PI), leading = half % 2 ? r : l
+  const heel = half + (leading.planted ? 1 : 0)
   const swing = Math.sin(s.phase) * m.arms * go * forward, breath = Math.sin(s.t * 1.9) * (1 - go), glance = Math.sin(s.t * 0.55) * Math.sin(s.t * 0.23) * (1 - go)
   // the arm goes with the other leg
   let left: Triple = [swing, 0, 0.12 + breath * 0.03], right: Triple = [-swing, 0, 0.12 + breath * 0.03], bendL = m.elbow * lerp(0.35, 1, go), bendR = bendL
@@ -213,7 +223,7 @@ export function gait(who: PersonId, s: Step): Motion & { heel: number } {
     neck: [-(m.lean * go + rush * 0.2) * 0.8 - s.squat * 0.3, glance * 0.7, -Math.cos(s.phase) * m.waddle * 0.6 * go],
     arm: left, elbow: bendL, thigh: [l.thigh, 0, l.roll], knee: l.knee, right: { arm: right, elbow: bendR, thigh: [r.thigh, 0, r.roll], knee: r.knee },
   }
-  const hips = HIP + height + SOLE
+  const hips = HIP + height + SOLE + (grade?.y ?? 0)
   if (s.rise === null || s.air <= 0) {
     const step = { pose, hips, heel, ankles: [l.ankle, r.ankle] as [number, number] }
     if (s.boot) swingLeg(step, s.boot, leftFoot, rightFoot, across * go, forward)
