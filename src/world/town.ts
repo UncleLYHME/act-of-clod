@@ -14,6 +14,7 @@ import { Building } from './building.ts'
 import type { Site } from './context.ts'
 import { PLANS } from './plans.ts'
 import { deal } from './rooms/deal.ts'
+import { Harbour } from './harbour/harbour.ts'
 import { Spout } from './spout.ts'
 import { BASIN_Z } from './basin.ts'
 import { barrel, combustible, crate, Fuses, gasMain, where } from './bangs.ts'
@@ -51,6 +52,7 @@ export class Town {
   readonly buildings: Building[] = []
   /** Traffic. There is none until the roads are in. */
   movers!: Movers
+  harbour!: Harbour
   pitch!: Pitch
   spout!: Spout
   tower!: Tower
@@ -110,8 +112,10 @@ export class Town {
     await breathe()
     outskirts(s)
     this.pitch = new Pitch(s)
+    await breathe()
+    this.harbour = new Harbour(s)
     await report(0.57, 'Painting the sky')
-    this.sky = studio(s)
+    this.sky = studio(s, face => this.harbour.water.reflection.add(face))
     await breathe()
     backdrop(s, (x, z, pad) => this.buildings.some((b) => b.near(x, z, pad)))
     await breathe()
@@ -290,6 +294,7 @@ export class Town {
       })
     }
     this.pitch.step(h)
+    this.harbour.step(this.site.time, h, !!this.driven)
     this.spout.step(h)
   }
   /** A building that is making up its mind, or coming down. */
@@ -342,6 +347,7 @@ export class Town {
     this.site.eye.copy(camera.position)
     this.tracks.age(dt)
     this.pitch.lights()
+    this.harbour.draw(camera.position)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)
     this.panels.draw(camera)
@@ -385,6 +391,7 @@ export class Town {
     this.sky()
     this.movers.cast(this.life.wild)
     this.pitch.reset()
+    this.harbour.reset()
     yield
     yield* this.site.physics.hush()
     yield* this.life.deal()

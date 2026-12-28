@@ -1,0 +1,165 @@
+// A real walk on, journey and walk off. Other starts isolate missed
+// boardings, call boxes, braking, footfalls and the moving wooden decks.
+import assert from 'node:assert/strict'
+import { open } from './browser.mjs'
+
+const { browser, page, errors } = await open('?manual&q=low&blank', { width: 920, height: 540 })
+try {
+  const result = await page.evaluate(() => {
+    bot.clean()
+    const { game: g, step, input, THREE: T } = clod
+    const { boat, route, boxes } = g.town.harbour.ferry
+    const wait = (n = 1) => step(n, 1 / 60, false)
+    g.setting({ time: 'day', weather: 'clear' })
+    g.play('roam')
+    wait(8)
+    const w = g.walker, events = [], contacts = []
+    const place = (x, z, yaw = 0, y = 1.15) => {
+      g.stroll(new T.Vector3(x, y, z), yaw, false, () => {})
+      wait(32)
+      const f = g.state.fling.foot, hit = f.then.smack
+      f.then.smack = target => { contacts.push(target.thing.name); hit(target) }
+      events.length = contacts.length = 0
+      return g.state.fling
+    }
+    const sound = g.sound.play.bind(g.sound)
+    g.sound.play = (name, cue) => {
+      if (['toll', 'foghorn', 'creak', 'step', 'tick', 'splash', 'wash'].includes(name) && cue?.at && w.pos.distanceTo(cue.at) < 5) events.push(name)
+      sound(name, cue)
+    }
+    const tap = code => { input.press(code); input.release(code) }
+    const walk = (code, n) => { input.press(code); wait(n); input.release(code); wait(18) }
+    const need = (ok, why) => {
+      if (!ok) throw Error(why + ' ' + JSON.stringify({ p: w.pos, route, events: events.slice(-12), contacts, grounded: w.grounded }))
+    }
+    const go = place(0, -154, 0, .12)
+    // Walk across the slipway onto the boat without jumping or repositioning.
+    walk('KeyW', 152)
+    const start = w.pos.z - route.z
+    need(Math.abs(start) < .64 && route.departing && events.includes('foghorn'), 'did not embark')
+    let slip = 0, top = 0
+    for (let i = 0; i < 245; i++) {
+      wait(3)
+      slip = Math.max(slip, Math.abs(w.pos.z - route.z - start))
+      top = Math.max(top, Math.abs(route.speed))
+      need(w.pos.y > 1.8 && w.pos.y < 1.97, 'left the boards')
+      if (route.bank === -1) break
+    }
+    need(top > 5 && slip < .13 && route.bank === -1 && events.includes('toll'), 'missed landing')
+    need(go.marks.has('ferry') && !go.claim.hurt.size && go.claim.total === 1250, 'wrong fare')
+    walk('KeyW', 71)
+    need(w.pos.z < -201 && !route.moving, 'cannot leave')
+    const empty = place(2.39, -158.36)
+    const cap = boxes[0].thing.spec.object.children[1], rest = cap.position.z
+    tap('KeyQ')
+    wait(8)
+    need(!contacts.length && cap.position.z === rest, 'early call')
+    wait(4)
+    need(contacts[0] === 'Ferry call button' && events.includes('tick') && cap.position.z < rest - .03, 'missed red button')
+    // Calling while the previous passenger is still disembarking
+    // must honour both the minimum layover and the queued call.
+    wait(30)
+    need(!route.moving && cap.position.z === rest, 'ignored layover')
+    for (let i = 0; i < 92 && !route.moving; i++) wait(3)
+    need(route.moving && cap.position.z === rest, 'did not send ferry')
+    wait(592)
+    need(route.bank === 1 && !route.moving && !empty.marks.has('ferry'), 'paid for an empty crossing')
+    // Start a crossing, then walk into the channel ahead of it.
+    place(-2.39, -202.64, Math.PI)
+    tap('KeyQ')
+    wait(47)
+    need(contacts[0] === 'Ferry call button', 'button on other shore')
+    place(0, -181, Math.PI, .06)
+    wait(383)
+    const clearance = Math.abs(w.pos.z - route.z) - 2.7
+    need(route.stopped && clearance > .64 && clearance < 1.74 && route.speed === 0 && w.on, 'ran a wader down')
+    walk('KeyA', 92)
+    need(!route.stopped && w.on && route.speed < -.5, 'did not resume')
+    // A car parked across the landing is clear of the channel. It
+    // must not prevent the last metre of the approach or the next call.
+    const parked = g.town.parked.find(t => t.spec.axles)
+    parked.body.setTranslation(new T.Vector3(0, 1.745, -202.39), true)
+    parked.body.setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI / 2), true)
+    wait(470)
+    need(route.bank === -1 && !route.moving && !route.stopped && Math.abs(parked.body.translation().z + 202.39) < .13, 'braked for car on land')
+    g.town.reset()
+    wait(9)
+    need(Math.abs(boat.body.translation().z + 162.79) < .01 && !route.moving && route.bank === 1, 'bad reset')
+    place(-4.32, -168.066, 0, .1)
+    const buoy = g.physics.things.find(t => t.name === 'Channel bell' && w.pos.distanceTo(t.home.p) < 2)
+    const wind = new T.Quaternion().copy(buoy.body.rotation())
+    tap('KeyQ')
+    wait(11)
+    need(contacts[0] === 'Channel bell' && !events.includes('toll'), 'bell sounded before rim contact')
+    wait(7)
+    const kicked = new T.Quaternion().copy(buoy.body.rotation()).angleTo(wind)
+    wait(25)
+    tap('KeyQ')
+    wait(24)
+    need(events.filter(n => n === 'toll').length === 2 && kicked > .2, 'silent or rigid buoy ' + kicked)
+    place(7, -161.4, 0, .04)
+    const waves = g.town.harbour.water.next
+    walk('KeyW', 112)
+    need(g.town.harbour.water.next - waves >= 3 && events.includes('step'), 'no wake')
+    const travelled = -w.pos.z - 161.4
+    need(travelled > 4.3 && travelled < 5.3, 'wading at street speed')
+    // Step onto a moored boat and wait over an entire roll cycle.
+    place(-11.196, -169)
+    walk('KeyW', 36)
+    const deck = w.pos.clone()
+    wait(253)
+    need(w.pos.y > 1.83 && w.pos.y < 2.4 && deck.distanceTo(w.pos) < .32 && w.grounded, 'lost footing on sloop')
+    // A parked car must brake the ferry even with its driver on shore.
+    place(-2.39, -202.64, Math.PI)
+    parked.body.setTranslation(new T.Vector3(0, .698, -180.56), true)
+    parked.body.setRotation(new T.Quaternion(), true)
+    wait(14)
+    tap('KeyQ')
+    wait(377)
+    const gap = route.z - 2.7 - parked.body.translation().z
+    need(route.stopped && !route.speed && gap > 2.2 && Math.abs(parked.body.translation().z + 180.56) < .15, 'rammed car')
+    parked.body.setTranslation(new T.Vector3(36, .682, -180), true)
+    wait(68)
+    need(!route.stopped && route.speed < -1, 'stuck after car cleared channel')
+    g.state.fling.explode(new T.Vector3(2, 2, route.z), .35)
+    wait(18)
+    const end = route.z
+    wait(96)
+    need(boat.state === 'loose' && !route.moving && route.z === end && boat.before.length() < 20, 'phantom ferry')
+    need(g.town.harbour.water.ferry.y === 0 && boxes.every(b => !b.thing.spec.object.children[2].visible), 'wake or lamps')
+    events.length = 0
+    tap('KeyQ')
+    wait(70)
+    need(events.includes('tick') && !events.includes('toll') && !route.departing &&
+      g.town.harbour.ferry.hint(w.pos) === 'Ferry out of service', 'accepted a call after sinking')
+    g.town.reset()
+    wait(9)
+    need(boat.state === 'home' && route.call(1) === 'board' && boxes[0].thing.spec.object.children[2].visible, 'no rescue')
+    // Reposition the starter car just before the slipway. From there,
+    // use its ordinary suspension, tyres and throttle through both ramps.
+    g.toMenu()
+    g.play('roam')
+    wait(12)
+    tap('KeyC')
+    wait()
+    bot.transfer(true)
+    const drive = g.state.fling.foot.drive, car = drive.car
+    need(car, 'starter car unavailable')
+    car.body.setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI), true)
+    car.body.setTranslation(new T.Vector3(34, .761, -153.4), true)
+    wait(23)
+    events.length = 0
+    input.press('KeyW')
+    let speed = 0
+    for (let i = 0; i < 506 && w.pos.z > -201.5; i++) {
+      wait()
+      if (Math.abs(w.pos.z + 181) < 6) speed = Math.max(speed, w.vel.length())
+    }
+    input.release('KeyW')
+    need(drive.car && w.pos.z < -201 && speed > 8 && speed < 10, 'lost the car or no water resistance')
+    need(events.filter(k => k === 'splash').length === 1 && events.includes('wash'), 'tyre wash')
+    return { slip, top, clearance, gap, kicked, travelled, speed }
+  })
+  assert.deepEqual(errors, [])
+  console.log('PASS', result)
+} finally { await browser.close() }

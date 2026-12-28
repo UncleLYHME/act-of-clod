@@ -1,0 +1,138 @@
+import * as THREE from 'three'
+import { RAPIER } from '../../physics/physics.ts'
+import type { Thing } from '../../physics/thing.ts'
+import type { Site } from '../context.ts'
+import { DECK, TIDE, NORTH, SOUTH } from './chart.ts'
+import { Crossing, HULL } from './crossing.ts'
+import { callBox, launch, type CallBox } from './launch.ts'
+import type { Water } from './water.ts'
+
+const closed = 'Ferry out of service'
+const upright = new THREE.Quaternion()
+const channel = new RAPIER.Cuboid(1.85, 1.61, 1.04)
+
+/** Wait for both feet on the boards before casting off. The kinematic
+ * deck supplies the floor velocity to the same walker as the street. */
+export class Ferry {
+  readonly boat: Thing
+  readonly route = new Crossing()
+  private readonly boxes: CallBox[]
+  private readonly s: Site
+  private readonly water: Water
+  private readonly at = new THREE.Vector3()
+  private horn = -10
+  private spray = 0
+  private wash = 0
+  private boarded = false
+
+  constructor(s: Site, water: Water) {
+    this.s = s
+    this.water = water
+    const box = (side: 1 | -1) => callBox(s, side, water.reflection, bank => this.boat.state === 'home' ? this.route.call(bank) : 'closed')
+    this.boxes = [box(1), box(-1)]
+    this.boat = launch(s, water.reflection, () => this.whistle())
+  }
+
+  reset(): void {
+    this.route.reset()
+    this.boat.before.setScalar(0)
+    this.horn = -10
+    this.wash = this.spray = 0
+    this.boarded = false
+    this.water.ferry.set(this.route.z, 0)
+    for (const box of this.boxes) box.show(box.side === this.route.bank)
+  }
+
+  private whistle(): void {
+    if (this.boat.state !== 'home' || this.s.time - this.horn < 1.97) return
+    this.horn = this.s.time
+    this.s.sound.play('foghorn', { at: this.boat.body.translation() })
+  }
+
+  private aboard(p: THREE.Vector3, margin: number): boolean {
+    return Math.abs(p.x) < 1.62 && Math.abs(p.z - this.route.z) < HULL - margin && p.y > DECK + .72 && p.y < DECK + 2.6
+  }
+
+  hint(p: THREE.Vector3): string | undefined {
+    const r = this.route
+    if (this.boat.state !== 'home') {
+      if (p.distanceToSquared(this.boat.body.translation()) < 13 ||
+        (Math.abs(p.x) <= 3.6 && Math.min(Math.abs(p.z - SOUTH), Math.abs(p.z - NORTH)) < 4.5)) return closed
+      return
+    }
+    for (const box of this.boxes) if (p.distanceToSquared(box.thing.home.p) < 2.85) return 'Smack to call the ferry'
+    if (this.aboard(p, -.15)) {
+      if (r.stopped) return 'Waiting for the channel to clear'
+      if (r.moving) return r.to < 0 ? 'Northbound · Fish market' : 'Southbound · Promenade'
+      if (Math.abs(p.z - r.z) > 1.97) return 'Step into the middle'
+      return 'Ferry · All aboard!'
+    }
+    if (Math.abs(p.x) > 3.6 || Math.min(Math.abs(p.z - SOUTH), Math.abs(p.z - NORTH)) > 4.5) return
+    const side = p.z > (SOUTH + NORTH) / 2 ? 1 : -1
+    if (!r.moving && side === r.bank) return 'Walk aboard to cross'
+    return r.moving && side === r.to ? 'Ferry arriving' : 'Smack the red call button'
+  }
+
+  private vehicleAhead(): boolean {
+    const { route, boat, s: { physics } } = this
+    if (!route.moving && !route.departing) return false
+    // The bow travels up to .76 m under braking. Check the actual bumpers,
+    // including parked cars and vehicles that are crossing broadside.
+    // Shorten the probe on approach. A car on the quay cannot block
+    // docking unless its bumper actually sticks out over the water.
+    const edge = route.to > 0 ? SOUTH : NORTH
+    const bow = route.z + route.to * HULL
+    const reach = Math.min(1.86, route.to * (edge - bow))
+    channel.halfExtents.z = (reach + .22) / 2
+    this.at.set(0, 1.85, bow + route.to * (reach - channel.halfExtents.z))
+    return !!physics.world.intersectionWithShape(this.at, upright, channel, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined, undefined, boat.body, c => {
+        const o = physics.ownerOf(c)
+        return o?.kind === 'thing' && !!o.thing.spec.axles
+      })
+  }
+
+  step(h: number): void {
+    const { s, route, boat, water } = this
+    if (boat.state !== 'home') {
+      route.halt()
+      water.ferry.set(route.z, 0)
+      for (const box of this.boxes) box.show(false)
+      return
+    }
+    const walker = s.events.pedestrian(), person = walker?.pos
+    const riding = !!walker?.grounded && this.aboard(walker.pos, .73)
+    const inFront = person ? route.to * (person.z - route.z) : 0
+    const blocked = !!person && person.y < DECK + .59 && Math.abs(person.x) < 2.06 &&
+      inFront > 0 && inFront < HULL + 1.67
+    const signal = route.step(h, riding, blocked || this.vehicleAhead())
+    if (signal === 'leave') {
+      this.boarded = riding
+      this.whistle()
+    }
+    if (signal === 'stop') this.whistle()
+    if (!person || !this.aboard(person, -.15)) this.boarded = false
+    if (signal === 'moored') {
+      s.sound.play('toll', { at: boat.body.translation() })
+      if (this.boarded && !s.events.marked('ferry')) {
+        s.events.mark('ferry')
+        s.events.reward('Free passage', 1250)
+      }
+    }
+    for (const box of this.boxes) box.show(!route.moving && route.bank === box.side)
+    water.ferry.set(route.z, route.speed)
+    const heave = Math.sin(s.time * 2.1) * .021
+    this.at.set(0, DECK + heave, route.z)
+    boat.before.copy(this.at).sub(boat.body.translation()).multiplyScalar(1 / h)
+    boat.body.setNextKinematicTranslation(this.at)
+    if ((this.wash -= h) <= 0 && Math.abs(route.speed) > 1.8) {
+      this.wash = .433
+      s.sound.play('wash', { at: this.at.setY(TIDE), k: Math.abs(route.speed) * .095 })
+    }
+    if ((this.spray -= h) <= 0 && Math.abs(route.speed) > 2.2) {
+      this.spray = .153
+      const z = route.z + Math.sign(route.speed) * 2.45
+      for (const e of [-1, 1]) water.splash(e * 1.61, z, .49)
+    }
+  }
+}

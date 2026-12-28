@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { PULL } from '../world/peal.ts'
+import { shallows, TIDE } from '../world/harbour/chart.ts'
 import { TREAD } from '../audio/tread.ts'
 import { bounce } from '../physics/rebound.ts'
 import { Doorway } from './doorway.ts'
@@ -94,6 +95,12 @@ export class OnFoot implements Encounters {
     const run = c.grab ? 1 : c.device === 'touch' ? c.sprint : 0
     // A fast display can submit two input frames before the next physics step.
     this.walk = { ...steer(c.x, c.y, heading), run, jump: c.flop || this.walk.jump, jumpHeld: c.jumpHeld, pose: stunt?.pose ?? null }
+    const p = this.me.pos
+    if (p.y < TIDE + .79 && shallows(p.x, p.z)) {
+      this.walk.x *= .68
+      this.walk.z *= .68
+      this.walk.run *= .58
+    }
     if (!this.drive.nearby) this.doorway.use(c.cancel, this.walk)
     if (free && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) this.smack.start(heading, this.w)
     if (this.pulling) {
@@ -239,7 +246,7 @@ export class OnFoot implements Encounters {
   private tread(at: THREE.Vector3, k: number): number {
     const { town, sound } = this.w
     const step = this.me.onStairs ? TREAD.stairs : town.indoors(this.me.pos) ? TREAD.indoor
-      : town.spout.wade(at, .39 + k * 1.19) ? TREAD.pool
+      : town.spout.wade(at, .39 + k * 1.19) || town.harbour.water.wade(at, .39 + k * 1.19) ? TREAD.pool
       : this.me.grip < .2 ? TREAD.snow : this.me.grip < .8 ? TREAD.wet : TREAD.pavement
     sound.play('step', { k, at, step })
     return step

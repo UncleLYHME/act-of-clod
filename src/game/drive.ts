@@ -6,6 +6,7 @@ import type { Controls } from '../core/input.ts'
 import { clamp, damp } from '../core/math.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
+import { shallows, TIDE } from '../world/harbour/chart.ts'
 import { paved } from '../world/ground.ts'
 import { handleCost } from './doorway.ts'
 import type { FlingWorld } from './fling.ts'
@@ -48,6 +49,8 @@ export class Drive {
   private slip = 0
   private skid = 0
   private spray = 0
+  private wash = 0
+  private afloat = false
   private horn = 0
   private quiet = 0
   private last = 0
@@ -187,8 +190,8 @@ export class Drive {
       if (result === 'driving') {
         this.car = change.car
         this.steer = this.angle / .57
-        this.revs = this.last = this.ratio = this.skid = this.spray = this.slip = this.gas = 0
-        this.brake = this.grounded = false
+        this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = 0
+        this.brake = this.grounded = this.afloat = false
         town.takeWheel(this.car)
         this.car.spec.axles?.input(this.angle)
         blame.on(this.car, true)
@@ -220,10 +223,11 @@ export class Drive {
     const base = car.spec.axles?.base ?? 2.2
     forward.set(0, 0, 1).applyQuaternion(q).setY(0).normalize()
     const v = body.linvel(), speed = v.x * forward.x + v.z * forward.z
-    const target = this.brake ? 0 : this.gas * (this.gas < 0 ? 7 : van ? 18 : 22)
+    const pos = body.translation(), fording = pos.y < TIDE + .63 && shallows(pos.x, pos.z)
+    const target = this.brake ? 0 : this.gas * (this.gas < 0 ? 7 : van ? 18 : 22) * (fording ? .41 : 1)
     const grip = Math.sqrt(this.world.walker.grip), stop = this.brake || speed * target < 0
     const thrust = (van ? 8.6 : 10.8) * (0.69 + 0.31 * grip) * (1 - 0.28 * clamp(Math.abs(speed) / 22))
-    const coast = 1.6, pedal = this.brake ? 1 : Math.abs(this.gas)
+    const coast = fording ? 6.8 : 1.6, pedal = this.brake ? 1 : Math.abs(this.gas)
     const rate = coast + ((stop ? 7 + 15 * grip : thrust) - coast) * pedal
     const next = speed + clamp(target - speed, -rate * h, rate * h)
     const yaw = next * Math.tan(this.angle) / base
@@ -270,9 +274,29 @@ export class Drive {
     if (this.ratio && speed < 5.6 + (this.ratio - 1) * 6.7) this.ratio--
     this.revs = damp(this.revs, clamp(speed / (10 + this.ratio * 7) + (this.brake ? 0 : Math.abs(this.gas) * 0.16)), 13, dt)
     const axles = this.car?.spec.axles, { tracks } = this.world.town
-    if (this.grounded && axles) tracks.roll(axles, walker.pos, q, speed, this.slip, walker.grip)
+    const wetTyres = walker.pos.y < TIDE + .63 && shallows(walker.pos.x, walker.pos.z)
+    if (!wetTyres) this.afloat = false
+    this.wash -= dt
+    if (this.grounded && !wetTyres && axles) tracks.roll(axles, walker.pos, q, speed, this.slip, walker.grip)
     else tracks.leave()
     if (!this.grounded || speed < 2.4) return
+    if (wetTyres) {
+      if (!this.afloat) {
+        this.afloat = true
+        this.wash = .21
+        sound.play('splash', { at: walker.pos, k: clamp(speed / 13, .41, 1) })
+      } else if (this.wash <= 0) {
+        this.wash = .441
+        sound.play('wash', { at: walker.pos, k: clamp(speed / 15, .31, .71) })
+      }
+      if (this.spray > 0) return
+      this.spray = .116
+      for (const side of [-1, 1]) {
+        p.set(1.01 * side, -.38, 1.26 * Math.sign(this.gas || 1)).applyQuaternion(q).add(walker.pos)
+        this.world.town.harbour.water.wade(p.setY(TIDE), clamp(.52 + speed * .115, .69, 1.88))
+      }
+      return
+    }
     const snow = walker.grip < 0.2, wet = walker.grip < 0.8 && !snow, sliding = this.slip > 2.6
     if (sliding && this.skid <= 0) {
       this.skid = 1.05

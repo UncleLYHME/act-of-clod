@@ -9,6 +9,17 @@ const ghosts = (k) => ({
     game.scene.updateMatrixWorld(true)
     // confetti, the sling and the player are not part of the town
     const skip = new Set([game.dots, game.sling.seat, game.sling.table, ...game.sling.tapes.map((t) => t.mesh)])
+    // The water surface is not a solid. Check its depth directly, then
+    // trace the normal rays through to the pontoons and floor below.
+    const tide = game.town.harbour.water.surface
+    skip.add(tide)
+    for (const x of [-38, -6, 6, 38]) for (const z of [-167, -175, -194]) {
+      const origin = new THREE.Vector3(x, 2.1, z), dir = new THREE.Vector3(0, -1, 0)
+      ray.set(origin, dir)
+      const surface = ray.intersectObject(tide)[0]
+      const bed = world.castRay({ origin, dir, pointAt: () => origin }, 3, true)
+      if (!surface || !bed || Math.abs(surface.distance + .68 - bed.timeOfImpact) > .01) throw Error('no floor under the harbour at ' + [x,z])
+    }
     game.doll.root.traverse((o) => skip.add(o))
     for (const kind of Object.values(game.particles.kinds)) skip.add(kind.mesh)
     game.scene.traverseVisible((o) => { if (o.isMesh && !skip.has(o)) meshes.push(o) })

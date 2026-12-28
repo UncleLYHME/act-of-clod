@@ -68,9 +68,12 @@ function scar(r: ReturnType<typeof makeRng>): THREE.Mesh {
 }
 
 /** The studio itself. Returns what puts the sky back together. */
-export function studio(s: Site): () => void {
+export function studio(s: Site, reflect?: (face: THREE.Mesh) => void): () => void {
   const r = makeRng(61), { shapes, geometry } = shell(), scars = Array.from({ length: 7 }, () => scar(r)), chunks: Thing[] = []
   s.scene.add(skyDome(geometry, CENTRE), ...scars)
+  const skyline = new Batch(), backing = mural(skyline), relief = skyline.mesh()
+  s.scene.add(relief)
+  reflect?.(relief)
   const bright = (k: number): void => s.events.lights(k)
   const flicker = (): void => {
     s.sound.play('fizz')
@@ -83,7 +86,7 @@ export function studio(s: Site): () => void {
     chunks.push(s.add({ name: 'Piece of sky', cover: 'building', value: 300, nature: 'loose', offstage: true, rubble: true, at: [0, -30, i * 3], mass: 30, shapes: [{ kind: 'box', half: [0.8, 0.6, 0.13] }], object: b.mesh() }))
   }
   s.add({
-    name: 'The sky', cover: 'building', value: 700, nature: 'fixed', at: [0, 0, 0], shapes: [...shapes, ...mural(s.scenery)], bounce: 0.35, debris: { bit: 'crumb', color: [0x86c5d8, 0xf5ead2, 0xffd3a1], n: 26 },
+    name: 'The sky', cover: 'building', value: 700, nature: 'fixed', at: [0, 0, 0], shapes: [...shapes, ...backing], bounce: 0.35, debris: { bit: 'crumb', color: [0x86c5d8, 0xf5ead2, 0xffd3a1], n: 26 },
     onStrike: (_, hit) => {
       if (hit.speed < 6 || (hit.by && hit.by.mass < 20) || s.time < rest) return 0
       rest = s.time + 0.3

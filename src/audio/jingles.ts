@@ -40,6 +40,19 @@ export const JINGLES = {
   dial: (s, _, step) => { for (const hz of [[697, 1209], [697, 1336], [697, 1477], [770, 1209], [770, 1336]][step % 5] ?? []) s.tone({ hz, dur: 0.15, vol: 0.2, hold: 0.8 }) },
   // words, at the far end of a long wire
   adviser: (s) => { let at = 0; for (let i = 0; i < 9; i++) { const dur = any(0.09, 0.2), hz = any(150, 215) * (i > 6 ? 0.86 : 1); s.mouth({ hz: [hz, hz * any(0.88, 1.12)], say: [(['a', 'e', 'o', 'u'] as const)[Math.floor(any(0, 4))] ?? 'a', 'm'], dur, vol: 0.4, at, attack: 0.02, breath: 0.1 }); at += dur + (i === 3 ? 0.13 : any(0, 0.035)) } },
+  toll: (s, k) => {
+    s.noise({ hz: 1570, q: 2, dur: .027, vol: .34 * k })
+    for (const [at, vol] of [[0, .53], [.31, .196]] as const) {
+      s.chime({ hz: 476, partials: [1, 1.51, 2.06, 2.63, 4.28], dur: 1.83, vol: vol * k, at })
+    }
+  },
+  foghorn: (s, k) => {
+    for (const hz of [134, 179, 270]) {
+      s.tone({ hz: [hz * .955, hz, hz * 1.003, hz, hz * .966], dur: 1.61, attack: .082, hold: .69,
+        wave: 'sawtooth', cut: [380, 1350, 985, 370], vol: k * .19 })
+    }
+    s.noise({ hz: [870, 1190, 206], q: .85, dur: 1.86, attack: .09, hold: .62, vol: .125 * k })
+  },
   bell: (s, k) => { s.noise({ hz: 2200, q: 1, dur: 0.03, vol: 0.6 * k }).chime({ hz: 98, partials: [1, 2, 2.4, 3, 4.03, 5.4, 6.7], dur: 3.6, vol: 0.6 * k }).chime({ hz: 196.7, partials: [1, 2.01, 2.76, 4.1], dur: 2.4, vol: 0.4 * k }) },
   piano: (s) => {
     scatter(20, 0, 0.16, (at) => { const hz = up(55, Math.floor(any(0, 48))); s.pluck({ hz, dur: any(0.8, 1.5), vol: 0.26, at }).tone({ hz, dur: any(0.6, 1.4), vol: 0.1, wave: 'triangle', at }) })

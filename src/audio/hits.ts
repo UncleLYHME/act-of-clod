@@ -98,6 +98,11 @@ export const HITS = {
     const r = any(0.9, 1.1)
     s.noise({ hz: 1700 * r, q: 0.5, dur: 0.045, vol: 1.7 }).noise({ hz: 700, q: 1, dur: 0.09, vol: 0.7, at: 0.004 }).tone({ hz: [320 * r, 110], dur: 0.08, vol: 0.55 })
   },
+  wash: (s, k) => {
+    s.noise({ hz: [510, 1140, 860, 440], q: .61, dur: .769, vol: .79 * k, attack: .152, hold: .43 })
+      .noise({ hz: [2800, 2400, 3100, 1500], q: .58, dur: .623, vol: .48 * k, attack: .093, hold: .46 })
+    scatter(8, .02, .54, at => s.noise({ hz: any(620, 1420), q: 1.1, vol: .218 * k, dur: .127, at }))
+  },
   splash: (s) => {
     s.noise({ hz: [720, 2900, 850], dur: 0.46, vol: 0.42, attack: 0.055, hold: 0.25, at: 0.03 })
     s.tone({ hz: [240, 60], dur: 0.2, vol: 0.7 }).noise({ hz: [500, 1500, 700], q: 0.5, dur: 0.7, vol: 1.1 }).noise({ hz: [3600, 2000], q: 0.6, dur: 0.6, vol: 0.4, at: 0.05 })
