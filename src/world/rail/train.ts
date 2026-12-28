@@ -8,10 +8,12 @@ import type { Site } from '../context.ts'
 import { FloralClock } from './clock.ts'
 import { halt } from './halt.ts'
 import { CROSSINGS, Journey, LAP, nearest, railAt, RAIL, round, WEST } from './line.ts'
+import { parterre } from './parterre.ts'
 import { Signals } from './signals.ts'
 import { Steam } from './steam.ts'
 import { NOSE, Stock } from './stock.ts'
 import { track } from './track.ts'
+import { Topiary } from './topiary.ts'
 import { Van } from './van.ts'
 
 const UP = new THREE.Vector3(0, 1, 0)
@@ -52,6 +54,7 @@ export class Railway {
   readonly coach: Stock
   readonly signals: Signals
   readonly clock: FloralClock
+  readonly topiary: Topiary
   private readonly steam: Steam
   private readonly seats: (dt: number) => void
   private readonly s: Site
@@ -74,6 +77,8 @@ export class Railway {
     this.coach = new Stock(s, false)
     this.steam = new Steam(s, this.loco.body)
     this.clock = new FloralClock(s)
+    this.topiary = new Topiary(s)
+    parterre(s)
     this.seats = passengers(s, this.loco.body, this.coach.body)
   }
   reset(): void {
@@ -176,6 +181,7 @@ export class Railway {
   step(h: number) {
     const { van, run, loco, coach, s } = this
     if (run.phase !== 'halted' && (van.body.state !== 'home' || loco.body.state !== 'home' || coach.body.state !== 'home')) this.stop()
+    this.topiary.step()
     this.clock.step(h)
     const signal = this.signals.step(run, h)
     if (run.phase !== 'halted') this.steam.step(this.distance, run.speed)
@@ -228,6 +234,7 @@ export class Railway {
   }
   draw(dt: number): void {
     this.seats(dt)
+    this.topiary.draw()
     this.steam.draw()
     this.loco.draw()
     this.coach.draw()

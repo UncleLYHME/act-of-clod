@@ -265,6 +265,7 @@ export class OnFoot implements Encounters {
   }
   private tread(at: THREE.Vector3, k: number): number {
     const { town, sound } = this.w
+    this.me.underfoot?.spec.onTread?.(at, k)
     const step = this.me.onStairs ? TREAD.stairs : town.indoors(this.me.pos) ? TREAD.indoor
       : town.spout.wade(at, .39 + k * 1.19) || town.harbour.water.wade(at, .39 + k * 1.19) ? TREAD.pool
       : town.wash.splash(at, k) ? TREAD.wet

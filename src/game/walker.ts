@@ -88,6 +88,7 @@ export class Walker {
   private wish: Wish = { x: 0, z: 0, run: 0, jump: false, pose: null }
   private floor: Thing | null = null
   private readonly normal = new THREE.Vector3(0, 1, 0)
+  get underfoot(): Thing | null { return this.grounded && this.floor?.state === 'home' ? this.floor : null }
   get onStairs(): boolean { return this.floor?.spec.stairs === true && this.floor.state === 'home' }
   private late = 0
   private early = 0
