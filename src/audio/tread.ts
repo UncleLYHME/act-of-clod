@@ -3,6 +3,7 @@ import { any, scatter, type Sfx } from './synth.ts'
 export const TREAD = {
   pavement: 0, indoor: 1, stairs: 2, wet: 3, snow: 4, pool: 5, metal: 6,
   skates: 7, springs: 8, slippers: 9, flippers: 10,
+  grass: 11, gravel: 12, boards: 13,
 } as const
 
 export function treadOf(surface: number, shoes?: string): number {
@@ -16,6 +17,34 @@ export function treadOf(surface: number, shoes?: string): number {
 /** One footfall per heel strike. A wet road still has the hard attack
  * of the shoe underneath the spray. The pool swallows it entirely. */
 export const tread: Sfx = (s, k, surface) => {
+  if (surface === TREAD.grass) {
+    // A soft landing, then stalks sliding past one another as the foot rolls.
+    const r = any(.86, 1.13)
+    s.noise({ hz: [462 * r, 132], q: .7, dur: .1, vol: .96 * k, attack: .008 })
+      .tone({ hz: [138 * r, 54], dur: .093, vol: .39 * k, attack: .008 })
+      .noise({ hz: [1270, 2780 * r, 950], q: .91, dur: .176, vol: .287 * k, attack: .025, hold: .18 })
+    scatter(5, .007, .116, at => s.noise({ hz: [any(1800, 3750), 740], q: 1.7, dur: .043, at, vol: .209 * k }))
+    return
+  }
+  if (surface === TREAD.gravel) {
+    // Grit beds in under the heel, a few loose stones roll out at the toe.
+    const r = any(.87, 1.14)
+    s.noise({ hz: [810 * r, 360], q: 1.02, dur: .098, vol: .98 * k })
+      .noise({ hz: [1600, 2860 * r, 1360], q: .73, dur: .144, vol: .48 * k, attack: .011, hold: .21 })
+    scatter(9, .002, .088, at => {
+      const f = any(1270, 5140)
+      s.noise({ hz: [f, f * .62], q: 2.4, dur: any(.011, .03), at, vol: .76 * k })
+    })
+    return
+  }
+  if (surface === TREAD.boards) {
+    const r = any(.89, 1.11)
+    s.noise({ hz: [1160 * r, 490], q: 1.1, dur: .058, vol: .81 * k })
+      .tone({ hz: [166 * r, 127 * r], dur: .146, vol: .47 * k, wave: 'triangle' })
+      .pluck({ hz: 337 * r, dur: .14, at: .003, vol: .174 * k })
+      .noise({ hz: [1550, 740], dur: .048, q: 2.2, at: .052, vol: .36 * k })
+    return
+  }
   if (surface === TREAD.pool || surface === TREAD.wet) {
     const deep = surface === TREAD.pool, r = any(.86, 1.14)
     s.noise({ hz: [940, 3600 * r, 1500], q: .72, dur: deep ? .245 : .13, vol: (deep ? .83 : .39) * k, attack: .014, hold: .18 })

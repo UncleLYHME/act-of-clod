@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { PULL } from '../world/peal.ts'
+import { gravel } from '../world/parkway.ts'
 import { followStair, nearStair } from '../world/harbour/spiral.ts'
 import { shallows, TIDE } from '../world/harbour/chart.ts'
 import { TREAD, treadOf } from '../audio/tread.ts'
@@ -282,7 +283,16 @@ export class OnFoot implements Encounters {
       : town.wash.splash(at, k) || town.railway.sprinkler.splash(at, k) ? TREAD.wet
       : this.me.grip < .2 ? TREAD.snow : this.me.grip < .8 ? TREAD.wet : TREAD.pavement
     town.footprints.strike(at, this.me.yaw, step, left, this.me.soles)
-    sound.play('step', { k, at, step: treadOf(step, this.me.soles?.kind) })
+    let cue = treadOf(step, this.me.soles?.kind)
+    if (cue === TREAD.pavement) {
+      const floor = this.me.underfoot
+      if (floor === town.harbour.ferry.boat || floor === town.railway.van.body) cue = TREAD.boards
+      else if (at.y < .12) {
+        if (gravel(at.x, at.z)) cue = TREAD.gravel
+        else if (town.meadow.brushing(at.x, at.z)) cue = TREAD.grass
+      }
+    }
+    sound.play('step', { k, at, step: cue })
     return step
   }
   foot = (hard: number, at: THREE.Vector3, left: boolean): void => { this.tread(at, .18 + hard * .3, left) }

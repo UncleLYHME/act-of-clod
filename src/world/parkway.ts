@@ -1,20 +1,27 @@
 import { makeRng } from '../core/math.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Site } from './context.ts'
-import { CROSS, LOOP } from './layout.ts'
+import { CROSS, LOOP, washLane } from './layout.ts'
 import { planter } from './planter.ts'
 import { bench, bin } from './props.ts'
 import { lamp } from './streetlight.ts'
+
+const WALK = LOOP.x + 13.57, WIDTH = 2.78
+const paths = [[-128, CROSS - 4.21], [CROSS + 4.21, 93]] as const
+
+export function gravel(x: number, z: number): boolean {
+  return Math.abs(Math.abs(x) - WALK) <= WIDTH / 2 && paths.some(([a, end]) => z >= a && z <= end) && !washLane(x, z)
+}
 
 /** A gravel walk behind the poplar avenue. Leave gaps at the tram,
  * both zebras and Backlash Lane, including the lines of sight. */
 export function parkway(s: Site): void {
   const r = makeRng(81932), b = s.scenery
   for (const side of [-1, 1]) {
-    const x = (LOOP.x + 13.57) * side
-    for (const [a, z] of [[-128, CROSS - 4.21], [CROSS + 4.21, 93]] as const) {
+    const x = WALK * side
+    for (const [a, z] of paths) {
       const d = z - a, mid = (a + z) / 2
-      b.box(2.78, .052, d, x, -.019, mid, 0xd4b887, LOOK.asphalt, 0)
+      b.box(WIDTH, .052, d, x, -.019, mid, 0xd4b887, LOOK.asphalt, 0)
       for (const e of [-1, 1]) {
         b.box(.17, .056, d, x + 1.47 * e, -.011, mid, 0xb69b7e, LOOK.matte, 0)
         b.box(.47, .038, d, x + 1.78 * e, -.028, mid, 0x798339, LOOK.grass, 0)

@@ -189,6 +189,18 @@ export class Meadow {
     }
   }
 
+  /** The sound of brushing past the stems follows the heel, even
+   * when a wall, a cut or a distant camera hides them. */
+  brushing(x: number, z: number): boolean {
+    for (const plot of this.plots) {
+      if (Math.abs(plot.x - x) > TILE / 2 + .48 || Math.abs(plot.z - z) > TILE / 2 + .48) continue
+      for (const t of plot.plants) {
+        if (t.size >= .25 && (t.x - x) ** 2 + (t.z - z) ** 2 < .48 ** 2) return true
+      }
+    }
+    return false
+  }
+
   draw(site: Site, car: Thing | null, wind: number, calm: boolean): void {
     const refill = this.cached.distanceToSquared(site.eye) >= PAD * PAD || this.range !== this.breeze.z
     if (refill) this.nearby(site.eye)
