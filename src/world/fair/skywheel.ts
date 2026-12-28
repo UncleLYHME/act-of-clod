@@ -47,6 +47,7 @@ export class Skywheel {
     this.crashed = this.damaged = this.aboard = false
     this.first.panel(0, 0)
     for (const { body } of this.cars) body.before.setScalar(0)
+    this.wheel.reset()
     this.wheel.draw(0, this.s.time)
   }
 
@@ -167,6 +168,7 @@ export class Skywheel {
       this.aboard = false
     }
     if (run.phase !== 'rolling' && !change) return
+    this.wheel.turn(run.angle)
     const spin = change === 'open' ? 0 : (run.angle - was) / h
     // Four drive-tyre joints per sector. Their cadence and weight
     // follow the speed of the rim, slowing to silence at the platform.

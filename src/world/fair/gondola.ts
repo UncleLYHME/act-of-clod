@@ -11,6 +11,8 @@ import { SPACING, WHEEL } from './revolution.ts'
 const INK = 0x17364a, IVORY = 0xffedbe, GOLD = 0xffba43, WALNUT = 0x935140
 const CARS = [0xd43338, 0x058f98, 0xe18222, 0x305da6]
 const { z, radius, floor, hanger } = WHEEL
+// Only the length between the two sockets falls with a loose cabin.
+const PIN = 2.68
 const AISLE = 1.167 - .219, ROOF = 2.35 - .145, ENTRY = -1.064 + .081, BACK = 1.063 - .065
 const cross = { rz: Math.PI / 2 }, out = { rx: Math.PI / 2 }
 
@@ -55,7 +57,7 @@ function shell(paint: number, first: boolean): THREE.Mesh {
     b.box(3.091, .251, 2.459, 0, 2.334, 0, IVORY, LOOK.paint, .114)
     b.box(2.884, .113, 2.348, 0, 2.47, 0, paint, LOOK.paint, .057)
     b.cyl(.138, .157, .065, 0, 2.196, 0, 0xffdb92, LOOK.glow, 10)
-    b.cyl(.111, .111, 3.09, 0, hanger, 0, INK, LOOK.metal, 10, out)
+    b.cyl(.111, .111, PIN, 0, hanger, 0, INK, LOOK.metal, 10, out)
     b.cyl(.151, .151, 1.76, 0, hanger, 0, paint, LOOK.gloss, 10, out)
   })
 }
@@ -75,7 +77,7 @@ export class Gondola {
       { kind: 'box', half: [1.421, .153, 1.11], at: [0, -.153, 0] },
       { kind: 'box', half: [1.52, .145, 1.228], at: [0, 2.35, 0] },
       { kind: 'box', half: [1.39, ROOF / 2, .065], at: [0, ROOF / 2, 1.063] },
-      { kind: 'post', r: .124, h: 3.041, axis: 'z', at: [0, hanger, 0] },
+      { kind: 'post', r: .124, h: PIN, axis: 'z', at: [0, hanger, 0] },
     ]
     for (const e of [-1, 1]) {
       shapes.push({ kind: 'box', half: [.075, ROOF / 2, 1.112], at: [1.355 * e, ROOF / 2, 0] },

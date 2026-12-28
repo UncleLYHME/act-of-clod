@@ -24,6 +24,32 @@ try {
       if (!ok) throw Error(why + ' ' + JSON.stringify({ p: w.pos, v: w.vel, on: w.floor?.name, phase: run.phase, t: run.elapsed,
         car: body.translation(), lens: camera.position, bonus: bonuses }))
     }
+    // Probe a red spoke on both faces of the wheel and the open gap beside it.
+    // The axial ray starts inside the wheel, out of reach of the A frames.
+    const spoke = () => {
+      const spokes = wheel.wheel.spokes, centre = spokes.home.p
+      const ray = new THREE.Vector3(0, 0, -1)
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), run.angle)
+      const v = new THREE.Vector3(-3.231, -4.193, 0).applyQuaternion(q)
+      const gap = new THREE.Vector3(0, -5.3, 0).applyQuaternion(q)
+      for (const sign of [-1, 1]) {
+        ray.z = sign
+        const probe = pt => g.physics.world.castRay({ origin: pt, dir: ray, pointAt: () => pt }, 1.75, true)
+        const hit = probe(v.clone().add(centre)), through = probe(gap.clone().add(centre))
+        need(hit && hit.collider.parent().handle === spokes.body.handle && !through, 'moving spokes')
+      }
+    }
+    spoke()
+    for (const i of [1, 11]) {
+      const loose = cars[i].body
+      loose.loosen()
+      wait(78)
+      const y = loose.body.translation().y
+      need(wheel.crashed && y < .81 && y > .19, 'loose carriage caught on the wheel ' + [i, y])
+      town.reset()
+      wait(8)
+      spoke()
+    }
     const sealed = (closed) => {
       const q = body.translation()
       for (const x of [-.24, .24]) for (const y of [.39, 1.58]) {
@@ -65,7 +91,7 @@ try {
         drift = Math.max(drift, at.copy(w.pos).sub(p).distanceTo(point))
         shift = Math.max(shift, camera.position.distanceTo(last))
         need(wheel.aboard && w.grounded && w.floor === first.body && drift < .01 && !g.rig.reveal, 'slid off')
-        if (!(riding % 90)) sealed(true)
+        if (!(riding % 90)) { sealed(true); spoke() }
         need(run.bar === 1 && Math.abs(first.guard.position.y - .946) < .001, 'unlatched')
         if (run.elapsed > 3) need(Math.cos(g.rig.yaw) > .99, 'facing away from the town')
         riding++
@@ -152,6 +178,7 @@ try {
     first.body.loosen()
     wait(6)
     need(wheel.crashed && run.phase === 'halted' && !wheel.aboard && !wheel.carrier(w.pos) && bonuses.length === 1, 'followed a wrecked car')
+    spoke()
     sealed(true)
     wait(140)
     sealed(false)
@@ -160,6 +187,7 @@ try {
     // the moving floor. In particular, don't leave the pose in midair.
     town.reset()
     wait(8)
+    spoke()
     board()
     tap('KeyQ')
     wait(445)

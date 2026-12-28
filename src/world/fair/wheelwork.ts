@@ -3,7 +3,7 @@ import { TAU } from '../../core/math.ts'
 import { Batch, fine } from '../../gfx/batch.ts'
 import { LOOK, type Look } from '../../gfx/surface.ts'
 import { notice } from '../../gfx/signs.ts'
-import type { Shape } from '../../physics/thing.ts'
+import type { Shape, Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import { AXLE, SPACING, WHEEL } from './revolution.ts'
 
@@ -21,13 +21,18 @@ function beam(b: Batch, z: number, x1: number, y1: number, x2: number, y2: numbe
     z, color, look, 0, { rz: atan2(y2 - y1, x2 - x1) })
 }
 
-function truss(b: Batch, z: number): void {
+function truss(b: Batch, steel: Batch, z: number): void {
   const side = Math.sign(z)
   for (const r of [RIM, INNER]) b.ring(r, .081, 0, 0, z, r === RIM ? 0xff304e : 0x53d3ee, tube, {}, 96)
   for (let i = 0; i < pods; i++) {
     const a = i * SPACING, x = sin(a), y = -cos(a)
-    const bar = (from: number, t: number, to: number, u: number, w: number, color: number, k = 0) =>
-      beam(b, z + k * side, from * sin(t), -from * cos(t), to * sin(u), -to * cos(u), w, w, color)
+    const bar = (from: number, t: number, to: number, u: number, w: number, color: number, k = 0) => {
+      const x1 = from * sin(t), y1 = -from * cos(t), x2 = to * sin(u), y2 = -to * cos(u)
+      beam(b, z + k * side, x1, y1, x2, y2, w, w, color)
+      // Behind the lamps the same slender beams can catch a flying
+      // limb. Keep the open wedges between spokes clear.
+      beam(steel, z + k * side, x1, y1, x2, y2, w, w, color)
+    }
     // Fork the spokes either side of the windows. The view through
     // the centre of the car stays open even at top dead centre.
     for (const e of [-1, 1]) {
@@ -44,6 +49,9 @@ function truss(b: Batch, z: number): void {
       if (j % 2 === 0) bar(INNER, u, RIM, u, .073, OCEAN, -.048)
       b.gem(.099, 0, RIM * sin(u), -RIM * cos(u), z + side * .133, BULB, LOOK.glow)
     }
+    // The bearing sockets belong to the rim. The loose pin clears
+    // both cheeks and cannot get wedged between the moving forks.
+    b.cyl(.138, .138, .116, radius * x, radius * y, z - .155 * side, INK, LOOK.metal, 10, facing)
     b.cyl(.29, .29, .309, radius * x, radius * y, z, OCEAN, LOOK.gloss, 10, facing)
     b.cyl(.17, .17, .101, radius * x, radius * y, z + .162 * side, GOLD, LOOK.metal, 9, facing)
     b.gem(.108, 1, radius * x, radius * y, z + .214 * side, BULB, LOOK.lamp)
@@ -55,13 +63,16 @@ function truss(b: Batch, z: number): void {
 export class Wheelwork {
   readonly rotor = new THREE.Group()
   private readonly chase: THREE.Mesh
+  private readonly spokes: Thing
+  private readonly axis = new THREE.Vector3(0, 0, 1)
+  private readonly swivel = new THREE.Quaternion()
 
   constructor(s: Site) {
-    const g = this.rotor, bulbs = new Batch(), rim = new Batch(), shapes: Shape[] = []
+    const g = this.rotor, bulbs = new Batch(), rim = new Batch(), steel = new Batch(), shapes: Shape[] = []
     g.position.set(0, AXLE, z)
     for (const e of [-1, 1]) {
       const at = e * SPAN
-      fine(() => truss(rim, at))
+      fine(() => truss(rim, steel, at))
       for (const r of [RIM, INNER]) {
         shapes.push({ kind: 'mesh', geometry: new THREE.TorusGeometry(r, .095, 5, 72).translate(0, AXLE, at) })
       }
@@ -77,6 +88,22 @@ export class Wheelwork {
     g.add(rim.mesh(), this.chase)
     s.scene.add(g)
     bearings(s, shapes)
+    // The axle is anchored to the ground, even in an explosion. Drive
+    // its spokes kinematically so a hit picks up the local rim velocity.
+    this.spokes = s.add({
+      name: 'Skywheel spokes', nature: 'fixed', at: [0, AXLE, z], mass: 2300,
+      cover: 'street', value: 720, shapes: [{ kind: 'mesh', geometry: steel.bake() }],
+    })
+    this.reset()
+  }
+
+  reset(): void {
+    this.spokes.stand(this.spokes.home.p)
+    this.turn(0)
+  }
+
+  turn(angle: number): void {
+    this.spokes.body.setNextKinematicRotation(this.swivel.setFromAxisAngle(this.axis, angle))
   }
 
   draw(angle: number, time: number): void {
