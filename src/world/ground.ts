@@ -46,7 +46,6 @@ export function ground(s: Site): Thing {
   lanes(b)
   boulevard(b)
   const width = STUDIO.rx + 2, depth = STUDIO.rz + 2
-  b.box(2 * width, 0.5, 2 * depth, 0, -0.27, STUDIO.z, 0x6f7f58, LOOK.grass, 0)
   b.box(10.4, 0.1, 90, 0, -0.03, 3, 0x8a8086, LOOK.asphalt, 0)
   b.box(2 * BORDER.end, 0.1, 8.4, 0, -0.029, -8, 0x8a8086, LOOK.asphalt, 0)
   const road = s.add({ name: 'The road', cover: 'street', value: 80, nature: 'fixed', at: [0, -1, STUDIO.z], shapes: [{ kind: 'box', half: [width, 1, depth] }], friction: 0.75, debris: { bit: 'puff', color: [0xb8aca0], n: 3 } })

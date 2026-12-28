@@ -340,8 +340,8 @@ const COLOUR = /* glsl */ `
 /** Everything that may have to make way for the player. */
 const peepers = new Set<THREE.Material>()
 /** A copy, for something that needs to change a few things. */
-export function variant(): THREE.MeshStandardMaterial {
-  const from = surface(), m = from.clone()
+export function variant(cracked = false): THREE.MeshStandardMaterial {
+  const from = surface(cracked), m = from.clone()
   m.onBeforeCompile = from.onBeforeCompile
   m.customProgramCacheKey = from.customProgramCacheKey
   peepers.add(m)

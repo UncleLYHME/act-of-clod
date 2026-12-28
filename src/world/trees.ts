@@ -65,6 +65,11 @@ export class Trees {
     this.site = site
   }
 
+  /** Leave the mulched circle around each trunk clear when sowing. */
+  roots(): readonly THREE.Vector3[] {
+    return this.all.map(tree => tree.thing.home.p)
+  }
+
   plant(x: number, z: number, size = 1): Thing {
     return this.grow(x, z, size, this.site.rng, 'street')
   }

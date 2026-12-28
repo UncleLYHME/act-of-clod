@@ -39,6 +39,7 @@ import type { Gardens } from './gardens.ts'
 import { outskirts } from './outskirts.ts'
 import { clockTower, type Tower } from './tower.ts'
 import { bouncyCastle } from './inflatables.ts'
+import { Meadow } from './meadow.ts'
 import { parkway } from './parkway.ts'
 import { banner, condemned, crane, doughnutShop, fountain, office } from './landmarks.ts'
 import type { Actor } from '../life/actor.ts'
@@ -76,6 +77,7 @@ export class Town {
   playground!: Park
   stunts!: Stunts
   railway!: Railway
+  meadow!: Meadow
   readonly carts = new Carts()
   wash!: Wash
   spout!: Spout
@@ -151,6 +153,8 @@ export class Town {
     tunnels(s)
     flies(s)
     parkway(s)
+    this.meadow = new Meadow(s.scene, s.trees.roots())
+    await breathe()
     this.park(stuntCar())
     this.stunts = new Stunts(s, road)
     const courtesy = this.park(courtesyCar())
@@ -419,6 +423,7 @@ export class Town {
     this.striker.draw()
     this.wash.draw()
     this.railway.draw(dt)
+    this.meadow.draw(this.site, this.driven, this.life.wipers, this.life.lights.calm)
     this.stunts.stand.draw(this.site, this.driven)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)
@@ -434,6 +439,7 @@ export class Town {
   }
   /** How closely to look at everything. */
   see(t: Tier): void {
+    this.meadow.range = t.fine <= 26 ? 28 : t.fussy ? 60 : 46
     this.blinds.nosy = t.nosy
     this.site.distance.sharp = t.sharp
     this.panels.shadows = this.site.goods.shadows = this.site.crowd.fussy = t.fussy
@@ -472,6 +478,7 @@ export class Town {
     this.tins.reset()
     this.wash.reset()
     this.railway.reset()
+    this.meadow.reset()
     this.playground.reset()
     yield
     yield* this.site.physics.hush()
