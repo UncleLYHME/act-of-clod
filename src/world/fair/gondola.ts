@@ -110,9 +110,13 @@ export class Gondola {
       name: 'Skywheel carriage', nature: 'moved', mass: 810, grip: Infinity, wilful: true, value: 1510, cover: 'motor',
       at: [Math.sin(a) * radius, floor + radius * (1 - Math.cos(a)), z], object: g, shapes,
       onSmack: first ? (_, hit) => {
-        if (Math.abs(hit.at.x) < .246 && Math.abs(hit.at.y - floor - 1.228) < .225 && hit.at.z - z > .72 && hit.at.z - z < .925) press()
+        if (this.onButton(hit.at)) press()
       } : undefined,
     })
+  }
+
+  onButton(p: THREE.Vector3): boolean {
+    return Math.abs(p.x) < .246 && Math.abs(p.y - floor - 1.228) < .225 && p.z - z > .72 && p.z - z < .925
   }
 
   get ceiling(): number { return this.body.body.translation().y + ROOF }

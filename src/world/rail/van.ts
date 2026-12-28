@@ -85,8 +85,7 @@ export class Van implements Carrier {
       at: [WEST, RAIL.deck, RAIL.stop], ry: Math.PI, object: o, shapes,
       onSmack: (t, hit) => {
         if (t.state !== 'home') return
-        const p = this.relative(hit.at)
-        if (p.x < -.536 && p.x > -.71 && Math.abs(p.z) < .2 && Math.abs(p.y - 1.223) < .208) {
+        if (this.onButton(hit.at)) {
           this.pressed = s.time
           press()
         }
@@ -110,6 +109,10 @@ export class Van implements Carrier {
     // allow, without catching an unrelated visitor flying overhead.
     return Math.abs(a.x) < .797 && Math.abs(a.z) < 1.498 && a.y > (who === 'fallen' ? 0 : .51) &&
       (who === 'rider' || a.y < 2.85)
+  }
+  onButton(at: THREE.Vector3): boolean {
+    const p = this.relative(at)
+    return p.x < -.536 && p.x > -.71 && Math.abs(p.z) < .2 && Math.abs(p.y - 1.223) < .208
   }
   clear(p: THREE.Vector3): boolean {
     const a = this.relative(p)

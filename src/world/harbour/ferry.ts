@@ -25,6 +25,7 @@ export class Ferry {
   private spray = 0
   private wash = 0
   private boarded = false
+  private carried = false
 
   constructor(s: Site, water: Water, startle: (x: number, z: number) => void) {
     this.startle = startle
@@ -40,7 +41,7 @@ export class Ferry {
     this.boat.before.setScalar(0)
     this.horn = -10
     this.wash = this.spray = 0
-    this.boarded = false
+    this.carried = this.boarded = false
     this.water.ferry.set(this.route.z, 0)
     for (const box of this.boxes) box.show(box.side === this.route.bank)
   }
@@ -57,6 +58,11 @@ export class Ferry {
     return Math.abs(p.x) < 1.62 && Math.abs(p.z - this.route.z) < HULL - margin && p.y > DECK + .72 && p.y < DECK + 2.6
   }
 
+  onDeck(p: THREE.Vector3): boolean {
+    return this.boat.state === 'home' && p.z < SOUTH && p.z > NORTH && this.aboard(p, -.15)
+  }
+  get unloading(): boolean { return this.carried && !this.route.moving }
+
   hint(p: THREE.Vector3): string | undefined {
     const r = this.route
     if (this.boat.state !== 'home') {
@@ -65,9 +71,11 @@ export class Ferry {
       return
     }
     for (const box of this.boxes) if (p.distanceToSquared(box.thing.home.p) < 2.85) return 'Smack to call the ferry'
-    if (this.aboard(p, -.15)) {
+    if (this.onDeck(p)) {
       if (r.stopped) return 'Waiting for the channel to clear'
       if (r.moving) return r.to < 0 ? 'Northbound · Fish market' : 'Southbound · Promenade'
+      if (this.unloading) return r.bank < 0 ? 'Fish market · Walk ashore' : 'Promenade · Walk ashore'
+      if (r.departing) return r.to < 0 ? 'Leaving for the fish market' : 'Leaving for the promenade'
       if (Math.abs(p.z - r.z) > 1.97) return 'Step into the middle'
       return 'Ferry · All aboard!'
     }
@@ -99,6 +107,7 @@ export class Ferry {
   step(h: number): void {
     const { s, route, boat, water } = this
     if (boat.state !== 'home') {
+      this.carried = this.boarded = false
       route.halt()
       water.ferry.set(route.z, 0)
       for (const box of this.boxes) box.show(false)
@@ -111,11 +120,20 @@ export class Ferry {
       inFront > 0 && inFront < HULL + 1.67
     const signal = route.step(h, riding, blocked || this.vehicleAhead())
     if (signal === 'leave') {
+      this.carried = false
       this.boarded = riding
       this.whistle()
     }
     if (signal === 'stop') this.whistle()
     if (!person || !this.aboard(person, -.15)) this.boarded = false
+    // Count time on the water separately from a non-stop crossing.
+    // A diver can get back up. A caller boarding as we dock and someone
+    // interrupting the departure bell have yet to make the crossing.
+    // A fallen rider has no walking body until they stand back up.
+    if (person) {
+      if (!this.onDeck(person)) this.carried = false
+      else if (route.moving && Math.abs((route.to > 0 ? SOUTH : NORTH) - route.z) > HULL + 1) this.carried = true
+    }
     if (signal === 'moored') {
       s.sound.play('toll', { at: boat.body.translation() })
       if (this.boarded && !s.events.marked('ferry')) {

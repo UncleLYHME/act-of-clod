@@ -134,11 +134,12 @@ export class Hud {
     this.directory.file(`✓ ${stamp.mark}` + (stamp.fee ? ` +${money(stamp.fee)}` : ''))
   }
 
-  street(dt: number, guide: Guide, drive?: Drive, highDive = false): void {
+  street(dt: number, guide: Guide, drive?: Drive, highDive = false, tip?: string): void {
     this.driving = !!drive?.car
     this.nerveBox.hidden = !!drive
     if (!drive) this.directory.node.hidden = true
-    const where = drive ? this.directory.show(dt, guide, drive) : highDive ? 'High dive · Aim for the spray' : 'Free fall · Quarter pay'
+    const place = drive ? this.directory.show(dt, guide, drive) : highDive ? 'High dive · Aim for the spray' : 'Free fall · Quarter pay'
+    const where = tip ?? place
     const progress = drive ? guide.progress : ''
     this.setTally(progress ? (guide.trial ? `${progress}\n${where}` : progress) : where)
     this.root.classList.toggle('roaming', !!drive)

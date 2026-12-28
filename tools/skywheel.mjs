@@ -75,6 +75,17 @@ try {
     }
     board()
     sealed(false)
+    const cue = () => g.moment?.ride
+    // A hand reaching down from the inner edge of a bench may touch
+    // the button. The interlock needs both feet on the cabin floor.
+    w.start(new THREE.Vector3(.816, start.y + .458, start.z + .675), Math.PI + 1.87, false)
+    g.rig.onFoot(w.pos, -1.87)
+    wait(22)
+    g.rig.yaw = -1.32
+    g.rig.pitch = -1.16
+    need(w.grounded && w.pos.y > start.y + 1.24 && !wheel.clear() && cue() && !cue().action, 'invited to ride from the bench')
+    board()
+    need(cue()?.action === 'Ride' && !cue().exit, 'no button hint at dispatch')
     tap('KeyQ')
     wait(16)
     need(run.phase === 'closing' && first.button.position.z > .83, 'button did not move')
@@ -109,6 +120,7 @@ try {
         if (!(riding % 90)) { sealed(true); spoke() }
         if (run.height > 26.4) {
           if (!apex++) paused()
+          need(cue() && !cue().action && !cue().exit, 'ride controls at the top')
           const eye = camera.position.clone().sub(p)
           const dir = camera.getWorldDirection(at)
           need(eye.z < -.56 && eye.z > -.81 && eye.y > 1.55 && eye.y < 1.68 &&
@@ -124,12 +136,14 @@ try {
     sealed(false)
     need(riding > 1800 && apex > 100 && top > 26.79 && shift < .1 && run.phase === 'ready', 'did not complete a smooth revolution')
     need(bonuses.join() === '1500' && ['ding', 'roller', 'latch'].every(e => heard.includes(e)), 'no reward or bell')
-    input.press('KeyW')
+    need(cue()?.exit === 'W' && !cue().action, 'offered another ride through the back of the player')
+    input.press('Key' + cue().exit)
     wait(176)
     input.release('KeyW')
     wait(27)
     need(w.grounded && w.pos.z < start.z - 9 && g.rig.reveal > .98, 'stuck at exit')
 
+    need(!cue() && !wheel.unloading, 'held the exit prompt on the midway')
     hz = 30
     g.rig.yaw = Math.PI
     input.press('KeyW')

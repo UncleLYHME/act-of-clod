@@ -60,6 +60,8 @@ export class Railway {
   private readonly steam: Steam
   private readonly seats: (dt: number) => void
   private readonly s: Site
+  private arrived = false
+  get unloading(): boolean { return this.run.phase === 'ready' && this.arrived }
   private aboard = false
   private riding = false
   private onLine = false
@@ -88,7 +90,7 @@ export class Railway {
     this.last = -1
     this.distance = 0
     this.jumped = undefined
-    this.aboard = this.riding = this.onLine = false
+    this.arrived = this.aboard = this.riding = this.onLine = false
     this.run.reset()
     this.steam.reset()
     this.signals.reset()
@@ -105,7 +107,8 @@ export class Railway {
       if (run.phase === 'closing') return 'Stand clear of the gates'
       if (run.phase === 'rolling') return run.waiting ? 'Waiting for the line to clear' : 'Short Line · ' + Math.round(LAP - run.distance) + ' m'
       if (run.phase === 'opening') return 'Garden Halt · Mind the step'
-      if (run.phase === 'ready') return 'Smack the whistle to ride'
+      if (this.unloading) return 'Garden Halt · Walk onto the platform'
+      if (run.phase === 'ready') return 'Face the whistle to ride'
       return 'End of the line'
     }
     if (Math.abs(p.z - RAIL.stop) > 7.6 || p.x - WEST > 2 || p.x < WEST - 9 || p.y > 4.5) return this.signals.hint(p) ?? this.clock.hint(p) ?? this.sprinkler.hint(p)
@@ -142,7 +145,10 @@ export class Railway {
     const { run, s, van } = this, person = s.events.pedestrian()
     if (!person?.grounded || !van.clear(person.pos)) return
     s.sound.play('tick', { at: person.pos })
-    if (run.phase === 'ready' && run.start()) s.sound.play('hinge', { at: person.pos })
+    if (run.phase === 'ready' && run.start()) {
+      this.arrived = false
+      s.sound.play('hinge', { at: person.pos })
+    }
     if (s.time - this.last < .94 || run.phase === 'halted') return
     this.last = s.time
     this.steam.blow()
@@ -191,6 +197,10 @@ export class Railway {
     const signal = this.signals.step(run, h)
     if (run.phase !== 'halted') this.steam.step(this.distance, run.speed)
     if (run.phase === 'ready') {
+      if (this.arrived) {
+        const rider = s.events.pedestrian()
+        this.arrived = !!rider && van.inside(rider.pos)
+      }
       van.panel(0)
       return
     }
@@ -222,6 +232,7 @@ export class Railway {
       this.jumped = undefined
     }
     if (event === 'arrive') {
+      this.arrived = this.riding
       if (this.aboard && !s.events.marked('shortline')) {
         s.events.mark('shortline')
         s.events.reward('Return ticket', 2250)

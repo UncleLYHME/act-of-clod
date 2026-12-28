@@ -132,7 +132,9 @@ export class TouchPad {
 
   /** Only what can be used right now. */
   show(m: Moment | null): void {
-    const moment = m?.kind ?? null, tantrum = m !== null && 'tantrum' in m && m.tantrum, off = m?.kind === 'aim' && m.off, walking = moment === 'foot', car = m?.kind === 'foot' ? m.car : null, driving = car === 'Exit', key = `${car} ${moment} ${tantrum} ${off}`
+    const moment = m?.kind ?? null, tantrum = m !== null && 'tantrum' in m && m.tantrum, off = m?.kind === 'aim' && m.off, walking = moment === 'foot', car = m?.kind === 'foot' ? m.car : null, driving = car === 'Exit'
+    const ride = m?.kind === 'foot' ? m.ride : undefined
+    const key = `${car} ${moment} ${tantrum} ${off} ${!!ride} ${ride?.cabin} ${ride?.exit} ${ride?.action}`
     if (key === this.shown) return
     this.shown = key
     const b = this.buttons, aiming = moment === 'aim' || moment === 'pulling', flying = moment === 'flight' || moment === 'down' || walking
@@ -151,16 +153,17 @@ export class TouchPad {
     this.walking = walking && !driving && !mowing
     // This is a suggestion, not a hit target. A thumb can start anywhere on the left.
     this.rest.hidden = !walking
-    this.action.textContent = driving || mowing ? 'Steer' : 'Move'
-    this.tip.textContent = driving ? 'Up for gas' : mowing ? 'Drag up to mow' : 'Drag far to run'
-    this.tip.hidden = !mowing && this.learned.has(driving ? 'drive' : 'walk')
+    this.action.textContent = driving || mowing ? 'Steer' : ride?.exit ? 'Exit' : 'Move'
+    const out = ride?.exit === 'W' ? 'Up to exit' : ride?.exit === 'S' ? 'Down to exit' : 'Swipe to look'
+    this.tip.textContent = driving ? 'Up for gas' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
+    this.tip.hidden = !ride && !mowing && this.learned.has(driving ? 'drive' : 'walk')
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
-    b.pose.hidden = !flying || mowing
+    b.pose.hidden = !flying || mowing || !!ride?.cabin
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     // pushing the stick all the way is running
     b.grab.hidden = !flying || walking
     b.smack.hidden = !this.walking && !driving
-    b.smack.textContent = driving ? 'View' : 'Smack'
+    b.smack.textContent = driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
     b.done.hidden = !flying && !off
     b.rage.hidden = !flying || !(tantrum || walking)
     b.flop.textContent = driving ? 'Brake' : walking ? 'Jump' : 'Flop'

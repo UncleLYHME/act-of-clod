@@ -52,6 +52,7 @@ try {
       gate(false)
     }
     const start = () => {
+      need(g.moment.ride?.action === 'Whistle', 'no control at the whistle')
       tap('KeyQ')
       wait(Math.round(hz * .267))
       need(run.phase === 'closing' && van.button.position.x < -.606, 'whistle did not move')
@@ -91,6 +92,7 @@ try {
     const beats = sounds.filter(s => s === 'chuff').length
     need(beats === Math.floor(run.distance / (.16 * Math.PI)), 'stroke count ' + beats)
     gate(false)
+    need(g.moment.ride?.exit === 'S', 'platform is behind the rider')
     const arrival = w.pos.clone()
     wait(336)
     const idle = w.pos.distanceTo(arrival)

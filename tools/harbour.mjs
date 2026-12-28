@@ -32,6 +32,14 @@ try {
     const need = (ok, why) => {
       if (!ok) throw Error(why + ' ' + JSON.stringify({ p: w.pos, route, events: events.slice(-12), contacts, grounded: w.grounded }))
     }
+    // Leave the trigger before the bell finishes, still aboard at the
+    // other end of the deck. This isn't a completed crossing.
+    place(0, -154, 0, .12)
+    walk('KeyW', 197)
+    need(events.includes('foghorn') && !route.moving && !route.departing && g.moment.ride &&
+      !g.moment.ride.exit && g.town.harbour.ferry.hint(w.pos) === 'Step into the middle', 'false arrival at departure')
+    g.town.reset()
+    wait(9)
     const go = place(0, -154, 0, .12)
     // Walk across the slipway onto the boat without jumping or repositioning.
     walk('KeyW', 152)
@@ -47,7 +55,9 @@ try {
     }
     need(top > 5 && slip < .13 && route.bank === -1 && events.includes('toll'), 'missed landing')
     need(go.marks.has('ferry') && !go.claim.hurt.size && go.claim.total === 1250, 'wrong fare')
-    walk('KeyW', 71)
+    need(g.moment.ride?.exit === 'W' && g.town.harbour.ferry.hint(w.pos).includes('ashore'), 'no word on how to leave')
+    walk('Key' + g.moment.ride.exit, 71)
+    need(!g.moment.ride && !g.town.harbour.ferry.unloading, 'exit prompt stayed up on land')
     need(w.pos.z < -201 && !route.moving, 'cannot leave')
     const empty = place(2.39, -158.36)
     const cap = boxes[0].thing.spec.object.children[1], rest = cap.position.z
@@ -62,8 +72,16 @@ try {
     need(!route.moving && cap.position.z === rest, 'ignored layover')
     for (let i = 0; i < 92 && !route.moving; i++) wait(3)
     need(route.moving && cap.position.z === rest, 'did not send ferry')
-    wait(592)
+    // Step from the quay onto the very end of the launch just as it
+    // arrives. The caller hasn't yet crossed in this direction.
+    wait(553)
+    need(route.moving && route.z > -163.13, 'missed the approach')
+    w.start(new T.Vector3(0, 1.02, -159.97), Math.PI, false)
+    walk('KeyW', 9)
+    wait(12)
     need(route.bank === 1 && !route.moving && !empty.marks.has('ferry'), 'paid for an empty crossing')
+    need(w.floor === boat && g.moment.ride && !g.moment.ride.exit &&
+      g.town.harbour.ferry.hint(w.pos) === 'Step into the middle', 'mistook the caller for a returning passenger')
     // Start a crossing, then walk into the channel ahead of it.
     place(-2.39, -202.64, Math.PI)
     tap('KeyQ')
@@ -135,6 +153,25 @@ try {
     g.town.reset()
     wait(9)
     need(boat.state === 'home' && route.call(1) === 'board' && boxes[0].thing.spec.object.children[2].visible, 'no rescue')
+    // Falling costs the free passage bonus. Put the recovery on the
+    // deck (the same dive can also end in the water) before docking.
+    for (const late of [false, true]) {
+      const fall = place(0, -154, 0, .12)
+      walk('KeyW', 152)
+      wait(85)
+      if (late) for (let i = 0; i < 275 && route.z > -196; i++) wait(2)
+      need(route.moving && g.town.harbour.ferry.boarded, 'missed the crossing')
+      tap('KeyF')
+      wait(late ? 46 : 16)
+      need(!w.on && !g.town.harbour.ferry.boarded, 'still eligible after diving')
+      if (late) need(route.moving && route.z < -197.31, 'missed the last metre')
+      fall.up(new T.Vector3(0, boat.body.translation().y, route.z), Math.PI, true)
+      wait(late ? 126 : 587)
+      need(w.on && w.floor === boat && !route.moving && route.bank === -1 && !fall.marks.has('ferry'), 'failed to recover on the boat')
+      need(g.moment.ride?.exit && g.town.harbour.ferry.hint(w.pos).includes('ashore'), 'stranded a recovered passenger')
+      g.town.reset()
+      wait(9)
+    }
     // Reposition the starter car just before the slipway. From there,
     // use its ordinary suspension, tyres and throttle through both ramps.
     g.toMenu()

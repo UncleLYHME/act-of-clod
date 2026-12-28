@@ -18,7 +18,7 @@ export class Skywheel {
   private readonly s: Site
   private readonly wheel: Wheelwork
   private readonly cars: Gondola[]
-  private readonly first: Gondola
+  readonly first: Gondola
   private readonly deck: Carrier
   private readonly seats: (dt: number) => void
   private readonly run = new Revolution()
@@ -28,6 +28,7 @@ export class Skywheel {
   private crashed = false
   private damaged = false
   private aboard = false
+  private arrived = false
 
   constructor(s: Site) {
     this.s = s
@@ -39,12 +40,14 @@ export class Skywheel {
     this.seats = passengers(s, this.cars)
   }
 
+  get open(): boolean { return this.run.phase === 'ready' }
+  get unloading(): boolean { return this.open && this.arrived }
   get inService(): boolean { return !this.crashed && !this.damaged }
 
   reset(): void {
     this.run.reset()
     this.last = -1
-    this.crashed = this.damaged = this.aboard = false
+    this.crashed = this.damaged = this.arrived = this.aboard = false
     this.first.panel(0, 0)
     for (const { body } of this.cars) body.before.setScalar(0)
     this.wheel.reset()
@@ -98,12 +101,14 @@ export class Skywheel {
       if (this.run.phase === 'closing') return 'Stand clear of the bar'
       if (this.run.phase === 'rolling') return 'Skywheel · ' + Math.round(this.run.height + floor) + ' m'
       if (this.run.phase === 'opening') return 'Mind the step'
-      return p.z > z - .011 && abs(p.x) < .47 ? 'Smack the red button to ride' : 'Walk up to the red button'
+      if (this.unloading) return 'Skywheel · Walk out onto the ramp'
+      if (p.y > floor + 1.14 || abs(p.x) >= .78) return 'Stand on the cabin floor'
+      return p.z > z - .011 && abs(p.x) < .47 ? 'Face the red button' : 'Walk up to the red button'
     }
     if (p.z < z && abs(p.x) < 4.862 && p.y < 3.25) return this.run.phase === 'ready' ? 'Skywheel · Walk aboard' : 'Wait for the wheel to stop'
   }
 
-  private clear(): boolean {
+  clear(): boolean {
     const foot = this.s.events.pedestrian()
     return !!foot?.grounded && abs(foot.pos.x) < .78 && foot.pos.z > z - .526 && foot.pos.z < z + .761 &&
       abs(foot.pos.y - (floor + .88)) < .15
@@ -111,6 +116,7 @@ export class Skywheel {
 
   private press(): void {
     if (this.crashed || !this.clear() || !this.run.start()) return
+    this.arrived = false
     this.last = this.s.time
     this.s.sound.play('tick', { at: this.first.body.home.p })
     this.s.sound.play('ding', { at: this.first.body.home.p })
@@ -150,7 +156,13 @@ export class Skywheel {
     // A carriage that has broken loose is under gravity from here on.
     this.damaged ||= cars.some(c => c.body.state !== 'home')
     if (this.damaged && (run.phase === 'ready' || this.first.body.state !== 'home')) return this.stop()
-    if (run.phase === 'ready') return
+    if (run.phase === 'ready') {
+      if (this.arrived) {
+        const rider = s.events.pedestrian()
+        this.arrived = !!rider && this.inside(rider.pos)
+      }
+      return
+    }
     const person = s.events.pedestrian()
     const was = run.angle
     const change = run.step(h, run.phase !== 'closing' || !this.damaged && this.clear())
@@ -164,6 +176,7 @@ export class Skywheel {
     if (change === 'cancel' || change === 'open') s.sound.play('tick', { at })
     if (this.aboard && (!person || !this.inside(person.pos))) this.aboard = false
     if (change === 'arrive') {
+      this.arrived = !!person && this.inside(person.pos)
       s.sound.play('ding', { at })
       s.sound.play('hinge', { at, k: .58 })
       if (this.aboard && !this.damaged && !s.events.marked('skywheel')) {
