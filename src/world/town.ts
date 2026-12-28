@@ -15,6 +15,7 @@ import type { Site } from './context.ts'
 import { PLANS } from './plans.ts'
 import { deal } from './rooms/deal.ts'
 import { inLight } from './harbour/spiral.ts'
+import { grounds } from './fair/avenue.ts'
 import { Strongman } from './fair/strongman.ts'
 import { Skywheel } from './fair/skywheel.ts'
 import { Harbour } from './harbour/harbour.ts'
@@ -120,6 +121,8 @@ export class Town {
     this.pitch = new Pitch(s)
     await breathe()
     this.harbour = new Harbour(s)
+    await breathe()
+    grounds(s)
     this.wheel = new Skywheel(s)
     this.striker = new Strongman(s)
     this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds], this.gardens.glazed)

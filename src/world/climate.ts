@@ -6,7 +6,6 @@ import { RAPIER } from '../physics/physics.ts'
 import { WEATHER, type TimeId, type Weather, type WeatherId } from '../rules/conditions.ts'
 import type { Site } from './context.ts'
 import { reach } from './edge.ts'
-import { KERB } from './ground.ts'
 import type { Thing } from '../physics/thing.ts'
 import { Glints } from './glints.ts'
 
@@ -169,7 +168,7 @@ export class Climate {
     if (!this.night) return
     this.site.lamps.forEach((l, i) => {
       const p = l.home.p
-      this.pools.setMatrixAt(i, l.state === 'home' ? M.makeTranslation(p.x, KERB + 0.04, p.z) : GONE)
+      this.pools.setMatrixAt(i, l.state === 'home' ? M.makeTranslation(p.x, p.y - 2.36, p.z) : GONE)
     })
     this.pools.count = this.site.lamps.length
     this.pools.instanceMatrix.needsUpdate = true

@@ -3,14 +3,16 @@ export { sodaMachine } from './vending.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
-import { KERB } from './ground.ts'
+import { KERB, paved } from './ground.ts'
 import { place, type Site } from './context.ts'
 
 export type Spot = readonly [number, number, number?]
 
+const base = (x: number, z: number) => paved(x, z) ? KERB : 0
+
 export function bin(s: Site, [x, z, ry = 0]: Spot): Thing {
   return s.add({
-    name: 'Council bin', footprint: [1.45, 1.45], cover: 'street', value: 160, nature: 'bolted', at: [x, KERB + 0.5, z], ry, mass: 16, grip: 30,
+    name: 'Council bin', footprint: [1.45, 1.45], cover: 'street', value: 160, nature: 'bolted', at: [x, base(x, z) + 0.5, z], ry, mass: 16, grip: 30,
     shapes: [{ kind: 'post', r: 0.36, h: .855, at: [0, -.0725, 0] }], debris: { bit: 'paper', color: [0xe8e0cc, 0xd96a4a, 0x7fb0b8], n: 9 },
     object: prototype('bin', (b) => {
       b.spin([[0.28, -0.5], [0.34, -0.48], [0.37, 0.3], [0.35, 0.34], [0.3, 0.34], [0.3, 0.1], [0, 0.1]], 0, 0, 0, 0x2f6f5f, LOOK.paint, 18)
@@ -24,7 +26,7 @@ export function bin(s: Site, [x, z, ry = 0]: Spot): Thing {
 
 export function bench(s: Site, [x, z, ry = 0]: Spot): Thing {
   return s.add({
-    name: 'Memorial bench', footprint: [3.08, 1.42], cover: 'street', value: 220, nature: 'bolted', at: [x, KERB + 0.45, z], ry, mass: 34, grip: 70,
+    name: 'Memorial bench', footprint: [3.08, 1.42], cover: 'street', value: 220, nature: 'bolted', at: [x, base(x, z) + 0.45, z], ry, mass: 34, grip: 70,
     shapes: [{ kind: 'box', half: [0.95, 0.08, 0.3] }, { kind: 'box', half: [0.95, 0.28, 0.06], at: [0, 0.35, -0.28] }], debris: { bit: 'crumb', color: [0xb87a44], n: 8 },
     object: prototype('bench', (b) => {
       for (let i = 0; i < 3; i++) b.box(1.9, 0.07, 0.17, 0, 0.02, -0.2 + i * 0.2, 0xb87a44, LOOK.wood, 0.025)
@@ -79,7 +81,7 @@ export function cone(s: Site, [x, z]: Spot, y = 0): Thing {
 export function cafeSet(s: Site, [x, z, ry = 0]: Spot, colors: readonly [number, number]): void {
   const key = `parasol${colors[0]}`
   s.add({
-    name: 'Table for two', footprint: [1.52, 1.52], cover: 'food', value: 280, nature: 'bolted', at: [x, KERB + 1.2, z], ry, mass: 22, grip: 36,
+    name: 'Table for two', footprint: [1.52, 1.52], cover: 'food', value: 280, nature: 'bolted', at: [x, base(x, z) + 1.2, z], ry, mass: 22, grip: 36,
     shapes: [{ kind: 'post', r: 0.5, h: 0.08, at: [0, -0.45, 0] }, { kind: 'post', r: 0.06, h: 2.4 }, { kind: 'post', r: 1.15, h: 0.3, at: [0, 1.15, 0] }],
     bounce: 0.5, debris: { bit: 'crumb', color: [0xe8d9b0, 0x7a3f22, 0xd9674f], n: 12 },
     object: prototype(key, (b) => {
@@ -97,7 +99,7 @@ export function cafeSet(s: Site, [x, z, ry = 0]: Spot, colors: readonly [number,
   })
   for (const e of [-1, 1]) {
     s.add({
-      name: 'Bistro chair', footprint: [0.98, 0.96], cover: 'food', value: 90, nature: 'loose', at: place(x, z, ry)(e * 0.95, KERB + 0.46, 0), ry: ry + (e * Math.PI) / 2 + Math.PI, mass: 5,
+      name: 'Bistro chair', footprint: [0.98, 0.96], cover: 'food', value: 90, nature: 'loose', at: place(x, z, ry)(e * 0.95, base(x, z) + 0.46, 0), ry: ry + (e * Math.PI) / 2 + Math.PI, mass: 5,
       shapes: [{ kind: 'box', half: [0.21, 0.23, 0.21], at: [0, -0.22, 0] }, { kind: 'box', half: [0.2, 0.24, 0.03], at: [0, 0.25, -0.2] }],
       object: prototype('chair', (b) => {
         b.cyl(0.22, 0.22, 0.05, 0, 0, 0, 0xb87a44, LOOK.wood, 14)
@@ -113,7 +115,7 @@ export function cafeSet(s: Site, [x, z, ry = 0]: Spot, colors: readonly [number,
 
 export function hotdogs(s: Site, [x, z, ry = 0]: Spot): Thing {
   return s.add({
-    name: 'Frank\'s Franks', cover: 'food', value: 1100, nature: 'bolted', at: [x, KERB + 0.85, z], ry, mass: 90, grip: 130,
+    name: 'Frank\'s Franks', cover: 'food', value: 1100, nature: 'bolted', at: [x, base(x, z) + 0.85, z], ry, mass: 90, grip: 130,
     shapes: [{ kind: 'box', half: [1.1, 0.5, 0.55] }, { kind: 'post', r: 0.05, h: 1.6, at: [0, 1.1, 0] }, { kind: 'post', r: 1.2, h: 0.25, at: [0, 1.95, 0] }],
     debris: { bit: 'crumb', color: [0xc0432a, 0xe8b23c, 0xe0ae72], n: 26 },
     object: prototype('hotdogs', (b) => {
