@@ -4,7 +4,7 @@ import { build } from './tier.ts'
 import { LOOK, plain, surface, surfaceUniforms, type Look } from './surface.ts'
 
 const view = new THREE.Vector3(), offset = new THREE.Vector3()
-export type Bit = 'star' | 'shard' | 'puff' | 'paper' | 'leaf' | 'crumb' | 'cash' | 'cube'
+export type Bit = 'star' | 'shard' | 'puff' | 'paper' | 'leaf' | 'crumb' | 'cash' | 'cube' | 'drop'
 interface Kind {
   mesh: THREE.InstancedMesh
   next: number
@@ -40,6 +40,7 @@ const PHYS: Record<Bit, { gravity: number; drag: number; grow: number; look: Loo
   leaf: { gravity: 2.64, drag: 1.8, grow: 0, look: LOOK.matte },
   cash: { gravity: 2.2, drag: 1.5, grow: 0, look: LOOK.matte },
   crumb: { gravity: 14, drag: 0.5, grow: 0, look: LOOK.matte },
+  drop: { gravity: 14, drag: .48, grow: -.27, look: LOOK.gloss },
   cube: { gravity: 13, drag: 0.25, grow: 0, look: LOOK.gloss },
 }
 
@@ -74,11 +75,13 @@ function shapes(): Record<Bit, THREE.BufferGeometry> {
     leaf: leaf(),
     cash: new THREE.BoxGeometry(2.3, 0.03, 1.1),
     crumb: new THREE.BoxGeometry(1.78, 0.74, 1.08),
+    drop: new THREE.IcosahedronGeometry(1, 0).scale(.81, 1.38, .81),
     cube: new THREE.BoxGeometry(1.7, 1.5, 1.6),
   }
 }
 
 const POOL = 300
+const UP = new THREE.Vector3(0, 1, 0)
 const tilt = new THREE.Euler(0, 0, 0, 'YXZ')
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), C = new THREE.Color()
 
@@ -119,11 +122,12 @@ export class Particles {
   constructor(scene: THREE.Scene) {
     const geo = shapes()
     const make = (bit: Bit): Kind => {
-      const mesh = new THREE.InstancedMesh(plain(geo[bit], PHYS[bit].look), bit === 'puff' ? dust() : surface(), POOL)
+      const count = bit === 'drop' ? 92 : POOL
+      const mesh = new THREE.InstancedMesh(plain(geo[bit], PHYS[bit].look), bit === 'puff' ? dust() : surface(), count)
       mesh.frustumCulled = false
-      mesh.castShadow = bit !== 'puff' && !build.coarse
+      mesh.castShadow = bit !== 'puff' && bit !== 'drop' && !build.coarse
       M.makeScale(0, 0, 0)
-      for (let i = 0; i < POOL; i++) {
+      for (let i = 0; i < count; i++) {
         mesh.setMatrixAt(i, M)
         mesh.setColorAt(i, C.set(0xffffff))
       }
@@ -131,10 +135,10 @@ export class Particles {
       scene.add(mesh)
       return {
         mesh, next: 0,
-        items: Array.from({ length: POOL }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), axis: new THREE.Vector3(0, 1, 0), color: new THREE.Color(), angle: 0, spin: 0, size: 0, life: 0, max: 1 })),
+        items: Array.from({ length: count }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), axis: new THREE.Vector3(0, 1, 0), color: new THREE.Color(), angle: 0, spin: 0, size: 0, life: 0, max: 1 })),
       }
     }
-    this.kinds = { star: make('star'), shard: make('shard'), puff: make('puff'), paper: make('paper'), leaf: make('leaf'), crumb: make('crumb'), cash: make('cash'), cube: make('cube') }
+    this.kinds = { star: make('star'), shard: make('shard'), puff: make('puff'), paper: make('paper'), leaf: make('leaf'), crumb: make('crumb'), cash: make('cash'), cube: make('cube'), drop: make('drop') }
   }
 
   clear(): void {
@@ -151,7 +155,7 @@ export class Particles {
     for (let i = 0; i < b.n; i++) {
       const slot = k.next
       const it = k.items[slot]
-      k.next = (k.next + 1) % POOL
+      k.next = (k.next + 1) % k.items.length
       if (!it) continue
       it.p.set(at.x, at.y, at.z).add(S.randomDirection().multiplyScalar(spread * Math.random()))
       it.v.randomDirection().multiplyScalar(b.speed * (0.35 + Math.random() * 0.8))
@@ -167,13 +171,12 @@ export class Particles {
   }
 
   update(dt: number, eye?: THREE.Vector3, target?: THREE.Vector3): void {
-    for (const bit of ['star', 'shard', 'puff', 'paper', 'leaf', 'crumb', 'cash', 'cube'] as const) {
+    for (const bit of ['star', 'shard', 'puff', 'paper', 'leaf', 'crumb', 'cash', 'cube', 'drop'] as const) {
       const k = this.kinds[bit], ph = PHYS[bit]
       // only the ones in the air go to the graphics card
       let live = 0
       for (const it of k.items) {
-        if (it.life <= 0) continue
-        it.life -= dt
+        if (it.life <= 0 || (it.life -= dt) <= 0) continue
         it.v.y -= ph.gravity * dt
         it.v.multiplyScalar(Math.exp(-ph.drag * dt))
         it.p.addScaledVector(it.v, dt)
@@ -184,7 +187,7 @@ export class Particles {
         }
         it.angle += it.spin * dt
         const age = 1 - it.life / it.max
-        let size = it.life <= 0 ? 0 : it.size * (1 + ph.grow * age) * Math.min(1, (1 - age) * 3)
+        let size = it.size * (1 + ph.grow * age) * Math.min(1, (1 - age) * 3)
         k.mesh.setColorAt(live, it.color)
         if ((bit === 'puff' || bit === 'crumb') && eye && target) {
           const d = view.subVectors(target, eye)
@@ -208,7 +211,8 @@ export class Particles {
           it.p.x += dt * bank * it.axis.z
           it.p.z += dt * bank * it.axis.x
           Q.setFromEuler(tilt.set(bank * .71, it.angle * .56, bank * 1.19))
-        } else Q.setFromAxisAngle(it.axis, it.angle)
+        } else if (bit === 'drop') Q.setFromUnitVectors(UP, S.copy(it.v).normalize())
+        else Q.setFromAxisAngle(it.axis, it.angle)
         k.mesh.setMatrixAt(live++, M.compose(it.p, Q, S.setScalar(size)))
       }
       k.mesh.count = live

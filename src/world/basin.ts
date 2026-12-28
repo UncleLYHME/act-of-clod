@@ -5,6 +5,7 @@ import { KERB } from './ground.ts'
 export const WATER = KERB + 0.56
 export const BEAK = 0.3
 export const BASIN_Z = -62
+export const RIM = 4.05
 
 /** A shallow pool. The only thing above it is the duck, so the reflection costs no extra view. */
 export function basin(time: THREE.IUniform<number>): THREE.Mesh {

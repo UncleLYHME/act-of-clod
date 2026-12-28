@@ -90,8 +90,9 @@ export class Head {
   /** Skull and hair, for measuring. */
   readonly shape: THREE.Mesh
   mood: Mood = 'calm'
+  squint = false
   private readonly pupils: THREE.Group[] = []
-  private readonly lids: THREE.Mesh[] = []
+  private readonly lids: { eye: THREE.Group; upper: THREE.Mesh; lower: THREE.Mesh }[] = []
   private readonly brows: THREE.Mesh[] = []
   private readonly mouth: THREE.Group
   private lidAngle = 0.4
@@ -109,11 +110,19 @@ export class Head {
       eye.position.set(s * EYE.x, EYE.y, EYE.z)
       eye.add(new Batch().ball(EYE.r, 0, 0, 0, 0xe9e6dc, LOOK.gloss).mesh())
       const pupil = new THREE.Group()
-      pupil.add(new Batch().ball(0.033, 0, 0, EYE.r * 0.83, 0x1d1b2b, LOOK.gloss, { s: [1, 1, 0.55] }).ball(0.01, 0.012, 0.014, EYE.r * 1.05, 0xf2f2ee, LOOK.glow).mesh(false))
-      const lid = new Batch().put(new THREE.SphereGeometry(EYE.r * 1.09, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.Color(o.skin).multiplyScalar(0.92), LOOK.matte).mesh()
-      eye.add(pupil, lid)
+      pupil.add(new Batch().ball(0.033, 0, 0, EYE.r * 0.83, 0x1d1b2b, LOOK.gloss, { s: [1, 1, 0.55] }).ball(.0097, .011, .0115, .0801, 0xf2f2ee, LOOK.glow, { s: [1, 1, .264] }).mesh(false))
+      const r = EYE.r * 1.116
+      const shell = new THREE.SphereGeometry(r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2)
+      const line = Array.from({ length: 9 }, (_, j) => {
+        const a = (j - 4) * .28
+        return [r * Math.sin(a), 0, r * Math.cos(a)] as const
+      })
+      const upper = new Batch().put(shell, new THREE.Color(o.skin).multiplyScalar(.91), LOOK.matte)
+        .pipe(line, .0046, 0x542b26, LOOK.matte, 12).mesh()
+      const lower = new Batch().put(shell, o.skin, LOOK.matte, 0, 0, 0, { s: [.977, .977, .977] }).mesh()
+      eye.add(pupil, upper, lower)
       this.pupils.push(pupil)
-      this.lids.push(lid)
+      this.lids.push({ eye, upper, lower })
       const brow = new Batch().box(0.105, 0.03, 0.035, 0, 0, 0, o.head === 'bun' ? 0x9d9aa5 : o.hair, LOOK.matte, 0.014).mesh()
       brow.position.set(s * 0.09, 0.15, 0.225)
       // inside the saucepan, where nobody can see them
@@ -137,22 +146,30 @@ export class Head {
     const m = this.mood
     this.blink -= dt
     if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 3
-    const shut = this.blink < 0 && m === 'calm' ? 1.5 : 0
+    const wince = this.squint && m !== 'out'
+    const shut = wince ? 1.98 : this.blink < 0 && m === 'calm' ? 1.5 : 0
     const lid = m === 'scream' ? -0.75 : m === 'hurt' ? 1.35 : m === 'out' ? 0.5 : m === 'smug' ? 0.3 : -0.25
     this.lidAngle = damp(this.lidAngle, Math.max(lid, shut), 22, dt)
-    this.open = damp(this.open, m === 'bite' ? 1.24 : m === 'scream' ? 1.32 : m === 'hurt' ? 0.5 : m === 'out' ? 0.42 : 0.16, 16, dt)
+    this.open = damp(this.open, wince && m === 'calm' ? .46 : m === 'bite' ? 1.24 : m === 'scream' ? 1.32 : m === 'hurt' ? 0.5 : m === 'out' ? 0.42 : 0.16, 16, dt)
     this.wide = damp(this.wide, m === 'bite' ? 1.14 : m === 'hurt' ? 1.35 : m === 'scream' ? 0.9 : m === 'smug' ? 1.25 : 0.8, 16, dt)
-    this.browLift = damp(this.browLift, m === 'bite' ? .039 : m === 'scream' ? 0.064 : m === 'hurt' ? -0.03 : 0, 14, dt)
+    this.browLift = damp(this.browLift, wince ? -.029 : m === 'bite' ? .039 : m === 'scream' ? 0.064 : m === 'hurt' ? -0.03 : 0, 14, dt)
     this.gaze.x = damp(this.gaze.x, lookX, 10, dt)
     this.gaze.y = damp(this.gaze.y, lookY, 10, dt)
+    // The lids meet just below centre. The catchlight is shallow
+    // enough to sit between the pupil and the moving lid.
+    const shutBy = THREE.MathUtils.smoothstep(this.lidAngle, 0, .987)
     this.pupils.forEach((p, i) => {
       const cross = m === 'out' ? (i ? -0.45 : 0.45) : 0
       p.rotation.set(-this.gaze.y, this.gaze.x + cross, 0)
     })
-    for (const l of this.lids) l.rotation.x = this.lidAngle - 0.45
+    for (const { eye, upper, lower } of this.lids) {
+      upper.rotation.x = Math.min(.204, this.lidAngle - .45)
+      lower.rotation.x = Math.PI + 1.36 - 1.18 * shutBy
+      eye.scale.y = 1 - .193 * shutBy
+    }
     this.brows.forEach((b, i) => {
       b.position.y = 0.148 + this.browLift + (m === 'smug' && i ? 0.046 : 0)
-      b.rotation.z = (i ? 1 : -1) * (m === 'hurt' ? 0.4 : m === 'scream' ? -0.35 : m === 'smug' && i ? -0.25 : 0.05)
+      b.rotation.z = (i ? 1 : -1) * (wince || m === 'hurt' ? 0.4 : m === 'scream' ? -0.35 : m === 'smug' && i ? -0.25 : 0.05)
     })
     this.mouth.scale.set(this.wide, this.open * (m === 'scream' ? 1 + Math.sin(performance.now() * 0.03) * 0.06 : 1), 1)
   }

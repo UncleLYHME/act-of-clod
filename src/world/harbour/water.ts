@@ -140,8 +140,8 @@ export class Water {
 
   splash(x: number, z: number, force: number): void {
     this.waves[this.next++ % WAVES]!.set(x, z, this.site.time, force)
-    this.site.particles.burst('crumb', { x, y: TIDE + .017, z }, {
-      n: Math.ceil(8 * force), speed: 1.26 * force, size: .041, life: .43,
+    this.site.particles.burst('drop', { x, y: TIDE + .017, z }, {
+      n: Math.ceil(8 * force), speed: 1.26 * force, size: .029, life: .43,
       color: [0x87e1ee, 0xacdbea, 0xe7ffff], spread: .21, push: { x: 0, y: 1.16 * force, z: 0 },
     })
   }

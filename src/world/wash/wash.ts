@@ -72,7 +72,7 @@ export class Wash {
 
   splash(at: THREE.Vector3, k: number): boolean {
     if (at.y > .39 || !onRails(at)) return false
-    this.s.particles.burst('puff', at, { n: 3, color: 0xc8edff, life: .173, size: .049 + k * .034,
+    this.s.particles.burst('drop', at, { n: 6, color: [0x98d4e8, 0xc8edff], spread: .096, life: .25, size: .014 + k * .012,
       speed: .51 + k, push: { x: 0, y: 1.09 * k, z: 0 } })
     return true
   }

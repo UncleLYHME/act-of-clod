@@ -1,12 +1,12 @@
 import { surfaceUniforms } from '../gfx/surface.ts'
 import * as THREE from 'three'
-import { basin, BASIN_Z, BEAK, WATER } from './basin.ts'
+import { basin, BASIN_Z, BEAK, RIM, WATER } from './basin.ts'
 import { Ripples } from './ripples.ts'
 import { makeRng } from '../core/math.ts'
 import type { Site } from './context.ts'
 
 /** Middle of the pond, height of the water, and how far out it goes. */
-const X = 0, Z = BASIN_Z, WET = WATER + 0.01, RIM = 4.05
+const X = 0, Z = BASIN_Z, WET = WATER + 0.01
 /** Seconds between eruptions, and how long one lasts. */
 const EVERY = 13, LASTS = 3.4
 
@@ -175,8 +175,8 @@ export class Spout {
   wade(at: THREE.Vector3, force: number): boolean {
     if (at.y > WATER + .066 || at.y < WATER - .28 || at.x ** 2 + (at.z - Z) ** 2 >= RIM ** 2) return false
     this.ripples.disturb(at.x, at.z, this.time.value, force)
-    this.site.particles.burst('crumb', { x: at.x, y: WET, z: at.z }, {
-      n: Math.ceil(7 * force), speed: 1.4 * force, size: .039, life: .34,
+    this.site.particles.burst('drop', { x: at.x, y: WET, z: at.z }, {
+      n: Math.ceil(7 * force), speed: 1.4 * force, size: .028, life: .34,
       color: [0x8cd7e4, 0xc9f7ff, 0xf0ffff], spread: .16, push: { x: 0, y: 1.03 * force, z: 0 },
     })
     return true

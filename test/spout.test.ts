@@ -14,7 +14,7 @@ function fountain() {
       reward() {}, updraught() {},
     },
     sound: { play: (name: string) => sounds.push(name) },
-    particles: { burst: (kind: string, p: Vector3) => { if (kind === 'crumb') spray.push(p.y) } },
+    particles: { burst: (kind: string, p: Vector3) => { if (kind === 'drop') spray.push(p.y) } },
   } as unknown as Site)
   function tick(y: number, x = 2) {
     chest.set(x, WATER + y, BASIN_Z)

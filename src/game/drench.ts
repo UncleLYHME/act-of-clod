@@ -1,0 +1,41 @@
+import type { Vector3 } from 'three'
+import { FEET, RAPIER } from '../physics/physics.ts'
+import { BASIN_Z, RIM, WATER } from '../world/basin.ts'
+import { shallows, TIDE } from '../world/harbour/chart.ts'
+import { WASH } from '../world/layout.ts'
+import type { Game } from './game.ts'
+
+const sky = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 })
+
+/** A little platform canopy can keep the passenger dry even with
+ * rain falling all around. Test against the roof that's still there. */
+function covered(g: Game, p: Vector3): boolean {
+  sky.origin.x = p.x
+  sky.origin.y = p.y + .23
+  sky.origin.z = p.z
+  const physics = g.physics
+  return !!physics.world.castRay(sky, 12, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET,
+    undefined, undefined, c => physics.ownerOf(c)?.kind === 'thing')
+}
+
+/** Use the same waterline as the ripples. A deck stays above the
+ * water and an occupant stays under cover in the wash. */
+export function drench(g: Game, p: Vector3, shelter: boolean, driving: boolean) {
+  const { damp, head } = g.doll
+  head.squint = false
+  if (g.state.kind !== 'flight') {
+    if (g.state.kind !== 'claim' && damp.level) damp.clear()
+    return null
+  }
+  const { town } = g
+  const { sprinkler } = town.railway
+  const rain = shelter || driving || !g.climate.noise || covered(g, p) ? 0 : g.climate.noise
+  const basin = p.x ** 2 + (p.z - BASIN_Z) ** 2 < RIM ** 2
+  const line = !driving && p.y < 2.19 ? (basin ? WATER : shallows(p.x, p.z) ? TIDE : 0) : 0
+  const fountain = basin && town.spout.erupting && p.y < 7 && p.y > WATER - .28
+  const arch = Math.abs(p.x - WASH.x) < 2.16 && Math.abs(Math.abs(p.z - WASH.z) - WASH.gate) < .734 && p.y < 3.93
+  const spray = driving ? 0 : fountain ? 1 : arch ? town.wash.cycle.spray : 0
+  const spot = driving ? null : sprinkler.spot
+  head.squint = !driving && (sprinkler.splashedFace || spray > .42)
+  return { line, spray, rain, spot }
+}

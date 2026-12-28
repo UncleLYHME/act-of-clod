@@ -5,6 +5,7 @@ import { LAYER } from '../gfx/layers.ts'
 import { PARTS, type Part } from '../rules/claim.ts'
 import { stageOf, type Stage, type Wear } from '../rules/wear.ts'
 import { bandage, practise, type Patient } from './bandages.ts'
+import { Damp } from './damp.ts'
 import { Head } from './head.ts'
 import { Tie } from './tie.ts'
 import { briefcase, grip, shoe } from './leather.ts'
@@ -90,6 +91,7 @@ function hips(o: Outfit): THREE.Mesh {
 /** What the ragdoll looks like. Reads the bodies, never writes to them. */
 export class Doll {
   readonly root = new THREE.Group()
+  readonly damp = new Damp()
   opacity = 1
   readonly head: Head
   readonly outfit: Outfit
@@ -129,6 +131,9 @@ export class Doll {
     const torso = chest(o), seat = hips(o)
     this.layers = { head: [this.head.shape], chest: [torso], pelvis: [seat] }
     // hung in a group of their own, so that their own position stays at zero for measuring
+    this.damp.enamel = o.torso === 'dummy'
+    this.damp.add(torso, 'shirt')
+    this.damp.add(seat, 'waist')
     hang('chest', torso, 0)
     hang('pelvis', seat, 0)
     this.hands = { L: new Hand(o, 1), R: new Hand(o, -1) }
@@ -141,7 +146,9 @@ export class Doll {
     hang('foreR', this.bag, -HAND_DROP - 0.02)
     for (const part of ['shinL', 'shinR'] as const) {
       const ankle = this.feet[part]
-      ankle.add(shoe(o))
+      const boot = shoe(o)
+      ankle.add(boot)
+      this.damp.add(boot, 'shoe')
       hang(part, ankle, -0.2)
     }
     for (const { part, slot, mesh } of accessories(worn, o)) {
@@ -162,7 +169,10 @@ export class Doll {
       this.wounds.set(part, { stage: 0, group: g })
     }
     for (const s of ['L', 'R'] as const) {
-      const arm = new NoodleLimb(armRings(o)), leg = new NoodleLimb(legRings(o))
+      const sleeve = armRings(o), arm = new NoodleLimb(sleeve), leg = new NoodleLimb(legRings(o))
+      const bare = o.sleeve === 'short' ? sleeve.findIndex(r => r.color === o.skin) : -1
+      this.damp.add(arm.mesh, 'sleeve', bare < 0 ? 1 : bare / sleeve.length)
+      this.damp.add(leg.mesh, 'trousers')
       this.root.add(arm.mesh, leg.mesh)
       this.limbs.push({ limb: arm, upper: `arm${s}`, lower: `fore${s}`, from: 0.12, mid: 0.16, to: -0.13 }, { limb: leg, upper: `thigh${s}`, lower: `shin${s}`, from: 0.16, mid: 0.21, to: -0.16 })
     }

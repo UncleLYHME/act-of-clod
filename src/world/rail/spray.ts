@@ -51,6 +51,8 @@ export class Spray {
   private lastSplash = -Infinity
   private lastPat = -Infinity
   soaked = -Infinity
+  face = -Infinity
+  readonly spot = new THREE.Vector3()
 
   constructor(s: Site, post: Thing) {
     this.s = s
@@ -60,7 +62,7 @@ export class Spray {
   reset() {
     this.carry = this.next = this.alive = 0
     this.front = this.back = undefined
-    this.soaked = this.lastSplash = this.lastPat = -Infinity
+    this.face = this.soaked = this.lastSplash = this.lastPat = -Infinity
     this.paving.reset()
     this.picture.show(0)
   }
@@ -92,9 +94,10 @@ export class Spray {
     const { s, r } = this
     if (person) {
       this.soaked = s.time
+      this.spot.copy(b.p)
       if (s.time - this.lastSplash > .321) {
         s.sound.play('spatter', { k: .73, at: b.p })
-        s.particles.burst('puff', b.p, { n: 6, color: 0xb3e6ff, size: .075, speed: 1.48, life: .2 })
+        s.particles.burst('drop', b.p, { n: 7, color: [0xb3e6ff, 0xd3f1ff], size: .014, spread: .02, speed: 1.28, life: .27 })
         this.lastSplash = s.time
       }
     } else if (b.p.y < .087) {
@@ -132,6 +135,7 @@ export class Spray {
     if (hit) {
       b.p.copy(START).addScaledVector(DIR, hit.timeOfImpact)
       const owner = physics.ownerOf(hit.collider)
+      if (owner?.kind === 'limb' && owner.limb.part === 'head') this.face = this.s.time
       this.hit(b, owner?.kind === 'limb')
     } else if (b.p.y <= .042) {
       b.p.y = .042

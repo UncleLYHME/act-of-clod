@@ -59,7 +59,7 @@ export class Sprinkler {
   }
   splash(at: THREE.Vector3, k: number): boolean {
     if (!this.jet.paving.wet(at)) return false
-    this.s.particles.burst('puff', at, { n: 3, color: 0xc8edff, life: .173, size: .049 + k * .034,
+    this.s.particles.burst('drop', at, { n: 6, color: [0x98d4e8, 0xc8edff], spread: .096, life: .25, size: .014 + k * .012,
       speed: .51 + k, push: { x: 0, y: 1.09 * k, z: 0 } })
     return true
   }
@@ -73,6 +73,8 @@ export class Sprinkler {
     return 1.055 * ease(facing / distance, .17, .857) * (1 - ease(distance, .944, 2.226))
   }
 
+  get splashedFace(): boolean { return this.s.time - this.jet.face < .181 }
+  get spot(): THREE.Vector3 | null { return this.s.time - this.jet.soaked < .06 ? this.jet.spot : null }
   get soaked(): number { return this.jet.soaked }
 
   step(h: number) {
