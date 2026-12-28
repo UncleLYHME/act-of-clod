@@ -67,6 +67,34 @@ export function hit(canvas: HTMLCanvasElement, e: MouseEvent, g: Guide, area: Ar
   return null
 }
 
+/** The ink outline keeps a yellow route visible on both asphalt and paper.
+ * Draw each leg in one stroke so the dots stay spaced around corners. */
+function directions(c: CanvasRenderingContext2D, g: Guide, pen: number): void {
+  const trail = g.trail
+  if (!trail) return
+  c.save()
+  c.lineCap = c.lineJoin = 'round'
+  const { legs } = trail
+  let last = g.at as { x: number; z: number }
+  for (let i = 0; i < legs.length;) {
+    const by = legs[i]!.by
+    c.beginPath()
+    c.moveTo(last.x, last.z)
+    while (legs[i]?.by === by) {
+      last = legs[i++]!
+      c.lineTo(last.x, last.z)
+    }
+    c.setLineDash(by === 'drive' ? [] : [by === 'ferry' ? 2.5 * pen : .01, 3.3 * pen])
+    c.strokeStyle = INK
+    c.lineWidth = 2.62 * pen
+    c.stroke()
+    c.strokeStyle = by === 'ferry' ? '#71e4ff' : GOLD
+    c.lineWidth = 1.48 * pen
+    c.stroke()
+  }
+  c.restore()
+}
+
 /** One survey drawing. The small copy turns with the camera, the fold-out keeps north at the top. */
 export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local', lit?: Destination): void {
   // Keep alpha even though the paper is opaque. With an opaque overlay some
@@ -265,6 +293,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     }
     c.restore()
   }
+  directions(c, g, wide ? 2.4 : local ? g.gear ? 1.2 : 1 : 1.39)
   const clock = g.lookout.front
   if (!local && !wide && g.town.tower.standing) {
     const cx = clock.x, cy = clock.z - 3.2, r = 5.3
@@ -326,12 +355,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   if (g.target && (local || g.target.building || !wide && g.target === g.lookout)) {
     const p = g.door(g.target), k = local ? Math.min(1, (w / scale * 0.41) / Math.max(1, g.metres(g.target))) : 1
     const a = x + k * (p.x - x), b = z + k * (p.z - z)
-    if (local) {
-      c.setLineDash([1.4, 1.5])
-      path(`M${x} ${z}L${a} ${b}`, '', INK, .7)
-      c.setLineDash([])
-    }
-    if (!local || g.target.building || k < 1) {
+    if (!local || k === 1 && g.target.building || k < 1 && !g.trail) {
       dot(a, b, local ? 2.5 : wide ? 6.8 : 3, GOLD, INK, local ? .7 : 1.2)
       dot(a, b, wide ? 2 : 1, INK)
     }

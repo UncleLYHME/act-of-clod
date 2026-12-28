@@ -52,6 +52,22 @@
 .dials strong { min-width: 2ch; text-align: right; font: 26px/1.2 var(--shout); }
 .dials small { font-size: 13px; }
 .pin { bottom: auto; top: -4px; }
+@media (min-width: 581px) {
+  :root:not([data-device='touch']) .street .dials:not([hidden]) + .pin {
+    top: auto;
+    left: -4px;
+    bottom: calc(100% + 10px);
+    width: calc(100% + 8px);
+    display: grid;
+    grid-template-columns: 1fr 1.62fr;
+    justify-content: center;
+    gap: 3px 6px;
+    text-align: center;
+    strong { grid-area: 1 / 1 / 2 / -1; white-space: normal; line-height: 1.14; }
+    svg { justify-self: end; }
+    span { justify-self: start; }
+  }
+}
 .pin strong { color: var(--marker); font-weight: 900; }
 .pin svg { flex: none; width: 20px; height: 20px; fill: var(--marker); }
 /* Keep the middle of the road and the car's brake lamps clear. */

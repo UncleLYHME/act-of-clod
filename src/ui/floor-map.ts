@@ -12,7 +12,7 @@ const TARGET = '#f39732', STAMP_RED = '#cf302d'
 /** Which door to make for on this floor. A different address needs an exit. */
 function goal(g: Guide, storey: Storey): Suite | undefined {
   if (g.target === g.here && g.room) return g.room
-  const street = !g.target || !g.here || g.here.front.distanceTo(g.door(g.target)) <= g.here.rear.distanceTo(g.door(g.target))
+  const street = g.streetExit ?? (!g.target || !g.here || g.here.front.distanceTo(g.door(g.target)) <= g.here.rear.distanceTo(g.door(g.target)))
   return storey.rooms.find(r => r.through && r.front === street)
 }
 

@@ -120,7 +120,7 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   drawMap(canvas, g, area)
   const switcher = button(wide ? 'Addresses' : 'Places', () => change(wide ? 'street' : 'places'), { class: 'places-button' })
   const total = wide ? `${g.completed} / ${g.places.length} places` : `${g.count} / ${g.addresses.length}`
-  const arrow = wide ? 'Pin a place for directions.' : out ? 'Open Places to see your position.' : 'The red arrow shows where you are.'
+  const arrow = g.trail ? 'Solid line to drive, dots to walk.' : wide ? 'Pin a place for directions.' : out ? 'Open Places to see your position.' : 'The red arrow shows where you are.'
   return h('section', { class: g.trial ? 'atlas survey on-route' : 'atlas survey' }, h('header', {}, heading, h('b', {}, total)),
     caption, h('div', { class: 'fold' }, canvas, list),
     h('footer', { class: 'row' }, back, !g.trial && switcher, inside && button('Rooms', () => change('here')),
@@ -181,6 +181,6 @@ function floorPage(g: Guide, address: Address, at: Inside, back: HTMLButtonEleme
 
 export function bearing(g: Guide): number {
   if (!g.target) return 0
-  const p = g.door(g.target)
+  const p = g.trail?.aim ?? g.door(g.target)
   return direction(Math.atan2(p.x - g.at.x, g.at.z - p.z) - g.heading)
 }

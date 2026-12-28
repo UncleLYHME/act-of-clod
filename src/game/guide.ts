@@ -9,6 +9,9 @@ import { closed, courses, Trial, type Course } from './trial.ts'
 import { boardroomAbove, FLIGHT, HALL_END, levelOf } from '../world/interiors.ts'
 import { RUN, WELL } from '../world/belfry.ts'
 import { attractions, type Landmark } from './places.ts'
+import { Directions, type Trail } from './directions.ts'
+import { Survey } from './survey.ts'
+import type { Thing } from '../physics/thing.ts'
 import type { Ascent } from '../world/tower.ts'
 import type { Building } from '../world/building.ts'
 import type { Suite } from '../world/shell.ts'
@@ -82,13 +85,14 @@ export class Guide {
   private recorded = 0
   count = 0
   private readonly save: Save
+  private directions?: Directions
 
   constructor(town: Town, save: Save) {
     this.town = town
     this.save = save
   }
 
-  index(): void {
+  index(things: readonly Thing[]): void {
     for (const building of this.town.buildings) {
       if (building.spec.base) continue
       const gates = building.shell.doors.filter(d => d.outside)
@@ -97,12 +101,18 @@ export class Guide {
       this.addresses.push({ building, name: building.spec.shop?.name ?? building.spec.name, front, rear, visited: false, floors: floors(this.town, building.spec.name) })
     }
     this.addresses.sort((a, b) => fieldNumber(a.building.spec) - fieldNumber(b.building.spec))
+    this.directions = new Directions(new Survey(things), this.addresses.map((a, i) => {
+      const rooms = a.floors[0]!.rooms.filter(r => r.through)
+      return { name: a.name, number: i + 1, front: a.front, rear: a.rear,
+        open: () => !!a.building.structure.standing && rooms.length === 2 && rooms.every(r => !r.lost) }
+    }))
     this.inspections.indexTown(this.addresses)
     this.courses = courses(this.addresses)
     this.refresh()
   }
 
   pin(address: Destination | null, room: Suite | null = null): void {
+    this.directions?.reset()
     this.trial = null
     this.result = ''
     this.target = address
@@ -135,6 +145,7 @@ export class Guide {
     if (!trial) { this.pin(null); this.cue = 'stamp'; return }
     const next = trial.arrive(fling.time)
     if (next) {
+      this.directions?.reset()
       this.target = next.address
       this.room = next.room
       this.entrance = null
@@ -191,8 +202,15 @@ export class Guide {
   get instruction(): string {
     if (!this.target || !this.inside) return ''
     const go = this.goalFloor, delta = this.flight === null ? go - this.inside.level : go > this.flight ? 1 : -1
-    const end = this.here === this.target && this.room ? roomName(this.room) : 'Exit'
+    const exit = this.streetExit
+    const end = this.here === this.target && this.room ? roomName(this.room) :
+      exit === undefined ? 'Exit' : exit ? 'Street exit' : 'Yard exit'
     return delta ? `${delta > 0 ? 'Up' : 'Down'} to ${floorName(go)} · ${end}` : end
+  }
+
+  get streetExit(): boolean | undefined {
+    const via = this.directions?.via
+    if (via && this.here && via.shop.front === this.here.front) return via.exit === this.here.front
   }
 
   refresh(): void {
@@ -208,6 +226,14 @@ export class Guide {
   get driveUp(): boolean {
     const a = this.target
     return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp')
+  }
+
+  /** Directions affect the map and compass only. Arrivals, stamps and
+   * the room directory still use the actual distance to the entrance. */
+  get trail(): Trail | null {
+    if (!this.target || !this.gear && (this.inside || this.tower)) return null
+    const mode = !this.gear ? 'walk' : this.driveUp ? 'drive' : 'park'
+    return this.directions?.follow(this.at, this.door(this.target), mode, this.town.harbour.ferry.boat.state === 'home') ?? null
   }
 
   get completed(): number { return this.save.outings?.length ?? 0 }
@@ -294,11 +320,13 @@ export class Guide {
     this.speed = Math.round(Math.hypot(walker.vel.x, walker.vel.z) * 3.6)
     this.gear = drive?.car ? drive.gear : ''
     this.mowing = !!fling.foot?.mowing.busy
+    const wasInside = this.inside
     this.inside = null
     for (const building of this.town.buildings) {
       const at = building.locate(this.at)
       if (at) { this.inside = { ...at, building }; break }
     }
+    if (wasInside && !this.inside) this.directions?.reset()
     this.entrance = this.target ? this.door(this.target) : null
     this.here = this.inside ? this.addresses.find(a => a.building.spec.name === this.inside?.building.spec.name) ?? null : null
     this.flight = this.staircase()

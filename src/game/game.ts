@@ -169,7 +169,7 @@ export class Game {
   /** There is nothing to play with until this is done. */
   async build(report: Report): Promise<void> {
     await this.town.build((done, doing) => report(done * 0.94, doing))
-    this.guide.index()
+    this.guide.index(this.physics.things)
     await report(0.94, 'Rounding down your chances')
     const { setup } = this.save
     await gradually(this.outside())

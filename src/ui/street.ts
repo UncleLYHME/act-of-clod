@@ -27,6 +27,7 @@ export class Street {
   readonly node = h('div', { class: 'street', hidden: true }, this.canvas, this.count, this.speed, this.aim)
   readonly marker = h('div', { class: 'door-pin', hidden: true })
   private readonly destination = new Vector3()
+  private near = false
   private driving = false
   private moving = 0
   private idle = 0
@@ -54,7 +55,7 @@ export class Street {
 
   /** Track the actual lintel. Hide at the threshold, leaving the crossing clear. */
   point(root: HTMLElement, screen: (p: Vector3) => { x: number; y: number } | null): void {
-    const p = !this.node.hidden && !this.aim.hidden ? screen(this.destination) : null
+    const p = this.near && !this.node.hidden && !this.aim.hidden ? screen(this.destination) : null
     if (!p || p.x < 32 || p.x > innerWidth - 32 || p.y < 72 || p.y > innerHeight * 0.69) {
       this.marker.hidden = true
       return
@@ -102,12 +103,15 @@ export class Street {
       this.gear.classList.toggle('braking', g.gear === 'Brake')
     }
     if (g.target && !this.aim.hidden) {
-      this.destination.copy(g.door(g.target))
+      const trail = g.trail, via = trail?.via
+      const distance = g.metres(g.target), remaining = trail?.metres ?? distance
+      this.destination.copy(via?.entry ?? g.door(g.target))
+      this.near = via ? this.destination.distanceTo(g.at) < 12 : distance < 23 && remaining < distance + 4
       this.destination.y += 1.4
-      label(this.marker, g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
+      label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
       this.pointer.style.transform = `rotate(${bearing(g)}deg)`
       label(this.stop, g.target.name)
-      label(this.distance, `${g.metres(g.target)} m`)
+      label(this.distance, `${remaining} m`)
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
     if (drive.blocked) return drive.car ? 'No room to get out' : 'Door blocked · Try the other side'
@@ -154,6 +158,9 @@ export class Street {
     const market = !drive.car && g.town.harbour.market.hint(g.at)
     if (market) return market
     if (g.target) {
+      const trail = g.trail
+      if (trail?.park) return 'Park and get out'
+      if (!drive.car && trail?.via) return 'Through ' + trail.via.shop.name
       if (g.target === g.lookout) return 'Ring the bell'
       if (g.room) return roomName(g.room)
       if (!g.target.building && g.metres(g.target) < 9) return drive.car && !g.driveUp ? 'Park and get out' : g.target.tip

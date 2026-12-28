@@ -1,0 +1,141 @@
+// Use the published street directions, including an actual walk across
+// the two ground-floor suites and a drive from the starting parking bay.
+import assert from 'node:assert/strict'
+import { open } from './browser.mjs'
+
+const { page, browser, errors } = await open('?manual&q=low&blank', { width: 896, height: 504 })
+try {
+  const result = await page.evaluate(() => {
+    const { game: g, step, input } = clod
+    const { guide, town, walker, physics } = g
+    const tick = (n = 1) => step(n, 1 / 60, false)
+    const tap = key => { input.press(key); input.release(key); tick() }
+    const need = (ok, why) => { if (!ok) throw Error(why) }
+    const stop = symbol => guide.places.find(p => p.symbol === symbol)
+    const start = () => {
+      bot.clean()
+      g.setting({ mode: 'roam', weather: 'clear', time: 'day' })
+      g.play('roam')
+      tick(12)
+    }
+    start()
+    const tailor = guide.addresses.find(a => a.name === 'Suits You')
+    const garden = stop('garden')
+    const trig = a => Math.atan2(Math.sin(a), Math.cos(a))
+    const gap = (a, b) => Math.hypot(b.x - a.x, b.z - a.z)
+    const people = new walker.shape.constructor(.39, .29)
+    const car = new walker.shape.constructor(.01, .985)
+    const still = { x: 0, y: 0, z: 0, w: 1 }
+    let scanned = 0, segments = 0
+    const elevation = p => Math.abs(p.x) < 44 ? 1.02 * Math.max(0, Math.min(1, (-154.68 - p.z) / 2.69)) : 0
+    // Sweep the outdoor parts of each line against the real colliders.
+    // Doorways and ferry crossings have their own traversal tests.
+    const sweep = (a, b, stop) => {
+      if (b.by === 'hall' || b.by === 'ferry' || gap(a, b) < .01) return
+      // Split at the two ends of the sloping walkway up to the quay.
+      for (const z of [-154.68, -157.37]) if ((a.z - z) * (b.z - z) < 0) {
+        const p = { x: a.x + (b.x - a.x) * (z - a.z) / (b.z - a.z), z, by: b.by }
+        sweep(a, p, stop)
+        sweep(p, b, stop)
+        return
+      }
+      const driving = b.by === 'drive'
+      const from = { x: a.x, z: a.z, y: (driving ? 1.21 : 1.01) + elevation(a) }
+      const delta = { x: b.x - a.x, z: b.z - a.z, y: elevation(b) - elevation(a) }
+      const hit = physics.world.castShape(from, still, delta, driving ? car : people, 0, 1, true, undefined, undefined, undefined, undefined, c => {
+        const o = physics.ownerOf(c)
+        if (c.isSensor() || o?.kind !== 'thing' || o.thing === g.state.fling.foot.drive.car) return false
+        const { spec } = o.thing
+        if (spec.offstage || spec.nature === 'moved') return false
+        const shape = spec.shapes[o.thing.colliders.indexOf(c)]
+        return !shape?.treads
+      })
+      if (hit) throw Error([stop.name, b.by, a.x, a.z, b.x, b.z, physics.ownerOf(hit.collider).thing.name].join(' '))
+      segments++
+    }
+    const survey = () => {
+      for (const destination of [...guide.addresses, ...guide.places]) {
+        guide.pin(destination)
+        const trail = guide.trail
+        need(trail?.legs.length, 'no path to ' + destination.name)
+        need(gap(guide.door(destination), trail.legs.at(-1)) < (guide.driveUp && guide.gear ? 4.25 : 2.4), 'wrong entrance ' + destination.name)
+        let previous = guide.at
+        for (const leg of trail.legs) {
+          sweep(previous, leg, destination)
+          previous = leg
+        }
+        scanned++
+      }
+    }
+    survey()
+    guide.pin(garden)
+    const meters = guide.trail.metres
+    need(guide.trail.via?.shop.name === tailor.name && meters < 40, 'missing shortcut')
+    const through = tailor.floors[0].rooms.find(r => r.through)
+    through.lost = true
+    need(guide.trail.via?.shop.name !== tailor.name && guide.trail.metres > meters, 'through a destroyed room')
+    through.lost = false
+    guide.pin(garden)
+    const walk = back => {
+      const rooms = new Set(), doors = new Set()
+      let hall = false
+      input.press('KeyW')
+      for (let i = 0; i < 1150; ++i) {
+        if (back && hall && !guide.here && walker.pos.x < 8.3 || !back && !guide.target) break
+        need(g.state.fling.foot, 'lost footing')
+        let aim = guide.trail?.aim
+        if (guide.here === tailor) {
+          need(!guide.trail && guide.streetExit === back, 'wrong floor plan or exit')
+          if (guide.inside.area === 'Hall') hall = true
+          if (guide.inside.suite?.through) rooms.add(guide.inside.suite.number)
+          const a = back ? tailor.front : tailor.rear, b = back ? tailor.rear : tailor.front
+          aim = a.clone().lerp(b, -.11)
+        }
+        for (const d of tailor.building.shell.doors) if (town.doors.swing(d.thing)) doors.add(d.thing)
+        const p = walker.pos
+        need(aim, 'lost directions')
+        const turn = trig(Math.atan2(aim.x - p.x, p.z - aim.z) - g.rig.yaw)
+        input.look(Math.max(-.16, Math.min(.16, turn)) / .0022, 0)
+        tick()
+      }
+      input.release('KeyW')
+      tick(8)
+      need(hall && rooms.size === 2 && doors.size === 3, 'hall, rooms, doors ' + [back, hall, rooms.size, walker.pos.toArray(), ...[...doors].map(t => t.name)])
+      need([...doors].every(d => d.state === 'home'), 'door broken')
+    }
+    walk(false)
+    need(!guide.target && guide.metres(garden) < 4, 'missed the greenhouse')
+    guide.pin(guide.addresses.find(a => a.name === 'Clod Mutual HQ'))
+    walk(true)
+    need(guide.at.x < 10 && guide.target, 'wrong side of the shop')
+
+    start()
+    // Remove passing traffic so a pedestrian or a reversing van cannot
+    // change the steering test. Keep the real parked cars and kerbs.
+    const traffic = town.life.traffic
+    traffic.most = 0
+    for (const driver of traffic.drivers) driver.car.leave()
+    guide.pin(garden)
+    tap('KeyC')
+    bot.transfer(true)
+    tick(30)
+    need(guide.gear && guide.trail.park, 'already parked beside the entrance')
+    survey()
+    guide.pin(stop('wash'))
+    const approach = guide.trail.metres
+    need(guide.trail.legs.every(p => p.by === 'drive'), 'parked before the wash')
+    for (let i = 0; i < 1740 && guide.target; i++) {
+      const { aim } = guide.trail, p = walker.pos
+      need(guide.gear, 'walked the car route')
+      const turn = trig(Math.atan2(aim.x - p.x, aim.z - p.z) - walker.yaw)
+      input.stick.x = -Math.max(-1, Math.min(1, turn * 3.62))
+      input.stick.y = walker.vel.length() < 6.65 ? 1 : 0
+      tick()
+    }
+    input.stick.x = input.stick.y = 0
+    need(!guide.target && guide.metres(stop('wash')) <= 4, 'missed the entrance')
+    return { scanned, segments, walk: meters, drive: approach }
+  })
+  assert.deepEqual(errors, [])
+  console.log('PASS directions', result)
+} finally { await browser.close() }
