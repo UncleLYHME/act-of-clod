@@ -11,6 +11,14 @@ export const HITS = {
     s.tone({ hz: [165 * r, 62, 40], dur: 0.24, vol: 0.95 * k }).noise({ hz: [900 * r, 240], q: 0.6, dur: 0.11, vol: 0.8 * k }).noise({ hz: 2100 * r, q: 0.8, dur: 0.03, vol: 0.35 * k })
     s.tone({ hz: [240 * r, 330 * r, 210], dur: 0.09, vol: 0.12 * k, wave: 'triangle', at: 0.05 })
   },
+  // The boot and the short, pitched sound of the inflated bladder.
+  kick: (s, k) => {
+    const r = any(.94, 1.06)
+    s.noise({ hz: [2450, 550], q: .74, dur: .041, vol: .68 * k })
+      .tone({ hz: [204 * r, 102 * r, 89 * r], dur: .163, vol: .97 * k })
+      .tone({ hz: [386 * r, 192 * r], dur: .094, vol: .31 * k, wave: 'triangle', at: .007 })
+      .noise({ hz: [570, 210], q: 1.8, dur: .11, vol: .57 * k, at: .004 })
+  },
   // celery, mostly
   crunch: (s, k) => {
     s.tone({ hz: [210, 84, 52], dur: 0.19, vol: 0.36 * k, at: 0.065, wave: 'triangle' })

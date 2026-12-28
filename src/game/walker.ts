@@ -1,6 +1,6 @@
 import type { Collider, KinematicCharacterController, RigidBody } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
-import { flaunt, gait, getUp, strideOf } from '../actor/gait.ts'
+import { flaunt, gait, getUp, strideOf, type Boot } from '../actor/gait.ts'
 import { POSES, type PoseName } from '../actor/pose.ts'
 import { prepareReach, type Handover, type Reach } from '../actor/reach.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
@@ -9,6 +9,7 @@ import { FEET, GRAVITY, RAPIER, type Physics, type Zone } from '../physics/physi
 import type { Thing } from '../physics/thing.ts'
 import type { PersonId } from '../rules/people.ts'
 import { Rebound, support } from '../physics/rebound.ts'
+import { plant } from './kick.ts'
 import { clear } from './overlook.ts'
 
 /** Metres from sole to scalp, and half as wide as a door allows. */
@@ -27,6 +28,7 @@ const V = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(),
 
 export interface Wish {
   facing?: number
+  boot?: Boot
   /** Which way, in the world. Longer than 1 is no faster. */
   x: number
   z: number
@@ -212,6 +214,7 @@ export class Walker {
     // about two metres to stop in snow and a short shuffle in the dry.
     const d = V.length(), most = (this.grounded ? (far < 0.1 ? 55 : 38) * Math.sqrt(this.grip) : far < 0.1 ? 3 : 18) * (this.stun > 0 ? 0.25 : 1) * h
     vel.addScaledVector(V, d > most ? most / d : 1)
+    if (wish.boot && wish.facing !== undefined && this.grounded && !busy) plant(vel, wish.boot)
     const turning = (far > 0.15 || wish.facing !== undefined) && !busy
     this.lean = damp(this.lean, turning && wish.facing === undefined ? clamp(wrap(Math.atan2(wish.x, wish.z) - this.yaw), -1, 1) : 0, 9, h)
     if (turning) {
@@ -471,14 +474,14 @@ export class Walker {
     this.travel.lerp(V, 1 - Math.exp(-21 * dt))
     if (this.air < 1) this.phase += ((v * dt) / strideOf(who, this.pace, this.travel.x)) * Math.PI * 2
     // half a foot of nothing is a kerb, not a jump
-    const moving = gait(who, { phase: this.phase, pace: this.pace, travel: this.travel, rise: airborne ? this.vel.y : null, air: this.air, rebound: this.bounce.aloft, leftLead: this.leftLead, t: this.t, squat: Math.max(this.squat, this.bounce.bend), limp: this.limp })
+    const moving = gait(who, { boot: this.wish.boot, phase: this.phase, pace: this.pace, travel: this.travel, rise: airborne ? this.vel.y : null, air: this.air, rebound: this.bounce.aloft, leftLead: this.leftLead, t: this.t, squat: Math.max(this.squat, this.bounce.bend), limp: this.limp })
     if (this.rising >= 1) this.lying = null
     const recovery = this.lying ? getUp(moving, this.rising) : null
     const { pose, hips, ankles } = recovery ?? moving
     this.ankles = ankles
     pose.waist = [pose.waist[0], pose.waist[1], pose.waist[2] - this.lean * clamp(v / RUN) * 0.42]
     pose.neck = [pose.neck[0], pose.neck[1] + this.lean * 0.36, pose.neck[2]]
-    const shown = !recovery && this.wish.pose && this.grounded && v < 0.6 ? flaunt(pose, POSES[this.wish.pose]) : pose
+    const shown = !recovery && !this.wish.boot && this.wish.pose && this.grounded && v < 0.6 ? flaunt(pose, POSES[this.wish.pose]) : pose
     P.copy(this.pos)
     P.y += hips - TALL / 2 - 0.02 - this.bounce.sink
     const rise = this.lying && recovery ? { from: this.lying, k: recovery.roll, floor: P.y - hips, ankles } : undefined

@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { STRIKE, type Boot } from '../actor/gait.ts'
+import { atFoot, strike } from './kick.ts'
 import { PULL } from '../world/peal.ts'
 import { Reach } from '../actor/reach.ts'
 import { clamp, wrap } from '../core/math.ts'
@@ -68,28 +70,47 @@ export class Smack {
   private readonly hand = new Reach()
   private readonly end = new THREE.Vector3()
   private struck = false
+  private running = 0
+  boot?: Boot
 
   get reach(): Reach | undefined { return this.hand.weight ? this.hand : undefined }
   get facing(): number | undefined { return this.t < .27 ? this.yaw : undefined }
 
-  start(heading: number): void {
+  start(heading: number, w?: FlingWorld): void {
     if (this.t < FINISH) return
     this.t = 0
     this.yaw = Math.PI - heading
     this.struck = false
+    this.boot = w && atFoot(w, this.yaw)
+    this.running = w ? Math.hypot(w.walker.vel.x, w.walker.vel.z) : 0
   }
 
   stop(): void {
     this.t = FINISH
+    this.boot = undefined
     this.hand.weight = 0
   }
 
   step(dt: number, w: FlingWorld, hit: (target: Contact) => void): void {
-    if (this.t >= FINISH) return
+    if (this.t >= FINISH) return this.stop()
     const { walker: me, rig, sound } = w
     if (this.t === 0 && Math.abs(wrap(me.yaw - this.yaw)) > .88) return
     const prev = this.t, t = this.t += dt, h = this.hand
     if (prev < .083 && t >= .083) sound.play('swish', { at: me.pos })
+    if (this.boot) {
+      if (!me.grounded) return this.stop()
+      if (prev < STRIKE) {
+        const near = atFoot(w, this.yaw)
+        if (near) {
+          this.boot.ahead = near.ahead
+          this.boot.height = near.height
+          this.boot.side = near.side
+          if (t >= STRIKE) strike(w, this.yaw, this.running)
+        }
+      }
+      this.boot.time = t
+      return
+    }
     const yaw = me.yaw
     turn.setFromAxisAngle(up, yaw)
     if (prev < CONTACT) {

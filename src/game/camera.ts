@@ -279,6 +279,8 @@ export class Rig {
     if (this.crane(target, dt)) return
     T.copy(target).addScaledVector(vel, this.walking || inside ? 0.05 : 0.08)
     if (driver !== null) T.y += 0.68
+    const field = walk ? this.shoulder.field : 0
+    const standBack = field ? this.shoulder.pitchView(T, this.cam.aspect, this.yaw, this.dist) : 0
     // indoors: stand in the street and look in through the window, like the neighbours do
     let across = flip || calmExit
     if (inside && this.idle > 0.4) {
@@ -291,9 +293,9 @@ export class Rig {
     this.focus.lerp(T, across ? 1 : 1 - Math.exp(-16 * dt))
     this.behind(D)
     if (!inside && !this.walking && this.idle > 0.4) this.sidestep(dt)
-    this.behind(D, this.yaw + (walk ? this.shoulder.offset : 0))
+    this.behind(D, this.yaw + (walk ? this.shoulder.offset : 0), Math.max(-1.28, this.pitch - .334 * field))
     const want = driver !== null ? 6.8 + clamp(speed / 22) * 1.8
-      : 4.6 - (walk ? this.shoulder.closer : 0) + clamp(speed / 40) * 2.6 + (this.walking ? 0 : 1.8 * this.shake)
+      : 4.6 + standBack - (walk ? this.shoulder.closer : 0) + clamp(speed / 40) * 2.6 + (this.walking ? 0 : 1.8 * this.shake)
     if (this.leavingDoor) {
       this.dist = this.shoulder.pullAway(this.cam.position, this.focus, D, this.dist, want, this.viewAge, dt)
       return this.finish(58, dt, this.reveal < 1 ? this.backOut(target) : 0)
@@ -330,7 +332,8 @@ export class Rig {
     const near = walk ? this.closeUp(walk.at) : 0
     this.threshold = Math.max(0, this.threshold - dt / 0.46)
     if (framing) previous.copy(this.cam.quaternion)
-    this.finish(this.calm ? 58 : 58 + clamp((speed - 12) / 32) * 20 + (this.walking ? 0 : 7 * this.shake), dt, Math.max(near, this.threshold), !!walk)
+    const extra = this.calm ? 0 : clamp((speed - 12) / 32) * 20 + (this.walking ? 0 : 7 * this.shake)
+    this.finish(58 + 6 * field + extra, dt, Math.max(near, this.threshold), !!walk)
     if (framing) this.cam.quaternion.copy(previous.rotateTowards(this.cam.quaternion, dt * 5.4))
     // On foot the shoulder sweep already stops short of walls. Someone
     // walking past must not punch a temporary hole through a door or arm.

@@ -124,6 +124,8 @@ export class Street {
       if (inside.area === 'Office') return 'Boardroom · Regional head office'
       return `${inside.area} · ${g.here.name}`
     }
+    const match = !drive.car && g.town.pitch.hint(g.at)
+    if (match) return match
     if (g.target) {
       if (g.target === g.lookout) return 'Ring the bell'
       if (g.room) return roomName(g.room)

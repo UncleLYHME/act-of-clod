@@ -95,10 +95,6 @@ function petrol(s: Site, [x, z]: Spot): void {
   for (const [dx, dz] of [[-6.6, -4.4], [-5.8, -4.9], [6.8, 4]] as const) barrel(s, [x + dx, z + dz])
 }
 
-function goal(s: Site, [x, z, ry = 0]: Spot): void {
-  s.add({ name: 'Goalposts', cover: 'street', value: 420, nature: 'bolted', at: [x, 1.2, z], ry, mass: 30, grip: 60, shapes: [{ kind: 'post', r: 0.07, h: 2.4, at: [-2.6, 0, 0] }, { kind: 'post', r: 0.07, h: 2.4, at: [2.6, 0, 0] }, { kind: 'post', r: 0.07, h: 5.2, at: [0, 1.2, 0], axis: 'x' }], object: prototype('goal', (b) => { for (const e of [-1, 1]) b.cyl(0.07, 0.07, 2.4, e * 2.6, 0, 0, 0xf5f2ea, LOOK.gloss, 10).pipe([[e * 2.6, 1.2, 0], [e * 2.6, -1.1, -1.5]], 0.03, 0xf5f2ea, LOOK.gloss, 4); b.cyl(0.07, 0.07, 5.3, 0, 1.2, 0, 0xf5f2ea, LOOK.gloss, 10, { rz: Math.PI / 2 }); for (let i = 0; i < 12; i++) b.pipe([[-2.5 + i * 0.455, 1.2, 0], [-2.5 + i * 0.455, -1.1, -1.5]], 0.012, 0xf5f2ea, LOOK.matte, 3); for (let i = 1; i < 5; i++) b.pipe([[-2.6, 1.2 - i * 0.46, -i * 0.3], [2.6, 1.2 - i * 0.46, -i * 0.3]], 0.012, 0xf5f2ea, LOOK.matte, 3) }) })
-}
-
 /** What there is between the last street and the end of the set. All of it can be ruined. */
 export function outskirts(s: Site): void {
   // gardens behind the avenue
@@ -122,10 +118,8 @@ export function outskirts(s: Site): void {
     for (const [x, z] of [[56, -56], [57.5, -57.5], [56, -72], [54.6, -70.4], [40, -98]] as const) hay(s, [e * x, z])
     cow(s, [e * 57, -63, e * 2])
     cow(s, [e * 49, -97, e])
-    goal(s, [e * 16, -121, (-e * Math.PI) / 2])
   }
-  for (const [x, z] of [[-6, -118], [4, -124], [9, -116]] as const) cow(s, [x, z, x])
-  s.add({ name: 'Match ball', cover: 'street', value: 260, nature: 'loose', at: [0, 0.3, -121], mass: 2, bounce: 0.9, shapes: [{ kind: 'ball', r: 0.28 }], object: prototype('football', (b) => { b.ball(0.28, 0, 0, 0, 0xf5f2ea, LOOK.gloss); for (let i = 0; i < 8; i++) b.ball(0.09, Math.sin(i * 2.4) * 0.21, -0.2 + i * 0.057, Math.cos(i * 2.4) * 0.21, 0x2b2c38, LOOK.gloss) }) })
+  for (const [x, z] of [[-42, -118], [42, -124], [49, -116]] as const) cow(s, [x, z, x])
   for (let i = 0; i < 9; i++) cone(s, [-12 + i * 3, 65.4 + (i % 2) * 3.4])
   // the office kitchen, on the roof
   s.add({ name: 'Filing cabinet', cover: 'street', value: 260, nature: 'loose', at: [5.6, 15.75, 56], ry: -0.3, mass: 40, shapes: [{ kind: 'box', half: [0.25, 0.7, 0.32] }], debris: { bit: 'paper', color: [0xf5efe0], n: 40 }, onKnock: (t) => s.sound.play('paper', { at: t.body.translation() }), object: prototype('cabinet', (b) => { b.box(0.5, 1.4, 0.65, 0, 0, 0, 0x7f8a99, LOOK.paint, 0.03); for (let i = 0; i < 3; i++) b.box(0.42, 0.4, 0.03, 0, -0.44 + i * 0.45, -0.33, 0x98a3b2, LOOK.paint, 0.02) }) })

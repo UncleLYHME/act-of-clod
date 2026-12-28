@@ -22,6 +22,7 @@ import { gnomes, loo, phones } from './hidden.ts'
 import { board } from './signage.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
+import { Pitch } from './pitch.ts'
 import { outskirts } from './outskirts.ts'
 import { clockTower, type Tower } from './tower.ts'
 import { bouncyCastle } from './inflatables.ts'
@@ -50,6 +51,7 @@ export class Town {
   readonly buildings: Building[] = []
   /** Traffic. There is none until the roads are in. */
   movers!: Movers
+  pitch!: Pitch
   spout!: Spout
   tower!: Tower
   /** Everybody who lives here. */
@@ -107,6 +109,7 @@ export class Town {
     this.explosives()
     await breathe()
     outskirts(s)
+    this.pitch = new Pitch(s)
     await report(0.57, 'Painting the sky')
     this.sky = studio(s)
     await breathe()
@@ -129,6 +132,7 @@ export class Town {
     this.blinds = new Blinds(s.goods, this.buildings.flatMap((b) => [...b.shell.rooms.values()]))
     this.life = new Life(s)
     await gradually(this.life.moveIn(this.buildings, this.movers.tram, (t) => this.upset(t)))
+    this.pitch.supporters()
     this.pedestrians.push(...this.life.streets.people.map(p => p.actor), ...s.extras)
     for (const t of s.physics.things) {
       if (t.spec.axles) this.vehicles.push(t)
@@ -285,6 +289,7 @@ export class Town {
         push: { x: e * 1.5, y: 5, z: 0 },
       })
     }
+    this.pitch.step(h)
     this.spout.step(h)
   }
   /** A building that is making up its mind, or coming down. */
@@ -336,6 +341,7 @@ export class Town {
     const cut = this.site.eye.distanceToSquared(camera.position) > 9
     this.site.eye.copy(camera.position)
     this.tracks.age(dt)
+    this.pitch.lights()
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)
     this.doors.draw(camera.position)
     this.panels.draw(camera)
@@ -378,6 +384,7 @@ export class Town {
     for (const b of this.buildings) b.reset()
     this.sky()
     this.movers.cast(this.life.wild)
+    this.pitch.reset()
     yield
     yield* this.site.physics.hush()
     yield* this.life.deal()

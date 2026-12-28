@@ -29,6 +29,16 @@ export const plea = (s: Synth, who: PersonId): void => {
 
 /** Bystanders, motorists and livestock. */
 export const CREATURES = {
+  // A small terrace, not quite in unison. A few late claps.
+  roar: (s, k) => {
+    for (let i = 0; i < 6; i++) {
+      const hz = any(146, 331)
+      s.mouth({ hz: [hz, hz * 1.75, hz * 1.59, hz * 1.18], say: ['o', 'a', 'e'], wobble: [7, 16],
+        dur: any(.76, 1.22), vol: .165 * k, attack: .075, hold: .37, breath: .41, at: i * .049 })
+    }
+    s.noise({ hz: [600, 1250, 580], q: .81, dur: 1.68, vol: .29 * k, attack: .19, hold: .32 })
+    for (let j = 0; j < 14; j++) s.noise({ hz: any(840, 2300), q: 1, dur: .064, vol: .35 * k, at: .16 + j * .091 + any(0, .075) })
+  },
   /** A knock on hollow timber, then several wingbeats rising out of unison. */
   swarm: (s, k) => {
     s.noise({ hz: [1240, 410], dur: .11, vol: .7 * k })

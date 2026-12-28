@@ -603,6 +603,7 @@ export class Game {
     const watch = driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor)
     const swing = !!driver?.transfer || this.rig.leavingDoor || !!doorway?.busy
     this.town.draw(dt * slow, this.camera, watch ? this.walker.pos : undefined, swing)
+    this.town.pitch.aim(fling?.foot?.aim(this.rig.heading))
     this.seals?.draw(fling?.strolling && fling.foot && !car ? this.guide : null)
     const floor = this.contact.draw(this.physics, this.town, this.walker, this.ragdoll, !!car, this.camera.position)
     this.guide.heading = this.rig.heading
@@ -669,7 +670,7 @@ export class Game {
         const change = foot?.drive.transfer
         if (change) return this.rig.boarding(change.focus, change.yaw, change.view, c.lookX, c.lookY, dt, this.walker.pos)
         const walk = foot && !foot.drive.car ? {
-          at: this.walker.pos, airborne: !this.walker.grounded, panorama: foot.panorama,
+          at: this.walker.pos, field: this.town.pitch.view(this.walker.pos), airborne: !this.walker.grounded, panorama: foot.panorama,
           hand: foot.doorway.focus, turnTo: foot.doorway.heading, workingHand: foot.doorway.workingHand,
           gate: this.town.doors.entranceAt(this.walker.pos, 5.5),
           slope: foot.doorway.drawingShut ? 0 : this.guide.inside || this.guide.tower ? this.guide.slope(this.rig.yaw) : null,

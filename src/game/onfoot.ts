@@ -3,6 +3,7 @@ import { PULL } from '../world/peal.ts'
 import { TREAD } from '../audio/tread.ts'
 import { bounce } from '../physics/rebound.ts'
 import { Doorway } from './doorway.ts'
+import { atFoot } from './kick.ts'
 import { Smack, type Contact } from './smack.ts'
 import { Drive } from './drive.ts'
 import { STUNTS } from '../actor/pose.ts'
@@ -48,6 +49,12 @@ export class OnFoot implements Encounters {
   private pulling = false
   private queued = false
   private lastMat: Thing | null = null
+  aim(heading: number): number | undefined {
+    if (this.drive.car || this.drive.busy || this.me.recovering || this.doorway.busy || this.smack.boot) return
+    const yaw = Math.PI - heading
+    return atFoot(this.w, yaw) ? yaw : undefined
+  }
+
   get highDive(): boolean {
     const tower = this.w.town.tower
     return tower.standing && tower.board.above(this.me.pos)
@@ -88,7 +95,7 @@ export class OnFoot implements Encounters {
     // A fast display can submit two input frames before the next physics step.
     this.walk = { ...steer(c.x, c.y, heading), run, jump: c.flop || this.walk.jump, jumpHeld: c.jumpHeld, pose: stunt?.pose ?? null }
     if (!this.drive.nearby) this.doorway.use(c.cancel, this.walk)
-    if (free && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) this.smack.start(heading)
+    if (free && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) this.smack.start(heading, this.w)
     if (this.pulling) {
       const { x, z } = this.w.town.tower.bell.home.p, p = this.me.pos
       if (Math.hypot(p.x - x, p.z - z - PULL) > .63) this.pulling = false
@@ -112,8 +119,9 @@ export class OnFoot implements Encounters {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
     const wish = this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.smack.stop()
-    const facing = this.smack.facing
-    this.me.want(facing === undefined ? wish : { ...wish, facing })
+    const { facing, boot } = this.smack
+    const plant = boot && facing !== undefined
+    this.me.want(boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
     this.me.step(h, this)
     if (this.me.on && !this.doorway.busy) this.smack.step(h, this.w, this.then.smack)
@@ -137,6 +145,13 @@ export class OnFoot implements Encounters {
   bump(t: Thing, into: number): number | null {
     const { nature, tally, spring } = t.spec, door = tally?.what === 'doors'
     if (t.state === 'gone') return 1
+    if (t === this.w.town.pitch.ball) {
+      if (!this.smack.boot && into > .35 && this.me.grounded) {
+        this.then.push(t)
+        this.w.town.pitch.nudge(this.me.vel)
+      }
+      return 1
+    }
     if (t.brittle) return this.hit(t, Math.max(into, 3), 0.85)
     if (nature === 'fixed') return into > WALL && !spring ? this.splat(t, into) : 1
     if (t.state === 'loose' || nature === 'loose') {

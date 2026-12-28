@@ -15,6 +15,7 @@ export interface FootView {
   at: THREE.Vector3
   slope: number | null
   airborne?: boolean
+  field?: number
   panorama?: boolean
   hand?: THREE.Vector3
   workingHand?: 'L' | 'R'
@@ -88,6 +89,7 @@ export function frameDoor(physics: Physics, start: THREE.Vector3, end: THREE.Vec
 export class Shoulder {
   private readonly physics: Physics
   lift = 0
+  field = 0
   private turn = 0
   private tilt = 0
   dip = 0
@@ -102,7 +104,7 @@ export class Shoulder {
   constructor(physics: Physics) { this.physics = physics }
 
   reset(): void {
-    this.lift = this.dip = this.jambYaw = this.leverYaw = this.offset = this.detail = this.panning = 0
+    this.field = this.lift = this.dip = this.jambYaw = this.leverYaw = this.offset = this.detail = this.panning = 0
     this.takeoff = Infinity
     this.duck = 0
     this.manual = false
@@ -115,6 +117,7 @@ export class Shoulder {
       this.takeoff = Infinity
       this.duck = 0
     }
+    this.field = damp(this.field, walk?.field ?? 0, 5.6, dt)
     if (walk?.turnTo === undefined) this.manual = false
     else if (idle === 0) this.manual = true
     const turn = walk?.turnTo !== undefined && !this.manual && !calm && idle > .12
@@ -153,7 +156,7 @@ export class Shoulder {
     // otherwise swing through the sight line before the arm lets go.
     const across = turn ? .66 : jamb ? .47 : 1
     const offset = close && hand ? walk.workingHand === 'R' ? across : -across :
-      watch && !jamb && walk?.slope === null && walk.turnTo === undefined ? -clamp(angle * 1.12, -.61, .61) : 0
+      watch && !jamb && walk?.slope === null && walk.turnTo === undefined ? -clamp(angle * 1.12, -.61, .61) : this.field * (.544 - .054 * narrow)
     this.offset += clamp(damp(this.offset, offset, offset ? 9 : 4, dt) - this.offset, -4.1 * dt, 4.1 * dt)
     return yaw
   }
@@ -161,6 +164,17 @@ export class Shoulder {
   // Carry the same head turn across the threshold. Only the outdoor
   // shoulder view needs the extra lean towards the open jamb.
   get glanceYaw(): number { return this.jambYaw + this.leverYaw }
+
+  /** See both the instep and the goal without rotating the direction
+   * of the stick. Back up further in portrait so both posts fit. */
+  pitchView(focus: THREE.Vector3, aspect: number, yaw: number, dist: number): number {
+    const narrow = 1 - THREE.MathUtils.smoothstep(aspect, .46, .82)
+    // Look ahead only after the camera has backed out of the net.
+    const k = this.field * THREE.MathUtils.smoothstep(dist, 2.45, 4.6)
+    focus.addScaledVector(D.set(Math.sin(yaw), 0, -Math.cos(yaw)), (1.32 + 2.06 * narrow) * k)
+    focus.y -= .264 * k
+    return this.field * (2.15 + 3.05 * narrow)
+  }
 
   get closer(): number {
     return Math.max(Math.min(1.79, Math.abs(this.offset) * 2.48), this.detail * 1.79)
@@ -348,7 +362,7 @@ export class Shoulder {
     if (this.duck) lens.y = Math.max(.45, at.y - this.duck - .57, lens.y - 1.96 * this.duck)
   }
 
-  get framing(): boolean { return this.detail > .02 || Math.abs(this.offset) > .04 }
+  get framing(): boolean { return this.detail > .02 || (this.field < .02 && Math.abs(this.offset) > .04) }
 
   /** Draw in before swinging past a tree or shop window. If a corner
    * blocks the new sight line, approach along the old one first. */
