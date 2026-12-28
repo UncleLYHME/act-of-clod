@@ -1,10 +1,63 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Vector3 } from 'three'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { Physics, RAPIER } from '../src/physics/physics.ts'
-import { Shoulder } from '../src/game/shoulder.ts'
+import { cabinView, Shoulder } from '../src/game/shoulder.ts'
+import { Rig } from '../src/game/camera.ts'
 
 await RAPIER.init()
+Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800 })
+
+test('getting up beside a post clear of the chase camera keeps the same sight line', () => {
+  const physics = new Physics(), { world } = physics
+  world.createCollider(RAPIER.ColliderDesc.cuboid(.1, 2, .1).setTranslation(.45, 2, 1))
+  world.step()
+  const at = new Vector3(0, .88, 0)
+  for (const hz of [30, 60, 120]) {
+    const cam = new PerspectiveCamera(58, 1.6), rig = new Rig(cam, physics)
+    rig.onFoot(at, 0)
+    const start = cam.position.clone()
+    assert.ok(start.z > 4)
+    for (let i = 0; i < hz; ++i) {
+      rig.follow(at, new Vector3(), { x: 0, y: 0 }, 1 / hz, null, null, { at, slope: null, recovering: i < .55 * hz })
+      assert.ok(start.distanceTo(cam.position) < .01, 'pulled in at ' + hz + ' Hz')
+    }
+  }
+  world.free()
+})
+
+test('turning during a rise does not store up a jump for the first upright frame', () => {
+  const physics = new Physics(), at = new Vector3(0, .88, 0), still = new Vector3()
+  for (const hz of [30, 60, 120]) {
+    const cam = new PerspectiveCamera(58, 1.6), rig = new Rig(cam, physics)
+    rig.onFoot(at, 0)
+    const goal = cam.position.clone().setZ(-cam.position.z)
+    for (let i = 0; i < hz; ++i) {
+      const from = cam.position.clone(), q = cam.quaternion.clone()
+      rig.follow(at, still, { x: i === .3 * hz ? Math.PI : 0, y: 0 }, 1 / hz, null, null, { at, slope: null, recovering: i < .55 * hz })
+      if (i >= .5 * hz) {
+        assert.ok(goal.distanceTo(cam.position) < .16, 'late turn at ' + hz + ' Hz')
+        assert.ok(from.distanceTo(cam.position) < 4 / hz && q.angleTo(cam.quaternion) < 1 / hz)
+      }
+    }
+  }
+  physics.world.free()
+})
+
+test('a dive from the boarding ramp keeps a clear view through the open door until recovery', () => {
+  const floor = new Vector3(0, .74, 153)
+  for (const hz of [30, 60, 120]) {
+    const eye = floor.clone().add(new Vector3(.2, 2, -6.3))
+    for (let i = 0; i < hz; ++i) {
+      const prev = eye.clone()
+      cabinView(eye, floor, Math.PI, 1 / hz, true)
+      assert.ok(eye.distanceTo(prev) <= 13 / hz)
+      assert.ok(eye.z < floor.z - 2.5, 'passed through the lintel')
+    }
+    assert.ok(Math.abs(eye.x) < .01 && eye.z > floor.z - 3)
+    assert.ok(eye.y < floor.y + 1.8 && eye.y > floor.y + 1.4)
+  }
+})
 
 test('a slow manual turn always takes over from the displayed horn angle, even at the end of the return', () => {
   const world = new Physics()

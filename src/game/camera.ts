@@ -239,7 +239,7 @@ export class Rig {
     this.finish(this.calm ? 58 : 74, dt)
   }
 
-  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number; wash?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like } | null = null, driver: number | null = null, walk?: FootView): void {
+  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number; wash?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like; ramp?: boolean } | null = null, driver: number | null = null, walk?: FootView): void {
     const speed = vel.length()
     this.idle = look.x || look.y ? 0 : this.idle + dt
     if (this.atDoor && driver !== null) this.shoulder.depart(this.focus, target, this.yaw, driver)
@@ -264,7 +264,7 @@ export class Rig {
       this.peep = 0
       this.hole(null, 0)
       this.focus.lerp(target, 1 - Math.exp(-18 * dt))
-      cabinView(this.cam.position, inside.cabin, this.yaw, dt)
+      cabinView(this.cam.position, inside.cabin, this.yaw, dt, inside.ramp)
       this.dist = this.cam.position.distanceTo(target)
       this.reveal = tumbleFade(this.reveal, THREE.MathUtils.smoothstep(this.dist, .67, 1.18), this.dist, dt)
       this.threshold = Math.max(0, this.threshold - dt / .46)
@@ -337,7 +337,10 @@ export class Rig {
       T.copy(walk.at).y += .68
       P.lerp(T, 1 - THREE.MathUtils.smoothstep(this.dist, 0, 2))
     }
+    const rising = walk?.recovering && !across && walk.railPitch === undefined
+    let pan = 0
     if (framing) this.shoulder.approach(this.cam.position, walk.at, P, dt)
+    else if (rising) pan = this.shoulder.rise(this.cam.position, P, this.dist, Math.hypot(look.x, look.y), dt)
     else this.cam.position.lerp(P, across ? 1 : 1 - Math.exp(-22 * dt))
     if (!walk && this.dodge(P.copy(this.focus).addScaledVector(D, Math.min(free, this.dist)), target)) this.dist = this.cam.position.distanceTo(this.focus)
     this.eyes &&= this.walking && driver === null && this.cam.position.distanceToSquared(target) < 1.72
@@ -348,10 +351,11 @@ export class Rig {
       this.reveal = tumbleFade(last, this.reveal, this.cam.position.distanceTo(target), dt)
     }
     this.threshold = Math.max(0, this.threshold - dt / 0.46)
-    if (framing) previous.copy(this.cam.quaternion)
+    if (framing || rising) previous.copy(this.cam.quaternion)
     const extra = this.calm ? 0 : clamp((speed - 12) / 32) * 20 + (this.walking ? 0 : 7 * this.shake)
     this.finish(58 + 6 * field + extra, dt, Math.max(near, this.threshold), !!walk)
-    if (framing) this.cam.quaternion.copy(previous.rotateTowards(this.cam.quaternion, dt * 5.4))
+    // The lens cuts inside a fast turn, so it has to pivot faster than the boom.
+    if (framing || rising) this.cam.quaternion.copy(previous.rotateTowards(this.cam.quaternion, dt * 5.4 + 2 * pan))
     // On foot the shoulder sweep already stops short of walls. Someone
     // walking past must not punch a temporary hole through a door or arm.
     if (walk) { this.peep = 0; this.hole(null, 0) }

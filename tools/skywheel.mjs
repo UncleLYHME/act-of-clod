@@ -229,23 +229,34 @@ try {
     need(visible >= 8 && run.phase === 'ready', 'late dive did not overlap opening ' + visible)
     // Diving through an open door from the ramp must not cut the
     // chase camera straight through the lintel into the corner.
-    g.stroll(new THREE.Vector3(0, .09, start.z - 9), Math.PI, false, () => {})
-    wait(24)
-    input.press('KeyW')
-    for (let i = 0; i < 212 && w.pos.z < start.z - 1.54; i++) wait()
-    need(!wheel.inside(w.pos) && camera.position.z < start.z - 4, 'missed ramp')
-    tap('KeyF')
-    last.copy(camera.position)
-    let entered = false, ramp = 0
-    for (let i = 0; i < 164; i++) {
-      wait()
-      if (i === 3) input.release('KeyW')
-      ramp = Math.max(ramp, last.distanceTo(camera.position))
+    const dive = outside => {
+      g.stroll(new THREE.Vector3(0, .09, start.z - 9), Math.PI, false, () => {})
+      wait(24)
+      input.press('KeyW')
+      for (let i = 0; i < 212 && w.pos.z < start.z - 1.54; i++) wait()
+      need(!wheel.inside(w.pos) && camera.position.z < start.z - 4, 'missed ramp')
+      tap('KeyF')
       last.copy(camera.position)
-      if (!w.on && g.ragdoll.position(at).z > start.z - .35) entered = true
+      let entered = false, ramp = 0
+      for (let i = 0; i < 164; i++) {
+        // Some falls leave no standing room beside the bench. Exercise
+        // that recovery on the ramp even if this fall ended in the middle.
+        if (outside && i === 55) {
+          need(!w.on && entered, 'missed the dive into the open car')
+          g.state.fling.up(new THREE.Vector3(.157, start.y, start.z - 1.76), 0, true)
+        }
+        wait()
+        if (i === 3) input.release('KeyW')
+        ramp = Math.max(ramp, last.distanceTo(camera.position))
+        last.copy(camera.position)
+        if (!w.on && g.ragdoll.position(at).z > start.z - .35) entered = true
+      }
+      need(entered && ramp < .31, 'cut from the ramp into the car ' + ramp)
+      if (outside) need(w.on && w.floor?.name === 'Boarding ramp' && camera.position.z < start.z - 4, 'lost the ramp')
+      return ramp
     }
-    need(entered && ramp < .31, 'cut from the ramp into the car ' + ramp)
-    return { top, drift, shift, air, peak, forward, across, down, sway, delta, visible, ramp, bonuses }
+    const ramp = dive(false), backOut = dive(true)
+    return { top, drift, shift, air, peak, forward, across, down, sway, delta, visible, ramp, backOut, bonuses }
   })
   assert.deepEqual(errors, [])
   console.log('PASS', result)

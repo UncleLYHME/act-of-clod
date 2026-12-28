@@ -52,16 +52,16 @@ export class Skywheel {
   }
 
   /** A fallen rider's chest may be below the seat cushion. */
-  cabin(p: THREE.Vector3, eye: THREE.Vector3): { cabin: THREE.Vector3Like } | undefined {
+  cabin(p: THREE.Vector3, eye: THREE.Vector3): { cabin: THREE.Vector3Like; ramp: boolean } | undefined {
     // The doors can be opening while the rider is still down.
     if (abs(p.z - z) > 1.18 || this.first.body.state !== 'home') return
     const cabin = this.first.body.body.translation()
-    // Admit a chase camera through the open doorway from the ramp.
+    // A chase camera on the ramp can see in through the open doorway.
     // A lens off to one side stays with its ordinary collision sweep.
     const ramp = !this.run.bar && eye.z < z - .77 && eye.z > z - 7.8 && abs(eye.x - cabin.x) < .82
     if (!ramp && this.run.phase !== 'rolling' &&
       (abs(eye.x - cabin.x) > 1.17 || abs(eye.z - z) > .9 || eye.y < cabin.y + 1 || eye.y > cabin.y + 2.05)) return
-    if (abs(cabin.x - p.x) < 1.4 && p.y > cabin.y && p.y < cabin.y + 2.18) return { cabin }
+    if (abs(cabin.x - p.x) < 1.4 && p.y > cabin.y && p.y < cabin.y + 2.18) return { cabin, ramp }
   }
 
   inside(p: THREE.Vector3): boolean {

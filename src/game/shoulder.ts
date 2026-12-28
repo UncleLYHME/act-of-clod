@@ -40,21 +40,18 @@ export function tumbleFade(previous: number, wanted: number, gap: number, dt: nu
 /** In a glazed carriage a normal chase boom would be pressed against
  * the rider. Lift the camera into the upper corner behind the rider
  * instead, moving in the frame of the cabin even at the top of its arc. */
-export function cabinView(cam: THREE.Vector3, floor: THREE.Vector3Like, yaw: number, dt: number): void {
-  P.set(-1.06 * Math.sin(yaw + .56), 1.95, .74 * Math.cos(yaw + .56))
+export function cabinView(cam: THREE.Vector3, floor: THREE.Vector3Like, yaw: number, dt: number, ramp = false): void {
   cam.sub(floor)
-  if (cam.z < -.771) {
-    // A dive through the open doors can start a whole boom length
-    // away. Track in along the ramp, below the bar, before lifting.
-    const entrance = 1 - THREE.MathUtils.smoothstep(cam.z, -1.3, -.79)
-    P.x *= 1 - entrance
-    P.y -= .35 * entrance
-    cam.z = Math.min(-.77, cam.z + 8.6 * dt)
-    cam.x = damp(cam.x, P.x, 12, dt)
-    cam.y = damp(cam.y, P.y, 12, dt)
+  if (ramp) {
+    // A dive through the door can end with the walker getting up on
+    // either side. Keep the lens outside until we know which way to go.
+    cam.z += clamp(damp(cam.z, -2.68, 9, dt) - cam.z, -8.6 * dt, 8.6 * dt)
+    cam.x = damp(cam.x, 0, 12, dt)
+    cam.y = damp(cam.y, 1.62, 12, dt)
     cam.add(floor)
     return
   }
+  P.set(-1.06 * Math.sin(yaw + .56), 1.95, .74 * Math.cos(yaw + .56))
   cam.lerp(P, 1 - Math.exp(-8 * dt))
   cam.x = clamp(cam.x, -1.1, 1.1)
   cam.y = clamp(cam.y, 1.3, 1.98)
@@ -142,6 +139,7 @@ export class Shoulder {
   private manual = false
   private holdSide = false
   private panning = 0
+  private orbitLeft = 0
   private takeoff = Infinity
   private duck = 0
   constructor(physics: Physics) { this.physics = physics }
@@ -150,6 +148,7 @@ export class Shoulder {
     this.railPitch = this.railway = this.striker = this.field = this.lift = this.dip = this.jambYaw = this.leverYaw = this.offset = this.detail = this.panning = 0
     this.takeoff = Infinity
     this.duck = 0
+    this.orbitLeft = 0
     this.manual = false
     this.holdSide = false
   }
@@ -157,6 +156,7 @@ export class Shoulder {
   /** Look down at the brass while reaching. An explicit Close brings the
    * latch back into view, unless the player takes over with the mouse. */
   glance(walk: FootView | undefined, yaw: number, pitch: number, idle: number, calm: boolean, dt: number, aspect: number): number {
+    if (!walk?.recovering) this.orbitLeft = 0
     if (!walk || walk.slope !== null) {
       this.takeoff = Infinity
       this.duck = 0
@@ -439,6 +439,20 @@ export class Shoulder {
   }
 
   get framing(): boolean { return this.detail > .02 || (this.field < .02 && Math.abs(this.offset) > .04) }
+
+  /** Keep a get-up from jerking the view towards the standing pose. A
+   * deliberate turn must carry through the same damping as the lens,
+   * even if all the mouse travel arrived in one frame. As in normal
+   * walking, closeUp sweeps the resulting sight line at eye radius. */
+  rise(lens: THREE.Vector3, to: THREE.Vector3, dist: number, look: number, dt: number): number {
+    const blend = 1 - Math.exp(-22 * dt)
+    this.orbitLeft += look
+    const pan = this.orbitLeft * blend
+    this.orbitLeft -= pan
+    proposed.copy(to).sub(lens).multiplyScalar(blend).clampLength(0, 13 * dt + dist * pan)
+    lens.add(proposed)
+    return pan
+  }
 
   /** Draw in before swinging past a tree or shop window. If a corner
    * blocks the new sight line, approach along the old one first. */
