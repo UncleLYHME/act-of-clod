@@ -1,20 +1,32 @@
 import * as THREE from 'three'
-import { clamp, damp } from '../core/math.ts'
+import { clamp, damp, wrap } from '../core/math.ts'
 import { REST } from '../launcher/sling.ts'
 
-const eye = new THREE.Vector3(), dots = new THREE.Vector3()
+const eye = new THREE.Vector3(), dots = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
 const smooth = THREE.MathUtils.smoothstep
+
+/** A fast swipe can turn the table all the way round between frames.
+ * Keep the lens behind the seat, leaving room for the usual easing. */
+export function followTurn(cam: THREE.Vector3, focus: THREE.Vector3, yaw: number): void {
+  const bearing = Math.atan2(REST.x - cam.x, cam.z - REST.z)
+  const lag = wrap(yaw - bearing)
+  if (Math.abs(lag) <= .81 || cam.distanceToSquared(REST) > 144) return
+  const angle = clamp(lag, -.81, .81) - lag
+  cam.sub(REST).applyAxisAngle(up, angle).add(REST)
+  focus.sub(REST).applyAxisAngle(up, angle).add(REST)
+}
 
 /** Keep the pouch and the flight path in the same picture. A steep
  * launch used to leave just the pencil tips on screen. */
-export function lineUp(cam: THREE.Vector3, focus: THREE.Vector3, pouch: THREE.Vector3, dir: THREE.Vector3, yaw: number, pull: number, dt: number): number {
+export function lineUp(cam: THREE.Vector3, focus: THREE.Vector3, pouch: THREE.Vector3, dir: THREE.Vector3, yaw: number, pull: number, dt: number, cut: boolean): number {
+  if (!cut && pull > .12) followTurn(cam, focus, yaw)
   const arm = 4.3 + pull * .9
   const rise = Math.max(.51, 1.5 - arm * dir.y)
   eye.set(-Math.sin(yaw) * arm + Math.cos(yaw) * 1.05, rise, Math.cos(yaw) * arm + Math.sin(yaw) * 1.05).add(pouch)
   dots.copy(pouch).addScaledVector(dir, 16)
   const above = Math.atan2(.26 - rise, arm) + .29 + .065 * pull
   dots.y = Math.min(dots.y + .9, eye.y + Math.tan(above) * Math.hypot(dots.x - eye.x, dots.z - eye.z))
-  const k = 1 - Math.exp(-9 * dt)
+  const k = cut ? 1 : 1 - Math.exp(-9 * dt)
   cam.lerp(eye, k)
   focus.lerp(dots, k)
   return 56 + pull * 12 + 5 * smooth(dir.y, .34, .71)
@@ -24,7 +36,7 @@ export function lineUp(cam: THREE.Vector3, focus: THREE.Vector3, pouch: THREE.Ve
  * so that the shoes don't hide the entire body. The steering direction
  * stays along the throw, independent of the camera angle. */
 export class AirView {
-  active = false
+  mode: 'off' | 'aim' | 'flight' = 'off'
   side = 0
   tilt = 0
   close = 0
@@ -34,7 +46,7 @@ export class AirView {
   }
 
   launch(ray: THREE.Vector3): void {
-    this.active = true
+    this.mode = 'flight'
     this.centre()
     // Start at the pitch of the aiming lens. A chase camera pitched
     // straight down at release can whip through 15 degrees in one frame.

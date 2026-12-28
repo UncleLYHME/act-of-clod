@@ -130,7 +130,9 @@ export class Sling {
   }
 
   turn(dx: number, dy: number): void {
-    // all the way round: there is a town behind you as well
+    // The cushion turns with the pencils. Only the stretch of the
+    // tape should lag behind a quick change of aim.
+    if (dx) this.pouch.sub(REST).applyAxisAngle(UP, -dx).add(REST)
     this.yaw = wrap(this.yaw + dx)
     this.pitch = clamp(this.pitch - dy, PITCH[0], PITCH[1])
   }
@@ -159,7 +161,7 @@ export class Sling {
       A.copy(REST).addScaledVector(D, -(0.35 + this.pull * 3.7))
       A.y = Math.max(A.y, ROOF + 0.75)
       this.pouch.lerp(A, 1 - Math.exp(-24 * dt))
-      this.pouch.x += Math.sin(this.phase * 1.7) * 0.012 * this.pull
+      if (dt) this.pouch.x += Math.sin(this.phase * 1.7) * 0.012 * this.pull
     } else if (this.snapping) {
       // a loose spring around the rest point
       N.subVectors(REST, this.pouch).multiplyScalar(190).addScaledVector(this.speed, -5.5)

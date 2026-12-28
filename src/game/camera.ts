@@ -6,7 +6,7 @@ import { BASIN_Z } from '../world/basin.ts'
 import { behind, CameraBounds } from './camera-bounds.ts'
 import { clear, overlook } from './overlook.ts'
 import { DriverView } from './driver-view.ts'
-import { AirView, lineUp } from './air-view.ts'
+import { AirView, followTurn, lineUp } from './air-view.ts'
 import { Shoulder, cabinView, crossing, room, tumbleFade, type FootView } from './shoulder.ts'
 
 const T = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3()
@@ -111,7 +111,7 @@ export class Rig {
     this.finish(58, 0, this.closeUp(at), true)
   }
   forget(): void {
-    this.air.active = false
+    this.air.mode = 'off'
     this.bounds.cramped = 0
     this.driverView.restore(this.cam)
     this.driverView.reset()
@@ -188,12 +188,19 @@ export class Rig {
   aim(pouch: THREE.Vector3, dir: THREE.Vector3, pull: number, dt: number): void {
     this.yaw = Math.atan2(dir.x, -dir.z)
     this.pitch = -0.12
-    this.finish(lineUp(this.cam.position, this.focus, pouch, dir, this.yaw, pull, dt), dt)
+    // Returning to the roof is a new shot. Flying back through the town
+    // can put the lens in front of the seat during the next pull.
+    const cut = this.air.mode !== 'aim'
+    this.air.mode = 'aim'
+    const field = lineUp(this.cam.position, this.focus, pouch, dir, this.yaw, pull, dt, cut)
+    if (cut) { this.lens = field; this.shake = 0 }
+    this.finish(field, dt)
   }
 
   /** Rebase the chase on the passenger. The aiming point is far down
    * the street and would pull the camera through them on release. */
   launch(at: THREE.Vector3, yaw: number): void {
+    followTurn(this.cam.position, this.focus, yaw)
     this.yaw = yaw
     this.pitch = -.16
     this.dist = clamp(at.distanceTo(this.cam.position), 3.8, 5.5)
@@ -308,7 +315,7 @@ export class Rig {
     if (this.crane(target, dt)) return
     // Lead the throw by the distance it will travel, even when a hit
     // slows down the action. Otherwise we overtake Gary at the impact.
-    const air = this.air.active && !this.walking ? this.air : undefined
+    const air = this.air.mode === 'flight' && !this.walking ? this.air : undefined
     T.copy(target).addScaledVector(vel, (this.walking || inside ? .05 : .08) * (air ? look.slow ?? 1 : 1))
     if (driver !== null) T.y += 0.68
     const field = walk ? this.shoulder.field : 0

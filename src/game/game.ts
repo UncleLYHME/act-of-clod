@@ -602,7 +602,8 @@ export class Game {
       if (stamp) this.hud.inspected(stamp)
       if (this.guide.cue || stamp) this.sound.play(this.guide.cue ?? 'stamp')
     }
-    this.moveCamera(dt, c, V.clone(), W.clone())
+    // A final swipe belongs to the aim. The chase starts along that throw.
+    this.moveCamera(dt, s.kind === 'aim' && fling && !fling.strolling ? { ...c, lookX: 0, lookY: 0 } : c, V.clone(), W.clone())
     // lookAt updates the quaternion after the world matrix. Project labels
     // and position the listener with the same rotation as this frame.
     this.camera.updateMatrixWorld()
@@ -656,8 +657,8 @@ export class Game {
       this.charging = false
       if (s.pull > 0.12) {
         this.dots.visible = false
-        this.launch()
-        return
+        this.seat(0)
+        return this.launch()
       }
     } else s.pull = damp(s.pull, 0, 9, dt)
     this.doll.head.mood = s.pull > 0.55 ? 'scream' : 'calm'
