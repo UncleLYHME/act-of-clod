@@ -1,0 +1,80 @@
+import * as THREE from 'three'
+import type { Controls } from '../core/input.ts'
+import { clamp, damp } from '../core/math.ts'
+import { surfaceUniforms } from '../gfx/surface.ts'
+import type { Axles } from '../world/axles.ts'
+import type { Drive } from './drive.ts'
+
+const UP = new THREE.Vector3()
+
+/** Keep the chase camera following the car even when looking out of the
+ * windscreen. A rear check, a rollover or opening the door can then cut
+ * straight to a safe exterior shot without passing through the bodywork. */
+export class DriverView {
+  private selected = false
+  private turn = 0
+  private pitch = 0
+  private idle = 0
+  private readonly position = new THREE.Vector3()
+  private readonly rotation = new THREE.Quaternion()
+  private lens = 0
+  get active(): boolean { return this.lens !== 0 }
+
+  restore(cam: THREE.PerspectiveCamera): void {
+    if (!this.active) return
+    cam.position.copy(this.position)
+    cam.quaternion.copy(this.rotation)
+    cam.fov = this.lens
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    this.lens = 0
+  }
+
+  reset(): void {
+    this.selected = false
+    this.turn = this.pitch = this.idle = 0
+  }
+
+  choose(drive: Drive | undefined, c: Controls): Axles | null {
+    const car = drive?.car
+    if (!car?.spec.axles || drive?.transfer || car.state !== 'home' ||
+      UP.set(0, 1, 0).applyQuaternion(car.spec.axles.root.quaternion).y < .55) {
+      this.reset()
+      return null
+    }
+    if (c.changeView) {
+      if (this.selected) this.reset()
+      else this.selected = true
+    }
+    if (c.grab) {
+      this.turn = this.pitch = 0
+      return null
+    }
+    return this.selected ? car.spec.axles : null
+  }
+
+  draw(cam: THREE.PerspectiveCamera, axles: Axles, c: Controls, calm: boolean, dt: number): void {
+    this.position.copy(cam.position)
+    this.rotation.copy(cam.quaternion)
+    this.lens = cam.fov
+    const { chassis, truck, root } = axles
+    this.idle = c.lookX || c.lookY ? 0 : this.idle + dt
+    this.turn = clamp(this.turn + c.lookX, -1.37, 1.37)
+    this.pitch = clamp(this.pitch - c.lookY, -.48, .5)
+    if (!calm && this.idle > .58) {
+      this.turn = damp(this.turn, 0, 6, dt)
+      this.pitch = damp(this.pitch, 0, 6, dt)
+    }
+    // Ride the same sprung chassis as the hands and the steering column.
+    cam.quaternion.copy(root.quaternion).multiply(chassis.quaternion)
+    if (truck) cam.position.set(-.389, 1.049, 1.004)
+    else cam.position.set(-.36, .73, -.095)
+    cam.position.applyQuaternion(cam.quaternion).add(root.position)
+    cam.rotateY(Math.PI - this.turn)
+    cam.rotateX(this.pitch - (truck ? .217 : .199))
+    cam.fov = (truck ? 81 : 75) + 24 * clamp((1.32 - cam.aspect) / .8)
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    surfaceUniforms.uPeep.value.set(0, 0, 0, 0)
+  }
+}

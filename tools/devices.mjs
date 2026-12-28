@@ -1,5 +1,6 @@
 // Plays a fling from the title screen with only a controller, and again with only fingers. node tools/devices.mjs [keys|pad|touch|upright]
 import { launch, ready } from './browser.mjs'
+import { bindings, pointerLock } from './device-input.mjs'
 
 const need = (ok, what) => { if (!ok) throw new Error(`expected ${what}`) }
 async function start(browser, o) {
@@ -20,72 +21,6 @@ async function start(browser, o) {
 }
 
 const lit = (page) => page.evaluate("[...document.querySelectorAll('.part.lit')].map((e) => e.dataset.in).join()"), says = (page) => page.evaluate("document.querySelector('.says')?.textContent")
-/** Check DOM codes, including alternatives that the pictured keyboard groups together. */
-async function bindings(page) {
-  const read = () => page.evaluate(() => clod.input.read(1 / 60))
-  const keys = [
-    ['w ArrowUp', 'y', 1], ['s ArrowDown', 'y', -1], ['a ArrowLeft', 'x', -1], ['d ArrowRight', 'x', 1],
-    ['i', 'lookY', -1], ['k', 'lookY', 1], ['j', 'lookX', -1], ['l', 'lookX', 1],
-    ['ShiftLeft ShiftRight', 'grab'], ['Space', 'flop'], ['c', 'cancel'], ['f', 'tantrum'],
-    ['m', 'map'], ['Enter e', 'file'], ['p Escape', 'pause'], ['r', 'retry'],
-    ['1', 'stunt', 0], ['2', 'stunt', 1], ['3', 'stunt', 2], ['4', 'stunt', 3],
-  ]
-  const still = await read()
-  for (const [options, action, wanted = true] of keys) for (const key of options.split(' ')) {
-    await page.keyboard.down(key)
-    const down = await read(), held = await read()
-    await page.keyboard.up(key)
-    const released = await read()
-    const result = action.startsWith('look') ? Math.sign(down[action]) : down[action]
-    need(result === wanted && released[action] === still[action], key + ' to press and release ' + action)
-    if (key === 'Space') need(held.pull && !held.flop && !released.pull, 'one jump per press, steady braking while held')
-    if (wanted === true && action !== 'grab') need(!held[action], key + ' to trigger only once')
-  }
-}
-
-// A small WebKit window can capture the mouse while it is still outside.
-// It sends the same correction every frame, even with the mouse at rest.
-async function pointerLock(page) {
-  const [drift, aim, adjusted, across, combined, drag] = await page.evaluate(() => {
-    const { input } = clod
-    input.read(1 / 60)
-    const move = (clientX, clientY, movementX, movementY, buttons = 0) => {
-      window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX, clientY, movementX, movementY, buttons }))
-    }
-    const read = () => {
-      const c = input.read(1 / 60)
-      return [c.lookX, c.lookY]
-    }
-    const x = innerWidth + 100, y = innerHeight + 69
-    let locked = true
-    Object.defineProperty(input, 'locked', { configurable: true, get: () => locked })
-    try {
-      for (let n = 0; n < 6; n++) {
-        move(40, y, 0, -70)
-        move(x, y, -101, -70)
-        move(-17, 30, 17, 0)
-      }
-      const still = read()
-      move(200, 100, -101, -70)
-      const aim = read()
-      move(x, y, 17, -13)
-      const adjusted = read()
-      move(40, y, -101, -70)
-      const across = read()
-      move(x, y, -143, -83)
-      const combined = read()
-      locked = false
-      move(x, y, -101, -70, 1)
-      return [still, aim, adjusted, across, combined, read()]
-    } finally { delete input.locked }
-  })
-  need(drift.every(n => n === 0), 'no turn from an offscreen lock correction, got ' + drift)
-  need(aim.every(n => n < 0) && adjusted[0] > 0 && adjusted[1] < 0, 'genuine mouse motion under pointer lock')
-  need(across[0] === aim[0] && across[1] === 0, 'a horizontal turn with no vertical drift, got ' + across)
-  need(Math.abs(combined[0] / aim[0] - 42 / 101) < .001 && combined[1] === adjusted[1], 'only motion beyond the correction, got ' + combined)
-  need(String(aim) === String(drag), 'a drag without pointer lock to keep turning')
-}
-
 /** Work the street lever through the actual DOM, pad or touch events.
  * Closing again without entering should leave the visit unclaimed. */
 async function frontDoor({ page, step, shot }, device, open, close = open) {
@@ -145,7 +80,7 @@ const runs = {
     need(await page.evaluate("document.querySelector('.lcd output').textContent === '00:08'"), 'the clock to run')
     await shot('keys-hold')
     need((await hit('3')).title === 'Controls', '3 for the controls')
-    for (const [key, id, does] of [['f', 'KeyF', 'tantrum'], ['q', 'KeyQ', 'smack'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['j', 'KeyJ', 'look round'], ['g', 'KeyG', 'G does nothing']]) {
+    for (const [key, id, does] of [['f', 'KeyF', 'tantrum'], ['q', 'KeyQ', 'smack'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['j', 'KeyJ', 'look round'], ['v', 'KeyV', 'switch driving view'], ['g', 'KeyG', 'G does nothing']]) {
       await page.keyboard.down(key)
       await step(30)
       need(await lit(page) === id && (await says(page)).includes(does), `${key} to light up, got ${await lit(page)}: ${await says(page)}`)
@@ -254,6 +189,11 @@ const runs = {
       await set(i, false)
       await step(20)
     }
+    await set(11, true)
+    await step()
+    need(await lit(page) === 'StickR' && (await says(page)).includes('switch driving view'), 'a right stick click to explain the driving view')
+    await set(11, false)
+    await step(20)
     await stick(0, 0, 0.8, 0)
     need((await step()) && await lit(page) === 'StickR', 'the right stick to light up')
     await stick(0, 0, 0, 0)
@@ -302,6 +242,10 @@ const runs = {
     need(await page.evaluate('!!clod.game.state.fling.foot?.drive.transfer && !clod.game.state.fling.foot.smack.reach'), 'LB to leave the car approach alone')
     await page.evaluate(() => bot.transfer(true))
     need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'B to board the car')
+    await set(11, true)
+    await step(8)
+    need(await page.evaluate('clod.game.rig.driverView.active'), 'a held stick click to change view just once')
+    await set(11, false)
     await stick(0.4, -1, 0, 0)
     await step(24)
     need(await page.evaluate('clod.game.guide.speed > 8'), 'left stick to accelerate')
@@ -312,13 +256,16 @@ const runs = {
     await set(0, false)
     await set(4, true)
     await step(4)
-    need(await page.evaluate('clod.camera.position.z < clod.game.walker.pos.z'), 'LB to look back')
+    need(await page.evaluate('!clod.game.rig.driverView.active && clod.camera.position.z < clod.game.walker.pos.z'), 'LB to look back')
     await tap(5)
     need(await page.evaluate('clod.game.state.fling.foot.drive.horn > 0'), 'RB to sound the horn')
     await set(4, false)
     await set(7, true)
     await step(15)
     await set(7, false)
+    need(await page.evaluate('clod.game.rig.driverView.active'), 'releasing LB to bring the wheel back')
+    await tap(11)
+    need(await page.evaluate('!clod.game.rig.driverView.active'), 'a second click to go back to chase')
     need(await page.evaluate("clod.game.guide.gear === 'D' && clod.game.guide.speed > 5"), 'RT to drive')
     await set(6, true)
     await step(23)
@@ -340,7 +287,14 @@ async function thumbs(browser, viewport, name) {
   const t = await start(browser, { viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), { page, step, shot } = t
   const cdp = await t.context.newCDPSession(page), points = new Map()
   const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...points].map(([id, [x, y]]) => ({ id, x, y })) })
-  const down = (id, x, y) => { points.set(id, [x, y]); return send('touchStart') }, move = (id, x, y) => { points.set(id, [x, y]); return send('touchMove') }, up = (id) => { points.delete(id); return send(points.size ? 'touchMove' : 'touchEnd') }
+  const down = (id, x, y) => { points.set(id, [x, y]); return send('touchStart') }, move = (id, x, y) => { points.set(id, [x, y]); return send('touchMove') }
+  // A move containing just the remaining thumb leaves the second
+  // pointer captured. End only the one that actually came up.
+  const up = (id) => {
+    const [x, y] = points.get(id)
+    points.delete(id)
+    return cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ id, x, y }] })
+  }
   const middle = async (q) => { const b = await page.locator(q).first().boundingBox(); if (!b) throw new Error(`no ${q}`); return [b.x + b.width / 2, b.y + b.height / 2] }
   const tap = async (q) => { await page.locator(q).first().scrollIntoViewIfNeeded(); await down(9, ...await middle(q)); await up(9); await page.waitForTimeout(60); return step() }
   need(await page.evaluate("document.documentElement.dataset.device === 'touch'"), 'a phone to be taken for one')
@@ -440,7 +394,9 @@ async function thumbs(browser, viewport, name) {
   need(await page.locator('.stick:not(.rest)').isVisible(), 'the held stick to stay visible while boarding')
   await page.evaluate(() => bot.transfer(true))
   need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'Drive to board')
-  need(await page.locator('.thumb.smack').isHidden(), 'no Smack button at the wheel')
+  need(await page.locator('.thumb.smack').textContent() === 'View', 'View in place of Smack at the wheel')
+  await tap('.thumb.smack')
+  need(await page.evaluate('clod.game.rig.driverView.active && !clod.game.state.fling.foot.smack.reach'), 'View to switch to the driver without a smack')
   await move(5, viewport.width * 0.2, viewport.height * 0.74 - 68)
   await page.waitForFunction(() => clod.input.stick.y > .97)
   await step(24)
@@ -453,14 +409,16 @@ async function thumbs(browser, viewport, name) {
   await up(6)
   await down(7, ...await middle('.thumb.pose'))
   await step(3)
-  need(await page.evaluate('clod.camera.position.z < clod.game.walker.pos.z'), 'Rear to look back')
+  need(await page.evaluate('!clod.game.rig.driverView.active && clod.camera.position.z < clod.game.walker.pos.z'), 'Rear to look back')
   await shot(`${name}-rear`)
   await up(7)
   await tap('.thumb.rage')
+  need(await page.evaluate('clod.game.rig.driverView.active'), 'releasing Rear to return to the driver')
   need(await page.evaluate('clod.game.state.fling.foot.drive.horn > 0'), 'Horn to honk')
   await tap('.thumb.board')
   await page.evaluate(() => bot.transfer(false))
-  need(await page.evaluate('!clod.game.state.fling.foot.drive.car'), 'Exit to get out')
+  need(await page.evaluate('!clod.game.state.fling.foot.drive.car && !clod.game.rig.driverView.active'), 'Exit to get out')
+  need(await page.locator('.thumb.smack').textContent() === 'Smack', 'Smack on foot again')
   // Use the pavement for the longer test. Running any further on the roof
   // above would have taken us over the edge before testing Jump.
   await step(10)

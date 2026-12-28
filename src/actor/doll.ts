@@ -28,9 +28,12 @@ import { levelFoot } from './stance.ts'
 const A = new THREE.Vector3(), M = new THREE.Vector3(), B = new THREE.Vector3(), SIDE = new THREE.Vector3(), Q = new THREE.Quaternion()
 const sleeve = new THREE.Vector3()
 const tilt = new THREE.Euler(), rim = new THREE.Quaternion()
+// Roll both palms round the rim. The knuckles face the driver and
+// the thumbs lie just inside the wheel, above the spokes.
+const gripRoll = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), .94)
 const palms = {
-  L: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, Math.PI / 2, 'ZXY')),
-  R: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, -Math.PI / 2, 'ZXY')),
+  L: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, Math.PI / 2, 'ZXY')).multiply(gripRoll),
+  R: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, -Math.PI / 2, 'ZXY')).multiply(gripRoll),
 }
 
 function chest(o: Outfit): THREE.Mesh {
@@ -199,12 +202,15 @@ export class Doll {
     }
   }
 
-  /** On a threshold, fade the whole silhouette together, including any bandages. */
-  reveal(amount: number): void {
+  private seatedView = false
+  /** Fade the silhouette on a threshold. At the wheel keep both arms. */
+  reveal(amount: number, seatedView = false): void {
+    this.seatedView = seatedView
+    if (seatedView) amount = 0
     const next = amount === 0 ? LAYER.away : amount < 1 ? LAYER.portrait : LAYER.shown
     if (!this.root.layers.isEnabled(next)) this.root.traverse(o => o.layers.set(next))
     this.opacity = amount
-    this.root.visible = amount > 0
+    this.root.visible = amount > 0 || seatedView
   }
 
   /** First aid. A part only ever gets worse here; `treat` puts on what was there this morning. */
@@ -318,7 +324,7 @@ export class Doll {
     if (this.opacity < 1) {
       const base = this.opacity > 0 ? LAYER.portrait : LAYER.away
       for (const s of ['L', 'R'] as const) {
-        this.hands[s].layers.set(gripFor(s) ? LAYER.shown : base)
+        this.hands[s].layers.set(this.seatedView || gripFor(s) ? LAYER.shown : base)
       }
       if (hand) this.root.visible = true
     }
@@ -339,7 +345,7 @@ export class Doll {
       SIDE.set(1, 0, 0).applyQuaternion(Q)
       if (this.opacity < 1 && l.upper.startsWith('arm')) {
         const showing = gripFor(l.upper === 'armL' ? 'L' : 'R')
-        l.limb.mesh.layers.set(showing ? LAYER.shown : this.opacity ? LAYER.portrait : LAYER.away)
+        l.limb.mesh.layers.set(this.seatedView || showing ? LAYER.shown : this.opacity ? LAYER.portrait : LAYER.away)
         if (eye && showing) {
           // A first-person sleeve needs to enter from below the lens.
           // The actual shoulder joint can be on the near clipping plane

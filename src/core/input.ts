@@ -21,6 +21,7 @@ export interface Controls {
   flop: boolean
   jumpHeld: boolean
   smack: boolean
+  changeView: boolean
   /** Once per fling: everything at once. */
   tantrum: boolean
   retry: boolean
@@ -36,7 +37,7 @@ const dead = (v: number): number => (Math.abs(v) < 0.16 ? 0 : v)
 /** Slow near the middle of the stick, for people who are trying to aim. */
 const ease = (v: number): number => dead(v) * (0.35 + 0.65 * Math.abs(v))
 /** Standard gamepad layout. */
-export const PAD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const
+export const PAD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, start: 9, r3: 11, up: 12, down: 13, left: 14, right: 15 } as const
 
 export const currentPad = (): Gamepad | null => navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard') ?? navigator.getGamepads?.().find((p) => p?.connected) ?? null
 export const isPlayStation = (): boolean => /054c|playstation|dualsense|dualshock/i.test(currentPad()?.id ?? '')
@@ -213,6 +214,7 @@ export class Input {
       lookY: this.dy * turn + look('KeyK', 'KeyI') * Math.PI * 0.5,
       pull: this.button || held('Space', 'Pull'), grab: (!driving && !walking && this.button) || held('ShiftLeft', 'ShiftRight', 'Grab'),
       smack: walking && hit('KeyQ', 'MouseLeft'),
+      changeView: driving && hit('KeyV'),
       flop: hit('Space'), jumpHeld: held('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter', 'KeyE'), cancel: hit('RightMouse', 'KeyC'), pause: hit('Escape', 'KeyP'),
       stunt: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex((d) => k.has(d)),
       map: hit('KeyM'),
@@ -245,13 +247,14 @@ export class Input {
     c.y = clamp(c.y - dead(axis(1)), -1, 1)
     c.lookX += ease(axis(2)) * 2.6 * this.sensitivity * dt
     c.lookY += ease(axis(3)) * 2 * this.sensitivity * dt
-    const right = tap(PAD.rb), left = tap(PAD.lb)
+    const right = tap(PAD.rb), left = tap(PAD.lb), view = tap(PAD.r3)
     if (driving) {
       const trigger = (i: number): number => this.stale.has(i) ? 0 : (pad.buttons[i]?.value ?? 0)
       const throttle = trigger(PAD.rt) - trigger(PAD.lt)
       if (Math.abs(throttle) > 0.06) c.y = throttle
       c.pull ||= down(PAD.a)
       c.grab ||= down(PAD.lb)
+      c.changeView ||= view
       c.tantrum ||= right
     } else {
       c.pull ||= down(PAD.rt) || down(PAD.a)

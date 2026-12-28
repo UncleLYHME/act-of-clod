@@ -26,6 +26,10 @@ function gusset(b: Batch, x: number, low: number, high: number, from: number, to
 function inside(b: Batch, o: { floor: number; from: number; to: number; w: number; wheel: readonly [number, number, number]; seats: readonly (readonly [x: number, z: number, w: number])[] }): void {
   const { floor: y } = o
   const van = y > .5, bottom = jamb(van).low + .002, well = tray(van)
+  // A dark rubber lip on the cabin side of the top edge of the glass.
+  // Otherwise beads on the sloping screen project over the roof lining.
+  if (van) b.box(1.71, .034, .067, 0, 1.24, 1.392, TRIM, LOOK.rubber, .011)
+  else b.box(1.438, .027, .063, 0, .951, .35, TRIM, LOOK.rubber, .01)
   if (!van) b.box(o.w, .04, 1.01, 0, y + .01, -.838, DARK, LOOK.matte, 0)
   b.box(o.w, .015, van ? .846 : 1, 0, bottom, van ? 1.225 : .162, 0x302e43, LOOK.rubber, .004)
   b.box(.176, .014, .402, 0, well.y - .007, well.z, TRIM, LOOK.rubber, .005)

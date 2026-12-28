@@ -1,12 +1,13 @@
 import type * as THREE from 'three'
 import { incline } from '../world/harbour/spiral.ts'
+import type { Controls } from '../core/input.ts'
 import type { Fling } from './fling.ts'
 import type { Game } from './game.ts'
 import type { FootView } from './shoulder.ts'
 
 /** Find a useful view for the place the walker is in. A fallen
  * passenger needs to be seen over the sides of the van too. */
-export function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling, target: THREE.Vector3): FootView | undefined {
+function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling, target: THREE.Vector3): FootView | undefined {
   if (!foot) {
     if (!strolling) return
     const rail = town.railway.view(target, true)
@@ -29,4 +30,20 @@ export function footView({ walker, town, guide, rig }: Game, { foot, strolling }
       (doorway.drawingShut || town.gardens.inside(pos) || town.atCounter(pos) ? 0 :
         guide.inside || guide.tower ? guide.slope(yaw) : incline(pos, yaw)),
   }
+}
+
+/** The chase view follows the same path behind the car while the driver
+ * looks round inside. Leave the handle in view when getting in or out. */
+export function followFlight(game: Game, fling: Fling, camera: THREE.PerspectiveCamera, c: Controls, at: THREE.Vector3, vel: THREE.Vector3, dt: number): void {
+  const { rig, walker, town } = game, { foot } = fling, change = foot?.drive.transfer
+  const seat = rig.driverView.choose(foot?.drive, c)
+  if (change) return rig.boarding(change.focus, change.yaw, change.view, c.lookX, c.lookY, dt, walker.pos)
+  const walk = footView(game, fling, at)
+  const cabin = !foot && fling.strolling ? town.wheel.cabin(at, camera.position) : undefined
+  // Line up behind the centre of the car to miss the moving brushes.
+  const wash = foot?.drive.car ? town.wash.view(walker.pos) : 0
+  at.x += (walker.pos.x - at.x) * wash
+  rig.follow(at, vel, { x: seat ? 0 : c.lookX, y: seat ? 0 : c.lookY, rear: c.grab, jump: town.stunts.view(at), wash }, dt,
+    foot ? null : cabin ?? town.outlook(at), foot?.drive.car ? walker.yaw : null, walk)
+  if (seat) rig.driverView.draw(camera, seat, c, rig.calm, dt)
 }

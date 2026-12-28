@@ -48,7 +48,7 @@ export class TouchPad {
       // one thumb does it all: hold to pull, slide to aim, let go to fling
       car: make('board', 'Drive', tap('KeyC')),
       pull: make('pull', 'Pull', ...hold('Pull'), true), cancel: make('cancel', 'Think again', tap('KeyC')),
-      smack: make('smack', 'Smack', tap('KeyQ')),
+      smack: make('smack', 'Smack', () => tap(this.driving ? 'KeyV' : 'KeyQ')()),
       flop: make('flop', 'Flop', ...hold('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
       pose: make('pose', 'Pose', () => {
         this.posing = !this.driving
@@ -156,7 +156,8 @@ export class TouchPad {
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     // pushing the stick all the way is running
     b.grab.hidden = !flying || walking
-    b.smack.hidden = !this.walking
+    b.smack.hidden = !this.walking && !driving
+    b.smack.textContent = driving ? 'View' : 'Smack'
     b.done.hidden = !flying && !off
     b.rage.hidden = !flying || !(tantrum || walking)
     b.flop.textContent = driving ? 'Brake' : walking ? 'Jump' : 'Flop'

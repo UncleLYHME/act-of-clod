@@ -326,6 +326,9 @@ export class Drive {
     if (!car) return
     q.copy(car.body.rotation() as THREE.Quaternion)
     walker.pos.copy(car.body.translation() as THREE.Vector3)
+    // On the very first throttle step the body can wake after the list
+    // of moving things was sampled. Seat and wheel need this same pose.
+    car.carried(walker.pos, q)
     walker.vel.copy(car.body.linvel() as THREE.Vector3)
     walker.yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x ** 2 + q.y ** 2))
     if (dt > 0) this.feedback(dt, Math.hypot(walker.vel.x, walker.vel.z))

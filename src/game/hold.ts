@@ -23,7 +23,7 @@ export class Hold {
 
   start(map = false): Limbo {
     const { game } = this, { rig, state, sling } = game, { camera, hud, sound } = this.in, at = game.ragdoll.position(AT), fling = state.kind === 'flight' ? state.fling : null
-    const still = map || rig.calm || (fling?.foot && (game.guide.inside || game.guide.tower))
+    const still = map || rig.calm || rig.driverView.active || (fling?.foot && (game.guide.inside || game.guide.tower))
     this.back = still ? null : rig.bookmark()
     this.t = 0
     sound.hold(true)

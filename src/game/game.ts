@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { footView } from './foot-view.ts'
+import { followFlight } from './foot-view.ts'
 import { Replay } from './replay.ts'
 import { Guide } from './guide.ts'
 import { Doll } from '../actor/doll.ts'
@@ -543,6 +543,7 @@ export class Game {
   }
 
   update(dt: number, c: Controls): void {
+    this.rig.driverView.restore(this.camera)
     this.t += dt
     this.pulling = c.pull
     const s = this.state
@@ -611,7 +612,7 @@ export class Game {
     const floor = this.contact.draw(this.physics, this.town, this.walker, this.ragdoll, !!car, this.camera.position)
     this.guide.heading = this.rig.heading
     // A dive through a doorway or off the bell tower starts at eye level, too.
-    this.doll.reveal(fling?.strolling && !this.rig.filming ? this.rig.reveal : 1)
+    this.doll.reveal(fling?.strolling && !this.rig.filming ? this.rig.reveal : 1, this.rig.driverView.active)
     this.particles.update(dt * slow, this.camera.position, V)
     this.sky.update(V)
     const indoors = fling?.strolling && fling.foot && !car ? !!(this.guide.inside || this.guide.tower || this.town.sheltered(this.walker.pos)) : this.town.indoors(V)
@@ -672,18 +673,9 @@ export class Game {
         this.rig.orbit(MENU_LOOK, 5.9, 0.35, -2.62 + Math.sin(this.t * 0.13) * 0.14, dt, 2.2, 46); break
       case 'aim': this.rig.aim(this.sling.pouch, this.sling.direction(W), this.sling.pull, dt); break
       case 'flight': {
-        const foot = this.state.fling.foot
-        const change = foot?.drive.transfer
-        if (change) return this.rig.boarding(change.focus, change.yaw, change.view, c.lookX, c.lookY, dt, this.walker.pos)
-        const walk = footView(this, this.state.fling, at)
-        if (this.me.worn.back === 'rocket' && this.state.kind === 'flight' && !this.state.fling.strolling && this.state.fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
-        const cabin = !foot && this.state.fling.strolling ? this.town.wheel.cabin(at, this.camera.position) : undefined
-        // A view over the driver's shoulder would brush one of the
-        // moving drums. Line up behind the centre of the car instead.
-        const wash = foot?.drive.car ? this.town.wash.view(this.walker.pos) : 0
-        at.x += (this.walker.pos.x - at.x) * wash
-        this.rig.follow(at, vel, { x: c.lookX, y: c.lookY, rear: c.grab, jump: this.town.stunts.view(at), wash }, dt,
-          foot ? null : cabin ?? this.town.outlook(at), foot?.drive.car ? this.walker.yaw : null, walk)
+        const { fling } = this.state
+        if (this.me.worn.back === 'rocket' && !fling.strolling && fling.time < 1.4) this.particles.burst('puff', at.clone().setY(at.y - 0.9), { n: 1, speed: 1.2, size: 0.1, life: 0.3, color: [0xffd447, 0xe8792a, 0xf5e6cf], push: { x: 0, y: -5, z: 0 } })
+        followFlight(this, fling, this.camera, c, at, vel, dt)
         break
       }
       case 'claim':

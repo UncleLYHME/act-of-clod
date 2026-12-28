@@ -9,6 +9,7 @@ const FACE: Look = [.52, 0, .23, 0]
 const FLAT = { rx: Math.PI / 2 }
 const SPEED = { x: -.056, y: .035, r: .085, top: 100, steps: 5 }
 const REV = { x: -.209, y: .034, r: .046, top: 8, steps: 4 }
+const cluster = (van: boolean) => van ? .123 : 0
 const angle = (reading: number) => 2.29 - 4.58 * clamp(reading)
 
 function print(b: Batch, text: string, x: number, y: number, z: number, height: number, color: number): void {
@@ -57,11 +58,13 @@ function fascia(b: Batch, van: boolean): void {
   b.box(.079, .021, .02, -.429, .054, .026, CHROME, LOOK.metal, .006)
   for (const x of [-.51, -.35]) b.box(.03, .045, .053, x, -.122, .02, TRIM, LOOK.metal, .007)
   b.box(.206, .031, .037, -.43, -.122, .05, BLACK, LOOK.rubber, .013)
-  for (const x of [-width / 2 + .076, .135, width / 2 - .076]) vent(b, x)
-  b.box(.35, .194, .044, -.11, .029, .014, BLACK, LOOK.rubber, .02)
+  for (const x of [-width / 2 + .076, .135 + cluster(van), width / 2 - .076]) vent(b, x)
+  b.at(cluster(van), 0, 0, 0, () => {
+    b.box(.35, .194, .044, -.11, .029, .014, BLACK, LOOK.rubber, .02)
+    dial(b, SPEED)
+    dial(b, REV)
+  })
   b.box(.137, .135, .086, wheel, .055, .03, BLACK, LOOK.rubber, .032)
-  dial(b, SPEED)
-  dial(b, REV)
   // Push-button radio, two knurled knobs and a row of rocker switches.
   b.box(.255, .15, .058, 0, -.134, .027, 0x3b4150, LOOK.rubber, .017)
   b.box(.226, .078, .021, 0, -.112, .056, BLACK, LOOK.rubber, .009)
@@ -99,6 +102,8 @@ export class Instruments {
   readonly revs = pointer(REV)
   constructor(van: boolean) {
     this.group.position.set(0, van ? .664 : .339, van ? 1.478 : .592)
+    this.speed.position.x += cluster(van)
+    this.revs.position.x += cluster(van)
     this.group.rotation.set(-.24, Math.PI, 0, 'YXZ')
     const board = prototype('fascia:' + van, b => fascia(b, van))
     for (const m of [board, this.speed, this.revs]) {

@@ -5,6 +5,7 @@ import { RAPIER, type Physics } from '../physics/physics.ts'
 import { BASIN_Z } from '../world/basin.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
 import { clear, overlook } from './overlook.ts'
+import { DriverView } from './driver-view.ts'
 import { Shoulder, cabinView, crossing, room, tumbleFade, type FootView } from './shoulder.ts'
 
 /** Whatever stands still and is not made of air. */
@@ -14,6 +15,7 @@ const T = new THREE.Vector3(), P = new THREE.Vector3(), D = new THREE.Vector3()
 const previous = new THREE.Quaternion()
 
 export class Rig {
+  readonly driverView = new DriverView()
   yaw = 0
   pitch = -0.2
   private readonly cam: THREE.PerspectiveCamera
@@ -73,6 +75,10 @@ export class Rig {
   walking = false
   /** Which way is forwards in the picture, whoever is filming. */
   get heading(): number {
+    if (this.driverView.active) {
+      this.cam.getWorldDirection(D)
+      return Math.atan2(D.x, -D.z)
+    }
     if (this.indoors || (this.walking && (this.reveal < 1 || Math.abs(this.shoulder.offset) > .04) && !this.view)) return this.yaw
     D.copy(this.focus).sub(this.cam.position)
     const seen = Math.atan2(D.x, -D.z)
@@ -105,6 +111,8 @@ export class Rig {
     this.finish(58, 0, this.closeUp(at), true)
   }
   forget(): void {
+    this.driverView.restore(this.cam)
+    this.driverView.reset()
     this.rear = this.atDoor = false
     this.viewAge = Infinity
     this.shoulder.reset()
@@ -289,6 +297,7 @@ export class Rig {
       this.yaw += this.walking ? Math.sin(turn) * Math.max(0, 0.45 + Math.cos(turn)) * (1 - Math.exp(-1.5 * dt)) : turn * (1 - Math.exp(-2.4 * dt))
       if (!this.walking) this.pitch = damp(this.pitch, clamp(-0.22 + (vel.y / Math.max(speed, 1)) * 0.22, -0.7, 0.1), 1.8, dt)
     }
+    if (rear) this.view = null
     if (this.crane(target, dt)) return
     T.copy(target).addScaledVector(vel, this.walking || inside ? 0.05 : 0.08)
     if (driver !== null) T.y += 0.68

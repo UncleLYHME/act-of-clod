@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+
+/** Check DOM codes, including alternatives that the pictured keyboard groups together. */
+export async function bindings(page) {
+  const read = () => page.evaluate(() => clod.input.read(1 / 60))
+  const keys = [
+    ['w ArrowUp', 'y', 1], ['s ArrowDown', 'y', -1], ['a ArrowLeft', 'x', -1], ['d ArrowRight', 'x', 1],
+    ['i', 'lookY', -1], ['k', 'lookY', 1], ['j', 'lookX', -1], ['l', 'lookX', 1],
+    ['ShiftLeft ShiftRight', 'grab'], ['Space', 'flop'], ['c', 'cancel'], ['f', 'tantrum'],
+    ['m', 'map'], ['Enter e', 'file'], ['p Escape', 'pause'], ['r', 'retry'],
+    ['1', 'stunt', 0], ['2', 'stunt', 1], ['3', 'stunt', 2], ['4', 'stunt', 3],
+  ]
+  const still = await read()
+  for (const [options, action, wanted = true] of keys) for (const key of options.split(' ')) {
+    await page.keyboard.down(key)
+    const down = await read(), held = await read()
+    await page.keyboard.up(key)
+    const released = await read()
+    const result = action.startsWith('look') ? Math.sign(down[action]) : down[action]
+    assert.ok(result === wanted && released[action] === still[action], key + ' to press and release ' + action)
+    if (key === 'Space') assert.ok(held.pull && !held.flop && !released.pull, 'one jump per press, steady braking while held')
+    if (wanted === true && action !== 'grab') assert.ok(!held[action], key + ' to trigger only once')
+  }
+}
+
+// A small WebKit window can capture the mouse while it is still outside.
+// It sends the same correction every frame, even with the mouse at rest.
+export async function pointerLock(page) {
+  const [drift, aim, adjusted, across, combined, drag] = await page.evaluate(() => {
+    const { input } = clod
+    input.read(1 / 60)
+    const move = (clientX, clientY, movementX, movementY, buttons = 0) => {
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX, clientY, movementX, movementY, buttons }))
+    }
+    const read = () => {
+      const c = input.read(1 / 60)
+      return [c.lookX, c.lookY]
+    }
+    const x = innerWidth + 100, y = innerHeight + 69
+    let locked = true
+    Object.defineProperty(input, 'locked', { configurable: true, get: () => locked })
+    try {
+      for (let n = 0; n < 6; n++) {
+        move(40, y, 0, -70)
+        move(x, y, -101, -70)
+        move(-17, 30, 17, 0)
+      }
+      const still = read()
+      move(200, 100, -101, -70)
+      const aim = read()
+      move(x, y, 17, -13)
+      const adjusted = read()
+      move(40, y, -101, -70)
+      const across = read()
+      move(x, y, -143, -83)
+      const combined = read()
+      locked = false
+      move(x, y, -101, -70, 1)
+      return [still, aim, adjusted, across, combined, read()]
+    } finally { delete input.locked }
+  })
+  assert.ok(drift.every(n => n === 0), 'no turn from an offscreen lock correction, got ' + drift)
+  assert.ok(aim.every(n => n < 0) && adjusted[0] > 0 && adjusted[1] < 0, 'genuine mouse motion under pointer lock')
+  assert.ok(across[0] === aim[0] && across[1] === 0, 'a horizontal turn with no vertical drift, got ' + across)
+  assert.ok(Math.abs(combined[0] / aim[0] - 42 / 101) < .001 && combined[1] === adjusted[1], 'only motion beyond the correction, got ' + combined)
+  assert.ok(String(aim) === String(drag), 'a drag without pointer lock to keep turning')
+}
