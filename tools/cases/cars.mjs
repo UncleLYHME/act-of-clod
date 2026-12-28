@@ -61,10 +61,20 @@ export default [
           if (!r.riders.find((x) => x.seat.drives).who) throw new Error('nobody is driving ' + r.thing.spec.name)
         }
       }
-      const rig = [...cabins.rigs.values()].find((r) => r.thing.spec.nature !== 'moved' && r.riders[0].who), { who } = rig.riders[0]
-      if (cabins.out(rig.thing) !== who || rig.riders[0].who) throw new Error('two of them')
+      // Both front seats are reserved for entry in every playable car.
+      // The fireworks van can have a driver but is sometimes empty.
+      for (const car of game.town.parked) {
+        const front = cabins.rigs.get(car).riders.slice(0, 2)
+        if (front.some(r => r.who)) throw new Error('front seat occupied in ' + car.name)
+      }
+      const rig = [...cabins.rigs.values()].find(r => r.thing.name === 'Fireworks van')
+      if (!rig || !seen) throw new Error('missing van or traffic')
+      // Board a driver explicitly before asking that same person to leave.
+      cabins.board(rig.thing)
+      const driver = rig.riders.find(r => r.seat.drives), { who } = driver
+      if (!who || cabins.out(rig.thing) !== who || driver.who) throw new Error('wrong driver')
       if (cabins.out(rig.thing)) throw new Error('got out twice')
-      return { seen }
+      return { seen, parked: game.town.parked.length }
     })()`,
   },
 ]
