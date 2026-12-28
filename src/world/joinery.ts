@@ -54,7 +54,7 @@ export function doorLeaf(b: Batch, w: number, h: number, style: number, glazed: 
     }
   }
   for (const y of [-0.9, 0.9]) b.cyl(0.028, 0.028, 0.2, -w * 0.5, y, 0, BRASS, LOOK.metal, 8)
-  const x = spindleX(w / 2), y = spindleY(glazed)
+  const x = spindleX(w / 2), y = spindleY(h > 2.6)
   b.box(.143, .327, .137, x, y - .057, 0, 0x794729, LOOK.metal, .014)
   b.box(.123, .311, .145, x, y - .057, 0, BRASS, LOOK.metal, .01)
   b.cyl(.047, .047, .163, x, y, 0, 0x8d5a28, LOOK.metal, 12, FACING)

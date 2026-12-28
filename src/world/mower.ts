@@ -1,0 +1,102 @@
+import * as THREE from 'three'
+import { prototype } from '../gfx/batch.ts'
+import { LOOK } from '../gfx/surface.ts'
+import type { Thing } from '../physics/thing.ts'
+import { where } from './bangs.ts'
+import type { Site } from './context.ts'
+
+const body = 0x23704c, dark = 0x2b2933, silver = 0xa39e99
+const q = new THREE.Quaternion(), p = new THREE.Vector3(), v = new THREE.Vector3()
+
+/** A sputtering pull starter, a short burst of exhaust and a flywheel
+ * that coasts to rest. The tyres turn with the distance actually rolled. */
+export class Mower {
+  private readonly wheels: THREE.Mesh[] = []
+  private readonly starter: THREE.Mesh
+  private readonly mower: Thing
+  private readonly site: Site
+  private readonly root = new THREE.Group()
+  private rev = 0
+  private next = 0
+
+  constructor(s: Site, at: [number, number, number], ry: number) {
+    this.site = s
+    const o = this.root
+    o.userData.stir = 0
+    o.add(prototype('grassMotor', b => {
+      b.box(.62, .21, .865, 0, -.101, 0, body, LOOK.gloss, .069)
+      b.box(.577, .062, .859, 0, -.203, 0, 0x1f4737, LOOK.metal, .023)
+      b.box(.399, .185, .468, 0, .058, -.046, dark, LOOK.metal, .049)
+      for (let i = 0; i < 4; i++) b.box(.419, .017, .218, 0, .013 + i * .031, -.131, silver, LOOK.metal, .004)
+      b.cyl(.183, .198, .105, 0, .157, -.067, 0xc63e2d, LOOK.gloss, 15)
+      b.cyl(.073, .073, .196, .148, .089, .211, dark, LOOK.rubber, 10)
+      b.cyl(.065, .065, .035, .148, .203, .211, 0xf6cb46, LOOK.gloss, 10)
+      b.cyl(.042, .045, .135, -.22, .087, .106, silver, LOOK.metal, 9, { rz: Math.PI / 2 })
+      b.cyl(.029, .029, .021, -.286, .087, .106, dark, LOOK.rubber, 8, { rz: Math.PI / 2 })
+      for (const e of [-1, 1]) {
+        b.pipe([[e * .269, -.07, .212], [e * .246, .312, .594], [e * .24, .816, 1.007]], .022, silver, LOOK.metal, 7)
+        b.cyl(.043, .043, .05, e * .267, .277, .548, 0xfbd347, LOOK.paint, 7, { rz: Math.PI / 2 })
+      }
+      b.cyl(.044, .044, .556, 0, .816, 1.007, dark, LOOK.rubber, 9, { rz: Math.PI / 2 })
+      b.pipe([[-.194, .746, .958], [-.194, .881, 1.034], [.194, .881, 1.034], [.194, .746, .958]], .021, 0xd54832, LOOK.gloss, 6)
+      b.pipe([[-.16, .18, .048], [-.256, .3, .549], [-.25, .76, .958]], .011, dark, LOOK.rubber, 5)
+    }))
+    this.starter = prototype('flywheel', b => {
+      b.cyl(.13, .135, .042, 0, 0, 0, dark, LOOK.metal, 14)
+      for (let i = 0; i < 9; i++) b.at(0, 0, 0, i * .698, () => b.box(.019, .008, .064, 0, .022, .081, silver, LOOK.metal, 0))
+      b.box(.084, .051, .043, 0, .052, 0, 0xe34b2c, LOOK.paint, .011)
+    })
+    this.starter.position.set(0, .216, -.067)
+    o.add(this.starter)
+    for (const e of [-1, 1]) for (const z of [-.29, .29]) {
+      const wheel = prototype('mowerWheel', b => {
+        b.cyl(.129, .129, .081, 0, 0, 0, dark, LOOK.rubber, 13, { rz: Math.PI / 2 })
+        b.cyl(.077, .077, .091, 0, 0, 0, 0xfbe389, LOOK.gloss, 11, { rz: Math.PI / 2 })
+        b.cyl(.025, .025, .103, 0, 0, 0, silver, LOOK.metal, 7, { rz: Math.PI / 2 })
+        b.box(.095, .015, .047, 0, 0, .048, 0xd59836, LOOK.metal, 0)
+      })
+      wheel.position.set(e * .324, -.196, z)
+      this.wheels.push(wheel)
+      o.add(wheel)
+    }
+    this.mower = s.add({
+      name: 'Lawnmower, petrol', cover: 'hazard', value: 380, nature: 'loose', at, ry, mass: 18, friction: .61, bounce: .08, damping: 2.8,
+      shapes: [{ kind: 'box', half: [.356, .272, .429], at: [0, -.053, 0] },
+        { kind: 'box', half: [.26, .574, .029], at: [0, .396, .623], rx: .735, massless: true },
+        { kind: 'box', half: [.278, .059, .054], at: [0, .837, 1.012], massless: true }],
+      touchy: 9.1, handImpulse: .186, debris: { bit: 'puff', color: [0x4a4450], n: 8 }, object: o,
+      onSmack: t => {
+        if (this.rev > 0) return
+        this.rev = 1.21
+        this.next = 0
+        s.sound.play('putter', { at: t.body.translation() })
+      },
+      onKnock: t => { this.rev = 0; s.events.explode(where(t), .42); t.remove() },
+      onReset: () => {
+        this.rev = 0
+        for (const part of [...this.wheels, this.starter]) part.rotation.set(0, 0, 0)
+        o.userData.stir++
+      },
+    })
+  }
+
+  step(h: number): void {
+    const t = this.mower
+    if (t.state === 'gone' || (!this.rev && !t.moving)) return
+    q.copy(t.body.rotation() as THREE.Quaternion)
+    const forward = v.set(0, 0, 1).applyQuaternion(q)
+    const roll = forward.dot(t.body.linvel() as THREE.Vector3) * h / .129
+    for (const tyre of this.wheels) tyre.rotation.x += roll
+    if (this.rev > 0) {
+      this.rev = Math.max(0, this.rev - h)
+      this.starter.rotation.y += h * 67 * Math.min(1, this.rev * 3)
+      if ((this.next -= h) < 0) {
+        this.next = .133
+        p.set(-.286, .087, .106).applyQuaternion(q).add(t.body.translation() as THREE.Vector3)
+        this.site.particles.burst('puff', p, { n: 3, speed: .41, size: .064, spread: .02, life: .48,
+          color: 0xded7ca, push: v.set(-1.25, .45, .12).applyQuaternion(q) })
+      }
+    }
+    this.root.userData.stir++
+  }
+}

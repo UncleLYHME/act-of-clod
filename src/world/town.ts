@@ -25,6 +25,7 @@ import { board } from './signage.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
 import { Pitch } from './pitch.ts'
+import type { Gardens } from './gardens.ts'
 import { outskirts } from './outskirts.ts'
 import { clockTower, type Tower } from './tower.ts'
 import { bouncyCastle } from './inflatables.ts'
@@ -54,6 +55,7 @@ export class Town {
   /** Traffic. There is none until the roads are in. */
   movers!: Movers
   harbour!: Harbour
+  gardens!: Gardens
   pitch!: Pitch
   spout!: Spout
   tower!: Tower
@@ -110,11 +112,11 @@ export class Town {
     await report(0.565, 'Storing the gas next to the fireworks')
     this.explosives()
     await breathe()
-    outskirts(s)
+    this.gardens = outskirts(s)
     this.pitch = new Pitch(s)
     await breathe()
     this.harbour = new Harbour(s)
-    this.doors.fit(doors, [this.tower.door, this.harbour.light.door])
+    this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds], this.gardens.glazed)
     await report(0.57, 'Painting the sky')
     this.sky = studio(s, face => this.harbour.water.reflection.add(face))
     await breathe()
@@ -275,6 +277,7 @@ export class Town {
   step(h: number): void {
     this.doors.step(h)
     this.movers.step(h)
+    this.gardens.step(h)
     this.site.tick(h)
     this.site.rubble.step(h)
     this.fuses.step(h)
@@ -318,7 +321,7 @@ export class Town {
     this.site.later(seconds, act)
   }
   indoors(p: THREE.Vector3): boolean {
-    return inLight(p) || !!this.tower?.locate(p) || this.buildings.some((b) => b.locate(p) !== null)
+    return this.gardens.inside(p) || inLight(p) || !!this.tower?.locate(p) || this.buildings.some((b) => b.locate(p) !== null)
   }
   /** Where to watch somebody indoors from. For the camera only: it remembers the answer, so that the next one is not the other side for no good reason. */
   outlook(p: THREE.Vector3): ReturnType<Building['outlook']> {

@@ -95,6 +95,8 @@ export interface ThingSpec {
   onReset?: (t: Thing) => void
   /** Reaction to the free hand, including gentle knocks that do no damage. */
   onSmack?: (t: Thing, s: Strike) => void
+  /** Share of the shove transmitted by a flexible handle to the body. */
+  handImpulse?: number
   /** Every hit, however often. Returns the share of its speed the striker keeps because this gave way, or 0. */
   onStrike?: (t: Thing, s: Strike) => number
   /** Glass colour, or what flies off when it is hit. */

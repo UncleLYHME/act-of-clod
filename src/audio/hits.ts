@@ -19,6 +19,19 @@ export const HITS = {
       .tone({ hz: [386 * r, 192 * r], dur: .094, vol: .31 * k, wave: 'triangle', at: .007 })
       .noise({ hz: [570, 210], q: 1.8, dur: .11, vol: .57 * k, at: .004 })
   },
+  // Pull cord, uneven two-stroke ignition, then a dying cough.
+  putter: s => {
+    s.noise({ hz: [620, 1760, 510], dur: .187, vol: .32, hold: .64 })
+      .tone({ hz: [122, 71], dur: .104, vol: .6, wave: 'triangle' })
+      .tone({ hz: [43, 84, 86, 68, 32], at: .127, dur: 1.075, hold: .64, vol: .205, wave: 'sawtooth', cut: [430, 940, 243] })
+    let at = .126
+    for (let i = 0; i < 15; i++) {
+      const k = Math.sin(Math.PI * i / 14)
+      s.noise({ hz: [1820, 473], dur: .062, vol: .28 * any(.67, 1), at })
+        .tone({ hz: [145 + 44 * k, 49 + 22 * k], wave: 'triangle', dur: .098, vol: .45, at })
+      at += (.091 - k * .043) * any(.95, 1.06)
+    }
+  },
   // celery, mostly
   crunch: (s, k) => {
     s.tone({ hz: [210, 84, 52], dur: 0.19, vol: 0.36 * k, at: 0.065, wave: 'triangle' })

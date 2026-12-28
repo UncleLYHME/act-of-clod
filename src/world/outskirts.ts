@@ -1,6 +1,6 @@
 import { trampoline } from './inflatables.ts'
-import * as THREE from 'three'
-import { prototype, type Batch } from '../gfx/batch.ts'
+import { Gardens } from './gardens.ts'
+import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { place, type Site } from './context.ts'
 import { barrel, combustible, where } from './bangs.ts'
@@ -31,30 +31,6 @@ function hay(s: Site, [x, z]: Spot, y = 0): void {
       b.cyl(0.75, 0.75, 1.3, 0, 0, 0, 0xe0b850, LOOK.wood, 22, { rz: Math.PI / 2 })
       for (const e of [-1, 1]) for (const r of [0.2, 0.4, 0.6]) b.ring(r, 0.025, e * 0.65, 0, 0, 0xb8882f, LOOK.matte, { ry: Math.PI / 2 })
     }),
-  })
-}
-
-function shed(s: Site, [x, z, ry = 0]: Spot, color: number): void {
-  const at = place(x, z, ry), wall = (name: string, lx: number, y: number, lz: number, half: readonly [number, number, number], draw: (b: Batch) => void, key: string, door = false): void => {
-    s.add({ name, cover: 'building', value: door ? 200 : 170, nature: 'bolted', onKnock: (t) => s.sound.play(door ? 'door' : 'snap', { at: t.body.translation() }), at: at(lx, y, lz), ry, mass: 16, grip: 30, shapes: [{ kind: 'box', half }], debris: { bit: 'crumb', color: [color, 0xc79a62], n: 18 }, object: prototype(`shed${key}${color}`, draw) })
-  }
-  const planks = (w: number, h: number) => (b: Batch): void => { for (let i = 0; i < 6; i++) b.box(w / 6 - 0.02, h, 0.08, -w / 2 + (w / 6) * (i + 0.5), 0, 0, i % 2 ? color : new THREE.Color(color).offsetHSL(0, 0, -0.04), LOOK.wood, 0) }
-  wall('Shed, back', 0, 1.1, -1.2, [1.4, 1.1, 0.05], planks(2.8, 2.2), 'b')
-  wall('Shed door', 0, 1.1, 1.2, [1.4, 1.1, 0.05], (b) => { planks(2.8, 2.2)(b); b.box(1, 1.9, 0.12, 0, -0.1, 0, 0x5a3420, LOOK.wood, 0.02).ball(0.06, 0.35, -0.1, 0.1, 0xd9b04a, LOOK.metal) }, 'f', true)
-  for (const e of [-1, 1]) wall('Shed, side', e * 1.4, 1.1, 0, [0.05, 1.1, 1.15], (b) => { b.at(0, 0, 0, Math.PI / 2, () => planks(2.3, 2.2)(b)) }, 's')
-  wall('Shed roof', 0, 2.4, 0, [1.6, 0.16, 1.4], (b) => { for (const e of [-1, 1]) b.box(1.75, 0.08, 2.9, e * 0.8, 0.1, 0, 0x5a4a52, LOOK.tiles, 0, { rz: -e * 0.32 }) }, 'r')
-  s.add({ name: 'Lawnmower, petrol', cover: 'hazard', value: 380, nature: 'loose', at: at(0, 0.35, -0.2), ry, mass: 18, shapes: [{ kind: 'box', half: [0.32, 0.28, 0.42] }], touchy: 6, onKnock: (t) => { s.events.explode(where(t), 0.42); t.remove() }, debris: { bit: 'puff', color: [0x4a4450], n: 8 }, object: prototype('mower', (b) => { b.box(0.6, 0.3, 0.8, 0, -0.05, 0, 0x3f8f4a, LOOK.gloss, 0.08).box(0.34, 0.2, 0.36, 0, 0.18, 0, 0x2b2c38, LOOK.metal, 0.04).pipe([[-0.22, 0.05, -0.4], [-0.2, 0.7, -0.95], [0.2, 0.7, -0.95], [0.22, 0.05, -0.4]], 0.025, 0x2b2c38, LOOK.metal, 10); for (const e of [-1, 1]) for (const k of [-0.3, 0.3]) b.cyl(0.12, 0.12, 0.08, e * 0.32, -0.2, k, 0x2b2c38, LOOK.rubber, 10, { rz: Math.PI / 2 }) }) })
-}
-
-/** All glass. Somebody's life's work. */
-function greenhouse(s: Site, [x, z, ry = 0]: Spot): void {
-  const at = place(x, z, ry), b = s.scenery, w = 5, d = 3.4, h = 2.3
-  for (const lx of [-w / 2, 0, w / 2]) for (const lz of [-d / 2, d / 2]) b.at(...at(lx, h / 2, lz), ry, () => b.box(0.09, h, 0.09, 0, 0, 0, 0xf5efe0, LOOK.paint, 0))
-  for (const e of [-1, 1]) for (const lx of [-w / 4, w / 4]) s.pane({ name: 'Greenhouse', value: 240, w: w / 2 - 0.1, h: h - 0.1, at: at(lx, h / 2, (e * d) / 2), ry })
-  for (const e of [-1, 1]) s.pane({ name: 'Greenhouse', value: 260, w: d - 0.1, h: h - 0.1, at: at((e * w) / 2, h / 2, 0), ry: ry + Math.PI / 2 })
-  for (let i = 0; i < 4; i++) s.add({
-    name: 'Prize marrow', cover: 'food', value: 420, nature: 'loose', at: at(-1.7 + i * 1.1, 0.3, 0.2), ry: i, mass: 7, bounce: 0.5, shapes: [{ kind: 'post', r: 0.24, h: 1, axis: 'x' }], debris: { bit: 'crumb', color: [0x7fae4a, 0xf0e6b0], n: 20 },
-    object: prototype('marrow', (k) => { k.ball(0.27, 0, 0, 0, 0x5f9a3a, LOOK.gloss, { s: [2.1, 1, 1] }); for (let j = 0; j < 5; j++) k.ring(0.268, 0.016, 0, 0, 0, 0xc9d98a, LOOK.gloss, { rx: (j * Math.PI) / 5, s: [2.1, 1, 1] }) }),
   })
 }
 
@@ -96,12 +72,13 @@ function petrol(s: Site, [x, z]: Spot): void {
 }
 
 /** What there is between the last street and the end of the set. All of it can be ruined. */
-export function outskirts(s: Site): void {
+export function outskirts(s: Site): Gardens {
+  const gardens = new Gardens(s)
   // gardens behind the avenue
   for (const e of [-1, 1] as const) {
-    shed(s, [e * 29, 41, 0], e < 0 ? 0x5f9a8a : 0xc9704a)
-    shed(s, [e * 50, 16, (-e * Math.PI) / 2], e < 0 ? 0xb87a44 : 0x7f8fb0)
-    greenhouse(s, [e * 38, 33, 0])
+    gardens.shed([e * 29, 41, 0], e < 0 ? 0x5f9a8a : 0xc9704a)
+    gardens.shed([e * 50, 16, (-e * Math.PI) / 2], e < 0 ? 0xb87a44 : 0x7f8fb0)
+    gardens.greenhouse([e * 38, 33, 0])
     trampoline(s, [e * 29.5, 31])
     washing(s, [e * 35, 22, 0.3 * e])
     washing(s, [e * 33, 50, -0.2 * e])
@@ -123,4 +100,5 @@ export function outskirts(s: Site): void {
   for (let i = 0; i < 9; i++) cone(s, [-12 + i * 3, 65.4 + (i % 2) * 3.4])
   // the office kitchen, on the roof
   s.add({ name: 'Filing cabinet', cover: 'street', value: 260, nature: 'loose', at: [5.6, 15.75, 56], ry: -0.3, mass: 40, shapes: [{ kind: 'box', half: [0.25, 0.7, 0.32] }], debris: { bit: 'paper', color: [0xf5efe0], n: 40 }, onKnock: (t) => s.sound.play('paper', { at: t.body.translation() }), object: prototype('cabinet', (b) => { b.box(0.5, 1.4, 0.65, 0, 0, 0, 0x7f8a99, LOOK.paint, 0.03); for (let i = 0; i < 3; i++) b.box(0.42, 0.4, 0.03, 0, -0.44 + i * 0.45, -0.33, 0x98a3b2, LOOK.paint, 0.02) }) })
+  return gardens
 }

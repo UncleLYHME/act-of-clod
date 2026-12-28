@@ -72,10 +72,10 @@ export class Doors {
   }
 
   /** One transparent draw for both sides of every exterior door. */
-  fit(doors: Leaf[], timber: Thing[] = []): void {
+  fit(doors: Leaf[], timber: Thing[] = [], glazed: Thing[] = []): void {
     const { scene } = this.site
-    this.handles = new Handles(scene, [...doors, ...timber.map(thing => ({ thing }))])
-    const leaves = doors.filter(d => d.outside).map(d => d.thing)
+    this.handles = new Handles(scene, [...doors, ...[...timber, ...glazed].map(thing => ({ thing }))])
+    const leaves = doors.filter(d => d.outside).map(d => d.thing).concat(glazed)
     this.entrances.push(...leaves, ...timber)
     this.leaves.push(...leaves)
     // The sun hits the inner face during a pull. Leave the street

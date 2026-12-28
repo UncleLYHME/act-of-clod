@@ -167,7 +167,7 @@ export function smack(f: Fling, w: FlingWorld, { thing: t, at, dir }: Contact): 
   if (bell) spec.onStrike?.(t, { at, v, speed, by: null })
   if (light && !loose) t.loosen()
   if (t.body.isDynamic()) {
-    const impulse = Math.min(5.4, .69 * t.mass) * speed
+    const impulse = Math.min(5.4, .69 * t.mass) * speed * (spec.handImpulse ?? 1)
     const p = t.body.worldCom()
     // Limit torque on small, hollow props like cups and signs.
     const arm = at.clone().lerp(new THREE.Vector3(p.x, p.y, p.z), .47)

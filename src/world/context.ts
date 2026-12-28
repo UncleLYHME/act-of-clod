@@ -154,11 +154,11 @@ export class Site {
   }
 
   /** A window pane that breaks. Panes share one instanced mesh, so a whole street of them is a single draw call. */
-  pane(o: { name: string; value: number; w: number; h: number; at: readonly [number, number, number]; ry: number; depth?: number; dressing?: Dressing }): Thing {
-    const slot = this.glass.add(o.w, o.h, o.at, o.ry), stock = o.dressing
+  pane(o: { name: string; value: number; w: number; h: number; at: readonly [number, number, number]; ry: number; rx?: number; depth?: number; dressing?: Dressing }): Thing {
+    const slot = this.glass.add(o.w, o.h, o.at, o.ry, o.rx), stock = o.dressing
     return this.add({
       name: o.name, cover: 'glass', value: o.value, nature: 'glass', at: o.at, ry: o.ry,
-      shapes: [{ kind: 'box', half: [o.w / 2, o.h / 2, o.depth ?? 0.16] }],
+      shapes: [{ kind: 'box', half: [o.w / 2, o.h / 2, o.depth ?? 0.16], rx: o.rx ?? 0 }],
       debris: { bit: 'shard', color: [0xbfe3ea, 0x8fc6d8, 0xe3f2f0], n: Math.round(8 + o.w * o.h * 3) },
       skin: { place: () => undefined, show: (on) => {
         this.glass.show(slot, on)
@@ -189,10 +189,10 @@ class GlassField {
     scene.add(this.mesh)
   }
 
-  add(w: number, h: number, at: readonly [number, number, number], ry: number): number {
+  add(w: number, h: number, at: readonly [number, number, number], ry: number, rx = 0): number {
     const i = this.home.length
     if (i >= MAX_PANES) throw new Error('Too many panes: raise MAX_PANES')
-    M.compose(P.set(...at), Q.setFromAxisAngle(UP, ry), S.set(w, h, 0.03))
+    M.compose(P.set(...at), rx ? Q.setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) : Q.setFromAxisAngle(UP, ry), S.set(w, h, 0.03))
     this.home.push(M.clone())
     this.mesh.setMatrixAt(i, M)
     this.mesh.setColorAt(i, new THREE.Color().setHSL(0.53 + (i % 5) * 0.008, 0.4, 0.62 + (i % 3) * 0.05))
