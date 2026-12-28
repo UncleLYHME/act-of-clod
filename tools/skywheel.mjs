@@ -149,16 +149,20 @@ try {
     tap('KeyQ')
     wait(445)
     tap('KeyF')
-    let down = 0, sway = 0
+    let down = 0, sway = 0, delta = 0, peakOpacity = 0, alpha = g.doll.opacity
     for (let i = 0; i < 624; i++) {
       wait()
       const p = g.ragdoll.position(at).sub(body.translation())
+      delta = Math.max(delta, Math.abs(alpha - g.doll.opacity))
+      alpha = g.doll.opacity
+      peakOpacity = Math.max(peakOpacity, alpha)
       if (!w.on) down++
       else if (w.recovering) sway = Math.max(sway, Math.abs(p.x))
       need(p.y > -.1 && p.y < 2.4 && Math.abs(p.x) < 1.36, 'lost the cabin after a dive')
     }
     need(down && !wheel.aboard && w.on && w.floor === first.body && bonuses.length === 1 && run.phase === 'ready', 'dive recovery')
-    return { top, drift, shift, air, peak, forward, across, down, sway, bonuses }
+    need(peakOpacity === 1 && alpha === 0 && delta <= 8 / hz, 'abrupt fade ' + JSON.stringify({ peakOpacity, alpha, delta }))
+    return { top, drift, shift, air, peak, forward, across, down, sway, delta, bonuses }
   })
   assert.deepEqual(errors, [])
   console.log('PASS', result)

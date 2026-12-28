@@ -15,6 +15,7 @@ export interface FootView {
   at: THREE.Vector3
   slope: number | null
   airborne?: boolean
+  recovering?: boolean
   field?: number
   striker?: number
   panorama?: boolean
@@ -22,6 +23,14 @@ export interface FootView {
   workingHand?: 'L' | 'R'
   turnTo?: number
   gate?: Thing
+}
+
+/** A tumble in a small room can start and end inside the usual
+ * fade distance. Dissolve across the change in pose, with a hard
+ * cut only if the lens is actually about to enter the body. */
+export function tumbleFade(previous: number, wanted: number, gap: number, dt: number): number {
+  const fade = clamp(wanted, previous - dt * 6, previous + dt * 6)
+  return Math.min(fade, THREE.MathUtils.smoothstep(gap, .36, .61))
 }
 
 /** Room bounds end on different sides of the wall at the front and rear

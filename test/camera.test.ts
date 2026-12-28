@@ -129,6 +129,45 @@ test('calm camera changes to eye level in one frame and holds the chosen look an
   }
 })
 
+test('rising after a dive in a confined space fades from the last visible pose', () => {
+  for (const hz of [30, 60, 120]) for (const slope of [null, 0]) {
+    const { cam, rig } = scene([[3, 3, .1], [0, 3, 1.6]])
+    const at = new THREE.Vector3(0, .88, 0), still = new THREE.Vector3()
+    const chest = new THREE.Vector3(0, .35, 0)
+    rig.onFoot(at, 0)
+    rig.reveal = 1
+    cam.position.set(0, 1.05, 1.11)
+    let last = 1
+    for (let i = 0; i < hz; i++) {
+      chest.y = .35 + .74 * Math.min(1, i / (.55 * hz))
+      rig.follow(chest, still, { x: 0, y: 0 }, 1 / hz, null, null, { at, slope, recovering: i < .55 * hz })
+      assert.ok(rig.reveal <= last && last - rig.reveal <= 6.01 / hz, 'fade at ' + hz + ' Hz, frame ' + i)
+      if (cam.position.distanceTo(chest) < .61) assert.equal(rig.reveal, 0)
+      last = rig.reveal
+    }
+    assert.equal(last, 0)
+  }
+})
+
+test('a short chase view brings a diving body back gradually, even after a second dive', () => {
+  for (const hz of [30, 60, 120]) {
+    const { rig } = scene([[5, 5, .083], [0, 5, 1.87]])
+    const at = new THREE.Vector3(0, .88, 0), still = new THREE.Vector3(), look = { x: 0, y: 0 }
+    const chest = new THREE.Vector3(0, .35, 0)
+    rig.onFoot(at, 0)
+    for (let i = 0; i < hz; i++) rig.follow(at, still, look, 1 / hz, null, null, { at, slope: 0 })
+    let last = rig.reveal
+    assert.equal(last, 0)
+    for (let i = 0; i < 3 * hz; i++) {
+      const rise = i >= 1.5 * hz && i < 1.6 * hz
+      rig.follow(chest, still, look, 1 / hz, null, null, rise ? { at, slope: 0, recovering: true } : undefined)
+      assert.ok(Math.abs(rig.reveal - last) <= 6.01 / hz, 'dive at ' + hz + ' Hz, frame ' + i)
+      last = rig.reveal
+    }
+    assert.equal(last, 1)
+  }
+})
+
 test('entering at walking speed keeps the doorway in view during a single smooth approach', () => {
   for (const hz of [30, 60, 120]) {
     const { cam, rig } = scene(), at = new THREE.Vector3(0, 1, 0), vel = new THREE.Vector3(0, 0, -3.7)

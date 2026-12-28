@@ -5,7 +5,7 @@ import { RAPIER, type Physics } from '../physics/physics.ts'
 import { BASIN_Z } from '../world/basin.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
 import { clear, overlook } from './overlook.ts'
-import { Shoulder, crossing, room, type FootView } from './shoulder.ts'
+import { Shoulder, crossing, room, tumbleFade, type FootView } from './shoulder.ts'
 
 /** Whatever stands still and is not made of air. */
 const SOLID = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.ONLY_FIXED
@@ -191,12 +191,12 @@ export class Rig {
 
   /** Look along the stairs when nobody is aiming the camera up or down.
    * Use the capsule rather than the animated head so footsteps cannot rock the view. */
-  private walkInside(at: THREE.Vector3, slope: number, dt: number, panorama = false): void {
+  private walkInside({ at, slope, panorama, recovering }: FootView, chest: THREE.Vector3, dt: number): void {
     const cam = this.cam.position
     this.view = null
     this.hole(null, 0)
     this.peep = 0
-    const want = this.idle > 0.32 && !this.calm ? slope * (slope > 0 ? 0.37 : 0.56) : 0
+    const want = this.idle > 0.32 && !this.calm && slope ? slope * (slope > 0 ? 0.37 : 0.56) : 0
     this.incline = damp(this.incline, want, 6, dt)
     if (!this.calm && this.idle > 1.3) this.pitch = damp(this.pitch, -0.16, 2, dt)
     const pitch = clamp(this.pitch + this.incline - this.shoulder.dip, -1.32, 0.87)
@@ -219,7 +219,8 @@ export class Rig {
       const free = clear(this.physics, P, cam)
       if (free < 1) cam.lerp(P, 1 - Math.max(0, free - 0.09))
       this.eyes = cam.distanceToSquared(P) < 0.9
-      this.reveal = THREE.MathUtils.smoothstep(cam.distanceTo(P), 0.98, 3.52)
+      const visible = THREE.MathUtils.smoothstep(cam.distanceTo(P), .98, 3.52)
+      this.reveal = recovering && t < 1 ? tumbleFade(this.reveal, visible, cam.distanceTo(chest), dt) : visible
     } else {
       cam.x = P.x
       cam.z = P.z
@@ -250,7 +251,7 @@ export class Rig {
     this.yaw = this.shoulder.glance(walk, this.yaw, this.pitch, this.idle, this.calm, dt, this.cam.aspect)
     const leaving = walk?.gate && this.indoors && (this.threshold < 1 || crossing(walk))
     const atEyeLevel = walk?.turnTo !== undefined && !this.calm && (this.indoors || !this.reveal)
-    if (walk && (walk.slope !== null || leaving || atEyeLevel)) return this.walkInside(walk.at, walk.slope ?? 0, dt, walk.panorama)
+    if (walk && (walk.slope !== null || leaving || atEyeLevel)) return this.walkInside(walk, target, dt)
     const calmExit = this.indoors && this.calm
     if (this.indoors) {
       this.focus.copy(target)
@@ -328,8 +329,12 @@ export class Rig {
     else this.cam.position.lerp(P, across ? 1 : 1 - Math.exp(-22 * dt))
     if (!walk && this.dodge(P.copy(this.focus).addScaledVector(D, Math.min(free, this.dist)), target)) this.dist = this.cam.position.distanceTo(this.focus)
     this.eyes &&= this.walking && driver === null && this.cam.position.distanceToSquared(target) < 1.72
+    const last = this.reveal
     this.reveal = this.eyes || this.threshold > 0 ? THREE.MathUtils.smoothstep(this.cam.position.distanceTo(target), 1, 2.96) : 1
     const near = walk ? this.closeUp(walk.at) : 0
+    if (this.walking && (!walk || walk.recovering) && driver === null && !this.calm) {
+      this.reveal = tumbleFade(last, this.reveal, this.cam.position.distanceTo(target), dt)
+    }
     this.threshold = Math.max(0, this.threshold - dt / 0.46)
     if (framing) previous.copy(this.cam.quaternion)
     const extra = this.calm ? 0 : clamp((speed - 12) / 32) * 20 + (this.walking ? 0 : 7 * this.shake)
