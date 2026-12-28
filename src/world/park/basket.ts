@@ -56,7 +56,11 @@ export function basket(s: Site) {
   }
   const net = netting()
   net.position.y = rim
-  g.add(net, digits, title)
+  // The north entrance faces the back of the board.
+  const back = title.clone()
+  back.position.z = -.966
+  back.rotation.y = PI
+  g.add(net, digits, title, back)
   // Enamel hopper, then two steel rails leading down to the scoop.
   const gap = .705
   const wall = [[.431, 1.552], [.515, 1.552], [.707, 1.958], [.719, 2.048],

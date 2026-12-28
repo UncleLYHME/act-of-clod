@@ -138,7 +138,10 @@ export class Doors {
     const side = t.spec.inward ? -1 : pull ? -from : from
     const fold = side > 0 && !manual && !this.leaves.includes(t)
     const [width, height] = shape.half
-    this.moving.set(t, { side, width, progress: 0, fold, pull: from !== side, closing: false, pace: 1, hold: manual ? 1.8 : .5, stalled: 0, warning: 0,
+    // A free-standing street gate has an outdoor chase camera on
+    // both sides. Let the lens follow the player through before it shuts.
+    const hold = manual || t.cover === 'street' ? 1.8 : .5
+    this.moving.set(t, { side, width, progress: 0, fold, pull: from !== side, closing: false, pace: 1, hold, stalled: 0, warning: 0,
       sweep: new RAPIER.Cuboid(width, height - .08, .075) })
     this.site.sound.play('hinge', { at: t.home.p, k: .62 })
     t.stirred = true

@@ -1,5 +1,5 @@
 // Follow the actual brass in the WebGL instance buffer, from both faces of
-// a room, an inward-opening stair door, a hall and each street entrance.
+// a room, an inward-opening stair door, a hall, the playground gates and the street entrances.
 import assert from 'node:assert/strict'
 import { open } from './browser.mjs'
 import { checkReturns } from './grip-view.mjs'
@@ -21,7 +21,8 @@ try {
       g.play('single')
       next(4)
       const w = g.walker, doors = g.town.doors
-      const door = g.town.buildings[building].shell.doors[index].thing
+      const door = index < 0 ? g.town.playground.gates[-1 - index].leaf
+        : g.town.buildings[building].shell.doors[index].thing
       const forward = new T.Vector3(0, 0, -side).applyQuaternion(door.home.q)
       const pos = door.home.p.clone().setY(.76).addScaledVector(forward, -distance)
       g.stroll(pos, Math.atan2(forward.x, -forward.z), false, () => {})
@@ -35,7 +36,7 @@ try {
     window.visit = { tap, next, start }
   })
   let count = 0, catches = 0, worst = 0, maxStep = 0
-  for (const index of [0, 1, 2, 4, 5, 6]) for (const side of [1, -1]) for (const pull of [false, true]) {
+  for (const index of [-1, -2, 0, 1, 2, 4, 5, 6]) for (const side of [1, -1]) for (const pull of [false, true]) {
     const report = await page.evaluate(({ index, side, pull }) => {
       const { game: g, THREE: T, input, camera } = clod, { start, tap, next } = visit
       const { f, d, door, doors, w, local, cues, swing } = start(index, side)

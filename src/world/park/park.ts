@@ -5,6 +5,7 @@ import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import { Balance, COURT, launch, through } from './balance.ts'
 import { basket } from './basket.ts'
+import { green } from './green.ts'
 import { Roundabout } from './roundabout.ts'
 import { court } from './court.ts'
 import { duck, MILK, SEA, SUN, teeter } from './teeter.ts'
@@ -22,6 +23,7 @@ const LOAD = ball + .17
 export class Park {
   private readonly s: Site
   private readonly hoop: ReturnType<typeof basket>
+  readonly gates: ReturnType<typeof green>
   readonly whirl: Roundabout
   readonly beam: Thing
   readonly toy: Thing
@@ -47,6 +49,7 @@ export class Park {
     court(s)
     this.hoop = basket(s)
     this.beam = teeter(s, this.swing)
+    this.gates = green(s)
     this.toy = s.add({ name: 'Rubber duck', cover: 'contents', value: 45, nature: 'moved',
       object: duck(), shapes: [{ kind: 'ball', r: ball }], bounce: .38, mass: .687,
       at: [x, axle + LOAD, z - seat], grip: 4.86, damping: .097,
@@ -59,6 +62,7 @@ export class Park {
   }
 
   reset(): void {
+    for (const gate of this.gates) gate.rock(1)
     this.whirl.reset()
     this.swing.reset()
     this.elapsed = this.count = this.ripple = this.celebrate = 0
@@ -193,6 +197,7 @@ export class Park {
   }
 
   step(h: number): void {
+    for (const gate of this.gates) gate.rock(h)
     this.whirl.step(h)
     const { s, swing, beam, toy, socket, turn } = this
     if (beam.state !== 'home') {
