@@ -100,19 +100,28 @@ export class Instruments {
   readonly group = new THREE.Group()
   readonly speed = pointer(SPEED)
   readonly revs = pointer(REV)
+  private readonly dipped = prototype('dipped beam telltale', b => {
+    const green = 0x56fc9b
+    b.cyl(.008, .008, .002, .007, 0, 0, green, LOOK.glow, 14, FLAT)
+    b.box(.008, .016, .002, .004, 0, 0, green, LOOK.glow, .001)
+    for (const i of [-1, 0, 1]) b.box(.011, .0024, .002, -.009, i * .006 - .002, 0, green, LOOK.glow, 0, { rz: .29 })
+  })
   constructor(van: boolean) {
     this.group.position.set(0, van ? .664 : .339, van ? 1.478 : .592)
     this.speed.position.x += cluster(van)
     this.revs.position.x += cluster(van)
+    this.dipped.position.set(REV.x + cluster(van), -.035, .038)
+    this.dipped.visible = false
     this.group.rotation.set(-.24, Math.PI, 0, 'YXZ')
     const board = prototype('fascia:' + van, b => fascia(b, van))
-    for (const m of [board, this.speed, this.revs]) {
+    for (const m of [board, this.speed, this.revs, this.dipped]) {
       m.castShadow = false
       this.group.add(m)
     }
   }
-  draw(near: boolean, kph: number, rpm: number): boolean {
-    const changed = this.group.visible !== near
+  draw(near: boolean, kph: number, rpm: number, headlights: boolean): boolean {
+    const changed = this.group.visible !== near || this.dipped.visible !== headlights
+    this.dipped.visible = headlights
     this.group.visible = near
     if (!near) return changed
     const speed = angle(kph / SPEED.top), revs = angle(rpm / REV.top)

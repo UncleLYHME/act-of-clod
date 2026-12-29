@@ -56,6 +56,7 @@ export class Axles {
   readonly tail: THREE.Mesh
   readonly reverse: THREE.Mesh
   private lights = false
+  private manual: boolean | null = null
   private nose = 0
   private sway = 0
   private pitchRate = 0
@@ -134,6 +135,19 @@ export class Axles {
   get occupied(): boolean { return this.driver !== null }
   get steer(): number { return this.driver ?? this.angle }
   get tyres(): readonly THREE.Mesh[] { return this.wheels }
+  get headlights(): boolean { return this.lights }
+
+  /** Each journey starts on automatic. Flipping the switch takes over
+   * until the ignition is turned off, even in rain or darkness. */
+  switchLights(): void {
+    if (!this.occupied) return
+    this.manual = !this.lights
+    this.illuminate(this.manual)
+  }
+
+  automatic(running: boolean, dim: boolean): void {
+    this.illuminate(running && (this.manual ?? dim))
+  }
 
   illuminate(on: boolean): void {
     if (this.lights === on) return
@@ -144,6 +158,7 @@ export class Axles {
   }
 
   reset(): void {
+    this.manual = null
     this.illuminate(false)
     for (const door of this.doors) door.pose(0)
     this.wet = this.alarm = this.kph = this.revs = this.horn = 0
@@ -204,7 +219,10 @@ export class Axles {
   /** A parked front pair can turn before the car starts moving. */
   input(angle: number | null, brake = false, reverse = false): void {
     if (angle !== null) this.lit = 0
-    else this.horn = 0
+    else {
+      this.manual = null
+      this.horn = 0
+    }
     if (this.stop.visible !== brake || this.reverse.visible !== reverse) this.root.userData.stir++
     this.stop.visible = brake
     this.reverse.visible = reverse

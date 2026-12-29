@@ -24,7 +24,7 @@ export class TouchPad {
   private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
-  private readonly buttons: Record<'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'pose' | 'rage' | 'done' | 'pause', HTMLButtonElement>
+  private readonly buttons: Record<'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'pose' | 'rage' | 'done' | 'pause' | 'lights', HTMLButtonElement>
   private pose = 0
   private posing = false
   private driving = false
@@ -48,6 +48,7 @@ export class TouchPad {
     this.buttons = {
       // one thumb does it all: hold to pull, slide to aim, let go to fling
       car: make('board', 'Get in', tap('KeyC')),
+      lights: make('lights', 'Lights', tap('KeyH')),
       pull: make('pull', 'Pull', ...hold('Pull'), true), cancel: make('cancel', 'Think again', tap('KeyC')),
       smack: make('smack', 'Smack', () => tap(this.driving ? 'KeyV' : 'KeyQ')()),
       flop: make('flop', 'Flop', ...hold('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
@@ -58,6 +59,8 @@ export class TouchPad {
       }, () => input.release(this.posing ? `Digit${this.pose + 1}` : 'Grab')),
     }
     this.buttons.pause.setAttribute('aria-label', 'Pause')
+    this.buttons.lights.prepend(icon('headlights'))
+    this.buttons.lights.setAttribute('aria-label', 'Headlights')
     this.root.append(left, right, this.ring, this.rest, ...Object.values(this.buttons))
     parent.append(this.root)
   }
@@ -134,7 +137,8 @@ export class TouchPad {
   show(m: Moment | null): void {
     const moment = m?.kind ?? null, tantrum = m !== null && 'tantrum' in m && m.tantrum, off = m?.kind === 'aim' && m.off, walking = moment === 'foot', car = m?.kind === 'foot' ? m.car : null, driving = car === 'Exit'
     const ride = m?.kind === 'foot' ? m.ride : undefined
-    const key = `${car} ${moment} ${tantrum} ${off} ${!!ride} ${ride?.cabin} ${ride?.exit} ${ride?.action}`
+    const lit = m?.kind === 'foot' && !!m.headlights
+    const key = `${car} ${lit} ${moment} ${tantrum} ${off} ${!!ride} ${ride?.cabin} ${ride?.exit} ${ride?.action}`
     if (key === this.shown) return
     this.shown = key
     const b = this.buttons, aiming = moment === 'aim' || moment === 'pulling', flying = moment === 'flight' || moment === 'down' || walking
@@ -144,6 +148,8 @@ export class TouchPad {
     b.pull.textContent = moment === 'pulling' ? 'Let go' : 'Pull'
     b.cancel.hidden = moment !== 'pulling'
     b.car.hidden = !car
+    b.lights.hidden = !driving
+    b.lights.setAttribute('aria-pressed', String(lit))
     b.car.textContent = car ?? ''
     if (car === 'Get in') b.car.prepend(icon('motor'))
     b.flop.hidden = !flying

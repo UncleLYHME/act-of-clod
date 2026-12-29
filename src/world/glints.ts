@@ -89,7 +89,7 @@ export class Glints {
       colour, k * clamp((72 - far) / 36) * clamp(6 / eye.y))
   }
 
-  draw(eye: THREE.Vector3, lamps: readonly Thing[], cars: readonly Thing[], night: boolean, rain: boolean): void {
+  draw(eye: THREE.Vector3, lamps: readonly Thing[], cars: readonly Thing[], night: boolean, rain: boolean, dim = night || rain): void {
     this.n = 0
     const wet = night ? 0.91 : 0.23
     if (rain) for (const t of lamps) if (t.state === 'home') {
@@ -100,7 +100,7 @@ export class Glints {
       const { axles, object } = t.spec
       if (!axles || !object?.visible) continue
       const running = axles.occupied || (t.spec.nature === 'moved' && t.state === 'home')
-      axles.illuminate(running && (night || rain))
+      axles.automatic(running, dim)
       if (!(rain || night) || !running || object.position.distanceToSquared(eye) > 58 ** 2) continue
       const { position: p, quaternion: q } = object
       if (p.y < 0.3 || p.y > 1.6 || AXIS.set(0, 1, 0).applyQuaternion(q).y < 0.83) continue
@@ -112,6 +112,7 @@ export class Glints {
       }
       if (!rain) continue
       const front = dot > 0, c = front || axles.backing ? HEAD : TAIL
+      if (!front && !(axles.headlights || axles.braking || axles.backing)) continue
       const k = clamp(Math.abs(dot) * 1.8) * wet * (front ? 1.04 : axles.braking ? 1.67 : 0.59)
       for (const lamp of axles.lamps) {
         if (front ? !lamp.lit.visible : lamp.tailBroken) continue

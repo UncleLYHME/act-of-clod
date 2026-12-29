@@ -5,6 +5,7 @@ import type { Drive } from '../game/drive.ts'
 import { roomName, type Guide } from '../game/guide.ts'
 import { h, svg, within } from './dom.ts'
 import { drawFloor, drawTower } from './floor-map.ts'
+import { icon } from './icons.ts'
 import { bearing } from './map.ts'
 import { drawMap } from './atlas.ts'
 
@@ -18,7 +19,8 @@ export class Street {
   readonly canvas = h('canvas', { width: 320, height: 320, 'aria-label': OUTSIDE })
   private readonly number = h('strong')
   private readonly gear = h('b')
-  private readonly speed = h('div', { class: 'dials' }, this.gear, this.number, h('small', {}, 'km/h'))
+  private readonly lights = h('span', { role: 'img', 'aria-label': 'Headlights on' }, icon('headlights'))
+  private readonly speed = h('div', { class: 'dials' }, this.gear, this.number, h('small', {}, 'km/h'), this.lights)
   private readonly count = h('span', { role: 'status' })
   private readonly pointer = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 1L22 22 12 18 2 22Z' }))
   private readonly distance = h('span')
@@ -101,6 +103,13 @@ export class Street {
       label(this.number, String(g.speed))
       label(this.gear, g.gear)
       this.gear.classList.toggle('braking', g.gear === 'Brake')
+      const axle = drive.car?.spec.axles
+      this.lights.hidden = !axle?.headlights
+      const broken = axle?.lamps.some(l => l.broken) ?? false
+      if (this.lights.classList.contains('fault') !== broken) {
+        this.lights.classList.toggle('fault', broken)
+        this.lights.setAttribute('aria-label', broken ? 'Broken headlight' : 'Headlights on')
+      }
     }
     if (g.target && !this.aim.hidden) {
       const trail = g.trail, via = trail?.via

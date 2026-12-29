@@ -170,6 +170,7 @@
   .thumb.cancel { right: 140px; bottom: 28px; }
   .thumb.flop { width: 86px; height: 86px; right: 16px; bottom: 16px; }
   .thumb:is(.hang, .board, .pose, .rage, .smack) { width: 66px; height: 66px; font-size: 14px; }
+  .thumb.lights { width: 66px; height: 66px; right: 178px; bottom: 88px; font-size: 11px; }
   .thumb:is(.hang, .board) { right: 112px; bottom: 14px; }
   .thumb.smack { right: 24px; bottom: 110px; }
   [data-device='touch'] .thumb.smack:not([hidden]) ~ .pose,

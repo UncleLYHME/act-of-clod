@@ -51,6 +51,9 @@
 .dials b.braking { background: var(--stamp); color: #fff; }
 .dials strong { min-width: 2ch; text-align: right; font: 26px/1.2 var(--shout); }
 .dials small { font-size: 13px; }
+.dials svg { display: block; width: 21px; height: 21px; fill: #7aefb4; }
+.dials .fault svg { fill: var(--marker); }
+[data-device='touch'] .dials span { display: none; }
 .pin { bottom: auto; top: -4px; }
 @media (min-width: 581px) {
   :root:not([data-device='touch']) .street .dials:not([hidden]) + .pin {

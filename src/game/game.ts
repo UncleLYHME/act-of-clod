@@ -700,7 +700,7 @@ export class Game {
     if (f.foot?.drive.busy) return { kind: 'boarding' }
     if (f.foot) {
       const car = f.foot.drive.action ?? f.foot.doorway.action ?? f.foot.mowing.action
-      return { kind: 'foot', car, inside: !!this.guide.inside, highDive: f.foot.highDive, ride: car ? undefined : rideCue(this) }
+      return { kind: 'foot', car, headlights: f.foot.drive.car?.spec.axles?.headlights, inside: !!this.guide.inside, highDive: f.foot.highDive, ride: car ? undefined : rideCue(this) }
     }
     if (f.strolling) return { kind: f.settled > 0.2 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling' }
     return { kind: f.settled > 0.5 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.keepsDamage ? 'End fling' : 'Retry' }

@@ -138,6 +138,10 @@ export class Drive {
       sound.play('denied')
       this.warning = 1.6
     }
+    if (c.headlights && !this.leaving && this.car.spec.axles) {
+      this.car.spec.axles.switchLights()
+      sound.play('tick', { at: walker.pos, k: this.car.spec.axles.headlights ? .69 : .51 })
+    }
     this.horn -= dt
     const tap = !this.leaving && c.tantrum && this.horn <= 0
     if (tap) this.horn = .55

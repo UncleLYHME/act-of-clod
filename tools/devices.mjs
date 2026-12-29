@@ -80,7 +80,7 @@ const runs = {
     need(await page.evaluate("document.querySelector('.lcd output').textContent === '00:08'"), 'the clock to run')
     await shot('keys-hold')
     need((await hit('3')).title === 'Controls', '3 for the controls')
-    for (const [key, id, does] of [['f', 'KeyF', 'tantrum'], ['q', 'KeyQ', 'smack'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['j', 'KeyJ', 'look round'], ['v', 'KeyV', 'switch driving view'], ['g', 'KeyG', 'G does nothing']]) {
+    for (const [key, id, does] of [['f', 'KeyF', 'tantrum'], ['q', 'KeyQ', 'smack'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['j', 'KeyJ', 'look round'], ['v', 'KeyV', 'switch driving view'], ['h', 'KeyH', 'headlights'], ['g', 'KeyG', 'G does nothing']]) {
       await page.keyboard.down(key)
       await step(30)
       need(await lit(page) === id && (await says(page)).includes(does), `${key} to light up, got ${await lit(page)}: ${await says(page)}`)
@@ -189,6 +189,11 @@ const runs = {
       await set(i, false)
       await step(20)
     }
+    await set(10, true)
+    await step()
+    need(await lit(page) === 'StickL' && (await says(page)).includes('headlights'), 'clicking the left stick to explain the lights')
+    await set(10, false)
+    await step()
     await set(11, true)
     await step()
     need(await lit(page) === 'StickR' && (await says(page)).includes('switch driving view'), 'a right stick click to explain the driving view')
@@ -242,6 +247,12 @@ const runs = {
     need(await page.evaluate('!!clod.game.state.fling.foot?.drive.transfer && !clod.game.state.fling.foot.smack.reach'), 'LB to leave the car approach alone')
     await page.evaluate(() => bot.transfer(true))
     need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'B to board the car')
+    const litBefore = await page.evaluate(() => clod.game.moment.headlights)
+    await set(10, true)
+    await step(8)
+    need(await page.evaluate(() => clod.game.moment.headlights) === !litBefore, 'a held left click to switch the lights once')
+    await set(10, false)
+    await step()
     await set(11, true)
     await step(8)
     need(await page.evaluate('clod.game.rig.driverView.active'), 'a held stick click to change view just once')
@@ -394,6 +405,9 @@ async function thumbs(browser, viewport, name) {
   need(await page.locator('.stick:not(.rest)').isVisible(), 'the held stick to stay visible while boarding')
   await page.evaluate(() => bot.transfer(true))
   need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'Get in to board')
+  const lights = page.locator('.thumb.lights'), before = await lights.getAttribute('aria-pressed')
+  await tap('.thumb.lights')
+  need(await lights.getAttribute('aria-pressed') !== before && await page.evaluate(() => clod.game.moment.headlights) === (before === 'false'), 'lights to switch with the steering thumb down')
   need(await page.locator('.thumb.smack').textContent() === 'View', 'View in place of Smack at the wheel')
   await tap('.thumb.smack')
   need(await page.evaluate('clod.game.rig.driverView.active && !clod.game.state.fling.foot.smack.reach'), 'View to switch to the driver without a smack')
@@ -418,6 +432,7 @@ async function thumbs(browser, viewport, name) {
   await tap('.thumb.board')
   await page.evaluate(() => bot.transfer(false))
   need(await page.evaluate('!clod.game.state.fling.foot.drive.car && !clod.game.rig.driverView.active'), 'Exit to get out')
+  need(await lights.isHidden(), 'headlight button hidden on foot')
   need(await page.locator('.thumb.smack').textContent() === 'Smack', 'Smack on foot again')
   // Use the pavement for the longer test. Running any further on the roof
   // above would have taken us over the edge before testing Jump.

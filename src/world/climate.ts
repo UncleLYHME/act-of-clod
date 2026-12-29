@@ -91,6 +91,7 @@ export class Climate {
   private readonly pools: THREE.InstancedMesh
   private weather: Weather = WEATHER.clear
   private night = false
+  private dim = false
   private wait = 0
   private left = STRIKES
   calm = false
@@ -123,6 +124,7 @@ export class Climate {
     this.sky.set(time, weather)
     this.weather = WEATHER[weather]
     this.night = time === 'night'
+    this.dim = this.night || time === 'sunset' || weather !== 'clear'
     this.cold = weather === 'snow' ? 1 : weather === 'fog' && (time === 'morning' || this.night) ? .52 : 0
     this.rain.visible = weather === 'rain' || weather === 'storm'
     this.snow.visible = weather === 'snow'
@@ -206,7 +208,7 @@ export class Climate {
       this.sky.dim(this.calm ? 1 : 1 + this.flash * 5 * (this.flash > 0.55 && this.flash < 0.7 ? 0.2 : 1))
       if (this.flash < 0.45) for (const b of this.bolts) b.visible = false
     }
-    this.glints.draw(eye, this.site.lamps, this.cars, this.night, this.rain.visible)
+    this.glints.draw(eye, this.site.lamps, this.cars, this.night, this.rain.visible, this.dim)
     this.exhaust.draw()
     if (!this.night) return
     this.site.lamps.forEach((l, i) => {

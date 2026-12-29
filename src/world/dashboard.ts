@@ -78,7 +78,7 @@ export class Dashboard {
     this.parts.visible = show
     if (show) {
       const driving = axles.occupied
-      if (this.instruments?.draw(driving || distanceSq < 64, driving ? axles.kph : 0, driving ? .84 + 6.24 * axles.revs : 0)) changed = true
+      if (this.instruments?.draw(driving || distanceSq < 64, driving ? axles.kph : 0, driving ? .84 + 6.24 * axles.revs : 0, axles.headlights)) changed = true
       const turn = steering(axles.steer)
       const depth = axles.horn * STROKE
       if (this.button.position.z !== depth) {

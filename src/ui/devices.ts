@@ -76,5 +76,5 @@ export function drawPhones(tones: Tones): HTMLElement {
   return h('div', { class: 'phones' },
     phone('On the sling', swipe('Drag', 110, 120, 'Drag to aim'), thumb('Pull', 312, 168, 42, 'Pull', 21), thumb('Cancel', 234, 182, 26, 'Think|again', 12), thumb('Pause', 346, 64, 15, 'II', 12)),
     phone('On foot', part(tones, 'Map', box(38, 52, 56, 44, 9), label(66, 79, 'Map', 15)),
-      thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 195, 89, 'Drag to look'), thumb('Flop', 322, 178, 34, 'Jump', 16), thumb('Grab', 254, 192, 24, 'Open', 12), thumb('Pose', 202, 192, 22, 'Pose', 12), thumb('Rage', 266, 140, 22, 'Dive', 12), thumb('Smack', 334, 112, 25, 'Smack', 11), thumb('Pause', 346, 64, 15, 'II', 12), svg('g', {}, part(tones, 'Finish', box(258, 50, 66, 28, 9), label(291, 69, 'Sling', 14)))))
+      thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 195, 89, 'Drag to look'), thumb('Flop', 322, 178, 34, 'Jump', 16), thumb('Grab', 254, 192, 24, 'Open', 12), thumb('Pose', 202, 192, 22, 'Pose', 12), thumb('Lights', 213, 140, 21, 'Lights', 11), thumb('Rage', 266, 140, 22, 'Dive', 12), thumb('Smack', 334, 112, 25, 'Smack', 11), thumb('Pause', 346, 64, 15, 'II', 12), svg('g', {}, part(tones, 'Finish', box(258, 50, 66, 28, 9), label(291, 69, 'Sling', 14)))))
 }

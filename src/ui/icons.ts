@@ -2,10 +2,11 @@ import type { TimeId, WeatherId } from '../rules/conditions.ts'
 import type { Cover } from '../rules/cover.ts'
 import { svg } from './dom.ts'
 
-export type IconName = Cover | TimeId | WeatherId
+export type IconName = Cover | TimeId | WeatherId | 'headlights'
 
 const SUN = 'M11 0h2v4h-2zM11 20h2v4h-2zM0 11h4v2H0zM20 11h4v2h-4zM3 4.500 4.500 3 7.300 5.800 5.800 7.300zM19.500 3 21 4.500 18.200 7.300 16.700 5.800zM3 19.500 5.800 16.700 7.300 18.200 4.500 21zM21 19.500 19.500 21 16.700 18.200 18.200 16.700z', CLOUD = 'M7 14a4.500 4.500 0 0 1-.500-9A6 6 0 0 1 18 5.500 4.300 4.300 0 0 1 17.500 14z'
 const PATHS: Record<IconName, string> = {
+  headlights: 'M12 4h2a8 8 0 0 1 0 16h-2Q8 12 12 4zm1.6 2.3Q11 12 13.6 17.7h.4a5.7 5.7 0 0 0 0-11.4zM1 8l7-3 .8 2L1.8 10zm0 5 7-3 .8 2-7 3zm0 5 7-3 .8 2-7 3z',
   morning: 'M12 9a6 6 0 0 1 6 6H6a6 6 0 0 1 6-6zM1 17h22v2.500H1zM11 2l-4 4h3v2h4V6h3l-4-4zM1.500 9l3 1.500-1 2-3-1.500zM22.500 9l1 2-3 1.500-1-2z',
   day: `${SUN}M12 6a6 6 0 1 1 0 12 6 6 0 0 1 0-12z`,
   sunset: 'M12 9a6 6 0 0 1 6 6H6a6 6 0 0 1 6-6zM1 17h22v2.500H1zM4 21h16v2H4zM12 8 8 4h3V1h2v3h3zM1.500 9l3 1.500-1 2-3-1.500zM22.500 9l1 2-3 1.500-1-2z',
