@@ -14,7 +14,7 @@ import { carry, pivot, type Carrier } from '../physics/carry.ts'
 import { Rebound, support } from '../physics/rebound.ts'
 import { HEIGHT, JOG, RUN, Stride, TALL, type Wish } from './stride.ts'
 import { plant } from './kick.ts'
-import { clear } from './overlook.ts'
+import { SLOPE, standingRoom } from './get-up.ts'
 
 export type { Wish } from './stride.ts'
 interface Hop { deck: Thing; drift: THREE.Vector3 }
@@ -22,7 +22,6 @@ export type Footfall = (hard: number, at: THREE.Vector3, left: boolean) => void
 
 /** Metres from sole to scalp, and half as wide as a door allows. */
 const WIDE = 0.29, HALF = TALL / 2 - WIDE
-const SLOPE = 0.95, SUPPORT = Math.cos(SLOPE)
 const JUMP = 7.2
 /** Metres per second downwards after which it is no longer a jump. Four metres, about. */
 const TOO_FAST = 10.5
@@ -92,6 +91,7 @@ export class Walker {
   private heel = 0
   private lean = 0
   ankles: [number, number] = [0, 0]
+  private riseTime = RISING
   private rising = 1
   get recovering(): boolean { return this.rising < 1 }
   private stun = 0
@@ -117,27 +117,12 @@ export class Walker {
   }
 
   /** The nearest place to `near` where there is room to stand up. Where the soles go, or null. */
-  find(near: THREE.Vector3, maxFloor = Infinity): THREE.Vector3 | null {
-    const { world } = this.physics, { QueryFilterFlags: F } = RAPIER
-    // loose things get out of the way if they have to
-    for (const flags of [F.EXCLUDE_SENSORS, F.EXCLUDE_SENSORS | F.EXCLUDE_DYNAMIC]) for (const far of [0, 0.45, 0.9, 1.5, 2.3, 3.2]) for (let i = 0; i < (far ? 8 : 1); i++) for (const lift of [0.95, 1.7]) {
-      const a = (i / 8) * Math.PI * 2
-      P.set(near.x + Math.sin(a) * far, near.y + lift, near.z + Math.cos(a) * far)
-      if (world.intersectionWithShape(P, UPRIGHT, this.shape, flags, WALKABLE)) continue
-      // not on the other side of a wall
-      if (clear(this.physics, V.copy(near).setY(near.y + 0.25), P) < 1) continue
-      const hit = world.castShape(P, UPRIGHT, V.set(0, -1, 0), this.shape, 0.02, 3, true, flags, WALKABLE)
-      // A bin or door grazing the capsule can register at time zero on
-      // the way down. Only stand on a face the legs could actually climb.
-      if (!hit || hit.normal1.y < SUPPORT) continue
-      const y = P.y - hit.time_of_impact - TALL / 2
-      if (y > maxFloor) continue
-      const floor = this.physics.ownerOf(hit.collider)
-      if (floor?.kind === 'thing' && floor.thing.spec.cover === 'people') continue
-      return new THREE.Vector3(P.x, y, P.z)
-    }
-    return null
+  find(near: THREE.Vector3, maxFloor = Infinity, local = false): THREE.Vector3 | null {
+    return standingRoom(this.physics, this.shape, near, maxFloor, local)
   }
+
+  /** Speed up the existing roll and push-off without skipping a pose. */
+  hurry(): void { this.riseTime = .32 }
 
   /** On their feet, soles at `at`. `lying` when they still have to get up. */
   start(at: THREE.Vector3, yaw: number, lying: boolean): void {
@@ -154,6 +139,7 @@ export class Walker {
     this.carrier = undefined
     this.met.clear()
     this.inside.clear()
+    this.riseTime = RISING
     this.rising = lying ? 0 : 1
     this.lying = lying ? this.ragdoll.stance() : null
     this.ragdoll.solid = false
@@ -195,7 +181,7 @@ export class Walker {
     this.stun -= h
     this.early -= h
     this.late = this.grounded ? LATE : this.late - h
-    this.rising = Math.min(1, this.rising + h / RISING)
+    this.rising = Math.min(1, this.rising + h / this.riseTime)
     // first, because legs step aside for a tram as if it were a door
     const carrier = this.carrier = cabin?.body
     if (carrier && this.recovering) this.lying?.get('pelvis')?.p.addScaledVector(carrier.before, h)

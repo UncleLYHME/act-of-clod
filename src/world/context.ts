@@ -52,6 +52,7 @@ export interface TownEvents {
   news(text: string): void
   /** Paid on the spot. */
   reward(text: string, amount: number): void
+  canSlap(): boolean
   slap(how: string, dir: THREE.Vector3, goose: boolean): void
   teleport(to: THREE.Vector3, v: THREE.Vector3): void
   /** Anybody within `radius` goes up at `speed`. */

@@ -147,6 +147,7 @@ export class Game {
         unprompted: (job) => this.blame.during(false, job),
         marked: (name) => this.state.kind === 'flight' && this.state.fling.marks.has(name),
         reward: (text, amount) => { if (this.state.kind === 'flight') this.state.fling.bonus(text, amount) },
+        canSlap: () => this.state.kind === 'flight' && this.state.fling.canSlap,
         slap: (how, dir, goose) => { if (this.state.kind === 'flight') this.state.fling.slap(how, dir, goose) },
         teleport: (to, v) => { if (this.state.kind === 'flight') this.state.fling.teleport(to, v) },
         updraught: (at, radius, speed) => { if (this.state.kind === 'flight') this.state.fling.updraught(at, radius, speed) },
@@ -709,11 +710,15 @@ export class Game {
     if (this.state.kind !== 'flight') return null
     const f = this.state.fling
     if (f.foot?.drive.busy || this.guide.recovery.active) return { kind: 'boarding' }
-    if (f.foot) {
+    if (f.foot && !(f.rise.punched && this.walker.recovering)) {
       const car = f.foot.drive.action ?? f.foot.doorway.action ?? f.foot.mowing.action
       return { kind: 'foot', car, headlights: f.foot.drive.car?.spec.axles?.headlights, inside: !!this.guide.inside, highDive: f.foot.highDive, ride: car ? undefined : rideCue(this) }
     }
-    if (f.strolling) return { kind: f.settled > 0.2 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling' }
+    if (f.strolling) return {
+      kind: f.foot || f.settled > .2 ? 'down' : 'flight', recover: f.rise.punched,
+      tantrum: !f.foot && f.tantrums > 0 && f.claim.hurt.size > 0,
+      again: this.mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling',
+    }
     return { kind: f.settled > 0.5 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.keepsDamage ? 'End fling' : 'Retry' }
   }
 

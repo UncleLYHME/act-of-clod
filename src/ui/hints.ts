@@ -3,7 +3,7 @@ import { isPlayStation, type Device } from '../core/input.ts'
 
 export type Hint = readonly [key: string, label: string, keep?: boolean]
 /** What is going on, as far as the buttons are concerned. */
-export type Moment = { kind: 'boarding' } | { kind: 'aim'; off: boolean } | { kind: 'foot'; ride?: Ride; headlights?: boolean; car?: 'Get in' | 'Exit' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean } | { kind: 'pulling' } | { kind: 'flight' | 'down'; tantrum: boolean; again: string }
+export type Moment = { kind: 'boarding' } | { kind: 'aim'; off: boolean } | { kind: 'foot'; ride?: Ride; headlights?: boolean; car?: 'Get in' | 'Exit' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean } | { kind: 'pulling' } | { kind: 'flight' | 'down'; tantrum: boolean; again: string; recover?: boolean }
 
 /** Which button does what, in the words of whatever is being held. Touch screens have the buttons themselves. */
 export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 'rest' = 'first'): readonly Hint[] {
@@ -38,6 +38,7 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
     return [use, smack, map]
   }
   const rage: Hint[] = m.tantrum ? [[key('F', 'RB', 'R1'), 'Tantrum']] : [], flop = key('Space', 'A', '✕'), done = key('Enter', 'X', '□'), retry: Hint = [key('R', 'Y', '△'), m.again]
+  if (m.recover) return [[key('W / ↑ / Space', 'Left stick / A', 'Left stick / ✕'), 'Get up', true], ...rage]
   if (m.kind === 'down') return [[done, 'Finish'], [flop, 'One more flop'], ...rage, retry]
   return [[key('W A S D', 'Left stick'), 'Steer'], [flop, 'Flop'], ...rage, [key('Shift', 'RT', 'R2'), 'Grab'], [key('1 2 3 4', 'D-pad'), 'Pose'], [done, 'Finish'], retry]
 }

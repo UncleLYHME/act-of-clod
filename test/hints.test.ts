@@ -22,3 +22,11 @@ test('no keyboard prompts during transfers or on touch', () => {
   assert.deepEqual(hints('keys', { kind: 'boarding' }), [])
   assert.deepEqual(hints('touch', { kind: 'foot', car: 'Exit' }), [])
 })
+
+test('a punch offers a quick rise on the same keys that steer or flop in flight', () => {
+  for (const kind of ['flight', 'down'] as const) {
+    const m = { kind, again: 'Retry', tantrum: false }
+    assert.deepEqual(hints('keys', { ...m, recover: true }), [['W / ↑ / Space', 'Get up', true]])
+    assert.ok(hints('keys', m).some(([key, text]) => key === 'Space' && /flop/i.test(text)))
+  }
+})

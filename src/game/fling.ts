@@ -13,7 +13,7 @@ import { dislodge } from '../physics/handoff.ts'
 import { Lit } from './lit.ts'
 import { smack } from './smack.ts'
 import { OnFoot } from './onfoot.ts'
-import { clear } from './overlook.ts'
+import { GetUp } from './get-up.ts'
 import type { Walker } from './walker.ts'
 import type { Thing } from '../physics/thing.ts'
 import { CHAIN_AWARDS, Claim, type Insured, type Line } from '../rules/claim.ts'
@@ -31,8 +31,8 @@ const FLOP_COST = 22, TIME_LIMIT = 80
 const BACKING = 5
 /** Seconds without a single new line on the claim before somebody calls it. */
 const PATIENCE = 9
-/** On foot: nerve that comes back every second, seconds of lying there before getting up, seconds of hanging off something before wriggling, and the share the insurers pay. */
-const REST = 9, DOWN = 0.75, HUNG = 3, ON_FOOT = 0.25
+/** On foot: nerve that comes back every second and the share the insurers pay. */
+const REST = 9, ON_FOOT = 0.25
 
 export interface FlingWorld {
   blame: Blame
@@ -70,6 +70,7 @@ export class Fling implements Shaken {
   blasted = 0
   readonly lit: Lit
   private slaps = 0
+  readonly rise = new GetUp()
   private readonly counted = { doors: new Set<number>(), signs: new Set<number>() }
   private readonly perks: Perks
   private readonly wear: Wear
@@ -172,10 +173,16 @@ export class Fling implements Shaken {
     this.topHeight = Math.max(this.topHeight, V.y)
     this.air += game
     this.visit(V)
+    if (this.strolling) this.rise.control(c, this.w, !!this.foot, game)
     if (this.foot) {
       this.nerve = Math.min(100, this.nerve + game * REST)
       if (c.file) this.finish()
-      else this.foot.control(c, rig.heading, game)
+      else {
+        // Finish planting both feet before a second tap can start a
+        // jump or a nearby handle can take control of the walker.
+        const onFoot = this.rise.punched ? { ...c, flop: false, cancel: false, tantrum: false } : c
+        this.foot.control(onFoot, rig.heading, game)
+      }
       return
     }
     const speed = r.velocity(W).length()
@@ -191,7 +198,7 @@ export class Fling implements Shaken {
       r.shove(V.set(to.x * k, 0, to.z * k))
     }
     if (this.gear.glide && speed > 6 && !r.gripping) r.shove(V.set(0, GRAVITY * this.gear.glide * game, 0))
-    if (c.flop && this.nerve >= FLOP_COST * this.perks.flop && !r.gripping) {
+    if (c.flop && !this.rise.punched && this.nerve >= FLOP_COST * this.perks.flop && !r.gripping) {
       this.nerve -= FLOP_COST * this.perks.flop
       const to = steer(c.x, c.y || (c.x ? 0 : 1), rig.yaw)
       r.shove(V.set(to.x * 5, this.settled > 0.05 || speed < 6 ? 7 : 4.6, to.z * 5).multiplyScalar(this.gear.spring), 1.4)
@@ -216,7 +223,11 @@ export class Fling implements Shaken {
     this.lines = this.claim.lines.length
     if (this.strolling) {
       if (c.file) this.finish()
-      else if ((this.settled > (keen ? 0.2 : DOWN) || (this.quiet > 5 && !r.gripping)) && (this.settled > HUNG || this.lying())) this.getUp()
+      else {
+        const at = this.rise.find(this.w, this.blasts, this.settled, this.quiet, keen)
+        if (at) this.up(at, Math.PI - rig.yaw, true)
+        else if (at === null) this.quiet = 0
+      }
       return
     }
     if (this.settled > 1.7 || (this.quiet > PATIENCE && this.air < 6) || this.quiet > PATIENCE * 2 || this.time > TIME_LIMIT || c.file) this.finish()
@@ -236,26 +247,8 @@ export class Fling implements Shaken {
     this.loft.land()
     if (lying) sound.play('flop')
   }
-  /** Something is holding them up. At the top of a throw they are just as slow, with nothing under them. */
-  private lying(): boolean {
-    const { physics, ragdoll } = this.w
-    return Object.values(ragdoll.limbs).some(({ body }) => {
-      const p = body.translation()
-      return clear(physics, V.set(p.x, p.y, p.z), W.set(p.x, p.y - 0.6, p.z)) < 1
-    })
-  }
-  /** If there is room to stand. If not, they stay where they are and it is tried again. */
-  private getUp(): void {
-    const { ragdoll: r, walker, rig, town } = this.w, here = r.position(new THREE.Vector3())
-    // Finish the tumble before standing up. A car can still be sparking next to them.
-    if (this.blasts.some(b => here.distanceTo(b.at) < 5 + 11 * b.power)) return
-    if (town.vehicles.some(t => t.spec.burning?.() && here.distanceTo(t.body.translation() as THREE.Vector3) < 11)) return
-    const at = walker.find(here)
-    this.quiet = 0
-    if (at) this.up(at, Math.PI - rig.yaw, true)
-    else r.shove(V.set((Math.random() - 0.5) * 4, 6, (Math.random() - 0.5) * 4), 1)
-  }
   private topple(v: THREE.Vector3, bruised = true): void {
+    this.rise.cancel()
     if (!this.foot) return
     const { walker, ragdoll: r } = this.w
     if (this.foot.drive.car) this.w.town.takeWheel(null)
@@ -294,13 +287,23 @@ export class Fling implements Shaken {
     this.pay('Tantrum', 500)
   }
 
+  /** The sling allows volleys. On a walk, let the victim get back
+   * on their feet and take a few steps before the next swing. */
+  get canSlap(): boolean {
+    if (this.done) return false
+    if (!this.strolling) return true
+    return !!this.foot && !this.foot.drive.car && !this.foot.drive.busy &&
+      !this.w.walker.recovering && !this.rise.protected
+  }
+
   /** Somebody would like a word, and it is a short word. */
   slap(how: string, dir: THREE.Vector3, hard: boolean): void {
-    if (this.done) return
+    if (!this.canSlap) return
     this.flatten()
     const { ragdoll: r, particles, rig, doll } = this.w, at = r.position(new THREE.Vector3())
     r.release()
-    r.shove(V.set(dir.x * 7, hard ? 9 : 6.5, dir.z * 7), 2.5)
+    if (this.strolling) this.rise.knock(r, dir, hard)
+    else r.shove(V.set(dir.x * 7, hard ? 9 : 6.5, dir.z * 7), 2.5)
     this.slaps++
     this.bruised = true
     this.settled = 0
@@ -334,7 +337,7 @@ export class Fling implements Shaken {
     this.settled = 0
   }
   updraught(at: THREE.Vector3, radius: number, speed: number): void {
-    if (this.done || this.w.ragdoll.position(V).distanceTo(at) > radius) return
+    if (this.done || this.foot?.drive.car || this.w.ragdoll.position(V).distanceTo(at) > radius) return
     this.flatten()
     this.w.ragdoll.shove(W.set(0, speed, 0), 2)
     this.settled = 0

@@ -167,7 +167,8 @@ export class TouchPad {
     const moment = m?.kind ?? null, tantrum = m !== null && 'tantrum' in m && m.tantrum, off = m?.kind === 'aim' && m.off, walking = moment === 'foot', car = m?.kind === 'foot' ? m.car : null, driving = car === 'Exit'
     const ride = m?.kind === 'foot' ? m.ride : undefined
     const lit = m?.kind === 'foot' && !!m.headlights
-    const key = `${car} ${lit} ${moment} ${tantrum} ${off} ${!!ride} ${ride?.cabin} ${ride?.exit} ${ride?.action}`
+    const recover = m && 'recover' in m && m.recover
+    const key = `${car} ${lit} ${moment} ${recover} ${tantrum} ${off} ${!!ride} ${ride?.cabin} ${ride?.exit} ${ride?.action}`
     if (key === this.shown) return
     this.shown = key
     const b = this.buttons, aiming = moment === 'aim' || moment === 'pulling', flying = moment === 'flight' || moment === 'down' || walking
@@ -207,10 +208,10 @@ export class TouchPad {
     b.smack.textContent = driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
     b.done.hidden = !flying && !off
     b.rage.hidden = !flying || !(tantrum || walking)
-    b.flop.textContent = driving ? 'Brake' : walking ? 'Jump' : 'Flop'
+    b.flop.textContent = driving ? 'Brake' : walking ? 'Jump' : recover ? 'Get up' : 'Flop'
     b.rage.textContent = driving ? 'Horn' : walking ? 'Dive' : 'Tantrum'
     b.done.textContent = off ? 'Get off' : walking ? 'Sling' : 'Finish'
-    b.done.classList.toggle('ready', moment === 'down')
+    b.done.classList.toggle('ready', moment === 'down' && !recover)
     // A thumb held through the door animation still steers on the other side.
     if (moment === null) this.ring.hidden = true
   }

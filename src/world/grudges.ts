@@ -19,6 +19,7 @@ interface Grudge {
   left: number
   time: number
   rest: number
+  windup: number
   phase: number
   /** Seconds spent lying down. */
   down: number
@@ -34,6 +35,7 @@ const AGAIN = ['And another thing!', 'I am not finished!', 'You missed!', 'I do 
 
 /** From the soles up to the middle, with room for a shoe. */
 const WAIST = 0.86
+const SWING = .16
 const P = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
 const SHOULDER = new RAPIER.Ball(.3), UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }
 
@@ -66,7 +68,7 @@ export class Grudges {
         name: 'Host, hostile', cover: 'people', value: 1400, nature: 'moved', offstage: true, grip: 40, at: [0, -20, -30 + i], mass: 28, bounce: 0.4,
         shapes: [{ kind: 'post', r: 0.3, h: 1.1 }], debris: { bit: 'paper', color: [0xf5f2ea], n: 12 }, onKnock: (t) => site.sound.play('honk', { at: t.body.translation() }), object: prototype('goose', goose),
       })
-      this.pool.push({ thing, actor, goose: isGoose, left: 0, time: 0, rest: 0, phase: i, down: 0, active: false })
+      this.pool.push({ thing, actor, goose: isGoose, left: 0, time: 0, rest: 0, windup: 0, phase: i, down: 0, active: false })
     }
   }
 
@@ -80,11 +82,24 @@ export class Grudges {
       const who = driver ?? somebody(this.site.rng, { hat: 'none', fit: 1 })
       // the colour people go when they have seen their bonnet
       g.actor.cast({ ...who, look: { ...who.look, skin: 0xe0604a }, prop: 'none' }, P, 0, 'Motorist with a point')
+      // Pull back, reach full extension on contact, then recoil.
+      g.actor.gesture = l => {
+        const follow = g.rest > .72
+        if (!g.windup && !follow) return
+        const k = follow ? THREE.MathUtils.smoothstep(g.rest, .72, .91) :
+          THREE.MathUtils.smoothstep(g.windup, .055, SWING)
+        l.armR = .7 + .88 * k
+        l.elbowR = 1.74 - 1.68 * k
+        l.outR = -.24 * k
+        l.lean = -.06 + .29 * k
+        l.spin = -.32 + .67 * k
+      }
     } else t.appear(P)
     g.active = true
     g.left = g.goose ? 6 : 3
     g.time = 0
     g.rest = 0.6
+    g.windup = 0
     g.down = 0
     g.aside = undefined
     this.site.sound.play(g.goose ? 'honk' : 'oi', { at })
@@ -103,6 +118,7 @@ export class Grudges {
       if (!g.active || t.state === 'gone') continue
       g.time += h
       if (t.state === 'loose') {
+        g.windup = 0
         g.down += h
         if (g.down < 1.5 || g.left <= 0 || g.time > 14) continue
         g.down = 0
@@ -118,7 +134,17 @@ export class Grudges {
       const tired = g.left <= 0 || g.time > 14
       if (you && !tired) D.copy(you).sub(P)
       const flat = Math.hypot(D.x, D.z), high = D.y
-      if (you && !tired && flat < 1.35 && Math.abs(high) < 2 && g.rest <= 0) {
+      // Check for each attacker. The first swing can put the player
+      // on the floor before the second motorist has taken their turn.
+      const chasing = you && !tired && this.site.events.canSlap()
+      const close = chasing && flat < 1.35 && Math.abs(high) < 2
+      const walking = close && this.site.events.pedestrian()
+      // A pedestrian can step away during the wind-up or get behind
+      // a closed door. A passing sling shot still gets the old volley.
+      const reach = walking && flat < 1.02 && Math.abs(high) < 1.35 && g.rest <= SWING &&
+        !this.site.physics.world.castRay(new RAPIER.Ray(P, D), 1, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, undefined, t.body)
+      g.windup = reach ? g.windup + h : 0
+      if (close && g.rest <= 0 && (!walking || g.windup >= SWING)) {
         g.left--
         g.rest = 0.95
         this.site.sound.play('slap', { at: P })
@@ -126,7 +152,7 @@ export class Grudges {
         this.site.events.shout(g.goose ? 'HONK!' : this.site.rng.pick(SLAPS), P.clone().setY(P.y + 1.5))
         this.site.events.slap(g.goose ? 'Pecked by the host' : 'Slapped by a motorist', D.clone().setY(0).normalize(), g.goose)
       }
-      const run = flat > 0.9 && !tired ? clamp(flat * 0.7, g.goose ? 7.5 : 5.6, 15) : 0
+      const run = chasing && flat > 0.9 ? clamp(flat * 0.7, g.goose ? 7.5 : 5.6, 15) : 0
       if (run) D.setY(0).normalize()
       // walls stop them; furniture and cars do not
       if (run && this.blocked(P, D)) {
@@ -145,7 +171,7 @@ export class Grudges {
         if (you && !tired) actor.yaw = Math.atan2(you.x - P.x, you.z - P.z)
         if (leaving) actor.turn(Math.atan2(D.x, D.z), 16, h)
         if (tired) actor.do(leaving ? 'walk' : 'sulk')
-        else actor.do(g.rest > 0.7 ? 'box' : run ? 'chase' : 'argue')
+        else actor.do(g.windup || g.rest > 0.7 ? 'box' : run ? 'chase' : 'argue')
         actor.paces(pace * h)
         actor.place(h)
         continue

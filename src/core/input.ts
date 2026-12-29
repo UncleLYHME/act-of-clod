@@ -8,6 +8,8 @@ export interface Controls {
   /** Steering, camera relative: x right, y forward. */
   x: number
   y: number
+  /** Movement tapped and possibly released between frames. */
+  movePressed?: boolean
   /** How far past the walking ring a thumb has travelled, from 0 to 1. */
   sprint: number
   /** Look movement since the last frame, in radians. */
@@ -228,6 +230,7 @@ export class Input {
       sprint: this.stick.sprint,
       x: clamp((held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0) + this.stick.x, -1, 1),
       y: clamp((held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0) + this.stick.y, -1, 1),
+      movePressed: hit('KeyW', 'ArrowUp', 'KeyA', 'ArrowLeft', 'KeyS', 'ArrowDown', 'KeyD', 'ArrowRight'),
       lookX: this.dx * turn + look('KeyL', 'KeyJ') * Math.PI * 0.75,
       lookY: this.dy * turn + look('KeyK', 'KeyI') * Math.PI * 0.5,
       pull: this.button || held('Space', 'Pull'), grab: (!driving && !walking && this.button) || held('ShiftLeft', 'ShiftRight', 'Grab'),
