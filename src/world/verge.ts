@@ -1,5 +1,6 @@
 import { makeRng, TAU } from '../core/math.ts'
 import { EAST, SOUTH } from './harbour/chart.ts'
+import { footpath } from './streets/plan.ts'
 import { CROSS, fromLoop, GARDEN_COWS, LOOP, newRoad, ORCHARD_COWS, PITCH_COWS, reach, SPURS, STUNT, YARD } from './layout.ts'
 
 /** Long grass along the street, meadow flowers on the common, and
@@ -101,6 +102,7 @@ export function verges(roots: readonly { x: number; z: number }[]): Tuft[] {
   // rest of the town. Include the low end of the quay's sloping apron.
   return tufts.filter(({ x, z }) => {
     const a = Math.abs(x)
+    if (footpath(x, z)) return false
     if (z < SOUTH + 6 && a < EAST + 6) return false
     if (z < STUNT.start && z > STUNT.end && Math.abs(x - STUNT.x) < STUNT.lane + .65) return false
     return true

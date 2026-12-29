@@ -6,6 +6,8 @@ import type { Site } from '../world/context.ts'
 import { CAR_COLORS, carSpec, vanSpec } from '../world/vehicles.ts'
 import { Car } from './car.ts'
 import { Fleet } from './fleet.ts'
+import { beacons } from '../world/streets/beacons.ts'
+import { approach, waitingAt } from '../world/streets/plan.ts'
 import { Crossing } from '../world/crossings.ts'
 import { CROSS, LOOP, ZEBRA } from '../world/layout.ts'
 import { ROAD_IDS, ROADS, type Pose, type Road } from './roads.ts'
@@ -41,6 +43,7 @@ export class Traffic {
   /** Whoever has the crossing. */
   private readonly on = new Map<Driver, Visit>()
   private readonly site: Site
+  private readonly flash: () => void
   private readonly crossings: Crossing[]
   private readonly tram: Thing
   private rng: Rng
@@ -48,6 +51,7 @@ export class Traffic {
   constructor(site: Site, tram: Thing, upset: (t: Thing) => void) {
     this.site = site
     this.tram = tram
+    this.flash = beacons(site)
     this.crossings = [new Crossing(site, -LOOP.x), new Crossing(site, LOOP.x)]
     this.fleet.join({ thing: tram, wide: 1.2, long: 5.4 })
     this.rng = site.rng
@@ -106,6 +110,9 @@ export class Traffic {
 
   step(h: number): void {
     this.pulled -= h
+    this.flash()
+    const walker = this.site.events.pedestrian()
+    const mark = walker && waitingAt(walker.pos, walker.vel)
     for (let i = this.guests.length - 1; i >= 0; i--) {
       const c = this.guests[i]
       if (!c) continue
@@ -126,7 +133,12 @@ export class Traffic {
         continue
       }
       let want = this.pulled > 0 ? 2.5 : d.pace
+      const limit = mark ? approach(mark, car.spot, car.long) : Infinity
       if (this.held(d, h)) want = 0
+      else want = Math.min(want, limit)
+      // Waiting for a pedestrian isn't a traffic jam. Never use the
+      // impatient overtake or the reversing escape on a crossing.
+      if (isFinite(limit)) d.waited = d.back = 0
       const side = this.pulled > 0 ? (Math.abs(car.at.x) < 5 ? 0.28 : 0.6) : 0
       car.swerve = damp(car.swerve, side, 3 * Math.min(1, car.v / 2), h)
       if ((d.back -= h) > 0) {
