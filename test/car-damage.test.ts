@@ -59,3 +59,22 @@ test('a broad stop and a side impact leave different marks without moving the ca
   dent(v, w, false, .88, 0, .01)
   assert.equal(v.x, .88)
 })
+
+test('the panel jigs draw the creases out without writing off measured damage before the latch', () => {
+  for (const truck of [false, true]) {
+    for (const [side, end, x, z] of [[-1, 0, -.88, 0], [0, 1, .11, truck ? 1.96 : 1.72], [.36, -1, .3, truck ? -1.91 : -1.71]] as const) {
+      const wear = new Wear(), origin = new THREE.Vector3(x, .06, z), point = new THREE.Vector3()
+      wear.strike(0, 23, side, end)
+      const before = structuredClone(wear)
+      const measured = dent(point, wear, truck, x, .06, z)
+      assert.ok(measured > .16)
+      const folded = point.clone()
+      for (const k of [.86, .48, .27, 0, 1]) {
+        const strength = dent(point, wear, truck, x, .06, z, k)
+        assert.ok(Math.abs(strength - measured * k) < .0001)
+        assert.ok(point.distanceTo(origin.clone().lerp(folded, k)) < .0001)
+      }
+      assert.deepEqual(structuredClone(wear), before)
+    }
+  }
+})

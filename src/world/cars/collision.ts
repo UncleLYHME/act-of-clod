@@ -17,6 +17,7 @@ export class Collision {
   private readonly relieve: () => void
   private readonly touched = new Map<Thing, number>()
   private readonly panels = new Panels()
+  private straight = 0
 
   constructor(s: Site, axles: Axles, relieve: () => void, landing?: Landing) {
     this.s = s
@@ -38,6 +39,7 @@ export class Collision {
     if (a.wear.missing && a.parked) this.sag(t, -1)
     this.relieve()
     this.touched.clear()
+    this.straight = 0
     this.panels.reset()
     a.wear.reset()
     for (const lamp of a.lamps) {
@@ -53,6 +55,19 @@ export class Collision {
       mesh.rotation.z = 0
       a.hubs[i]!.visible = false
     })
+    a.root.userData.stir++
+  }
+
+  /** The jigs pull the panels back into shape before the new parts
+   * latch. Keep the measured damage intact until the end of the job. */
+  straighten(progress: number): void {
+    const a = this.a
+    if (this.straight === progress || !a.wear.damaged) return
+    this.straight = progress
+    const damage = 1 - progress
+    for (const lamp of a.lamps) lamp.fit(a.wear, damage)
+    this.panels.straighten(a, progress)
+    for (const bar of a.bumpers) bar.fit(bar.front ? a.wear.front : a.wear.rear, damage)
     a.root.userData.stir++
   }
 
@@ -120,6 +135,7 @@ export class Collision {
   }
 
   private update(t: Thing): void {
+    this.straight = 0
     const a = this.a
     for (const lamp of a.lamps) lamp.fit(a.wear)
     if (a.wear.damaged) this.panels.fold(a)

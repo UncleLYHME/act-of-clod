@@ -60,13 +60,14 @@ export class Headlamp {
     this.light(false)
   }
 
-  fit(wear: Wear): void {
+  fit(wear: Wear, damage = 1): void {
     const { x, y, z } = this.origin
-    const k = dent(this.frame.position, wear, this.van, x, y, z)
-    this.broken = k > .515
+    const k = dent(this.frame.position, wear, this.van, x, y, z, damage)
+    if (damage === 1) this.broken = k > .515
     const e = this.side
-    this.tailBroken = dent(this.tail, wear, this.van, e * (this.van ? .795 : .63),
-      this.van ? .218 : .107, this.van ? -1.982 : -1.802) > .515
+    const back = dent(this.tail, wear, this.van, e * (this.van ? .795 : .63),
+      this.van ? .218 : .107, this.van ? -1.982 : -1.802, damage)
+    if (damage === 1) this.tailBroken = back > .515
     this.frame.rotation.set(k * .53, e * ((this.round ? 0 : .21) - k * .26), e * ((this.round ? 0 : .16) + k * .67))
     this.light(this.lit.visible)
   }

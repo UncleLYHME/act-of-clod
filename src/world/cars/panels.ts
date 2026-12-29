@@ -6,13 +6,13 @@ import type { Wear } from './wear.ts'
 /** The bumper folds first, then the wings concertina towards the
  * bulkhead. Leave the windscreen, door frames and final rear seat clear.
  * The same displacement is used for lamps fitted to the body. */
-export function dent(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y: number, z: number): number {
+export function dent(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y: number, z: number, damage = 1): number {
   const front = z > 0, end = front ? wear.front : wear.rear
   out.set(x, y, z)
   const flank = wear.sides[x < 0 ? 0 : 1]
   if (flank.crease && Math.abs(x) > .692 && y < .398) {
     const middle = z - flank.bias * (van ? 1.95 : 1.75)
-    const force = flank.crease * clamp((Math.abs(x) - .692) * 5.2) * clamp(1 - (middle / .802) ** 2) *
+    const force = damage * flank.crease * clamp((Math.abs(x) - .692) * 5.2) * clamp(1 - (middle / .802) ** 2) *
       clamp(1 - ((y + .016) / .341) ** 2)
     const crease = Math.sin(23 * z + 11 * y)
     out.x -= Math.sign(x) * force * (.141 + .044 * crease)
@@ -24,7 +24,7 @@ export function dent(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y:
   const reach = front ? van ? .33 : .82 : van ? .45 : .34
   const t = clamp(1 - (edge - a) / reach) * clamp(((van ? .64 : .407) - y) * 9)
   if (!t) return 0
-  const force = end.crease * clamp(1 - Math.abs(end.bias) * Math.abs(x - end.bias) * .755, .052, 1)
+  const force = damage * end.crease * clamp(1 - Math.abs(end.bias) * Math.abs(x - end.bias) * .755, .052, 1)
   const fold = Math.sin(t * Math.PI)
   const rib = Math.sin(t * 15.7 + Math.sin(x * 9) * 1.22 + x * 2) * fold
   out.z -= Math.sign(z) * force * (reach * .458 * t ** 1.41 + rib * .024)
@@ -38,6 +38,7 @@ export function dent(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y:
 export class Panels {
   private readonly original = new Map<THREE.Mesh, THREE.BufferGeometry>()
   private readonly v = new THREE.Vector3()
+  private readonly strokes: ((progress: number) => void)[] = []
 
   reset(): void {
     for (const [mesh, saved] of this.original) {
@@ -45,6 +46,7 @@ export class Panels {
       mesh.geometry = saved
     }
     this.original.clear()
+    this.strokes.length = 0
   }
 
   private copy(mesh: THREE.Mesh): THREE.BufferGeometry {
@@ -58,6 +60,7 @@ export class Panels {
   }
 
   fold(a: Axles): void {
+    this.strokes.length = 0
     if (a.chassis instanceof THREE.Mesh) this.press(a, a.chassis)
     if (a.stripes) this.press(a, a.stripes)
     if (a.wear.rear.crease) {
@@ -104,5 +107,42 @@ export class Panels {
     mesh.geometry.setAttribute('normal', normal)
     normal.needsUpdate = moved.needsUpdate = rubbed.needsUpdate = true
     mesh.geometry.computeBoundingSphere()
+  }
+
+  /** Each dent is linear in its strength. Save the folded positions,
+   * paint and normals once, only on the lift. A fresh collision throws
+   * the snapshots away and calculates a new shape from the prototype. */
+  straighten(a: Axles, progress: number): void {
+    if (!this.strokes.length) for (const [mesh, base] of this.original) {
+      const bent = mesh.geometry
+      const lights = mesh === a.hazards || mesh === a.stop || mesh === a.reverse || mesh === a.tail
+      const p = bent.getAttribute('position'), src = base.getAttribute('position')
+      // The collapsed triangles of a smashed lens stay hidden while
+      // the other lamp travels with its wing.
+      const target = lights ? src.array.slice() : src.array
+      if (lights) for (let j = 0; j < target.length; j += 3) {
+        if (!p.array[j] && !p.array[j + 1] && !p.array[j + 2]) target.fill(0, j, j + 3)
+      }
+      this.strokes.push(blend(p, target), blend(bent.getAttribute('normal'), base.getAttribute('normal').array),
+        blend(bent.getAttribute('color'), base.getAttribute('color').array))
+      // One conservative culling sphere contains the full stroke.
+      if (!base.boundingSphere) base.computeBoundingSphere()
+      bent.boundingSphere?.union(base.boundingSphere!)
+    }
+    for (const stroke of this.strokes) stroke(progress)
+    if (!progress) this.strokes.length = 0
+  }
+}
+
+type Channel = Pick<THREE.BufferAttribute, 'array' | 'normalized' | 'needsUpdate'>
+function blend(attribute: Channel, to: THREE.TypedArray): (t: number) => void {
+  const out = attribute.array, from = out.slice(), packed = attribute.normalized
+  return t => {
+    if (!t) out.set(from)
+    else for (let i = 0; i < out.length; i++) {
+      const value = from[i]! + (to[i]! - from[i]!) * t
+      out[i] = packed ? Math.round(value) : value
+    }
+    attribute.needsUpdate = true
   }
 }

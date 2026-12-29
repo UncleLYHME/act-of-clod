@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { Batch } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Axles } from '../axles.ts'
+import { BumperTable } from './bumpers.ts'
 import { roadWheel } from '../axles.ts'
 
 const smooth = THREE.MathUtils.smoothstep
@@ -11,16 +12,18 @@ const BOTTOM = -.82, RISE = .71
 const OUT = .56, ACROSS = .36
 const IN = OUT + ACROSS
 
-/** A recessed wheel table at each jacking point. Keep the actual wheel
- * and tyre contacts on the vehicle hidden until the socket lines up. */
+/** A recessed wheel table at each jacking point. Keep the bare hub and
+ * its smaller contact patch on the car until the socket lines up. */
 export class Feeder {
   private readonly frame: THREE.Group
+  private readonly bars: BumperTable[]
   private readonly tables: ReturnType<typeof table>[] = []
   private travel = 0
   private fitted = false
 
   constructor(frame: THREE.Group) {
     this.frame = frame
+    this.bars = [-1, 1].map(end => new BumperTable(frame, end))
     const pit = new Batch()
     for (const e of [-1, 1]) for (const end of [-1, 1]) {
       const x = SLOT * e, z = end * 1.161
@@ -34,8 +37,15 @@ export class Feeder {
     frame.add(pit.mesh())
   }
 
-  load(a: Axles, direction: number): void {
+  get progress(): number { return this.fitted ? 0 : smooth(this.travel, 0, IN) }
+
+  load(a: Axles, direction: number, lifted: number): void {
     this.clear()
+    for (const bar of a.bumpers) {
+      if (bar.mesh.visible) continue
+      this.bars[bar.mount.z * direction > 0 ? 1 : 0]!.load(bar, direction, lifted)
+      this.frame.userData.stir++
+    }
     for (const [i, { ram, fork, wheel }] of this.tables.entries()) {
       const original = a.tyres[i]!
       if (original.visible) continue
@@ -52,6 +62,8 @@ export class Feeder {
   }
 
   clear(): void {
+    for (const bar of this.bars) bar.clear()
+    if (this.travel > 0) this.frame.userData.stir++
     for (const { ram } of this.tables) {
       if (ram.visible) this.frame.userData.stir++
       ram.visible = false
@@ -69,17 +81,21 @@ export class Feeder {
     else if (!this.travel) {
       if (cancelled) this.clear()
       return
+    } else this.travel = Math.max(0, this.travel - h * 1.58)
+    const up = smooth(this.travel, 0, OUT), across = smooth(this.travel, OUT, IN)
+    for (const bar of this.bars) {
+      if (this.travel) bar.draw(up, across, this.fitted)
+      else bar.clear()
     }
-    else this.travel = Math.max(0, this.travel - h * 1.58)
+    this.frame.userData.stir++
     for (const [i, { ram, fork, wheel, slide }] of this.tables.entries()) {
       if (!ram.visible) continue
-      ram.position.y = BOTTOM + (RISE - BOTTOM) * smooth(this.travel, 0, OUT)
-      fork.position.x = Math.sign(ram.position.x) * (Math.abs(a.tyres[i]!.position.x) - SLOT) * smooth(this.travel, OUT, IN)
+      ram.position.y = BOTTOM + (RISE - BOTTOM) * up
+      fork.position.x = Math.sign(ram.position.x) * (Math.abs(a.tyres[i]!.position.x) - SLOT) * across
       slide.position.x = fork.position.x / 2
       slide.scale.x = Math.abs(fork.position.x) + .07
       wheel.visible = !this.fitted
       if (!this.travel) ram.visible = false
-      this.frame.userData.stir++
     }
   }
 }

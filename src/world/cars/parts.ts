@@ -92,10 +92,11 @@ export class Bumper {
     this.mesh.position.copy(this.mount)
   }
 
-  fit(end: End): void {
-    const { bumper: k, bias } = end, e = this.front ? 1 : -1
+  fit(end: End, damage = 1): void {
+    const { bumper, bias } = end, e = this.front ? 1 : -1
+    const k = bumper < 1 ? bumper * damage : 1
     this.mesh.position.copy(this.mount)
-    this.mesh.position.z += e * (.107 * k ** 2 - .05 * end.crease)
+    this.mesh.position.z += e * (.107 * k ** 2 - .05 * end.crease * damage)
     this.mesh.position.y -= k ** 2 * .132
     this.mesh.rotation.set(e * k ** 2 * .47, -e * k * .109 * bias, -k * k * .148 * bias)
     this.mesh.visible = k < 1

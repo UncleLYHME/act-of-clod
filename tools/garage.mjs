@@ -13,6 +13,7 @@ try {
     const hatch = town.parked.find(c => c.name === 'Family hatchback')
     const paint = hatch.spec.axles.chassis.geometry, bodies = physics.world.bodies.len()
     const staff = town.districts.rounds.people.map(p => p.actor).filter(a => a.thing.name === 'Tyre fitter')
+    const bumpers = () => lift.feeder.bars.filter(b => b.jack.visible)
     const feeds = () => lift.feeder.tables.filter(f => f.ram.visible)
     const sounds = [], play = g.sound.play.bind(g.sound)
     g.sound.play = (name, cue) => { sounds.push(name); play(name, cue) }
@@ -71,6 +72,7 @@ try {
       tap('KeyH')
       put(-29.51, 77.51, .21)
       const riders = rig.riders.map(r => r.who)
+      const lamp = a.lamps.find(l => l.broken), bent = lamp.frame.position.clone()
       need(!lift.busy && ready()?.includes('Hold'), 'missing brake prompt')
       input.press('Space')
       wait(.23)
@@ -95,13 +97,18 @@ try {
       const p = body.translation()
       need(lift.busy && rise > 1.35 && jump < 1.6 && Math.abs(p.x + 30) < .016 && Math.abs(p.z - 78.25) < .016, 'lift alignment or motion')
       need(a.wear.missing === 1 && broken(), 'instant service')
-      const table = feeds()[0]
+      const table = feeds()[0], bar = bumpers()[0]
+      lift.draw()
+      need(bumpers().length === 1 && bar.jack.position.y > .3 && bar.part.visible && bar.part.geometry === a.bumpers[0].mesh.geometry, 'wrong bumper raised')
+      need(lamp.broken && bent.distanceTo(lamp.frame.position) > .037 && !a.bumpers[0].mesh.visible, 'lamps detached from the panel')
       need(feeds().length === 1 && table.wheel.visible && table.ram.position.x < 0 &&
         table.ram.position.z > 0 && table.ram.position.y > .29, 'wrong corner got the spare')
       need(staff.length === 4 && staff.every(f => f.up && Math.abs(f.at.x + 30) < 1.69), 'fitters missed the car')
       wait(.42)
       need(table.wheel.visible && Math.abs(table.ram.position.x + table.fork.position.x + .812) < .1, 'missed wheel studs')
+      need(Math.abs(bar.jack.position.z + bar.tray.position.z - a.bumpers[0].mount.z) < .093, 'bumper missed alignment')
       wait(.37)
+      need(!bar.part.visible && a.bumpers[0].mesh.visible, 'two fitted bumpers')
       need(!table.wheel.visible && staff.every(f => f.act === 'tighten'), 'loose spare after fitting')
       need(sounds.includes('wrench') && sounds.includes('hydraulics') && Math.abs(a.steer) < .001, 'steering interlock or workshop sounds')
       need(!a.wear.damaged && a.wear.power === 1 && a.tyres.every(m => m.visible) && a.hubs.every(m => !m.visible), 'wheels')
@@ -113,7 +120,7 @@ try {
       need(!broken() && drive.car === t && rig.riders.every((r, i) => r.who === riders[i]), 'changed seats along with the glass')
       input.press('Space')
       wait(2)
-      need(!feeds().length && staff.every(f => f.up && f.act === 'stand' && Math.abs(f.at.x + 30) > 3), 'pit not cleared')
+      need(!bumpers().length && !feeds().length && staff.every(f => f.up && f.act === 'stand' && Math.abs(f.at.x + 30) > 3), 'pit not cleared')
       need(!lift.busy && ready()?.includes('Drive on') && Math.abs(body.translation().y - .68) < .01, 'cannot leave')
       input.release('Space')
       input.press('KeyW')
@@ -125,6 +132,45 @@ try {
     }
     hz = 60
     // Both orientations. Stay off the controls until the lift is clear.
+    seat()
+    wreck()
+    put(-30, 78.25, Math.PI)
+    const brokenLamp = a.lamps.find(l => l.broken), before = brokenLamp.frame.position.clone()
+    const folded = ['position', 'normal', 'color'].map(channel => {
+      const array = a.chassis.geometry.getAttribute(channel).array
+      return { array, crushed: array.slice(), original: paint.getAttribute(channel).array }
+    })
+    input.press('Space')
+    wait(2.53)
+    lift.draw()
+    need(bumpers().length === 1 && bumpers()[0].jack.position.z < 0 && feeds()[0].ram.position.z < 0 &&
+      feeds()[0].ram.position.x > 0 && brokenLamp.frame.position.distanceTo(before) > .14, 'reversed service')
+    const panel = folded[0]
+    const vertex = panel.crushed.findIndex((v, i) => Math.abs(panel.original[i] - v) > .14)
+    const delta = panel.original[vertex] - panel.crushed[vertex]
+    need(vertex >= 0 && Math.abs((panel.array[vertex] - panel.crushed[vertex]) / delta - lift.feeder.progress) < .001,
+      'bodywork did not travel with the jig')
+    input.release('Space')
+    tap('KeyC')
+    wait(1.04)
+    lift.draw()
+    need(!bumpers().length && !feeds().length && brokenLamp.frame.position.distanceTo(before) < .001 &&
+      !a.bumpers[0].mesh.visible, 'cancel erased deformation or left spares')
+    need(folded.every(({ array, crushed }) => array.every((v, i) => v === crushed[i])), 'cancel changed panel shape or finish')
+    bot.transfer(false)
+    seat()
+    put(78.88, -103, Math.PI)
+    body.setLinvel({ x: 0, y: 0, z: 21 }, true)
+    wait(1)
+    put()
+    input.press('Space')
+    wait(2.55)
+    lift.draw()
+    const brake = a.stop.geometry.getAttribute('position')
+    need(a.lamps.every(l => l.tailBroken) && bumpers()[0]?.part.geometry === a.bumpers[1].mesh.geometry, 'rear service')
+    for (let i = 0; i < brake.count; i++) need(Math.abs(brake.getX(i)) <= .26, 'broken lamp grew through the body')
+    wait(.75)
+    need(!a.wear.damaged && a.lamps.every(l => !l.tailBroken), 'missing lights after rear service')
     seat("Plumber's van")
     put(-30.09, 78.84, Math.PI)
     input.press('Space')
@@ -150,7 +196,7 @@ try {
       need(lift.raised <= y + .03, 'jump up on cancel')
       if (delay < 1.8) need(!feeds().length, 'cancel left a spare on standby')
       bot.transfer(false)
-      need(!feeds().length && !lift.busy && !drive.car && body.translation().y < .71, 'stranded at height')
+      need(!bumpers().length && !feeds().length && !lift.busy && !drive.car && body.translation().y < .71, 'stranded at height')
       need(a.wear.damaged === (delay < 2.79) && broken(), 'exit granted unearned work')
     }
     seat()

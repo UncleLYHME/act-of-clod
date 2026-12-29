@@ -74,6 +74,7 @@ export class Lift {
   get raised(): number { return this.height }
 
   reset(): void {
+    this.car?.spec.collision?.straighten(0)
     this.car = this.finished = undefined
     this.hold = this.time = this.height = this.reach = 0
     this.ready = this.stopped = this.cancelled = this.mended = false
@@ -107,6 +108,7 @@ export class Lift {
       return false
     }
     const q = body.rotation(), v = body.linvel()
+    const normal = t.spec.axles!.truck ? .83 : .68
     const front = 1 - 2 * (q.x * q.x + q.y * q.y)
     const up = 1 - 2 * (q.x * q.x + q.z * q.z)
     if (!this.car) {
@@ -121,7 +123,7 @@ export class Lift {
       this.car = t
       this.base = p.y
       this.direction = Math.sign(front)
-      this.feeder.load(t.spec.axles!, this.direction)
+      this.feeder.load(t.spec.axles!, this.direction, normal + RISE)
       this.time = this.hold = 0
       this.cancelled = this.mended = false
       this.site.sound.play('latch', { at: this.centre })
@@ -158,7 +160,6 @@ export class Lift {
     const level = (now < HIGH ? now / HIGH : (END - now) / (END - DOWN))
     this.height = RISE * smooth(level, .36, 1)
     this.reach = smooth(level, 0, .31)
-    const normal = t.spec.axles!.truck ? .83 : .68
     const lifted = this.base + (normal - this.base) * (!t.spec.axles!.wear.missing ? 1 : smooth(this.height, 0, .32))
     // Soft, bounded springs on position and on the shortest rotation.
     speed.set(dx * 6.4, 14 * (lifted + this.height - p.y) + GRAVITY * h * .5, dz * 6.4).clampLength(0, 2.35)
@@ -168,6 +169,7 @@ export class Lift {
     axis.set(turn.x, turn.y, turn.z).multiplyScalar((turn.w < 0 ? -1 : 1) * 15).clampLength(0, 1.14)
     body.setAngvel(axis, true)
     if (now >= END) {
+      if (this.cancelled) t.spec.collision?.straighten(0)
       s.sound.play(this.cancelled ? 'latch' : 'ding', { at: this.centre })
       this.finished = t
       this.car = undefined
@@ -178,6 +180,7 @@ export class Lift {
   draw(): void {
     // Follow the actual chassis as it settles against the four rubber
     // pads. The two body styles have different sill heights.
+    this.car?.spec.collision?.straighten(this.feeder.progress)
     const sill = this.car ? this.car.body.translation().y - (this.car.spec.axles!.truck ? .463 : .358) : 0
     const travel = Math.max(0, sill - .235) * smooth(this.reach, .68, 1)
     this.rack.move(travel, clamp(this.reach), this.car ? 1 : this.finished || this.ready ? 2 : 0)
