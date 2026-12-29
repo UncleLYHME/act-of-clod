@@ -408,6 +408,27 @@ export default [
       return { boards: life.site.boards.size }
     })()`,
   },
+  {
+    name: 'life-robot-grip',
+    // A sapling weighs less than a street light but takes more force to uproot.
+    js: `(() => {
+      ${SETUP}
+      aloft()
+      const robot = start('robot')
+      const swipe = name => {
+        const t = game.physics.things.find(t => t.name === name && t.mass <= 60 && t.state === 'home')
+        robot.at.copy(t.body.translation()).setY(1.55)
+        robot.route.length = 0
+        robot.step(1 / 6)
+        return t
+      }
+      const tree = swipe('Protected tree')
+      if (tree.state !== 'home') throw new Error('uprooted the tree')
+      const lamp = swipe('Lamp post'), { x, y, z } = lamp.body.linvel()
+      if (lamp.state !== 'loose' || !(Math.hypot(x, z) > 6 && y > 6)) throw new Error('bad throw from directly underneath')
+      return [tree.spec.grip, lamp.spec.grip]
+    })()`,
+  },
   ...EVENTS.map((id) => ({
     name: `life-event-${id}`,
     // starts, ends, leaves nobody inside a car, pays whoever joins in, and is all gone after a reset

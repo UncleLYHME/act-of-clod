@@ -9,6 +9,8 @@ import type { Happening, Stage } from './stage.ts'
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
 const LINES = ['DOES NOT COMPUTE.', 'HUG PROTOCOL ENGAGED.', 'WHO TOUCHED MY SETTINGS.', 'I AM HELPING.', 'ERROR. ERROR. LUNCH.', 'PLEASE RATE YOUR VISIT.', 'UPDATING. DO NOT TURN OFF.', 'EXTERMI... ESTIMATE. FREE ESTIMATE.'] as const
 const TALL = 1.55
+// Enough to tear out a lamp post. A sapling can weigh less but hold much tighter.
+const ARM_IMPULSE = 240
 
 /** The council bought it to water the plants. It has other ideas. */
 export class RogueRobot implements Happening {
@@ -112,11 +114,12 @@ export class RogueRobot implements Happening {
     // whatever is in its way was in its way
     for (const a of this.stage.near(at.x, at.z, 1.25)) this.stage.bowl(a, V.set(Math.sin(this.yaw) * 9, 0, Math.cos(this.yaw) * 9), 7)
     if (Math.floor(this.t * 6) !== Math.floor((this.t - h) * 6)) for (const t of site.physics.things) {
-      if (t.state !== 'home' || t.cover !== 'street' || t.mass > 60 || t.spec.nature === 'fixed') continue
+      if (t.state !== 'home' || t.cover !== 'street' || t.mass > 60 || t.spec.nature === 'fixed' || t.brittle || (t.spec.grip ?? 40) > ARM_IMPULSE) continue
       const p = t.body.translation(), dx = p.x - at.x, dz = p.z - at.z, d = Math.hypot(dx, dz)
       if (d > 1.5 || Math.abs(p.y - at.y) > 2) continue
       site.events.unprompted(() => t.loosen())
-      t.body.setLinvel({ x: (dx / d) * 7, y: 7, z: (dz / d) * 7 }, true)
+      const angle = d > 0 ? Math.atan2(dx, dz) : this.yaw
+      t.body.setLinvel({ x: Math.sin(angle) * 7, y: 7, z: Math.cos(angle) * 7 }, true)
       site.sound.play('crunch', { k: 0.4, at: p })
     }
     return this.t < 45
