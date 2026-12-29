@@ -54,7 +54,7 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   const progress = g.inspections
   const bonus = PRIZES.find(p => p.at > g.completed)
   const trip = bonus ? `Finish activities for stamps. ${money(bonus.fee)} at ${bonus.at}.` : 'Every place stamped! Pin one to play again.'
-  const hint = wide ? trip
+  const hint = g.target === g.garage ? g.garage.tip : wide ? trip
     : progress.count === progress.total ? `All ${progress.total} rooms inspected!`
     : progress.count ? `${progress.count}/${progress.total} rooms · Visit a whole floor for a bonus.` : 'Pin a stop. Walk through its door to earn a stamp.'
   const caption = h('p', { class: 'byline' }, g.trial ? routeNote(g) : hint)
@@ -67,7 +67,7 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
     if (g.trial || a === lit) return
     lit = a
     drawMap(canvas, g, area, lit)
-    if (wide) caption.textContent = lit && !lit.building ? lit.tip : hint
+    caption.textContent = lit && !lit.building ? lit.tip : hint
   }
   const row = (b: HTMLButtonElement, a: Destination): void => {
     b.addEventListener('click', () => set(a))
@@ -119,11 +119,19 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   canvas.addEventListener('pointerleave', () => highlight())
   drawMap(canvas, g, area)
   const switcher = button(wide ? 'Addresses' : 'Places', () => change(wide ? 'street' : 'places'), { class: 'places-button' })
+  const repairs = g.showGarage && g.target !== g.garage ? button('Repairs', () => set(g.garage), { class: 'repairs-button' }) : null
+  if (repairs) {
+    repairs.prepend(key('repairs'))
+    repairs.addEventListener('focus', () => highlight(g.garage))
+    repairs.addEventListener('blur', () => highlight())
+    repairs.addEventListener('pointerenter', () => highlight(g.garage))
+    repairs.addEventListener('pointerleave', () => highlight())
+  }
   const total = wide ? `${g.completed} / ${g.places.length} places` : `${g.count} / ${g.addresses.length}`
   const arrow = g.trail ? 'Solid line to drive, dots to walk.' : wide ? 'Pin a place for directions.' : out ? 'Open Places to see your position.' : 'The red arrow shows where you are.'
   return h('section', { class: g.trial ? 'atlas survey on-route' : 'atlas survey' }, h('header', {}, heading, h('b', {}, total)),
     caption, h('div', { class: 'fold' }, canvas, list),
-    h('footer', { class: 'row' }, back, !g.trial && switcher, inside && button('Rooms', () => change('here')),
+    h('footer', { class: 'row' }, back, repairs, !g.trial && switcher, inside && button('Rooms', () => change('here')),
       !g.trial && button('Routes', () => change('routes'), { class: 'routes-button' }), clear,
       !inside && h('span', {}, g.trial ? 'Finish the route to move the pin.' : arrow)))
 }

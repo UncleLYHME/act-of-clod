@@ -3,6 +3,7 @@ import { svg } from './dom.ts'
 
 /** One set of printing plates for the fold-out and its key. */
 const paths: Record<Symbol, string> = {
+  repairs: 'M20 3a6 6 0 0 0-8 7l-9 8a2.6 2.6 0 0 0 3.6 3.6l8-9A6 6 0 0 0 22 5l-4 4-3-3 4-4Z',
   mower: 'M2 4h4l5 10m-3 3v-3h13v3M12 14v-4h6v4M8 21a2.5 2.5 0 1 1 0-5 2.5 2.5 0 1 1 0 5M19 21a2.5 2.5 0 1 1 0-5 2.5 2.5 0 1 1 0 5M10.5 18h6',
   duck: 'M2 10q4 3 10 1a5 5 0 1 1 8-5l2 2-3 2q-.4 9-8 9-9 0-9-9ZM7 14q3 2 6 0M16 6h.1M5 22h12',
   spin: 'M4 7a9.5 9.5 0 0 1 17 5M4 3v5h5M20 17a9.5 9.5 0 0 1-17-5M20 21v-5h-5M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',

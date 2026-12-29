@@ -4,7 +4,7 @@ import { TOWER_X, TOWER_Z, WIDE } from '../world/belfry.ts'
 import { WHEEL } from '../world/fair/revolution.ts'
 import { STRIKER } from '../world/fair/striker.ts'
 import { ALLEY } from '../world/fair/tinwork.ts'
-import { CLIPPINGS, GLASSHOUSE, LAWNS, STUNT, TRAMPOLINE, WASH } from '../world/layout.ts'
+import { CLIPPINGS, GLASSHOUSE, LAWNS, REPAIRS, STUNT, TRAMPOLINE, WASH } from '../world/layout.ts'
 import { FIELD } from '../world/football.ts'
 import { DECK, LIGHT, NORTH, SOUTH } from '../world/harbour/chart.ts'
 import { RAIL, WEST } from '../world/rail/line.ts'
@@ -12,7 +12,7 @@ import { COURT } from '../world/park/balance.ts'
 import { DISC } from '../world/park/spin.ts'
 import { CASTLE } from '../world/inflatables.ts'
 
-export type Symbol = Outing
+export type Symbol = Outing | 'repairs'
 
 export interface Landmark {
   symbol: Symbol
@@ -52,5 +52,7 @@ export function attractions() {
     stop('light', 'Breakwater Light', 'Climb up and sound the foghorn', LIGHT.x, LIGHT.z + 4, DECK),
     stop('fish', 'Fish market', 'Smack a fish into a crate', 0, -208.6, DECK),
   ]
-  return { clock, places }
+  // A service, separate from the shop visit and the outing stamp book.
+  const garage = stop('repairs', 'Repair bay', 'Hold the brake between the blue posts', REPAIRS.x, REPAIRS.z)
+  return { clock, places, garage }
 }

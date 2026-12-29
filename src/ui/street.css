@@ -283,6 +283,7 @@
 .on-route canvas, .directory button[aria-disabled], .directory button:disabled { cursor: default; }
 .directory button[aria-disabled]:not([aria-pressed='true']) { color: var(--carbon); font-weight: 600; }
 .atlas .places-button { background: var(--marker); }
+.atlas .repairs-button { display: inline-flex; align-items: center; gap: 6px; }
 .routes .stops { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .routes .choice { gap: 9px; grid-template-rows: auto 1fr auto; padding: 16px; }
 .routes .choice b { color: var(--ok); font-variant-numeric: tabular-nums; }

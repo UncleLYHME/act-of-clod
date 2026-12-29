@@ -1,4 +1,4 @@
-import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, TRAMPOLINE } from '../world/layout.ts'
+import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, TRAMPOLINE, REPAIRS } from '../world/layout.ts'
 import { NORTH, SOUTH, EAST, LIGHT, WHARF } from '../world/harbour/chart.ts'
 import { RAIL, WEST } from '../world/rail/line.ts'
 import { COURT } from '../world/park/balance.ts'
@@ -21,7 +21,7 @@ const bounds = ({ building: { spec } }: Address): [number, number] =>
 // short leader back to the approach used by the pin and the pocket map.
 const keyPoints: Record<Symbol, [number, number]> = {
   ramp: [STUNT.x, STUNT.start], wash: [WASH.x, WASH.start],
-  spin: [-90, 91], duck: [-33, 91], mower: [-65, 60],
+  spin: [-90, 91], duck: [-33, 91], mower: [-65, 60], repairs: [REPAIRS.x, 61],
   train: [33, RAIL.stop + 9], wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
@@ -52,7 +52,7 @@ export function hit(canvas: HTMLCanvasElement, e: MouseEvent, g: Guide, area: Ar
   const x = (u - .5) * width, z = (v - .5) * height + centre
   if (area === 'places') {
     let nearest: Landmark | null = null, distance = Math.min(24, Math.max(14, 14 * width / b.width))
-    for (const sight of g.places) {
+    for (const sight of g.stops) {
       const [a, b] = keyPoint(sight, g), p = g.door(sight)
       const d = Math.min(Math.hypot(x - a, z - b), Math.hypot(x - p.x, z - p.z) * 2.2)
       if (d < distance) { nearest = sight; distance = d }
@@ -60,6 +60,7 @@ export function hit(canvas: HTMLCanvasElement, e: MouseEvent, g: Guide, area: Ar
     return nearest
   }
   if (Math.hypot(x - g.lookout.front.x, z - g.lookout.front.z + 3.2) < 6) return g.lookout
+  if (g.showGarage && Math.hypot(x - REPAIRS.x, z - REPAIRS.z) < 6) return g.garage
   for (const a of g.addresses) {
     const [u, v] = bounds(a), { ry, w, d } = a.building.spec, side = Math.abs(Math.sin(ry)) > 0.5
     if (Math.abs(x - u) < (side ? d : w) / 2 && Math.abs(z - v) < (side ? w : d) / 2) return a
@@ -220,6 +221,9 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   c.setLineDash([2, 2])
   path(lanes, '', PAPER, 0.62)
   c.setLineDash([])
+  const driveway = `M${REPAIRS.x} ${YARD + 4} V${REPAIRS.z + REPAIRS.turn - 2.31} q0 2.31 -2.28 2.31 H${4 - SPURS.south}`
+  path(driveway, '', '#b59d81', 4.85)
+  path(driveway, '', '#e1ceb2', 4.05)
   for (const side of [-1, 1]) {
     const edge = 94.57 * side
     path(`M${edge} -128V-13M${edge} -3V93`, '', '#d1b782', 2.9)
@@ -300,6 +304,11 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     dot(cx, cy, r, g.target === g.lookout || lit === g.lookout ? GOLD : PAPER, INK, 0.92)
     path(`M${cx - r * 0.49} ${cy - r * 0.39}L${cx} ${cy}l${r * 0.43} ${-r * 0.58}`, '', INK, r * 0.247)
   }
+  if (!local && !wide && g.showGarage) {
+    const { x, z } = REPAIRS, selected = g.target === g.garage || lit === g.garage
+    dot(x, z, 5.45, selected ? GOLD : ink('repairs'), selected ? INK : PAPER, .84)
+    mark(c, 'repairs', x, z, 4.2, selected ? INK : PAPER)
+  }
   if (!wide) for (const t of g.town.parked) {
     if (t.state !== 'home') continue
     const p = t.body.translation()
@@ -325,13 +334,13 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   if (local || wide) {
     const spot = (a: Landmark): [number, number] => local ? [g.door(a).x, g.door(a).z] : keyPoint(a, g)
     if (wide) {
-      for (const a of g.places) {
+      for (const a of g.stops) {
         const p = g.door(a), [u, v] = spot(a)
         path(`M${p.x} ${p.z}L${u} ${v}`, '', INK, .95)
         dot(p.x, p.z, 2.1, PAPER, INK, 1)
       }
     }
-    for (const a of g.places) {
+    for (const a of g.stops) {
       const [u, v] = spot(a)
       if (local && (Math.hypot(u - x, v - z) > 47 || !g.available(a))) continue
       const colour = g.available(a) ? ink(a.symbol) : '#696965', r = wide ? 12.5 : 3.38

@@ -5,14 +5,14 @@ import { LOOK } from '../../gfx/surface.ts'
 import type { Shape } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import type { Yards } from '../streets/yards.ts'
-import { SPURS, YARD } from '../layout.ts'
+import { REPAIRS, SPURS, YARD } from '../layout.ts'
 
 const BLUE = 0x246693, INK = 0x1a3345, AMBER = 0xf6b539, PAPER = 0xfff0c8, STEEL = 0xa9bdc5, BLACK = 0x252839
 const face = { rx: Math.PI / 2 }
 
 /** The top of the lift stays open to the chase camera. A pair of
  * telescopic arms travels out to the jacking points on each sill. */
-export function fittingBay(s: Site, yards: Yards, { x, z, span }: { x: number; z: number; span: number }) {
+export function fittingBay(s: Site, yards: Yards, { x, z, span, turn }: typeof REPAIRS) {
   const house = new THREE.Group(), b = new Batch(), shapes: Shape[] = []
   const moving = new Batch(), lamps = [new Batch(), new Batch(), new Batch()]
   const pads: THREE.Mesh[] = []
@@ -25,13 +25,13 @@ export function fittingBay(s: Site, yards: Yards, { x, z, span }: { x: number; z
   // Aim for the chevrons on the way in and the side street on the way out.
   for (const e of [-1, 1]) {
     b.box(.12, .007, .925, e * .319, .026, -4.696, PAPER, LOOK.matte, 0, { ry: -.831 * e })
-    b.box(.114, .007, .966, -3.413, .026, 9.51 + e * .338, PAPER, LOOK.matte, 0, { ry: .788 * e })
+    b.box(.114, .007, .966, -3.413, .026, turn + e * .338, PAPER, LOOK.matte, 0, { ry: .788 * e })
   }
-  b.box(.194, .007, 1.566, -2.997, .026, 9.51, PAPER, LOOK.matte, 0, { ry: Math.PI / 2 })
+  b.box(.194, .007, 1.566, -2.997, .026, turn, PAPER, LOOK.matte, 0, { ry: Math.PI / 2 })
   const curve = 2.284
   for (let i = 0; i < 9; i++) {
     const a = (i + .5) * Math.PI / 18
-    b.box(.197, .007, .398, (Math.cos(a) - 1) * curve, .026, 9.51 + (Math.sin(a) - 1) * curve,
+    b.box(.197, .007, .398, (Math.cos(a) - 1) * curve, .026, turn + (Math.sin(a) - 1) * curve,
       PAPER, LOOK.matte, 0, { ry: -a })
   }
   b.box(.196, .007, 1.026, 0, .026, 6.723, PAPER, LOOK.matte, 0)
@@ -77,7 +77,7 @@ export function fittingBay(s: Site, yards: Yards, { x, z, span }: { x: number; z
   faceplate.rotation.y = Math.PI
   faceplate.position.set(4.06, 3.05, -3.458)
   b.box(4.18, .977, .166, 4.06, 3.05, -3.36, INK, LOOK.metal, .042)
-  for (const u of [2.632, 5.47]) {
+  for (const u of [3.57, 5.47]) {
     b.cyl(.063, .063, 2.85, u, 1.43, -3.36, STEEL, LOOK.metal, 12)
     shapes.push({ kind: 'post', r: .078, h: 2.85, at: [u, 1.43, -3.36] })
   }

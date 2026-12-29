@@ -45,13 +45,13 @@ export class Directions {
 
   get via(): Hall | undefined { return this.trail?.via }
 
-  follow(at: Point, to: Point, mode: Mode, ferry: boolean): Trail | null {
+  follow(at: Point, to: Point, mode: Mode, ferry: boolean, turnIn = 3.5): Trail | null {
     const changed = this.mode !== mode || this.ferry !== ferry || !this.goal || gap(this.goal, to) > .85 ||
       this.route.some(leg => leg.hall && !leg.hall.shop.open())
     if (!changed && this.last && !gap(this.last, at)) return this.trail
     this.last = copy(at)
     const drive = mode !== 'walk'
-    const tolerance = drive ? 4 : 1.6
+    const tolerance = !drive ? 1.6 : this.cursor + 1 === this.route.length ? Math.max(4, turnIn + .5) : 4
     let next = 0, best = Infinity
     // Only follow the part of the route we can use in this vehicle.
     // Passing a later footpath shouldn't make the driving leg disappear.
@@ -77,7 +77,12 @@ export class Directions {
     while (next + 1 < this.route.length) {
       const after = this.route[next + 1]!
       if (drive && after.by !== 'drive') break
-      if (gap(at, this.route[next]!) >= (drive ? 3.5 : after.hall ? .73 : .46)) break
+      // The grid can round a corner with a one-cell bevel. Count
+      // that final diagonal as part of the turn into the forecourt.
+      const here = this.route[next]!
+      const ahead = next + 2 === this.route.length ? turnIn :
+        next + 3 === this.route.length ? Math.max(3.5, turnIn - Math.max(Math.abs(here.x - after.x), Math.abs(here.z - after.z))) : 3.5
+      if (gap(at, here) >= (drive ? ahead : after.hall ? .73 : .46)) break
       ++next
     }
     this.cursor = next

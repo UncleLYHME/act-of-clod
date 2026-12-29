@@ -8,6 +8,7 @@ import { drawFloor, drawTower } from './floor-map.ts'
 import { icon } from './icons.ts'
 import { bearing } from './map.ts'
 import { drawMap } from './atlas.ts'
+import { key } from './pictograms.ts'
 
 const OUTSIDE = 'Nearby entrances and parked cars'
 function label(el: HTMLElement, text: string): void {
@@ -28,6 +29,7 @@ export class Street {
   private readonly aim = h('div', { class: 'pin' }, this.pointer, this.stop, this.distance)
   readonly node = h('div', { class: 'street', hidden: true }, this.canvas, this.count, this.speed, this.aim)
   readonly marker = h('div', { class: 'door-pin', hidden: true })
+  private readonly wrench = key('repairs')
   private readonly destination = new Vector3()
   private near = false
   private driving = false
@@ -117,13 +119,16 @@ export class Street {
       this.destination.copy(via?.entry ?? g.door(g.target))
       this.near = via ? this.destination.distanceTo(g.at) < 12 : distance < 23 && remaining < distance + 4
       this.destination.y += 1.4
-      label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
+      if (!via && g.target === g.garage) {
+        if (this.marker.firstChild !== this.wrench) this.marker.replaceChildren(this.wrench)
+      } else label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
       this.pointer.style.transform = `rotate(${bearing(g)}deg)`
       label(this.stop, g.target.name)
       label(this.distance, `${remaining} m`)
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
     if (drive.blocked) return drive.car ? 'No room to get out' : 'Door blocked · Try the other side'
+    if (drive.car && g.target === g.garage && g.speed > 24 && g.metres(g.garage) < 22) return 'Slow down for the repair bay'
     const repair = g.town.lift.hint(g.at, !!drive.car)
     if (repair) return repair
     const warning = drive.car?.spec.axles?.wear.notice
@@ -182,7 +187,10 @@ export class Street {
       if (this.aim.hidden) return g.target.name
       if (g.metres(g.target) < 8) return drive.car ? 'Park and get out' : 'Walk through the door'
     }
-    if (drive.car) return drive.car.name
+    if (drive.car) {
+      if (!g.trial && g.target !== g.garage && drive.car.spec.axles?.wear.damaged) return 'Find repairs on the map'
+      return drive.car.name
+    }
     if (drive.nearby) {
       const { name, spec: { motor, axles } } = drive.nearby
       if (axles?.wear.damaged) return `Get in · ${name} · Damaged`

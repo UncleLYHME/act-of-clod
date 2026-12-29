@@ -104,7 +104,7 @@ export class Itinerary {
   }
 
   find(at: Point, to: Point, mode: Mode, ferry: boolean): Leg[] {
-    const { foot, road } = this.plan
+    const { foot } = this.plan, road = mode === 'drive' ? this.plan.roadTo(to) : this.plan.road
     const start = nearest(at, mode === 'walk' ? foot : road, mode !== 'walk')
     const finish = nearest(to, mode === 'drive' ? road : foot)
     if (start < 0 || finish < 0) return []
@@ -125,7 +125,7 @@ export class Itinerary {
     while (this.count) {
       const i = this.take()
       if (i === goal) {
-        const legs = this.trace(i)
+        const legs = this.trace(i, road)
         if (mode === 'park' && legs[0]!.by === 'walk') legs.unshift({ x: at.x, z: at.z, by: 'drive' })
         return legs
       }
@@ -155,8 +155,8 @@ export class Itinerary {
 
   /** Cross each square touched by a straight line. Keep the shortcut
    * only if it stays on comparable terrain and clears every corner. */
-  private straight(a: number, b: number): boolean {
-    const car = a >= AREA, map = car ? this.plan.road : this.plan.foot
+  private straight(a: number, b: number, road: Uint8Array): boolean {
+    const car = a >= AREA, map = car ? road : this.plan.foot
     let k = a % AREA
     const end = b % AREA, x = east(end) - east(k), z = south(end) - south(k)
     const dx = Math.sign(x), dz = Math.sign(z) * STRIDE, w = Math.abs(x), h = Math.abs(z)
@@ -183,7 +183,7 @@ export class Itinerary {
 
   /** Remove the staircase of grid turns without cutting across water,
    * the parking spot or a closed door at the very end of the path. */
-  private trace(i: number): Leg[] {
+  private trace(i: number, road: Uint8Array): Leg[] {
     const chain: number[] = []
     while (i >= 0) {
       chain.push(i)
@@ -203,7 +203,7 @@ export class Itinerary {
       let end = j
       while (end + 1 < chain.length && Math.abs(chain[end + 1]! - chain[end]!) <= STRIDE + 1 &&
         this.halls.get(chain[end]!)?.to !== chain[end + 1]) ++end
-      while (end > j + 1 && !this.straight(k, chain[end]!)) --end
+      while (end > j + 1 && !this.straight(k, chain[end]!, road)) --end
       j = Math.max(end, j + 1)
     }
     return legs

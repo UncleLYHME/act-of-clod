@@ -54,7 +54,7 @@ try {
       segments++
     }
     const survey = () => {
-      for (const destination of [...guide.addresses, ...guide.places]) {
+      for (const destination of [...guide.addresses, ...guide.places, guide.garage]) {
         guide.pin(destination)
         const trail = guide.trail
         need(trail?.legs.length, 'no path to ' + destination.name)
@@ -136,6 +136,27 @@ try {
     tick(30)
     need(guide.gear && guide.trail.park, 'already parked beside the entrance')
     survey()
+    // The public road turns at the junction. A trip to the fair or a
+    // timed visit must not use the workshop as a shortcut, either way.
+    const startAt = guide.at.clone()
+    for (const [x, z, pin] of [[-20, 66, stop('wheel')], [-41, 95, tailor]]) {
+      guide.at.set(x, .68, z)
+      guide.pin(pin)
+      const legs = guide.trail.legs, bay = guide.garage.front
+      need(legs.some(l => l.by === 'drive'), 'missing drive to ' + pin.name)
+      let from = guide.at
+      for (const to of legs) {
+        const t = (bay.z - from.z) / (to.z - from.z)
+        if (to.by === 'drive' && t >= 0 && t <= 1) {
+          need(Math.abs(from.x + t * (to.x - from.x) - bay.x) > 1.5, 'routed through the lift to ' + pin.name)
+        }
+        from = to
+      }
+    }
+    guide.at.copy(guide.garage.front)
+    guide.pin(stop('wheel'))
+    need(guide.trail?.legs[0].by === 'drive', 'no way to drive out of the repair bay')
+    guide.at.copy(startAt)
     guide.pin(stop('wash'))
     const approach = guide.trail.metres
     need(guide.trail.legs.every(p => p.by === 'drive'), 'parked before the wash')

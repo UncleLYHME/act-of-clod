@@ -22,6 +22,7 @@ export const STUNT = { x: -104.7, start: -18, end: -104, lip: -57, run: 10, heig
 /** Outer edge of a 2.4 m wide crossing, measured from the rails. */
 export const ZEBRA = 10.2
 export const YARD = 67.4
+export const REPAIRS = { x: -30, z: 78.25, span: 2.14, turn: 9.51 } as const
 export const SPURS = { south: 41, north: 29, top: -114.4 }
 
 /** Point on the oval at angle `t`, `k` of the way out, and the way it faces (inwards). */

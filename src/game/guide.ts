@@ -65,6 +65,7 @@ export class Guide {
   heading = 0
   speed = 0
   gear = ''
+  vehicle: Thing | null = null
   mowing = false
   here: Address | null = null
   inside: Inside | null = null
@@ -73,6 +74,10 @@ export class Guide {
   private readonly sights = attractions()
   readonly lookout = this.sights.clock
   readonly places = this.sights.places
+  readonly garage = this.sights.garage
+  private readonly roadStops = [...this.places, this.garage]
+  get showGarage(): boolean { return !!this.gear && !this.trial || this.target === this.garage }
+  get stops(): readonly Landmark[] { return this.showGarage ? this.roadStops : this.places }
   target: Destination | null = null
   room: Suite | null = null
   courses: Course[] = []
@@ -225,7 +230,7 @@ export class Guide {
 
   get driveUp(): boolean {
     const a = this.target
-    return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp')
+    return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a === this.garage)
   }
 
   /** Directions affect the map and compass only. Arrivals, stamps and
@@ -233,11 +238,15 @@ export class Guide {
   get trail(): Trail | null {
     if (!this.target || !this.gear && (this.inside || this.tower)) return null
     const mode = !this.gear ? 'walk' : this.driveUp ? 'drive' : 'park'
-    return this.directions?.follow(this.at, this.door(this.target), mode, this.town.harbour.ferry.boat.state === 'home') ?? null
+    // Leave enough road to turn a car through a right angle and be
+    // facing straight ahead by the time the bonnet reaches the posts.
+    const radius = this.vehicle?.spec.axles?.truck ? 4.24 : 3.51
+    const turnIn = this.target === this.garage ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
+    return this.directions?.follow(this.at, this.door(this.target), mode, this.town.harbour.ferry.boat.state === 'home', turnIn) ?? null
   }
 
   get completed(): number { return this.save.outings?.length ?? 0 }
-  stamped(a: Landmark): boolean { return !!this.save.outings?.includes(a.symbol) }
+  stamped(a: Landmark): boolean { return a.symbol !== 'repairs' && !!this.save.outings?.includes(a.symbol) }
 
   /** A shot at goal can land after the shooter has taken a tumble.
    * Check the whole walk, including frames without a standing walker. */
@@ -318,6 +327,7 @@ export class Guide {
     this.at.copy(walker.pos)
     const drive = fling.foot?.drive
     this.speed = Math.round(Math.hypot(walker.vel.x, walker.vel.z) * 3.6)
+    this.vehicle = drive?.car ?? null
     this.gear = drive?.car ? drive.gear : ''
     this.mowing = !!fling.foot?.mowing.busy
     const wasInside = this.inside
@@ -344,7 +354,10 @@ export class Guide {
     if (!fling.foot || fling.done) return null
     if (drive?.car) {
       // Allow a lane beside the parked car, which may still be at its mark.
-      if (this.driveUp && this.target && this.at.distanceTo(this.door(this.target)) < 4.25) this.arrive(fling)
+      if (this.target === this.garage) {
+        const p = this.garage.front
+        if (Math.abs(this.at.x - p.x) < 1.26 && Math.abs(this.at.z - p.z) < 2.4 && this.at.y < 2) this.arrive(fling)
+      } else if (this.driveUp && this.target && this.at.distanceTo(this.door(this.target)) < 4.25) this.arrive(fling)
       return null
     }
     if (this.target && !this.target.building && this.target !== this.lookout && walker.grounded &&

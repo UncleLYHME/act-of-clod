@@ -3,14 +3,14 @@ import { clamp } from '../../core/math.ts'
 import { GRAVITY } from '../../physics/physics.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
+import { REPAIRS } from '../layout.ts'
 import type { Rounds, Stop } from '../streets/rounds.ts'
 import type { Yards } from '../streets/yards.ts'
 import { Feeder } from './feeder.ts'
 import { workshop } from './equipment.ts'
 import { fittingBay } from './shop.ts'
 
-export const BAY = { x: -30, z: 78.25, span: 2.14 }
-const { x, z } = BAY
+const { x, z } = REPAIRS
 const RISE = .71, HIGH = 1.56, FIT = 2.42, DOWN = 3.37, END = 4.76
 const smooth = THREE.MathUtils.smoothstep
 const speed = new THREE.Vector3(), turn = new THREE.Quaternion(), axis = new THREE.Vector3()
@@ -37,7 +37,7 @@ export class Lift {
 
   constructor(s: Site, yards: Yards) {
     this.site = s
-    this.rack = fittingBay(s, yards, BAY)
+    this.rack = fittingBay(s, yards, REPAIRS)
     workshop(s, yards, x, z)
     this.feeder = new Feeder(this.rack.house)
   }
