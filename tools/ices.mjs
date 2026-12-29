@@ -132,6 +132,11 @@ try {
     fresh()
     board()
     park(bays[2], .18, .79, -.12)
+    need(guide.trail?.metres === 0 && guide.trail.aim === bays[2].aim && guide.door(key) === bays[2].aim &&
+      document.querySelector('.street .pin').hidden, 'sent a parked van away from a waiting customer')
+    park(bays[2], 0, 6, 0)
+    need(guide.door(key) === first.aim && guide.trail?.metres > 0, 'changed the route without a sale')
+    park(bays[2], .18, .79, -.12)
     serve(bays[2], 'KeyF', 1)
     need(ices.current === bays[3] && ices.progress === '1/4', 'missed an out of order sale')
     const { wear } = van.spec.axles
@@ -198,7 +203,9 @@ try {
       input.press('Space')
       wait(24)
       need(tally().includes('horn'), 'no prompt · ' + tally() + ' ' + JSON.stringify(trail?.legs.slice(-5)))
+      need(guide.trail?.metres === 0 && document.querySelector('.street .pin').hidden, 'directions disagree with the serving prompt')
       serve(bay, 'KeyF', side)
+      if (ices.current) need(guide.trail.metres > 20 && !document.querySelector('.street .pin').hidden, 'lost the next bay')
       input.release('Space')
       trip.push({ stop: bay.name, frames, metres: trail?.metres, side, where: here() })
     }

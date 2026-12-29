@@ -89,6 +89,10 @@ export class AirMail {
       Math.hypot(v.x, v.y, v.z) < .96 && q.x * q.x + q.z * q.z < .035 && this.van.body.translation().y < 1.38
   }
 
+  get atStop(): boolean {
+    return !!this.current && this.current.at.distanceToSquared(this.van.body.translation()) <= REACH ** 2 && this.parked()
+  }
+
   private roof(): THREE.Vector3 {
     const p = this.van.body.translation(), q = this.van.body.rotation()
     this.rotation.set(q.x, q.y, q.z, q.w)
@@ -97,8 +101,7 @@ export class AirMail {
 
   horn(car: Thing): void {
     const box = this.current
-    if (car !== this.van || this.firing || !box || !this.parked()) return
-    if (box.at.distanceToSquared(car.body.translation()) > REACH ** 2) return
+    if (car !== this.van || this.firing || !box || !this.atStop) return
     this.start.copy(box.slot)
     this.destination.copy(this.roof())
     this.end.copy(this.rotation).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2))

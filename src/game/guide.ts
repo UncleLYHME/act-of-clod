@@ -256,8 +256,16 @@ export class Guide {
    * Never move the player's route cursor while browsing another stop. */
   routeTo(a: Destination): Trail | null {
     if (!this.directions || !this.gear && (this.inside || this.tower)) return null
-    const nav = a === this.target ? this.directions : this.directions.preview()
     const mode = !this.gear ? 'walk' : this.byCar(a) ? 'drive' : 'park'
+    // A van already in service range needn't drive out to the road
+    // grid and back. Keep the pin until the last order is complete.
+    if (mode === 'drive') {
+      const { post, ices } = this.town.districts
+      const aim = a === this.sights.post && post.atStop ? this.door(a)
+        : a === this.sights.ices ? ices.serviceBay?.aim : undefined
+      if (aim) return { legs: [], aim, metres: 0, park: false }
+    }
+    const nav = a === this.target ? this.directions : this.directions.preview()
     // Leave enough road to turn a car through a right angle and be
     // facing straight ahead by the time the bonnet reaches the posts.
     const radius = this.vehicle?.spec.axles?.truck ? 4.24 : 3.51

@@ -100,6 +100,12 @@ export class Ices {
   get serving(): boolean { return !!this.order }
   get current(): Bay | undefined { return this.order?.bay ?? BAYS[this.next] }
 
+  /** Parking by a different customer takes priority until we leave or serve them. */
+  get serviceBay(): Bay | undefined {
+    const bay = this.bay()
+    return bay && !this.served.has(bay) && this.parked() ? bay : undefined
+  }
+
   /** On foot, step to the side of the bell the customer is on.
    * Give the player the camera back when they turn away. */
   glance(p: THREE.Vector3, yaw: number, focus: THREE.Vector3) {
@@ -141,7 +147,7 @@ export class Ices {
   }
 
   destinationFor(vehicle: Thing | null): THREE.Vector3 {
-    if (vehicle === this.van && this.current) return this.current.aim
+    if (vehicle === this.van && this.current) return (this.serviceBay ?? this.current).aim
     const { body } = this.van
     return this.door.set(-1.74, .05, .74).applyQuaternion(body.rotation()).add(body.translation())
   }

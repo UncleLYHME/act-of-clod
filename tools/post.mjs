@@ -80,6 +80,7 @@ try {
     fresh()
     board(guide.garage)
     need(guide.target === guide.garage, 'replaced the driver’s pin')
+    need(guide.routeTo(key)?.metres === 0 && guide.trail.metres > 20, 'preview sent the van out of the bay or lost the repair pin')
     tap('KeyF')
     wait(11)
     need(post.firing, 'missed start')
@@ -185,6 +186,7 @@ try {
       wait(24)
       sounds.length = 0
       need(post.hint(w.pos, van, true)?.includes('horn'), 'no prompt')
+      need(guide.trail?.metres === 0 && document.querySelector('.street .pin').hidden, 'directions disagree with the collection prompt')
       tap('KeyF')
       let active = 0, height = 0
       for (let f = 0; f < 54; f++) {
@@ -197,6 +199,7 @@ try {
       input.release('Space')
       need(active === 3 && height > 2.9 && sounds.includes('horn') && sounds.includes('stamp'), 'failed to launch')
       need(!post.firing && box.tick.visible && post.current === boxes[i + 1], 'did not collect')
+      if (post.current) need(guide.trail.metres > 20 && !document.querySelector('.street .pin').hidden, 'lost the next box')
       trip.push({ box: box.name, metres: trail?.metres ?? 0, frames, height: +height.toFixed(2) })
     }
     const delivered = () => g.state.fling.claim.lines.filter(l => l.text === 'First class service' && l.amount === 2500).length

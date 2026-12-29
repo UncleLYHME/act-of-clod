@@ -97,7 +97,8 @@ export class Street {
     this.node.hidden = false
     this.node.classList.toggle('indoors', !!(inside || tower))
     this.speed.hidden = !g.gear
-    this.aim.hidden = !g.target || !!inside || !!tower || g.metres(g.target) < 2
+    const trail = g.target && !inside && !tower ? g.trail : null
+    this.aim.hidden = !g.target || !!inside || !!tower || trail?.metres === 0 || g.metres(g.target) < 2
     const done = g.count === g.addresses.length
     this.node.classList.toggle('filed', this.stamp > 0 || done && !inside && !tower)
     label(this.count, this.stamp ? this.receipt
@@ -115,7 +116,7 @@ export class Street {
       }
     }
     if (g.target && !this.aim.hidden) {
-      const trail = g.trail, via = trail?.via
+      const via = trail?.via
       const distance = g.metres(g.target), remaining = trail?.metres ?? distance
       this.destination.copy(via?.entry ?? g.door(g.target))
       this.near = via ? this.destination.distanceTo(g.at) < 12 : distance < 23 && remaining < distance + 4
