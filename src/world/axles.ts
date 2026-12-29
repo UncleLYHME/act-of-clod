@@ -5,35 +5,14 @@ import { Bumper, hub } from './cars/parts.ts'
 import { Headlamp } from './cars/lenses.ts'
 import { Wear } from './cars/wear.ts'
 import { damp, clamp } from '../core/math.ts'
-import { prototype, type Batch } from '../gfx/batch.ts'
+import { carPart } from './cars/views.ts'
+import { roadWheel } from './cars/wheel.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Shape, ThingSpec } from '../physics/thing.ts'
 
 const INTERVAL = .64
 
-function rim(b: Batch, radius: number): void {
-  const r = radius, alloy = 0xcdd0c8, flat = { rz: Math.PI / 2 }
-  // Rounded shoulders, a flat tread, and a rim recessed behind the sidewall.
-  b.spin([[r * 0.61, -0.119], [r * 0.83, -0.119], [r * 0.956, -0.104], [r, -0.072],
-    [r, 0.072], [r * 0.956, 0.104], [r * 0.83, 0.119], [r * 0.61, 0.119]],
-  0, 0, 0, 0x343540, LOOK.tyre, 32, flat)
-  b.cyl(r * 0.63, r * 0.63, 0.206, 0, 0, 0, 0x333343, LOOK.rubber, 20, flat)
-  b.cyl(r * 0.46, r * 0.46, 0.209, 0, 0, 0, 0x636478, LOOK.metal, 20, flat)
-  for (const e of [-1, 1]) {
-    b.ring(r * 0.594, 0.015, e * 0.112, 0, 0, alloy, LOOK.metal, { ry: Math.PI / 2 }, 24)
-    for (let i = 0; i < 5; i++) {
-      const a = i * Math.PI * 0.4
-      b.box(0.028, r * 0.454, 0.048, e * 0.119, Math.cos(a) * r * 0.359, Math.sin(a) * r * 0.359, alloy, LOOK.metal, 0, { rx: a })
-      b.cyl(0.009, 0.009, 0.012, e * 0.138, Math.cos(a) * r * 0.157, Math.sin(a) * r * 0.157, 0x343040, LOOK.metal, 6, flat)
-    }
-  }
-  b.cyl(r * 0.215, r * 0.215, 0.277, 0, 0, 0, alloy, LOOK.metal, 16, flat)
-  b.cyl(r * 0.095, r * 0.095, 0.287, 0, 0, 0, 0x484e63, LOOK.metal, 12, flat)
-}
-
-export function roadWheel(radius: number): THREE.Mesh {
-  return prototype(`tyre${radius}`, b => rim(b, radius))
-}
+export { roadWheel }
 
 /** Positive local Z is forwards. The wheels on the inside of a corner travel less far. */
 export class Axles {
@@ -112,20 +91,20 @@ export class Axles {
       this.contacts.push({ kind: 'ball', r: this.radius, at: [e * (truck ? 0.68 : 0.62), y, z] })
     }
     const back = truck ? -1.92 : -1.74
-    this.tail = prototype('rear running lights:' + truck, b => {
+    this.tail = carPart('rear running lights:' + truck, b => {
       for (const e of [-1, 1]) {
         b.box(.187, truck ? .269 : .102, .016, e * (truck ? .795 : .63), truck ? .218 : .107, back - .056, 0xc11723, LOOK.glow, .007)
       }
     })
     this.tail.visible = this.tail.castShadow = false
-    this.stop = prototype(`brake${truck}`, b => {
+    this.stop = carPart(`brake${truck}`, b => {
       for (const e of [-1, 1]) b.box(0.184, truck ? 0.25 : 0.097, 0.027, e * (truck ? 0.795 : 0.63), truck ? 0.218 : 0.107, back - 0.062, 0xff3626, LOOK.lamp, 0.01)
       b.box(0.505, 0.033, 0.027, 0, truck ? 1.286 : 0.945, truck ? -1.932 : -1.124, 0xff4639, LOOK.lamp, 0.01)
     })
-    this.reverse = prototype(`reverse${truck}`, b => {
+    this.reverse = carPart(`reverse${truck}`, b => {
       for (const e of [-1, 1]) reversing(b, e, truck, true)
     })
-    this.hazards = prototype(`hazards${truck}:${round}`, b => {
+    this.hazards = carPart(`hazards${truck}:${round}`, b => {
       for (const e of [-1, 1]) {
         flasher(b, e, true, truck, round, true)
         flasher(b, e, false, truck, round, true)

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import { registration } from '../plates.ts'
+import { carPart, distance } from './views.ts'
 import type { End } from './wear.ts'
 
 /** Brake disc, studs, caliper, hub cap and the end of the half shaft. */
@@ -63,24 +64,24 @@ export class Bumper {
       const y = van ? -.32 : -.225
       this.mount = new THREE.Vector3(0, y, (van ? 1.985 : 1.785) - .062)
       this.half = [van ? .963 : .858, van ? .136 : .08, .118]
-      this.mesh = prototype('front-bumper:' + van + tag + painted, b => {
+      this.mesh = carPart('front-bumper:' + van + tag + painted, b => {
         if (painted !== undefined) {
           b.box(1.947, .185, .248, 0, -.002, .014, painted, LOOK.gloss, .031)
             .box(1.956, .048, .257, 0, .113, .018, painted, LOOK.gloss, .009)
             .box(1.824, .016, .031, 0, .072, .135, 0xa06222, LOOK.gloss, .004)
             .box(.569, .131, .022, 0, -.017, .144, 0xfff5dc, LOOK.paint, .008)
-          registration(b, tag, -.017, .156)
+          if (!distance(b)) registration(b, tag, -.017, .156)
         } else {
           b.box(van ? 1.93 : 1.72, van ? .29 : .163, .24, 0, 0, 0, 0x353746, LOOK.rubber, .08)
           b.box(.55, .121, .037, 0, 0, .132, 0xfff5dc, LOOK.paint, .01)
-          registration(b, tag, 0, .151)
+          if (!distance(b)) registration(b, tag, 0, .151)
           for (const e of [-1, 1]) b.box(.32, .051, .03, e * .56, 0, .114, 0x131828, LOOK.matte, .01)
         }
       })
     } else {
       this.mount = new THREE.Vector3(0, van ? -.35 : -.234, (van ? -1.92 : -1.74) + .043)
       this.half = [van ? .979 : .843, .088, .104]
-      this.mesh = prototype('back-bumper:' + van, b => {
+      this.mesh = carPart('back-bumper:' + van, b => {
         b.box(van ? 1.96 : 1.69, .178, .21, 0, 0, 0, 0x343746, LOOK.rubber, .08)
         for (const e of [-1, 1]) {
           b.box(.24, .061, .017, e * .599, .003, -.104, 0x171626, LOOK.matte, .008)

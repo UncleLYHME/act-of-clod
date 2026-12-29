@@ -1,11 +1,12 @@
 import { checks, jamb, tray } from './car-door.ts'
 import { MOTORS, type Motor } from './cars/motors.ts'
+import { carPart, distance } from './cars/views.ts'
 import { rolling } from './axles.ts'
 import * as THREE from 'three'
 import { column, RIM, TILT } from '../actor/steering.ts'
 import { nose, tail, TRIM, wings } from './bodywork.ts'
 import { where } from './bangs.ts'
-import { prototype, type Batch } from '../gfx/batch.ts'
+import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Shape, ThingSpec } from '../physics/thing.ts'
 import type { Cabin, Pane } from './cabins.ts'
@@ -27,6 +28,22 @@ function gusset(b: Batch, x: number, low: number, high: number, from: number, to
 function inside(b: Batch, o: { floor: number; from: number; to: number; w: number; wheel: readonly [number, number, number]; seats: readonly (readonly [x: number, z: number, w: number])[] }): void {
   const { floor: y } = o
   const van = y > .5, bottom = jamb(van).low + .002, well = tray(van)
+  const view = distance(b)
+  if (view < 2) {
+    const shaft = van ? .22 : .37
+    b.cyl(.032, .041, shaft, o.wheel[0], o.wheel[1] - .5 * shaft * Math.sin(TILT), o.wheel[2] + .5 * shaft * Math.cos(TILT),
+      TRIM, LOOK.rubber, view ? 6 : 16, { rx: TILT - Math.PI / 2 })
+  }
+  if (view) {
+    b.box(o.w, .041, o.to - o.from, 0, bottom, (o.from + o.to) / 2, DARK, LOOK.rubber, 0)
+    b.box(o.w - .08, .19, .2, 0, y + .044, o.to - .13, DARK, LOOK.matte, 0)
+    if (view === 1) b.put(new THREE.TorusGeometry(RIM, .019, 4, 12), 0x242332, LOOK.rubber, ...o.wheel, { rx: TILT })
+    for (const [x, z, w] of o.seats) {
+      b.box(w, w > 1 ? .25 : .735, .123, x, y + (w > 1 ? .123 : .029), z, SEAT, LOOK.matte, 0)
+      for (const u of w > 1 ? [-.356, .356] : [x]) b.box(.24, .15, .09, u, y + (w > 1 ? .293 : .46), z, SEAT, LOOK.matte, 0)
+    }
+    return
+  }
   // A dark rubber lip on the cabin side of the top edge of the glass.
   // Otherwise beads on the sloping screen project over the roof lining.
   if (van) b.box(1.71, .034, .067, 0, 1.24, 1.392, TRIM, LOOK.rubber, .011)
@@ -39,9 +56,6 @@ function inside(b: Batch, o: { floor: number; from: number; to: number; w: numbe
     b.box(.15, .103, .024, 0, well.y + .049, well.z + s * .192, DARK, LOOK.matte, .009)
   }
   b.box(o.w - .05, .16, .15, 0, y - .045, o.to - .126, DARK, LOOK.rubber, .032)
-  const shaft = van ? .22 : .37
-  b.cyl(.032, .041, shaft, o.wheel[0], o.wheel[1] - .5 * shaft * Math.sin(TILT), o.wheel[2] + .5 * shaft * Math.cos(TILT),
-    TRIM, LOOK.rubber, 16, { rx: TILT - Math.PI / 2 })
   b.box(o.w - 0.08, 0.13, 0.2, 0, y + 0.08, o.to - 0.13, 0x3a3c4a, LOOK.matte, 0.04)
   b.ring(RIM, 0.019, ...o.wheel, 0x242332, LOOK.rubber, { rx: TILT }, 36)
   for (const [x, z, w] of o.seats) {
@@ -118,7 +132,10 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
   } else if (color === 0x3f7f9f && !taxi) {
     for (const e of [-1, 1]) {
       const x = e * .602
-      b.pipe([[x, 1.061, -.99], [x, 1.146, -.85], [x, 1.146, .254], [x, 1.061, .361]], .026, TRIM, LOOK.metal, 9)
+      if (distance(b)) {
+        b.box(.052, .052, 1.21, x, 1.141, -.303, TRIM, LOOK.metal, 0)
+        for (const z of [-.861, .25]) b.box(.052, .14, .055, x, 1.085, z, TRIM, LOOK.metal, 0)
+      } else b.pipe([[x, 1.061, -.99], [x, 1.146, -.85], [x, 1.146, .254], [x, 1.061, .361]], .026, TRIM, LOOK.metal, 9)
     }
   }
   if (taxi) {
@@ -127,7 +144,7 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
     // somebody is moving house
     b.box(0.9, 0.34, 1.2, 0, 1.24, -0.3, 0x8a5227, LOOK.wood, 0.05)
     b.box(0.6, 0.26, 0.8, 0.1, 1.53, -0.3, 0xcf8a5a, LOOK.paint, 0.05, { ry: 0.2 })
-    for (const z of [-.553, -.062]) {
+    if (distance(b) < 2) for (const z of [-.553, -.062]) {
       b.pipe([[-.724, 1.007, z], [-.461, 1.351, z], [-.211, 1.671, z], [.425, 1.671, z],
         [.462, 1.364, z], [.721, 1.008, z]], .019, 0x344452, LOOK.rubber, 7)
     }
@@ -200,7 +217,7 @@ const MODELS: Record<number, readonly [string, Motor]> = {
 
 export function carSpec(at: readonly [number, number, number], ry: number, color: number, taxi = false): ThingSpec {
   const [name, motor] = MODELS[color] ?? ['Family hatchback', MOTORS.family]
-  const car = rolling(prototype(`car${color}${taxi}`, b => hatch(b, color, taxi)), false, color, { cap: roofPaint(color), taxi, tag: plate(color, taxi) })
+  const car = rolling(carPart(`car${color}${taxi}`, b => hatch(b, color, taxi)), false, color, { cap: roofPaint(color), taxi, tag: plate(color, taxi) })
   if (taxi || color === MOVING) car.axles!.roof = taxi ? 1.27 : 1.66
   else if (motor === MOTORS.touring) car.axles!.roof = 1.172
   return {
@@ -213,7 +230,7 @@ export function carSpec(at: readonly [number, number, number], ry: number, color
 interface Van { name: string; color: number; band: number; value: number; round?: boolean; motor?: Motor }
 
 export function vanSpec(at: readonly [number, number, number], ry: number, o: Van): ThingSpec {
-  const body = prototype(`van${o.color}${o.band}`, b => van(b, o.color, o.band))
+  const body = carPart(`van${o.color}${o.band}`, b => van(b, o.color, o.band))
   return delivery(at, ry, o, body, [{ kind: 'box', half: [.97, .92, 1.35], at: [0, .44, -.55] }])
 }
 
@@ -227,7 +244,7 @@ export function delivery(at: readonly [number, number, number], ry: number, o: V
 
 /** Parked where nobody sensible would park it. */
 export function fireworksVan(s: Site, at: readonly [number, number, number], ry: number): void {
-  const object = prototype('fireworks', (b) => {
+  const object = carPart('fireworks', (b) => {
     van(b, 0x3f3a7a, 0xe8b23c)
     b.box(2, 0.12, 2.6, 0, 1.44, -0.55, 0x2b2c38, LOOK.paint, 0.03)
     for (let i = 0; i < 9; i++) {

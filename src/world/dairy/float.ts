@@ -1,7 +1,8 @@
 import { MOTORS } from '../cars/motors.ts'
 import type { Site } from '../context.ts'
 import { spill } from './spill.ts'
-import { prototype, type Batch } from '../../gfx/batch.ts'
+import type { Batch } from '../../gfx/batch.ts'
+import { carPart } from '../cars/views.ts'
 import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { ThingSpec } from '../../physics/thing.ts'
@@ -58,7 +59,7 @@ function coachwork(b: Batch): void {
 }
 
 export function milkFloat(s: Site): ThingSpec {
-  const body = prototype('milk-float', coachwork)
+  const body = carPart('milk-float', coachwork)
   for (const e of [-1, 1]) {
     const board = sign(['CLOVER DAIRY'], 1.559, .218, { bg: '#143d76', ink: '#fff8d5', border: '#ffd15b', res: 198 })
     board.position.set(e * 1.023, 1.289, -.691)

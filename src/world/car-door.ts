@@ -4,6 +4,7 @@ import { silhouettes } from '../gfx/pool.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
+import { carPart, distance } from './cars/views.ts'
 
 const INK = 0x262839, SILVER = 0xcdd4d5, LINER = 0x41425a
 const LEVER_Z = .066, PIN = .073
@@ -51,8 +52,10 @@ function panel(b: Batch, s: number, van: boolean, paint: number, cap: number, ta
     [inner, low], [w - .039, low], [w, low + .058], [w, high - .12], [w - .022, high - .057],
     [w - .072, high - .012], [inner, high],
   ].map(([x, y]) => new THREE.Vector2(s * x!, y)))
-  const pressing = new THREE.ExtrudeGeometry(skin, { depth: length - .039, steps: 6, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 })
-  b.put(pressing, paint, LOOK.gloss, 0, 0, back + .0195)
+  const pressing = new THREE.ExtrudeGeometry(skin, distance(b)
+    ? { depth: length - .023, steps: 1, bevelEnabled: false }
+    : { depth: length - .039, steps: 6, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 })
+  b.put(pressing, paint, LOOK.gloss, 0, 0, back + (distance(b) ? .0115 : .0195))
   b.box(.043, height - .038, length - .075, s * inner, mid, z, LINER, LOOK.matte, .017)
   b.box(.022, height * .42, length - .103, s * (inner - .022), mid - .011, z, 0x666781, LOOK.paint, .011)
   b.box(.087, .043, length * .63, s * (inner - .056), mid - .041, z, INK, LOOK.rubber, .018)
@@ -129,7 +132,7 @@ export class CarDoor {
     this.pivot.set(s * (width - .055), 0, front)
     this.outer.set(s * (width + .084), hand, bar)
     this.inner.set(s * (width - .248), (low + high) / 2 + .064, (front + back) / 2 + LEVER_Z)
-    const body = prototype(`panel:${s}:${van}:${paint}:${taxi}`, b => panel(b, s, van, paint, cap, taxi))
+    const body = carPart(`panel:${s}:${van}:${paint}:${taxi}`, b => panel(b, s, van, paint, cap, taxi))
     this.handle = prototype(`handle:${s}`, b => {
       for (const e of [-1, 1]) b.box(.117, .033, .035, -s * .054, -.008, e * .091, 0x818591, LOOK.metal, .014)
       b.box(.042, .038, .226, 0, 0, 0, 0xf4e7d4, LOOK.metal, .017)
