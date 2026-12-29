@@ -100,7 +100,7 @@ export class Climate {
   private readonly rng = makeRng(Date.now() & 0xffff)
 
   constructor(site: Site, sky: Sky, cars: readonly Thing[]) {
-    this.glints = new Glints(site.scene)
+    this.glints = new Glints(site)
     this.exhaust = new Exhaust(site)
     this.cars = cars
     this.site = site

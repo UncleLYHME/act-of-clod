@@ -3,6 +3,8 @@ import { clamp } from '../core/math.ts'
 import { HOLLOWS } from '../gfx/rain.ts'
 import { surfaceUniforms } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
+import { Beams } from './cars/beams.ts'
+import type { Site } from './context.ts'
 import { KERB, paved } from './ground.ts'
 
 const LIGHTS = 256, AXIS = new THREE.Vector3(), POINT = new THREE.Vector3()
@@ -15,8 +17,10 @@ export class Glints {
   private readonly tint = new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * 4), 4)
   private readonly axis = new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * 4), 4)
   private n = 0
+  private readonly beams: Beams
 
-  constructor(scene: THREE.Scene) {
+  constructor({ scene, physics }: Site) {
+    this.beams = new Beams(physics)
     const g = new THREE.InstancedBufferGeometry(), rect = new THREE.PlaneGeometry(2, 2)
     g.setAttribute('position', rect.getAttribute('position'))
     g.setIndex(rect.index)
@@ -91,6 +95,7 @@ export class Glints {
 
   draw(eye: THREE.Vector3, lamps: readonly Thing[], cars: readonly Thing[], night: boolean, rain: boolean, dim = night || rain): void {
     this.n = 0
+    this.beams.clear()
     const wet = night ? 0.91 : 0.23
     if (rain) for (const t of lamps) if (t.state === 'home') {
       POINT.copy(t.home.p).y += 2.4
@@ -101,12 +106,13 @@ export class Glints {
       if (!axles || !object?.visible) continue
       const running = axles.occupied || (t.spec.nature === 'moved' && t.state === 'home')
       axles.automatic(running, dim)
+      if (axles.occupied && axles.headlights) this.beams.cast(t, night ? 1.04 : dim ? .66 : .22)
       if (!(rain || night) || !running || object.position.distanceToSquared(eye) > 58 ** 2) continue
       const { position: p, quaternion: q } = object
       if (p.y < 0.3 || p.y > 1.6 || AXIS.set(0, 1, 0).applyQuaternion(q).y < 0.83) continue
       AXIS.set(0, 0, 1).applyQuaternion(q).setY(0).normalize()
       const dot = ((eye.x - p.x) * AXIS.x + (eye.z - p.z) * AXIS.z) / Math.max(0.1, Math.hypot(eye.x - p.x, eye.z - p.z))
-      for (const lamp of axles.lamps) if (night && lamp.lit.visible) {
+      for (const lamp of axles.lamps) if (night && !axles.occupied && lamp.lit.visible) {
         const dx = AXIS.x, dz = AXIS.z, side = lamp.side * .69
         this.patch(p.x + dx * 5.1 + dz * side, p.z + dz * 5.1 - dx * side, dx, dz, 2.1, 3.95, HEAD, .054, true)
       }

@@ -75,7 +75,8 @@ try {
         if (rate !== 60 || side < 0) continue
         const glints = g.climate.glints, front = new T.Vector3(0, 2, 7).applyQuaternion(car.spec.object.quaternion).add(body.translation())
         glints.draw(front, [], [car], true, true)
-        need(a.lamps.filter(l => l.lit.visible).length === 1 && glints.n === 2, 'a smashed light cast a beam or a reflection')
+        need(a.lamps.filter(l => l.lit.visible).length === 1 && glints.n === 1 &&
+          glints.beams.axis.z > 0 && glints.beams.bulbs.filter(bulb => bulb.w > 0).length === 1, 'a smashed light cast a beam or a reflection')
         // The damaged vehicle pulls off line and has enough drive left to limp home.
         body.setTranslation({ x, y: .7, z: -126 }, true)
         body.setRotation(new T.Quaternion(), true)

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp, damp, makeRng } from '../core/math.ts'
 import { STRAW } from './straw.ts'
+import { BEAMS, dipped, LIT_SURFACE } from './dipped.ts'
 import { HOLLOWS, RIPPLES } from './rain.ts'
 
 /** Surface patterns drawn in the shader, in the local space of the mesh. */
@@ -467,14 +468,14 @@ export function surface(cracked = false): THREE.MeshStandardMaterial {
   surfaceUniforms.uGrain.value ??= grainTexture()
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, surfaceUniforms)
+    Object.assign(s.uniforms, surfaceUniforms, dipped)
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aLook; varying vec4 vLook; varying vec3 vLP, vLN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = vec4(aLook.xyz * .001, aLook.w); vLP = position; vLN = normal;')
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec4 vLook; varying vec3 vLP, vLN;\n// worked out per dot: whatever is handed over from the corners is paid for by every corner in town\n#define vWN inverseTransformDirection(normalize(vNormal), viewMatrix)\n#define vWY (cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition))\nuniform float uFeet; uniform vec4 uPeep; uniform vec2 uFrame;\n${cracked ? `#define CLOD_CRACKS\nuniform int uCrackCount; uniform vec4 uCracks[${CRACKS}]; uniform highp sampler2D uRooms;` : ''}\nuniform float uTime, uLit, uWet, uSnow; uniform sampler2D uGrain; float glassy = 0., localRough = 0., localGlow = 0., roomLamp = 1.; vec3 roomLight = vec3(1.);`)
-      .replace('#include <lights_physical_pars_fragment>', BRISK + HOLLOWS + (cracked ? RIPPLES : ''))
-      .replace('#include <lights_fragment_end>', SHINE)
+      .replace('#include <lights_physical_pars_fragment>', BEAMS + BRISK + HOLLOWS + (cracked ? RIPPLES : ''))
+      .replace('#include <lights_fragment_end>', SHINE + LIT_SURFACE)
       .replace('#include <opaque_fragment>', PANE)
       .replace('#include <color_fragment>', `#include <color_fragment>\nvec3 finish = vLook.xyz;\n${COLOUR}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(finish.x + localRough, .05, 1.);')
