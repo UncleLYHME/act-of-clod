@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import { dent } from './panels.ts'
+import { indicator } from './signals.ts'
 import type { Wear } from './wear.ts'
 
 function lamp(profile: [number, number][]): THREE.BufferGeometry {
@@ -23,6 +24,8 @@ export class Headlamp {
   readonly shards: THREE.Mesh
   readonly lit: THREE.Mesh
   readonly tail = new THREE.Vector3()
+  readonly frontSignal = new THREE.Vector3()
+  readonly rearSignal = new THREE.Vector3()
   tailBroken = false
   broken = false
 
@@ -68,6 +71,10 @@ export class Headlamp {
     const back = dent(this.tail, wear, this.van, e * (this.van ? .795 : .63),
       this.van ? .218 : .107, this.van ? -1.982 : -1.802, damage)
     if (damage === 1) this.tailBroken = back > .515
+    for (const front of [true, false]) {
+      const p = indicator(front, this.van, this.round)
+      dent(front ? this.frontSignal : this.rearSignal, wear, this.van, e * p.x, p.y, p.z, damage)
+    }
     this.frame.rotation.set(k * .53, e * ((this.round ? 0 : .21) - k * .26), e * ((this.round ? 0 : .16) + k * .67))
     this.light(this.lit.visible)
   }

@@ -320,7 +320,13 @@ export class Town {
     this.grudges.step(h)
     for (const b of this.buildings) b.step(h)
     this.life.step(h, this.doors.pavement)
-    for (const car of this.vehicles) car.spec.axles?.settle(h)
+    for (const car of this.vehicles) {
+      const a = car.spec.axles
+      if (!a) continue
+      const lit = a.hazards.visible
+      a.settle(h, this.life.lights.calm)
+      if (a.occupied && lit !== a.hazards.visible) this.site.sound.play('tick', { at: where(car), k: lit ? .32 : .42 })
+    }
     this.tower.step(this.site, h)
     if (this.tower.board.step(this.tower.blocks[2], h)) {
       const pond = new THREE.Vector3(0, 3, BASIN_Z)

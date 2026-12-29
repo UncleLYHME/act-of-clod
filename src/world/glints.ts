@@ -9,6 +9,7 @@ import { KERB, paved } from './ground.ts'
 
 const LIGHTS = 256, AXIS = new THREE.Vector3(), POINT = new THREE.Vector3()
 const WARM = new THREE.Color(0xffc177), HEAD = new THREE.Color(0xd9ebff), TAIL = new THREE.Color(0xff4021)
+const AMBER = new THREE.Color(0xff9413)
 
 /** Streaks on the ground below lights, drawn together. A lamp has no reflection once knocked down. */
 export class Glints {
@@ -107,7 +108,8 @@ export class Glints {
       const running = axles.occupied || (t.spec.nature === 'moved' && t.state === 'home')
       axles.automatic(running, dim)
       if (axles.occupied && axles.headlights) this.beams.cast(t, night ? 1.04 : dim ? .66 : .22)
-      if (!(rain || night) || !running || object.position.distanceToSquared(eye) > 58 ** 2) continue
+      const warning = axles.hazards.visible
+      if (!(rain || night) || !(running || warning) || object.position.distanceToSquared(eye) > 58 ** 2) continue
       const { position: p, quaternion: q } = object
       if (p.y < 0.3 || p.y > 1.6 || AXIS.set(0, 1, 0).applyQuaternion(q).y < 0.83) continue
       AXIS.set(0, 0, 1).applyQuaternion(q).setY(0).normalize()
@@ -118,13 +120,19 @@ export class Glints {
       }
       if (!rain) continue
       const front = dot > 0, c = front || axles.backing ? HEAD : TAIL
-      if (!front && !(axles.headlights || axles.braking || axles.backing)) continue
-      const k = clamp(Math.abs(dot) * 1.8) * wet * (front ? 1.04 : axles.braking ? 1.67 : 0.59)
+      const k = clamp(Math.abs(dot) * 1.8) * wet
       for (const lamp of axles.lamps) {
-        if (front ? !lamp.lit.visible : lamp.tailBroken) continue
-        POINT.copy(front ? lamp.frame.position : lamp.tail)
-        POINT.applyQuaternion(axles.chassis.quaternion).applyQuaternion(q).add(p)
-        this.reflect(eye, POINT, c, k, 0.39)
+        if (front ? lamp.broken : lamp.tailBroken) continue
+        if (running && (front ? lamp.lit.visible : axles.headlights || axles.braking || axles.backing)) {
+          POINT.copy(front ? lamp.frame.position : lamp.tail)
+          POINT.applyQuaternion(axles.chassis.quaternion).applyQuaternion(q).add(p)
+          this.reflect(eye, POINT, c, k * (front ? 1.04 : axles.braking ? 1.67 : .59), .39)
+        }
+        if (warning) {
+          POINT.copy(front ? lamp.frontSignal : lamp.rearSignal)
+          POINT.applyQuaternion(axles.chassis.quaternion).applyQuaternion(q).add(p)
+          this.reflect(eye, POINT, AMBER, k * 1.21, .32)
+        }
       }
     }
     this.patches.visible = this.n > 0

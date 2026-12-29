@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { jamb } from './car-door.ts'
+import { flasher, reversing } from './cars/signals.ts'
 import { underbody } from './cars/underbody.ts'
 import { registration } from './plates.ts'
 
@@ -89,24 +90,17 @@ export function wings(b: Batch, paint: number, truck: boolean, flatbed = false):
   }
 }
 
-export function roundIndicator(b: Batch, side: number, lit: boolean): void {
-  b.cyl(.049, .049, .022, side * .795, .167, lit ? 2.055 : 2.036, lit ? 0xffc441 : 0xd95612, lit ? LOOK.lamp : LOOK.gloss, 14, { rx: Math.PI / 2 })
-}
-
 /** Deep headlamp housings, a louvred grille, reflectors and a small enamel badge. */
 export function nose(b: Batch, truck: boolean, painted?: number): void {
-  const z = truck ? 1.985 : 1.785, y = truck ? 0.24 : 0.015, x = truck ? 0.698 : 0.592
+  const z = truck ? 1.985 : 1.785, y = truck ? 0.24 : 0.015
+  for (const e of [-1, 1]) flasher(b, e, true, truck, painted !== undefined, false)
   if (painted !== undefined) {
     // Recessed round lamps on the milk float.
     for (const e of [-1, 1]) {
       const u = e * .596
       b.box(.564, .375, .116, u, .172, z - .015, painted, LOOK.gloss, .046)
-      roundIndicator(b, e, false)
     }
     return
-  }
-  for (const e of [-1, 1]) {
-    b.box(0.144, 0.035, 0.045, e * (x + 0.035), y - 0.131, z - 0.005, 0xff9c35, LOOK.gloss, 0.015)
   }
   b.box(0.79, 0.168, 0.04, 0, y - 0.017, z, TRIM, LOOK.rubber, 0.028)
   for (const h of [-0.063, 0, 0.062]) b.box(0.738, 0.015, 0.021, 0, y + h - 0.017, z + 0.024, h ? SILVER : 0x586475, LOOK.metal, 0)
@@ -128,7 +122,8 @@ export function tail(b: Batch, truck: boolean, tag: string, electric = false): v
   for (const e of [-1, 1]) {
     b.box(0.252, truck ? 0.43 : 0.226, 0.118, e * x, y, z + 0.013, 0x521f32, LOOK.gloss, 0.05)
     b.box(0.206, truck ? 0.29 : 0.12, 0.059, e * x, y + 0.03, z - 0.03, 0x9d1724, LOOK.gloss, 0.023)
-    b.box(0.19, 0.037, 0.05, e * x, y - (truck ? 0.151 : 0.066), z - 0.029, 0xffbc40, LOOK.gloss, 0.012)
+    flasher(b, e, false, truck, false, false)
+    reversing(b, e, truck, false)
   }
   if (electric) return
   b.cyl(0.058, 0.058, 0.19, 0.524, truck ? -0.48 : -0.343, z - 0.025, 0x6e7782, LOOK.metal, 10, { rx: Math.PI / 2 })

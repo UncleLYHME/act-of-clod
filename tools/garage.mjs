@@ -104,7 +104,9 @@ try {
       need(feeds().length === 1 && table.wheel.visible && table.ram.position.x < 0 &&
         table.ram.position.z > 0 && table.ram.position.y > .29, 'wrong corner got the spare')
       need(staff.length === 4 && staff.every(f => f.up && Math.abs(f.at.x + 30) < 1.69), 'fitters missed the car')
+      town.life.lights.calm = true
       wait(.42)
+      need(a.hazards.visible, 'warning ended before the wheel was fitted')
       need(table.wheel.visible && Math.abs(table.ram.position.x + table.fork.position.x + .812) < .1, 'missed wheel studs')
       need(Math.abs(bar.jack.position.z + bar.tray.position.z - a.bumpers[0].mount.z) < .093, 'bumper missed alignment')
       wait(.37)
@@ -115,6 +117,8 @@ try {
       need(t.colliders.slice(-4).every(c => Math.abs(c.radius() - a.radius) < .001), 'physical tyres')
       need(paint === a.chassis.geometry && a.bumpers.every(b => b.mesh.visible && !b.exposed.visible), 'bodywork')
       need(a.headlights && a.lamps.every(l => !l.broken && l.lit.visible), 'headlight switch')
+      need(!a.hazards.visible, 'hazards still on after repair')
+      town.life.lights.calm = false
       need(broken() && debris() === 2, 'replaced windows early or erased crash site')
       wait(.88)
       need(!broken() && drive.car === t && rig.riders.every((r, i) => r.who === riders[i]), 'changed seats along with the glass')

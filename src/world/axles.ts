@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { roundIndicator } from './bodywork.ts'
+import { flasher, reversing } from './cars/signals.ts'
 import { CarDoor } from './car-door.ts'
 import { Bumper, hub } from './cars/parts.ts'
 import { Headlamp } from './cars/lenses.ts'
@@ -8,6 +8,8 @@ import { damp, clamp } from '../core/math.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Shape, ThingSpec } from '../physics/thing.ts'
+
+const INTERVAL = .64
 
 function rim(b: Batch, radius: number): void {
   const r = radius, alloy = 0xcdd0c8, flat = { rz: Math.PI / 2 }
@@ -68,6 +70,7 @@ export class Axles {
   private previous = 0
   private lit = 0
   private alarm = 0
+  private emergency = 0
   /** Time before the windscreen dries after a soaking. */
   wet = 0
   /** Driver's instruments, read alongside the wheel angle. */
@@ -118,13 +121,12 @@ export class Axles {
       b.box(0.505, 0.033, 0.027, 0, truck ? 1.286 : 0.945, truck ? -1.932 : -1.124, 0xff4639, LOOK.lamp, 0.01)
     })
     this.reverse = prototype(`reverse${truck}`, b => {
-      for (const e of [-1, 1]) b.box(0.176, 0.04, 0.021, e * (truck ? 0.795 : 0.63), truck ? 0.037 : 0.011, back - 0.061, 0xfffbdf, LOOK.lamp, 0.007)
+      for (const e of [-1, 1]) reversing(b, e, truck, true)
     })
     this.hazards = prototype(`hazards${truck}:${round}`, b => {
       for (const e of [-1, 1]) {
-        b.box(.161, .07, .033, e * (truck ? .795 : .63), truck ? .399 : .197, back - .062, 0xffac24, LOOK.lamp, .012)
-        if (round) roundIndicator(b, e, true)
-        else b.box(.145, .063, .043, e * (truck ? .794 : .699), truck ? .02 : .04, truck ? 1.953 : 1.79, 0xffbd3a, LOOK.lamp, .012)
+        flasher(b, e, true, truck, round, true)
+        flasher(b, e, false, truck, round, true)
       }
     })
     this.stop.castShadow = this.reverse.castShadow = this.hazards.castShadow = false
@@ -165,8 +167,8 @@ export class Axles {
     this.manual = null
     this.illuminate(false)
     for (const door of this.doors) door.pose(0)
-    this.wet = this.alarm = this.kph = this.revs = this.horn = 0
-    this.hazards.visible = false
+    this.wet = this.kph = this.revs = this.horn = 0
+    this.clearWarning()
     this.previous = this.angle = this.lit = 0
     this.nose = this.sway = this.pitchRate = this.rollRate = 0
     this.chassis.rotation.set(0, 0, 0)
@@ -193,14 +195,28 @@ export class Axles {
     return true
   }
 
+  /** Ten flashes, even after getting out. A second blow extends the
+   * warning without making the lamps blink faster. */
+  distress(): void {
+    this.emergency = 10 * INTERVAL + this.emergency % INTERVAL
+  }
+
+  clearWarning(): void {
+    this.alarm = this.emergency = 0
+    this.hazards.visible = false
+    this.root.userData.stir++
+  }
+
   /** Damped springs, at the physics rate. No fresh load (e.g. mid-air,
    * parked or just abandoned) lets the suspension return to rest. */
-  settle(h: number): void {
+  settle(h: number, calm = false): void {
     this.wear.step(h)
     if (this.wet > 0) this.wet = Math.max(0, this.wet - h)
-    if (this.alarm > 0) {
+    if (this.alarm > 0 || this.emergency > 0) {
       this.alarm = this.occupied ? 0 : Math.max(0, this.alarm - h)
-      const on = this.alarm % .42 > .218
+      this.emergency = Math.max(0, this.emergency - h)
+      const on = calm ? this.emergency + this.alarm > 0 : this.emergency > 0
+        ? this.emergency % INTERVAL > INTERVAL / 2 : this.alarm % .42 > .218
       if (this.hazards.visible !== on) {
         this.hazards.visible = on
         this.root.userData.stir++

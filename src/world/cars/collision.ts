@@ -41,6 +41,7 @@ export class Collision {
     this.touched.clear()
     this.straight = 0
     this.panels.reset()
+    a.clearWarning()
     a.wear.reset()
     for (const lamp of a.lamps) {
       lamp.fit(a.wear)
@@ -113,7 +114,7 @@ export class Collision {
         body.setLinvel(v, true)
       }
     }
-    this.update(t)
+    this.update(t, speed)
     const k = clamp(speed / 22)
     s.sound.play(speed < 8 ? 'thud' : 'crumple', { at: hit.at, k: .35 + .82 * k })
     if (speed >= 7) s.particles.burst('shard', hit.at, { n: Math.round(3 + k * 9), speed: 1.6 + 4 * k,
@@ -134,14 +135,18 @@ export class Collision {
     })
   }
 
-  private update(t: Thing): void {
+  private update(t: Thing, speed: number): void {
     this.straight = 0
     const a = this.a
+    let warning = speed >= 10.5
     for (const lamp of a.lamps) lamp.fit(a.wear)
     if (a.wear.damaged) this.panels.fold(a)
     for (const bar of a.bumpers) {
       const end = bar.front ? a.wear.front : a.wear.rear
-      if (bar.mesh.visible && end.bumper === 1) this.s.parts.bumper(t, bar, end.bias)
+      if (bar.mesh.visible && end.bumper === 1) {
+        this.s.parts.bumper(t, bar, end.bias)
+        warning = true
+      }
       bar.fit(end)
     }
     a.tyres.forEach((mesh, i) => {
@@ -153,9 +158,11 @@ export class Collision {
         this.sag(t, a.wear.missing === 1 ? i : -1)
       }
       this.s.parts.wheel(t, a, mesh)
+      warning = true
       mesh.visible = false
       a.hubs[i]!.visible = true
     })
+    if (warning) a.distress()
     a.root.userData.stir++
   }
 }
