@@ -170,7 +170,10 @@ export class Street {
       if (g.metres(g.target) < 8) return drive.car ? 'Park and get out' : 'Walk through the door'
     }
     if (drive.car) return drive.car.name
-    if (drive.nearby) return `Get in · ${drive.nearby.name}`
+    if (drive.nearby) {
+      const { name, spec: { motor } } = drive.nearby
+      return motor ? `Get in · ${name} · ${Math.round(motor.top * 3.6)}\u00a0km/h` : `Get in · ${name}`
+    }
     if (Math.hypot(g.at.x - CASTLE.x, g.at.z - CASTLE.z) < 7.8) return 'Bouncy castle · Hold jump to keep bouncing'
     if (Math.hypot(Math.abs(g.at.x) - TRAMPOLINE.x, g.at.z - TRAMPOLINE.z) < 3.7) return 'Trampoline · Hold jump to keep bouncing'
     if (g.at.y > 12) return 'On foot · Quarter pay'

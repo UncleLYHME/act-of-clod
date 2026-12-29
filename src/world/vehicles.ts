@@ -1,4 +1,5 @@
 import { checks, jamb, tray } from './car-door.ts'
+import { MOTORS, type Motor } from './cars/motors.ts'
 import { rolling } from './axles.ts'
 import * as THREE from 'three'
 import { column, RIM, TILT } from '../actor/steering.ts'
@@ -104,12 +105,32 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
     b.box(.028, .075, .29, e * .874, -.17, -.494, 0x3e4952, LOOK.rubber, .01)
     if (taxi) checks(b, e, false)
   }
+  if (color === 0xd9583f && !taxi) {
+    // A short roof spoiler, two bonnet vents and dark sill extensions.
+    b.box(1.582, .064, .273, 0, 1.041, -1.161, TRIM, LOOK.gloss, .028, { rx: .124 })
+    for (const e of [-1, 1]) {
+      b.box(.067, .057, .934, e * .862, -.294, .028, TRIM, LOOK.rubber, .018)
+      for (let j = 0; j < 3; j++) {
+        const z = 1.149 + j * .068
+        b.box(.219, .018, .04, e * .408, .328 - (z - .93) * .15, z, TRIM, LOOK.matte, .006, { rx: .148 })
+      }
+    }
+  } else if (color === 0x3f7f9f && !taxi) {
+    for (const e of [-1, 1]) {
+      const x = e * .602
+      b.pipe([[x, 1.061, -.99], [x, 1.146, -.85], [x, 1.146, .254], [x, 1.061, .361]], .026, TRIM, LOOK.metal, 9)
+    }
+  }
   if (taxi) {
     b.box(0.72, 0.2, 0.26, 0, 1.17, -0.3, 0xfff0c4, LOOK.glow, 0.05)
   } else if (color === MOVING) {
     // somebody is moving house
     b.box(0.9, 0.34, 1.2, 0, 1.24, -0.3, 0x8a5227, LOOK.wood, 0.05)
     b.box(0.6, 0.26, 0.8, 0.1, 1.53, -0.3, 0xcf8a5a, LOOK.paint, 0.05, { ry: 0.2 })
+    for (const z of [-.553, -.062]) {
+      b.pipe([[-.724, 1.007, z], [-.461, 1.351, z], [-.211, 1.671, z], [.425, 1.671, z],
+        [.462, 1.364, z], [.721, 1.008, z]], .019, 0x344452, LOOK.rubber, 7)
+    }
   }
 }
 const SIDE = Math.PI / 2
@@ -168,17 +189,28 @@ const CAB: Cabin = {
 
 export const CAR_COLORS = [0xd9583f, 0x3f7f9f, 0x5f9a8a, 0xe0c9a0, 0x7a5f8f] as const
 
+const MODELS: Record<number, readonly [string, Motor]> = {
+  0xd9583f: ['Hot hatch', MOTORS.sport],
+  0x3f7f9f: ['Tourer', MOTORS.touring],
+  [MOVING]: ['Moving day', MOTORS.laden],
+  0xe0c9a0: ['City runabout', MOTORS.city],
+  0x3a82af: ['Stunt double', MOTORS.stunt],
+  0x159a9b: ['Courtesy car', MOTORS.courtesy],
+}
+
 export function carSpec(at: readonly [number, number, number], ry: number, color: number, taxi = false): ThingSpec {
+  const [name, motor] = MODELS[color] ?? ['Family hatchback', MOTORS.family]
   const car = rolling(prototype(`car${color}${taxi}`, b => hatch(b, color, taxi)), false, color, { cap: roofPaint(color), taxi })
   if (taxi || color === MOVING) car.axles!.roof = taxi ? 1.27 : 1.66
+  else if (motor === MOTORS.touring) car.axles!.roof = 1.172
   return {
-    name: taxi ? 'Taxi (meter running)' : 'Family hatchback', cover: 'motor', value: taxi ? 1500 : 1200, nature: 'loose', at: [at[0], at[1] + 0.68, at[2]], ry, mass: 340, bounce: 0.3, friction: 0.5,
+    name: taxi ? 'Taxi (meter running)' : name, motor: taxi ? MOTORS.taxi : motor, cover: 'motor', value: taxi ? 1500 : 1200, nature: 'loose', at: [at[0], at[1] + 0.68, at[2]], ry, mass: 340, bounce: 0.3, friction: 0.5,
     shapes: [{ kind: 'box', half: [0.87, 0.42, 1.75], at: [0, -0.1, 0] }, { kind: 'box', half: [0.76, 0.4, 0.92], at: [0, 0.68, -0.33] }], cabin: HATCH,
     debris: { bit: 'shard', color: [0xbfe3ea, color, 0xd0ccc0], n: 16 }, ...car,
   }
 }
 
-interface Van { name: string; color: number; band: number; value: number; round?: boolean }
+interface Van { name: string; color: number; band: number; value: number; round?: boolean; motor?: Motor }
 
 export function vanSpec(at: readonly [number, number, number], ry: number, o: Van): ThingSpec {
   const body = prototype(`van${o.color}${o.band}`, b => van(b, o.color, o.band))
@@ -187,7 +219,7 @@ export function vanSpec(at: readonly [number, number, number], ry: number, o: Va
 
 export function delivery(at: readonly [number, number, number], ry: number, o: Van, body: THREE.Object3D, rear: Shape[]): ThingSpec {
   return {
-    name: o.name, cover: 'motor', value: o.value, nature: 'loose', at: [at[0], at[1] + 0.83, at[2]], ry, mass: 520, bounce: 0.25, friction: 0.5,
+    name: o.name, motor: o.motor ?? MOTORS.panel, cover: 'motor', value: o.value, nature: 'loose', at: [at[0], at[1] + 0.83, at[2]], ry, mass: 520, bounce: 0.25, friction: 0.5,
     shapes: [...rear, { kind: 'box', half: [0.94, 0.6, 0.7], at: [0, 0.1, 1.25] }, { kind: 'box', half: [0.9, 0.34, 0.42], at: [0, 1.02, 1.16] }], cabin: CAB,
     debris: { bit: 'crumb', color: [o.color, o.band, 0xd0ccc0], n: 14 }, ...rolling(body, true, o.color, { round: o.round }),
   }

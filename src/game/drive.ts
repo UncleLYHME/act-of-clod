@@ -9,6 +9,7 @@ import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import { shallows, TIDE } from '../world/harbour/chart.ts'
 import { guide, onBelt } from '../world/wash/cycle.ts'
+import { MOTORS, power, rpm, shift } from '../world/cars/motors.ts'
 import { paved } from '../world/ground.ts'
 import { handleCost } from './doorway.ts'
 import type { FlingWorld } from './fling.ts'
@@ -59,6 +60,7 @@ export class Drive {
   private last = 0
   private ratio = 0
   revs = 0
+  get engine(): number | undefined { return this.transfer ? undefined : this.revs }
   private readonly ray = new RAPIER.Ray(p, down)
   private readonly world: FlingWorld
   private readonly pass: Handover
@@ -149,7 +151,9 @@ export class Drive {
     const yaw = walker.yaw, forwardSpeed = walker.vel.x * Math.sin(yaw) + walker.vel.z * Math.cos(yaw)
     const turn = this.brake ? -c.x : guide(walker.pos, yaw, forwardSpeed, -c.x)
     this.steer = damp(this.steer, turn, c.x ? 11 : 15, dt)
-    this.angle = this.steer * (0.57 / Math.sqrt(1 + (speed / 6.85) ** 2))
+    // Wash rollers turn the wheels directly, bypassing the steering rack.
+    const lock = turn === -c.x ? this.car.spec.motor?.lock ?? 1 : 1
+    this.angle = clamp(this.steer * lock * .57 / Math.sqrt(1 + (speed / 6.85) ** 2), -.57, .57)
     this.car.spec.axles?.input(this.angle, this.brake || this.gas * forwardSpeed < -0.6, !this.brake && this.gas < 0 && forwardSpeed < 0.6)
     this.world.doll.head.mood = this.brake && walker.vel.lengthSq() > 64 ? 'scream' : 'smug'
     return true
@@ -199,7 +203,7 @@ export class Drive {
         this.honk.reset()
         this.horn = 0
         this.car = change.car
-        this.steer = this.angle / .57
+        this.steer = clamp(this.angle / (.57 * (change.car.spec.motor?.lock ?? 1)), -1, 1)
         this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = 0
         this.brake = this.grounded = this.afloat = false
         town.takeWheel(this.car)
@@ -229,19 +233,15 @@ export class Drive {
     }
     this.grounded = this.wheelsDown(car)
     if (!this.grounded) return
-    const van = !!car.spec.axles?.truck
+    const motor = car.spec.motor ?? MOTORS.family
     const base = car.spec.axles?.base ?? 2.2
     forward.set(0, 0, 1).applyQuaternion(q).setY(0).normalize()
     const v = body.linvel(), speed = v.x * forward.x + v.z * forward.z
     const pos = body.translation(), fording = pos.y < TIDE + .63 && shallows(pos.x, pos.z)
     const belt = onBelt(pos)
-    const target = this.brake ? 0 : this.gas * (belt ? 3.46 : this.gas < 0 ? 7 : van ? 18 : 22) * (fording ? .41 : 1)
-    const grip = Math.sqrt(this.world.walker.grip), stop = this.brake || speed * target < 0
-    const thrust = (van ? 8.6 : 10.8) * (0.69 + 0.31 * grip) * (1 - 0.28 * clamp(Math.abs(speed) / 22))
-    const coast = fording ? 6.8 : belt ? 4.1 : 1.6, pedal = this.brake ? 1 : Math.abs(this.gas)
-    const rate = coast + ((stop ? 7 + 15 * grip : thrust) - coast) * pedal
-    const limit = h * (belt && Math.abs(speed) > 3.46 ? Math.max(13.5, rate) : rate)
-    const next = speed + clamp(target - speed, -limit, limit)
+    const grip = Math.sqrt(this.world.walker.grip), stop = this.brake || speed * this.gas < 0
+    const pedal = this.brake ? 1 : Math.abs(this.gas)
+    const next = power(motor, h, speed, this.gas, this.brake, grip, belt, fording)
     const yaw = next * Math.tan(this.angle) / base
     // Turn about the rear axle at parking speeds. The tyres can only pull the
     // velocity into line so quickly, especially on ice.
@@ -281,10 +281,10 @@ export class Drive {
       sound.play('crunch', { at: walker.pos, k: clamp(lost / 12, 0.3, 1) })
       rig.kick(clamp(lost / 20, 0.12, 0.72))
     }
-    // Three short gears, with a gap between the up and down shifts.
-    if (this.ratio < 2 && speed > 7.8 + this.ratio * 6.7) this.ratio++
-    if (this.ratio && speed < 5.6 + (this.ratio - 1) * 6.7) this.ratio--
-    this.revs = damp(this.revs, clamp(speed / (10 + this.ratio * 7) + (this.brake ? 0 : Math.abs(this.gas) * 0.16)), 13, dt)
+    const motor = this.car?.spec.motor ?? MOTORS.family
+    const road = walker.vel.x * Math.sin(walker.yaw) + walker.vel.z * Math.cos(walker.yaw)
+    this.ratio = shift(motor, road, this.ratio)
+    this.revs = damp(this.revs, rpm(motor, road, this.ratio, this.brake ? 0 : Math.abs(this.gas)), 13, dt)
     const axles = this.car?.spec.axles, { tracks } = this.world.town
     const wetTyres = walker.pos.y < TIDE + .63 && shallows(walker.pos.x, walker.pos.z)
     if (!wetTyres) this.afloat = false

@@ -1,7 +1,9 @@
 import { clamp } from '../core/math.ts'
+import type { Motor } from '../world/cars/motors.ts'
 import type { Desk } from './desk.ts'
 
 interface Draught { level: GainNode; filter: BiquadFilterNode }
+export type Engine = Pick<Motor, 'pitch' | 'electric'>
 
 /** What it sounds like to be moving much too fast in office clothes. */
 export class Air {
@@ -9,6 +11,7 @@ export class Air {
   private readonly rush: Draught
   private readonly whistle: Draught
   private readonly motor: Draught & { rpm: OscillatorNode }
+  private readonly whine: { winding: OscillatorNode; level: GainNode }
   private readonly rain: Draught
   private readonly flap: Draught & { rate: OscillatorNode }
 
@@ -32,6 +35,12 @@ export class Air {
     rpm.connect(filter).connect(level).connect(desk.town)
     rpm.start()
     this.motor = { rpm, filter, level }
+    const winding = ctx.createOscillator(), induction = ctx.createGain()
+    winding.type = 'triangle'
+    induction.gain.value = 0
+    winding.connect(induction).connect(desk.town)
+    winding.start()
+    this.whine = { winding, level: induction }
     this.rush = draught(0.6, desk.town)
     this.whistle = draught(24, desk.town)
     this.rain = draught(0.35, desk.town)
@@ -48,13 +57,17 @@ export class Air {
   }
 
   /** `rain` from 0 to 1, as heard from where you are. */
-  update(speed: number, slow: number, rain: number, engine?: number): void {
+  update(speed: number, slow: number, rain: number, engine?: number, motor?: Engine): void {
     const t = this.desk.ctx.currentTime, thick = 0.4 + slow * 0.6
     const set = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, t, 0.08) }
     const revs = clamp(engine ?? 0)
-    set(this.motor.level.gain, engine === undefined ? 0 : 0.046 + revs * 0.042)
-    set(this.motor.rpm.frequency, (43 + revs * 83 + Math.sin(t * 13) * 1.4) * thick)
-    set(this.motor.filter.frequency, 150 + revs * 420)
+    const pitch = motor?.pitch ?? 1
+    set(this.motor.level.gain, engine === undefined || motor?.electric ? 0 : 0.046 + revs * 0.042)
+    set(this.motor.rpm.frequency, (43 + revs * 83 + Math.sin(t * 13) * 1.4) * thick * pitch)
+    set(this.motor.filter.frequency, (150 + revs * 420) * pitch)
+    // A single-speed electric motor winds up with the wheels and falls quiet at rest.
+    set(this.whine.level.gain, motor?.electric ? Math.sqrt(revs) * .029 : 0)
+    set(this.whine.winding.frequency, (102 + revs * 417) * thick)
     set(this.rush.level.gain, clamp((speed - 6) / 40) * 0.36)
     set(this.rush.filter.frequency, (260 + speed * 26) * thick)
     set(this.rain.level.gain, rain * 0.12)

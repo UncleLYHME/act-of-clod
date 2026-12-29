@@ -23,6 +23,8 @@ try {
       return [0, 1].map((side) => audio.getChannelData(side).reduce((sum, v) => sum + v * v, 0))
     }
     const hit = (x, e = 'thud') => (sound) => sound.play(e, { at: { x, y: 0, z: 0 } })
+    const { MOTORS } = await import('/src/world/cars/motors.ts')
+    const run = (motor, engine) => render(s => s.update({ speed: 0, slow: 1, pull: 0, ear, engine, motor }))
     // one for a recording, several when made on the spot
     const parts = async (takes) => {
       let n = 0
@@ -43,6 +45,7 @@ try {
       sound.play('coin')
     })
     return {
+      idle: await run(MOTORS.family, 0), parked: await run(MOTORS.float, 0), winding: await run(MOTORS.float, .7),
       left: await render(hit(-10)), right: await render(hit(10)), far: await render(hit(180)),
       mute: await render(hit(0), { volume: 0, rain: 1 }), rain: await render(() => {}, { rain: 1 }), crowd,
       kept: { left: await back(-10), right: await back(10), far: await back(180), mute: await back(0, { volume: 0 }), parts: await parts(kept) },
@@ -50,6 +53,8 @@ try {
     }
   })
   const { left, right, far, mute, rain, crowd } = results
+  assert.ok(results.idle.every(v => v > .1) && results.winding.every(v => v > .1), 'engines can be heard')
+  assert.deepEqual(results.parked, [0, 0], 'at rest the electric float is silent')
   assert.ok(left[0] > 2 * left[1] && right[1] > 2 * right[0], 'impacts follow camera position')
   assert.ok(far[1] > 0 && far[1] < right[1] / 4, 'distant impacts recede')
   assert.deepEqual(mute, [0, 0])

@@ -1,5 +1,5 @@
 import type { PersonId } from '../rules/people.ts'
-import { Air } from './air.ts'
+import { Air, type Engine } from './air.ts'
 import { Desk, type Spot } from './desk.ts'
 import { EFFECTS, traits, type Effect } from './effects.ts'
 import { MIX, PLAYER } from './mix.ts'
@@ -84,12 +84,12 @@ export class Sound {
   }
 
   /** Once a frame: the air, the tape, the band, and where the camera is listening from. */
-  update(o: { speed: number; pull: number; slow: number; ear: ArrayLike<number>; rain?: number; engine?: number }): void {
+  update(o: { speed: number; pull: number; slow: number; ear: ArrayLike<number>; rain?: number; engine?: number; motor?: Engine }): void {
     if (!this.studio) return
     const { desk, air, tape, band } = this.studio
     desk.listen(o.ear)
     desk.muffle(1 - o.slow)
-    air.update(o.speed, o.slow, o.rain ?? 0, o.engine)
+    air.update(o.speed, o.slow, o.rain ?? 0, o.engine, o.motor)
     tape.update(o.pull)
     if (this.music > 0) band.update()
   }

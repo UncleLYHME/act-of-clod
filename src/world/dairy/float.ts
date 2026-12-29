@@ -1,3 +1,4 @@
+import { MOTORS } from '../cars/motors.ts'
 import type { Site } from '../context.ts'
 import { spill } from './spill.ts'
 import { prototype, type Batch } from '../../gfx/batch.ts'
@@ -74,7 +75,7 @@ export function milkFloat(s: Site): ThingSpec {
   })
   top.name = 'Unstrapped pints'
   body.add(top)
-  const float = delivery([BAY.x, .016, BAY.z], BAY.yaw, { name: 'Milk float', color: YELLOW, band: DAIRY_BLUE, value: 1800, round: true }, body, [
+  const float = delivery([BAY.x, .016, BAY.z], BAY.yaw, { name: 'Milk float', color: YELLOW, band: DAIRY_BLUE, value: 1800, motor: MOTORS.float, round: true }, body, [
     { kind: 'box', half: [.977, .342, 1.192], at: [0, -.139, -.741] },
     { kind: 'box', half: [.887, .194, 1.095], at: [0, .397, -.717] },
     { kind: 'box', half: [.895, .183, .361], at: [0, .773, .025], massless: true },

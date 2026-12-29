@@ -628,7 +628,8 @@ export class Game {
     this.doll.update(this.ragdoll, dt * slow, gaze, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0, fling?.foot ? driver?.ankles : undefined, floor, this.camera)
     weatherOnClothes(this, wet, dt * slow)
     this.town.harbour.water.reflection.visit(this.doll.root, car?.spec.object)
-    this.sound.update({ speed, engine: car ? fling?.foot?.drive.revs : fling?.foot?.mowing.revs, pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
+    this.sound.update({ speed, motor: car?.spec.motor, engine: car ? fling?.foot?.drive.engine : fling?.foot?.mowing.revs,
+      pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
     this.showHud(dt, fling, c.device)
     this.hud.follow(dt, (p, speech) => {
       if (speech && fling?.foot && clear(this.physics, this.camera.position, p) < 0.97) return null

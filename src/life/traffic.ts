@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { damp, type Rng } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
 import { combustible } from '../world/bangs.ts'
+import { MOTORS } from '../world/cars/motors.ts'
 import type { Site } from '../world/context.ts'
 import { CAR_COLORS, carSpec, vanSpec } from '../world/vehicles.ts'
 import { Car } from './car.ts'
@@ -62,7 +63,7 @@ export class Traffic {
     ]
     for (const spec of specs) {
       const thing = site.add(combustible(site, { ...spec, nature: 'moved', offstage: true, at: [0, spec.at[1], -30], onKnock: (t) => site.sound.play('horn', { at: t.body.translation() }) }, upset))
-      if (thing.name === 'Family hatchback') thing.name = NAMES[this.drivers.length % NAMES.length] ?? NAMES[0]
+      if (!spec.axles?.truck && spec.motor !== MOTORS.taxi) thing.name = NAMES[this.drivers.length % NAMES.length] ?? NAMES[0]
       this.drivers.push({ car: new Car(site, this.fleet, thing, (spec.mass ?? 0) > 400), pace: 8, patience: 5, waited: 0, due: 0, back: 0, hold: 0, ready: null })
     }
   }

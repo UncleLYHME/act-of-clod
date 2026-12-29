@@ -1,3 +1,4 @@
+import type { Motor } from '../world/cars/motors.ts'
 import type { Axles } from '../world/axles.ts'
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
@@ -98,6 +99,7 @@ export interface ThingSpec {
   /** Windows, and people behind them. */
   cabin?: Cabin
   axles?: Axles
+  motor?: Motor
   /** A fixed width and depth, or round contact patches that travel with
    * the model. Each centre sits `rest` above the ground when supported. */
   footprint?: readonly [number, number] | { patches: readonly {
