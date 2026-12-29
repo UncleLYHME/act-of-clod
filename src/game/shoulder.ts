@@ -29,6 +29,7 @@ export interface FootView {
   panorama?: boolean
   hand?: THREE.Vector3
   atLatch?: boolean
+  counterTurn?: number
   workingHand?: 'L' | 'R'
   turnTo?: number
   gate?: Thing
@@ -179,7 +180,8 @@ export class Shoulder {
     // lever past the edge of the screen. Turn the head, never the stride.
     const narrow = 1 - THREE.MathUtils.smoothstep(aspect, .46, .8)
     const push = watch && !walk?.workingHand && walk?.turnTo === undefined
-    this.leverYaw = damp(this.leverYaw, push ? clamp(angle * .47, -.39, .39) * narrow : 0, 9, dt)
+    const counter = !calm && idle > .32 ? walk?.counterTurn ?? 0 : 0
+    this.leverYaw = damp(this.leverYaw, push ? clamp(angle * .47, -.39, .39) * narrow : counter, 9, dt)
     const close = walk?.workingHand && walk.slope === null && !calm && idle > .12 && !this.manual
     this.detail = damp(this.detail, close ? 1 : 0, close ? 9 : 5, dt)
     // When the pavement is too narrow to back up, look into the

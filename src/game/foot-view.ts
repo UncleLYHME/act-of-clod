@@ -17,6 +17,7 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   }
   if (foot.drive.car) return
   const { pos } = walker, { yaw } = rig, { doorway } = foot
+  const counter = town.districts.watch(pos, yaw)
   const rail = town.railway.view(pos), orbit = town.playground.whirl.view(pos), lookout = town.wheel.lookout(pos)
   return {
     at: pos, orbit, field: Math.max(orbit?.weight ?? 0, foot.mowing.busy && !rig.calm ? .26 : 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
@@ -28,7 +29,8 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
     hand: doorway.focus, atLatch: doorway.atLatch,
     lookout, turnTo: foot.mowing.heading ?? doorway.heading ?? foot.stairHeading ?? (lookout ? 0 : rail?.heading),
     railPitch: rail?.pitch, workingHand: doorway.workingHand, gate: town.doors.entranceAt(pos, 5.5),
-    slope: town.wheel.incline(pos, yaw) ?? town.harbour.ferry.incline(pos, yaw) ?? town.districts.incline(pos, yaw) ??
+    counterTurn: counter?.turn,
+    slope: counter?.slope ?? town.wheel.incline(pos, yaw) ?? town.harbour.ferry.incline(pos, yaw) ?? town.districts.incline(pos, yaw) ??
       (doorway.drawingShut || town.gardens.inside(pos) || town.atCounter(pos) ? 0 :
         guide.inside || guide.tower ? guide.slope(yaw) : incline(pos, yaw)),
   }
