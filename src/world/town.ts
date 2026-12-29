@@ -4,6 +4,7 @@ import type { Report } from '../core/report.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Thing, ThingSpec } from '../physics/thing.ts'
 import { cracks, LOOK } from '../gfx/surface.ts'
+import { scenery } from '../gfx/scenery.ts'
 import type { Tier } from '../gfx/tier.ts'
 import { Doors } from './doors.ts'
 import { Panels } from './panels.ts'
@@ -174,7 +175,7 @@ export class Town {
     const gates = this.playground.gates.map(g => g.leaf)
     this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds, ...gates], this.gardens.glazed)
     await report(0.585, 'Gluing it all together')
-    s.scene.add(s.scenery.mesh(true, true))
+    s.scene.add(scenery(s.scenery))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
     await s.goods.finish(s.scene)
     // the lamps colour all of this later, and things with colours have a shader of their own

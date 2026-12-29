@@ -286,7 +286,14 @@ export default [
       // lengths instead of trusting the renderer about what got joined.
       const wall = game.town.site.masonry, faces = new Map()
       for (const b of wall.bundles.values()) for (const view of b.views) for (const face of view) faces.set(face.id, view)
-      let joined = 0
+      const fixed = rolls.find(m => m.name === 'Fixed scenery')
+      if (!fixed) throw new Error('no fixed scenery')
+      const identity = new THREE.Matrix4()
+      for (let i = 0; i < fixed.instanceCount; ++i) {
+        fixed.getMatrixAt(i, M)
+        if (!identity.equals(M)) throw new Error('joined scenery has a local transform')
+      }
+      let joined = 0, streets = 0, skipped = 0
       const sent = (m, list) => {
         const got = new Set(), bytes = m.geometry.index.array.BYTES_PER_ELEMENT
         for (let i = 0; i < m._multiDrawCount; i++) {
@@ -294,8 +301,11 @@ export default [
           let start = m._multiDrawStarts[i], n = m._multiDrawCounts[i], id = first
           do {
             if (id !== first) {
-              if (m !== wall.mesh || !faces.has(first) || faces.get(first) !== faces.get(id)) throw new Error('joined across walls')
-              joined++
+              if (m === fixed) streets++
+              else {
+                if (m !== wall.mesh || !faces.has(first) || faces.get(first) !== faces.get(id)) throw new Error('joined across walls')
+                joined++
+              }
             }
             if (list.at[id] < 0 || got.has(id) || list.start[id] !== start || list.count[id] > n) throw new Error('wrong face in draw range')
             got.add(id)
@@ -337,6 +347,7 @@ export default [
         F.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
         for (const m of rolls) {
           const got = sent(m, m.camera), { ids, n: size } = m.camera
+          if (m === fixed) skipped += size - got.size
           for (let i = 0; i < size; i++) {
             m.getMatrixAt(ids[i], M)
             m.getBoundingSphereAt(m.getGeometryIdAt(ids[i]), ball).applyMatrix4(M)
@@ -368,9 +379,10 @@ export default [
       } } finally { C.stop(); for (const u of undone) u() }
       if (!C.draws) throw new Error('nothing was drawn')
       if (!joined) throw new Error('no adjacent faces were joined')
+      if (!streets || !skipped) throw new Error('scenery never joined or culled')
       if (edge > same * 1e-4) throw new Error('wrong about ' + edge + ' of ' + same)
       if (!spared) throw new Error('the sun draws everything')
-      return { same, edge, joined, spared: Math.round(spared / 40), resting: resting.length }
+      return { same, edge, joined, streets, skipped, spared: Math.round(spared / 40), resting: resting.length }
     })()`,
   },
 ]

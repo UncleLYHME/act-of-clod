@@ -193,6 +193,34 @@ export class Batch {
     return full > 600 && small && small < full * 0.55 ? draft.bake() : null
   }
 
+  /** Split a run of scenery between parts, retaining the order of
+   * overlapping surfaces. Bundle cheap strips of road paint even if
+   * they are far apart. Skipping a dozen triangles isn't worth a draw. */
+  sections(span: number, cheap: number): THREE.BufferGeometry[] {
+    const out: THREE.BufferGeometry[] = [], section = new Batch()
+    const range = new THREE.Box3(), next = new THREE.Box3(), both = new THREE.Box3(), size = new THREE.Vector3()
+    let indices = 0
+    for (const part of this.parts) {
+      const { geo, frame } = part
+      const count = geo.index?.count ?? geo.getAttribute('position').count
+      if (!count) continue
+      if (!geo.boundingBox) geo.computeBoundingBox()
+      next.copy(geo.boundingBox!).applyMatrix4(frame)
+      both.copy(range).union(next).getSize(size)
+      if (indices && indices + count > 3 * cheap && Math.max(size.x, size.y, size.z) > span) {
+        out.push(section.bake())
+        range.makeEmpty()
+        indices = 0
+      }
+      range.union(next)
+      indices += count
+      section.parts.push(part)
+    }
+    if (section.parts.length) out.push(section.bake())
+    this.parts = []
+    return out
+  }
+
   /** Straight into the small numbers that the graphics card gets: directions in bytes, colours and looks in shorts (as in `tints` and `looks`). */
   bake(): THREE.BufferGeometry {
     let verts = 0

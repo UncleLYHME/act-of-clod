@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { Batch } from '../src/gfx/batch.ts'
 import { bounds } from '../src/gfx/bounds.ts'
 import { Roll } from '../src/gfx/roll.ts'
+import { scenery } from '../src/gfx/scenery.ts'
 
 const shapeOf = (b: Batch): THREE.BufferGeometry => (b as unknown as { parts: { geo: THREE.BufferGeometry }[] }).parts[0]?.geo ?? assert.fail()
 const numbers = (g: THREE.BufferGeometry): unknown => [g.getAttribute('position').array, g.getAttribute('normal').array, g.index?.array]
@@ -19,6 +20,35 @@ test('the same shape is only made once', () => {
   assert.equal(ball(0.3), ball(0.3))
   assert.equal(ball(0.3), ball(0.300001), 'nearly the same will do')
   assert.notEqual(ball(0.3), ball(0.31))
+})
+
+test('fixed scenery keeps the original triangles in draw order and culls only whole sections', () => {
+  const source = () => {
+    const b = new Batch()
+    for (const z of [-20, 20, -35, -60]) {
+      b.at(0, 0, z, Math.PI / 4, () => {
+        b.ball(1.1, 0, 1, 0, 0x90b3dd)
+        b.put(new THREE.BoxGeometry(.7, 1.1, .33).toNonIndexed(), 0x7799bb, [.32, .2, 0, 0], 2, 0, 0)
+      })
+    }
+    return b
+  }
+  const flat = source().bake(), tiles = scenery(source())
+  assert.equal(tiles.instanceCount, 4)
+  for (const [name, a] of Object.entries(flat.attributes)) assert.deepEqual(tiles.geometry.getAttribute(name).array, a.array)
+  assert.deepEqual([...tiles.geometry.index!.array], [...flat.index!.array])
+  const lens = new THREE.PerspectiveCamera(60, 1, .1, 100)
+  const ranges = tiles as unknown as { _multiDrawCount: number; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array }
+  const draw = () => {
+    lens.updateMatrixWorld()
+    tiles.onBeforeRender(null, null, lens)
+    const width = tiles.geometry.index!.array.BYTES_PER_ELEMENT
+    return Array.from({ length: ranges._multiDrawCount }, (_, i) => [ranges._multiDrawStarts[i]! / width, ranges._multiDrawCounts[i]])
+  }
+  const length = flat.index!.count / 4
+  assert.deepEqual(draw(), [[0, length], [2 * length, 2 * length]])
+  lens.rotation.y = Math.PI
+  assert.deepEqual(draw(), [[length, length]])
 })
 
 /** `Roll` puts shapes away by itself, in fields that three keeps to itself. */
