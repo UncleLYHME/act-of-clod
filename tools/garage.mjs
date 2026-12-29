@@ -63,6 +63,7 @@ try {
       body.setLinvel({ x: 0, y: 0, z: 22 }, true)
       wait(1)
       need(wall.body.isEnabled() && a.wear.missing === 1 && a.wear.engine > .6 && broken(), 'expected a wreck')
+      need(a.glovebox > 0, 'glovebox stayed shut after a crash')
     }
     const rows = []
     // The body uses a private copy during the repair, then
@@ -130,6 +131,7 @@ try {
       need(!table.wheel.visible && staff.every(f => f.act === 'tighten'), 'loose spare after fitting')
       need(sounds.includes('wrench') && sounds.includes('hydraulics') && Math.abs(a.steer) < .001, 'steering interlock or workshop sounds')
       need(!a.wear.damaged && a.wear.power === 1 && a.tyres.every(m => m.visible) && a.hubs.every(m => !m.visible), 'wheels')
+      need(a.glovebox < 0, 'glovebox stayed open after repair')
       need(t.colliders.slice(-4).every(c => Math.abs(c.radius() - a.radius) < .001), 'physical tyres')
       need(paint === a.chassis.geometry && a.bumpers.every(b => b.mesh.visible && !b.exposed.visible), 'bodywork')
       checkPaint(true)

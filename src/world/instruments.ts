@@ -3,6 +3,7 @@ import { clamp } from '../core/math.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
 import type { Signals } from './cars/signals.ts'
+import { Glovebox, lockerX } from './cars/glovebox.ts'
 import { letter } from './plates.ts'
 
 const BLACK = 0x252538, INK = 0x112836, IVORY = 0xfff0c5, CHROME = 0xc5cfce, TRIM = 0x4d5159
@@ -53,12 +54,10 @@ function fascia(b: Batch, van: boolean): void {
   b.box(width - .006, .147, .033, 0, .027, -.001, van ? 0x728684 : 0x90513b, van ? LOOK.matte : LOOK.wood, .011)
   b.box(width, .034, .143, 0, .109, -.062, 0x3b4052, LOOK.rubber, .016)
   b.box(width - .015, .009, .014, 0, -.049, .014, CHROME, LOOK.metal, .004)
-  // Glove box, latch and a padded grab rail.
-  b.box(.256, .123, .009, -.429, .026, .016, BLACK, LOOK.rubber, .006)
-  b.box(.247, .113, .009, -.429, .026, .02, van ? 0x81908e : 0x98583e, van ? LOOK.matte : LOOK.wood, .006)
-  b.box(.079, .021, .02, -.429, .054, .026, CHROME, LOOK.metal, .006)
-  for (const x of [-.51, -.35]) b.box(.03, .045, .053, x, -.122, .02, TRIM, LOOK.metal, .007)
-  b.box(.206, .031, .037, -.43, -.122, .05, BLACK, LOOK.rubber, .013)
+  // Glovebox recess and a padded grab rail.
+  b.box(.256, .123, .009, lockerX(van), .026, .016, BLACK, LOOK.rubber, .006)
+  for (const x of [-.08, .08]) b.box(.03, .045, .053, lockerX(van) + x, -.122, .02, TRIM, LOOK.metal, .007)
+  b.box(.206, .031, .037, lockerX(van), -.122, .05, BLACK, LOOK.rubber, .013)
   for (const x of [-width / 2 + .076, .135 + cluster(van), width / 2 - .076]) vent(b, x)
   b.at(cluster(van), 0, 0, 0, () => {
     b.box(.35, .194, .044, -.11, .029, .014, BLACK, LOOK.rubber, .02)
@@ -99,6 +98,7 @@ function pointer({ x, y, r }: typeof SPEED): THREE.Mesh {
  * and the occupant's knees. One layout for each width of cab. */
 export class Instruments {
   readonly group = new THREE.Group()
+  private readonly glovebox: Glovebox
   readonly speed = pointer(SPEED)
   readonly revs = pointer(REV)
   private readonly dipped = prototype('dipped beam telltale', b => {
@@ -119,6 +119,8 @@ export class Instruments {
     })
   })
   constructor(van: boolean) {
+    this.glovebox = new Glovebox(van)
+    this.group.add(this.glovebox.lid)
     this.group.position.set(0, van ? .664 : .339, van ? 1.478 : .592)
     this.speed.position.x += cluster(van)
     this.revs.position.x += cluster(van)
@@ -135,7 +137,7 @@ export class Instruments {
       this.group.add(m)
     }
   }
-  draw(near: boolean, kph: number, rpm: number, headlights: boolean, signals: Signals): boolean {
+  draw(near: boolean, kph: number, rpm: number, headlights: boolean, signals: Signals, open: number): boolean {
     let changed = this.group.visible !== near || this.dipped.visible !== headlights
     this.dipped.visible = headlights
     for (let i = 0; i < this.arrows.length; i++) {
@@ -145,6 +147,7 @@ export class Instruments {
     }
     this.group.visible = near
     if (!near) return changed
+    if (this.glovebox.draw(open)) changed = true
     const speed = angle(kph / SPEED.top), revs = angle(rpm / REV.top)
     if (speed === this.speed.rotation.z && revs === this.revs.rotation.z) return changed
     this.speed.rotation.z = speed

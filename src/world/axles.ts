@@ -57,6 +57,8 @@ export class Axles {
   kph = 0
   revs = 0
   horn = 0
+  /** Seconds since the latch broke free. Negative while shut. */
+  glovebox = -1
   readonly signals: Signals
   private angle = 0
   private driver: number | null = null
@@ -175,6 +177,7 @@ export class Axles {
    * parked or just abandoned) lets the suspension return to rest. */
   settle(h: number, calm = false): void {
     this.wear.step(h)
+    if (this.glovebox >= 0 && this.glovebox < 1) this.glovebox = Math.min(1, this.glovebox + h)
     for (const bar of this.bumpers) if (bar.step(h)) this.root.userData.stir++
     if (this.wet > 0) this.wet = Math.max(0, this.wet - h)
     if (this.signals.step(h, this.occupied, calm)) this.root.userData.stir++

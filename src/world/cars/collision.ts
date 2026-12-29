@@ -41,6 +41,7 @@ export class Collision {
     this.touched.clear()
     this.straight = 0
     this.panels.reset()
+    a.glovebox = -1
     a.clearWarning()
     a.wear.reset()
     for (const lamp of a.lamps) {
@@ -139,6 +140,13 @@ export class Collision {
     this.straight = 0
     const a = this.a
     let warning = speed >= 10.5
+    if (a.parked && speed >= 14 && a.glovebox < 0) {
+      a.glovebox = 0
+      this.s.sound.play('latch', { at: t.body.translation(), k: .6 })
+      this.s.later(.19, () => {
+        if (a.glovebox >= 0 && t.state !== 'gone') this.s.sound.play('paper', { at: t.body.translation(), k: .67 })
+      })
+    }
     for (const lamp of a.lamps) lamp.fit(a.wear)
     if (a.wear.damaged) this.panels.fold(a)
     for (const bar of a.bumpers) {

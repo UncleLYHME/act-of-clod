@@ -30,6 +30,7 @@ try {
       for (const d of town.life.traffic.drivers) d.car.leave()
       advance(10)
       need(!a.wear.damaged && !loose().length && a.chassis.geometry === shape, 'bodywork survived reset')
+      need(a.glovebox < 0, 'glovebox stayed open in a fresh car')
       need(a.bumpers[0].mesh.geometry === factory && !a.bumpers[0].mesh.rotation.z, 'bent replacement')
       need(a.tyres.every(m => m.visible) && a.hubs.every(m => !m.visible) && a.bumpers.every(b => b.mesh.visible && !b.exposed.visible), 'spare part survived reset')
       need(a.stop.geometry === lights && a.lamps.every(l => !l.broken && !l.tailBroken) && !a.signals.lit, 'light survived reset')
@@ -74,6 +75,8 @@ try {
           lowest = Math.min(lowest, p.y)
         }
         need(wheel && roll > 10 && spread > .68 && lowest > .04, 'no rolling contact')
+        const { lid, forms } = town.site.cabins.rigs.get(car).dashboard.instruments.glovebox
+        need(lid.rotation.x > 1.7 && forms.visible && heard.includes('latch') && heard.includes('paper'), 'missing policy papers')
         need(a.wear.missing === 1 && a.wear.wheels[id] === 1 && a.hubs[id].visible, 'wrong corner')
         need(a.lamps.filter(l => l.broken).length === 1 && a.lamps.find(l => l.side === side).broken, 'wrong lamp')
         need(car.colliders.at(id - 4).radius() < .19 && body.translation().y < .66, 'still riding on air')
@@ -138,6 +141,7 @@ try {
         advance(101)
       }
       need(!a.wear.missing && !car.spec.burning(), 'symmetric impact')
+      need((a.glovebox >= 0) === (speed >= 16), 'glovebox threshold')
       if (speed === 3) need(!a.wear.damaged && !loose().length && !a.signals.lit, 'bent or flashed on a nudge')
       if (speed === 12) need(a.wear.front.crease > 0 && a.wear.engine > 0 && !loose().length, 'no intermediate dent')
       if (speed === 16) {
@@ -146,8 +150,10 @@ try {
         body.setTranslation({ x, y: .68, z: -105 }, true)
         body.setRotation(new T.Quaternion(), true)
         body.setAngvel(new T.Vector3(), true)
+        heard.length = 0
         body.setLinvel({ x: 0, y: 0, z: 14 }, true)
         advance(59)
+        need(a.glovebox === 1 && !heard.includes('latch'), 'glovebox opened twice')
         const part = loose().find(t => t.name === 'Front bumper')
         need(!bar.mesh.visible && bar.mesh.geometry === factory && part?.spec.object.geometry === bent, 'lost the crease when the last clip tore')
         const extent = new T.Box3().setFromBufferAttribute(bent.getAttribute('position'))
