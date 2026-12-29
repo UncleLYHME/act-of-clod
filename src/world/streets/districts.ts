@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { Thing, ThingSpec } from '../../physics/thing.ts'
+import { Picnic } from '../ices/picnic.ts'
 import { Ices } from '../ices/service.ts'
 import { stands } from '../ices/stands.ts'
 import { IcesVan } from '../ices/van.ts'
@@ -26,6 +27,7 @@ export class Districts {
   readonly works: Roadworks
   readonly post: AirMail
   readonly ices: Ices
+  readonly picnic: Picnic
   readonly press: Press
   readonly rounds = new Rounds()
   readonly yards: Yards
@@ -49,6 +51,7 @@ export class Districts {
     const shop = new IcesVan(() => this.ices.ring())
     this.ices = new Ices(s, shop, park(shop.spec))
     stands(s, y)
+    this.picnic = new Picnic(s, y, this.ices)
   }
   fill(): void {
     millHands(this.s, this.rounds, this.grist)
@@ -58,6 +61,7 @@ export class Districts {
     this.works.staff(this.rounds)
     this.boatyard.staff(this.rounds)
     this.ices.staff(this.rounds)
+    this.picnic.fill()
   }
 
   inside(p: THREE.Vector3): boolean {
@@ -65,12 +69,12 @@ export class Districts {
     return p.y < 4.3 && Math.max(x, z) < 4.52 && x + z < 6.21
   }
   underRoof(p: THREE.Vector3): boolean {
-    return this.inside(p) || underCanvas(p) || underDepot(p.x, p.z, p.y) ||
+    return this.inside(p) || this.picnic.underRoof(p) || underCanvas(p) || underDepot(p.x, p.z, p.y) ||
       p.y < 3.5 && Math.abs(p.x - GRAIN.x) < GRAIN.span / 2 + .39 && Math.abs(p.z - GRAIN.z) < GRAIN.depth / 2 + .67
   }
   hint(p: THREE.Vector3): string | undefined {
     if (this.inside(p)) return this.grist.hint(p)
-    return this.press.hint(p) ?? this.works.hint(p) ?? this.boatyard.hint(p)
+    return this.press.hint(p) ?? this.works.hint(p) ?? this.boatyard.hint(p) ?? this.picnic.hint(p)
   }
   watch(p: THREE.Vector3, yaw: number) {
     return this.press.watch(p, yaw)
@@ -83,6 +87,7 @@ export class Districts {
     this.press.step(h)
     this.post.step(h)
     this.ices.step(h)
+    this.picnic.step(h, cars)
     this.works.step(h, cars, wash)
     this.boatyard.step(h)
     this.grist.step(h, this.sails.speed)
@@ -94,6 +99,7 @@ export class Districts {
     this.press.reset()
     this.post.reset()
     this.ices.reset()
+    this.picnic.reset()
     this.works.reset()
     this.boatyard.reset()
     this.grist.reset()

@@ -385,6 +385,8 @@ export class Fling implements Shaken {
   }
   wreck(things: readonly Thing[], at: THREE.Vector3): void {
     for (const t of things) if (!t.knocked) {
+      // Thrown guests and cargo can start the next collision themselves.
+      this.blame.on(t, !this.blame.aside)
       t.knocked = true
       if (!this.blame.aside) this.write(this.claim.knockOn(t, 6), at, 6)
     }
