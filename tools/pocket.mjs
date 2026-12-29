@@ -4,7 +4,7 @@ import { launch, ready } from './browser.mjs'
 
 const browser = await launch()
 try {
-  for (const [width, height] of [[320, 568], [844, 390]]) {
+  for (const [width, height] of [[320, 568], [568, 320], [844, 390]]) {
     const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true })
     const p = await context.newPage(), errors = []
     p.on('pageerror', err => errors.push(err.message))

@@ -235,7 +235,7 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
     .thumb.flop { width: var(--brake); height: var(--brake); right: var(--inset); bottom: 16px; font-size: min(5.4cqw, 21px); }
     .thumb:is(.pose, .board, .rage, .smack) { width: var(--key); height: var(--key); font-size: min(3.8cqw, 15px); }
     .thumb.board { right: calc(var(--inset) + var(--brake) + var(--space)); bottom: 16px; }
-    .thumb.lights { right: calc(var(--inset) + var(--brake) + var(--space)); bottom: var(--row); width: var(--key); height: var(--key); font-size: min(3cqw, 13px); }
+    .thumb.lights { width: var(--key); height: var(--key); font-size: min(3cqw, 13px); }
     .thumb.pose { right: calc(var(--inset) + var(--brake) + var(--key) + 2 * var(--space)); bottom: 16px; }
     .thumb.smack, .thumb.rage { right: calc(var(--inset) + (var(--brake) - var(--key)) / 2); }
     .thumb.rage { bottom: var(--row); }
