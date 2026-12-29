@@ -77,7 +77,7 @@ export class Rig {
   walking = false
   /** Which way is forwards in the picture, whoever is filming. */
   get heading(): number {
-    if (this.driverView.active) {
+    if (this.driverView.override) {
       this.cam.getWorldDirection(D)
       return Math.atan2(D.x, -D.z)
     }

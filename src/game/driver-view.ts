@@ -6,6 +6,7 @@ import type { Axles } from '../world/axles.ts'
 import type { Rear } from '../gfx/rear.ts'
 import { Mirrors } from '../world/cars/mirrors.ts'
 import type { Drive } from './drive.ts'
+import { WreckView } from './wreck-view.ts'
 
 const UP = new THREE.Vector3()
 
@@ -20,8 +21,11 @@ export class DriverView {
   private readonly position = new THREE.Vector3()
   private readonly rotation = new THREE.Quaternion()
   private lens = 0
+  private outside = false
+  readonly wreck = new WreckView()
   private mirrors?: Mirrors
-  get active(): boolean { return this.lens !== 0 }
+  get override(): boolean { return this.lens !== 0 }
+  get active(): boolean { return this.override && !this.outside }
 
   fit(rear: Rear): THREE.Group {
     this.mirrors = new Mirrors(rear)
@@ -33,8 +37,8 @@ export class DriverView {
   }
 
   restore(cam: THREE.PerspectiveCamera): void {
-    if (!this.active) return
-    this.mirrors?.stow()
+    if (!this.override) return
+    if (this.active) this.mirrors?.stow()
     cam.position.copy(this.position)
     cam.quaternion.copy(this.rotation)
     cam.fov = this.lens
@@ -44,6 +48,7 @@ export class DriverView {
   }
 
   reset(): void {
+    this.wreck.reset()
     this.selected = false
     this.turn = this.pitch = this.idle = 0
   }
@@ -66,10 +71,20 @@ export class DriverView {
     return this.selected ? car.spec.axles : null
   }
 
-  draw(cam: THREE.PerspectiveCamera, axles: Axles, c: Controls, calm: boolean, dt: number): void {
+  draw(cam: THREE.PerspectiveCamera, axles: Axles | null, c: Controls, calm: boolean, dt: number): void {
     this.position.copy(cam.position)
     this.rotation.copy(cam.quaternion)
     this.lens = cam.fov
+    this.outside = !axles
+    surfaceUniforms.uPeep.value.set(0, 0, 0, 0)
+    if (!axles) {
+      cam.position.copy(this.wreck.eye)
+      cam.lookAt(this.wreck.at)
+      cam.fov = this.wreck.lens
+      cam.updateProjectionMatrix()
+      cam.updateMatrixWorld()
+      return
+    }
     const { chassis, truck, root } = axles
     this.idle = c.lookX || c.lookY ? 0 : this.idle + dt
     this.turn = clamp(this.turn + c.lookX, -1.37, 1.37)
@@ -94,6 +109,5 @@ export class DriverView {
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     this.mirrors?.aim(axles, cam)
-    surfaceUniforms.uPeep.value.set(0, 0, 0, 0)
   }
 }

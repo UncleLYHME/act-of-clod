@@ -49,5 +49,8 @@ export function followFlight(game: Game, fling: Fling, camera: THREE.Perspective
   at.x += (walker.pos.x - at.x) * wash
   rig.follow(at, vel, { x: seat ? 0 : c.lookX, y: seat ? 0 : c.lookY, rear: c.grab, jump: town.stunts.view(at), wash, slow: fling.slow }, dt,
     foot ? null : cabin ?? town.outlook(at), foot?.drive.car ? walker.yaw : null, walk)
+  const { wreck } = rig.driverView, car = foot?.drive.car
+  if (!car?.spec.axles || car.state !== 'home' || rig.calm || game.guide.trial || town.lift.busy || foot?.drive.busy || rig.filming) wreck.reset()
+  else if (wreck.frame(game.physics, car, c, !!seat, camera.aspect, dt)) return rig.driverView.draw(camera, null, c, false, dt)
   if (seat) rig.driverView.draw(camera, seat, c, rig.calm, dt)
 }

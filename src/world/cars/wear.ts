@@ -70,6 +70,7 @@ export class Wear {
   }
   get nod(): number { return this.reaction * this.z * .56 }
   get lean(): number { return -this.reaction * this.x * .32 }
+  get impactSide(): number { return this.x > 0 ? 1 : -1 }
   get startled(): boolean { return this.age < .91 && this.peak > 7 }
   get notice(): string | undefined {
     if (this.age > 3.8) return
