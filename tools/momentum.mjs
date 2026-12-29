@@ -11,12 +11,15 @@ try {
     const wait = (n = 1) => step(n, 1 / 120, false)
     const x = 78.88, z = -103
     const rows = []
-    for (const [weight, speed, target, side, across = 0] of [
-      [24, 14, 0, 0], [24, 14, 0, .83], [24, 12, 1.5, 0],
-      [24, 3.62, 0, 0], [340, 14, -8, 0], [340, 13.5, 5.5, 0],
-      [520, 11.7, -9, 0], [340, 0, -11, 0],
-      [24, 13.5, 0, -.12, 2.3], [340, 14, 0, -.63, 8], [520, 15, 0, .53, -7.5],
-    ]) {
+    const { streets } = town.life
+    streets.step = () => {}
+    const pedestrian = (i, at) => {
+      const { actor } = streets.people[i]
+      actor.cast(actor.who, at, 0, 'Near miss')
+      actor.thing.before.set(0, 0, 0)
+      return actor.thing
+    }
+    function startCar() {
       bot.clean()
       g.setting({ mode: 'roam', time: 'day', weather: 'clear' })
       g.play('roam')
@@ -35,16 +38,23 @@ try {
       body.setLinvel(new T.Vector3(), true)
       body.setAngvel(new T.Vector3(), true)
       wait(60)
+      return car
+    }
+    for (const [weight, speed, target, side, across = 0] of [
+      [24, 14, 0, 0], [24, 14, 0, .83], [24, 12, 1.5, 0],
+      [24, 3.62, 0, 0], [340, 14, -8, 0], [340, 13.5, 5.5, 0],
+      [520, 11.7, -9, 0], [340, 0, -11, 0],
+      [24, 13.5, 0, -.12, 2.3], [340, 14, 0, -.63, 8], [520, 15, 0, .53, -7.5],
+    ]) {
+      const car = startCar(), { body } = car
       const light = weight < 100
       // Use actual traffic bodies, but take over just this leg so they
       // cannot avoid the test by stopping early. Keep the same constant
       // velocity right up to the contact.
-      const prop = light ? town.site.add({ name: 'Moving test body', nature: 'moved', offstage: true,
-        at: [x + side, .86, z + 2.56], cover: 'people', value: 0, mass: weight, grip: 12, bounce: .35,
-        shapes: [{ kind: 'post', h: 1.1, r: .27, at: [0, -.28, 0] }] }) :
+      const start = new T.Vector3(x + side, .85, z + (light ? 2.56 : across ? 3.45 : 4.36))
+      const prop = light ? pedestrian(0, start) :
         town.life.traffic.drivers.find(d => d.car.thing.mass === weight).car.thing
-      const start = new T.Vector3(x + side, prop.home.p.y, z + (light ? 2.56 : across ? 3.45 : 4.36))
-      prop.appear(start)
+      if (!light) prop.appear(start.setY(prop.home.p.y))
       prop.body.setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(across, target)), true)
       body.setLinvel({ x: 0, y: 0, z: speed }, true)
       let frame = 0
@@ -66,16 +76,38 @@ try {
       const coast = body.linvel().z
       rows.push({ weight, incoming, target, side, expected, after, released, wobble, damage, error, coast, across, continued, drift, lateral })
     }
-    return rows
+    // Both corners hit while the car is reversing or spinning in place.
+    // Then meet two people on the very same physics step.
+    const turns = []
+    for (const [speed, spin, side, distance, count = 1] of [
+      [0, 7, -.66, 2.03], [-2.7, 10, -.74, 2.021], [-2.75, -10, .74, 2.023], [14, 0, -.42, 2.56, 2],
+    ]) {
+      const car = startCar(), { body } = car
+      const people = Array.from({ length: count }, (_, i) =>
+        pedestrian(i, new T.Vector3(x + side + i * .84, .85, z + distance)))
+      body.setLinvel({ x: 0, y: 0, z: speed }, true)
+      body.setAngvel({ x: 0, y: spin, z: 0 }, true)
+      for (let i = 0; i < 25 && people.every(p => p.state === 'home'); i++) wait()
+      const pushed = people.map(t => t.state === 'loose' ? t.body.linvel().z : 0)
+      const net = car.mass * (body.linvel().z - car.before.z) + people[0].mass * pushed.reduce((a, b) => a + b)
+      turns.push({ speed, spin, pushed, turn: body.angvel().y, net })
+    }
+    return { straight: rows, turns }
   })
   assert.deepEqual(errors, [])
-  console.table(rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(3) : v]))))
-  for (const r of rows) {
+  console.table(rows.straight.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(3) : v]))))
+  for (const r of rows.straight) {
     assert.ok(Math.abs(r.error) < .65 && Math.abs(r.lateral) < .45, 'lost momentum · ' + JSON.stringify(r))
     assert.ok(r.after <= r.expected + .78 && r.after >= r.expected - 1.52, 'uncanny rebound · ' + JSON.stringify(r))
     assert.ok(Math.abs(r.coast - r.after) < 1.45, 'second impact · ' + JSON.stringify(r))
     if (r.weight === 24) assert.ok(!r.damage && r.wobble < 1.4 && Math.abs(r.drift) < .8, 'light impact spun or broke car')
     if (r.across) assert.ok(r.continued / r.across > .4, 'crossing body lost all forward speed')
     if (r.weight >= 340 && r.target <= 0) assert.ok(r.damage, 'car did not crumple')
+  }
+  console.table(rows.turns)
+  for (const r of rows.turns) {
+    assert.ok(r.pushed.every(v => v > (r.spin ? 1.8 : 11)), 'pulled backwards or missed · ' + JSON.stringify(r))
+    assert.ok(Math.abs(r.net) < 50, 'momentum change · ' + JSON.stringify(r))
+    if (r.spin) assert.ok(r.turn / r.spin > .56 && r.turn / r.spin < 1, 'lost the spin')
   }
 } finally { await browser.close() }

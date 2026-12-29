@@ -19,7 +19,7 @@ export function dislodge(t: Thing, by: Thing, contact?: Contact): void {
  * A subsequent contact is dynamic on both sides and needs no help. */
 function handoff(car: Thing, released: Thing, contact: Contact): void {
   const { normal, impulse } = contact
-  const closing = net.copy(car.before).sub(released.before).dot(normal)
+  const closing = contact.closing ?? net.copy(car.before).sub(released.before).dot(normal)
   const direction = Math.sign(closing)
   // A little spring back once the car has absorbed the impact.
   const shared = Math.min(impulse, 1.058 * Math.abs(closing) / (1 / car.mass + 1 / released.mass))

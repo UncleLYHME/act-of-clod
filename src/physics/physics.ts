@@ -25,6 +25,8 @@ export interface Contact {
   at: THREE.Vector3
   normal: THREE.Vector3
   impulse: number
+  /** Signed speed of the car's striking panel relative to a body on a path. */
+  closing?: number
   /** Capture this before the first of the pair is knocked loose. */
   anchored?: Thing
 }
@@ -48,6 +50,12 @@ export const BITS = (0x0001 << 16) | 0xfffe, MASONRY = (0x0001 << 16) | 0xffff
 const BOUNCE = 1.6
 
 const N = new THREE.Vector3(), R = new THREE.Vector3()
+
+/** Return the free car if the other body is still following a path. */
+function onPath(a: Thing, b: Thing): Thing | undefined {
+  if (a.spec.axles && a.body.isDynamic() && b.body.isKinematic()) return a
+  if (b.spec.axles && b.body.isDynamic() && a.body.isKinematic()) return b
+}
 
 export class Physics {
   readonly world: World
@@ -308,32 +316,45 @@ export class Physics {
     const c1 = this.world.getCollider(h1), c2 = this.world.getCollider(h2)
     let contact: Contact | undefined
     if (c1 && c2 && !c1.isSensor() && !c2.isSensor()) {
-      const paired = all >= 2.5 && a.kind === 'thing' && b.kind === 'thing' &&
-        (a.thing.spec.axles && a.thing.body.isDynamic() && b.thing.body.isKinematic() ||
-          b.thing.spec.axles && b.thing.body.isDynamic() && a.thing.body.isKinematic())
+      const paired = car && a.kind === 'thing' && b.kind === 'thing' && onPath(a.thing, b.thing)
       const total = paired ? new THREE.Vector3() : null
-      const read = (m: RAPIER.TempContactManifold) => {
+      const read = (m: RAPIER.TempContactManifold, flipped: boolean) => {
         const n = m.normal()
-        const speed = Math.abs(R.dot(N.set(n.x, n.y, n.z)))
-        along = Math.max(along, speed)
-        if (!car || speed < 2.5 || !m.numSolverContacts()) return
-        let impulse = 0
-        for (let i = 0; i < m.numContacts(); i++) impulse += m.contactImpulse(i)
-        total?.addScaledVector(N, R.dot(N) < 0 ? -impulse : impulse)
-        if (contact && impulse <= contact.impulse) return
+        const forward = R.dot(N.set(n.x, n.y, n.z))
+        if (!paired) along = Math.max(along, Math.abs(forward))
+        if (!car || (!paired && Math.abs(forward) < 2.5)) return
+        const points = m.numSolverContacts()
+        if (!points) {
+          along = Math.max(along, Math.abs(forward))
+          return
+        }
         // A flat wall gives four points. Taking just one makes an
         // ordinary head-on crash rip off an arbitrary corner.
         const at = new THREE.Vector3()
         let count = 0
-        for (let i = 0; i < m.numSolverContacts(); i++) {
+        for (let i = 0; i < points; i++) {
           const point = m.solverContactPoint(i)
           if (point) { at.add(point as THREE.Vector3); count++ }
         }
-        if (count) {
-          const anchored = c1.parent()?.isFixed() && a.kind === 'thing' ? a.thing
-            : c2.parent()?.isFixed() && b.kind === 'thing' ? b.thing : undefined
-          contact = { at: at.divideScalar(count), normal: N.clone(), impulse, anchored }
+        if (!count) return
+        at.divideScalar(count)
+        let closing: number | undefined
+        if (paired) {
+          // A swinging corner can sweep someone along while the
+          // centre of the car moves backwards, or even stands still.
+          const arm = at.clone().sub(paired.body.worldCom())
+          const spin = paired.turning ? arm.crossVectors(paired.turning, arm).dot(N) : 0
+          closing = spin + (a.kind === 'thing' && a.thing === paired ? forward : -forward)
+          along = Math.max(along, Math.abs(closing))
+          if (Math.abs(closing) < 2.5) return
         }
+        let impulse = 0
+        for (let i = 0; i < m.numContacts(); i++) impulse += m.contactImpulse(i)
+        total?.addScaledVector(N, flipped ? -impulse : impulse)
+        if (contact && impulse <= contact.impulse) return
+        const anchored = c1.parent()?.isFixed() && a.kind === 'thing' ? a.thing
+          : c2.parent()?.isFixed() && b.kind === 'thing' ? b.thing : undefined
+        contact = { at, normal: N.clone(), impulse, anchored, closing }
       }
       if (paired) {
         // A van's upper and lower panels can both meet the bumper in

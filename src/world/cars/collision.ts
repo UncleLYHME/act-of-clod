@@ -82,7 +82,7 @@ export class Collision {
     const fixed = by.spec.nature === 'fixed'
     const grip = by.spec.nature === 'bolted' && contact.anchored === by ? by.spec.grip ?? 40 : 0
     const v = hit.v.clone().sub(t.before)
-    const n = contact.normal, closing = Math.abs(v.dot(n))
+    const n = contact.normal, closing = Math.abs(contact.closing ?? v.dot(n))
     const speed = severity(closing, contact.impulse, t.mass, fixed ? Infinity : by.mass, grip)
     if (closing < 4.1 || contact.impulse <= 0) return
     const body = t.body
