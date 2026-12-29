@@ -7,7 +7,7 @@ import type { Insured } from '../rules/claim.ts'
 import type { Cabin } from '../world/cabins.ts'
 import type { Bit } from '../gfx/particles.ts'
 import type { Cover } from '../rules/cover.ts'
-import { RAPIER, type Contact, type Physics } from './physics.ts'
+import { ORDINARY, RAPIER, type Contact, type Physics } from './physics.ts'
 
 /** The walk controller rides a continuous surface. Where there are
  * steps, the renderer needs the nosings above that same surface. */
@@ -70,8 +70,8 @@ export interface ThingSpec {
   unseen?: boolean
   /** Counted towards dares. Pieces of the same object share an id. */
   tally?: { what: 'doors' | 'signs'; id: number }
-  /** Not in the world until something calls for it. */
-  offstage?: boolean
+  /** Physics waits offstage. A carried prop already has a visible place. */
+  offstage?: boolean | 'carried'
   /** Gets into trouble by itself. What it does only counts once the player has had something to do with it. */
   wilful?: boolean
   at: readonly [number, number, number]
@@ -197,6 +197,7 @@ export class Thing implements Insured {
       c.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
       if (this.brittle && !spec.solidGlass) c.setSensor(true)
       if (spec.groups !== undefined) c.setCollisionGroups(spec.groups)
+      else if (!spec.axles?.contacts.includes(s)) c.setCollisionGroups(ORDINARY)
       const made = physics.world.createCollider(c, this.body)
       physics.own(made, { kind: 'thing', thing: this })
       return made
@@ -338,7 +339,8 @@ export class Thing implements Insured {
     this.knocked = false
     this.sync()
     this.spec.onReset?.(this)
-    if (this.spec.offstage) this.remove()
+    if (this.spec.offstage === 'carried') this.ride()
+    else if (this.spec.offstage) this.remove()
   }
 }
 

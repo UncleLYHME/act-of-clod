@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
 import { approach, drains, footpath, waitingAt, ZEBRAS } from '../src/world/streets/plan.ts'
 import { CROSS, LOOP, newRoad, reach } from '../src/world/layout.ts'
 import { verges } from '../src/world/verge.ts'
+import { footing, KERB } from '../src/world/ground.ts'
+import { groundAt } from '../src/life/pavement.ts'
+
+test('shoes, street walkers and shadows follow the same slope into the plaza', () => {
+  for (const x of [-4, 0, 4]) {
+    for (const [z, y] of [[-40, KERB], [-39.72, .105], [-39.44, .07], [-39.16, .035], [-38.88, .02], [-34, .02]] as const) {
+      assert.ok(Math.abs(footing(x, z) - y) < 1e-6)
+      assert.ok(Math.abs(groundAt(x, z) - y) < 1e-6)
+    }
+  }
+  for (const x of [-6, 6]) assert.equal(groundAt(x, -39.44), KERB)
+})
 
 test('every street crossing reaches a pavement on each bank without a tram line or tufts in the way', () => {
   for (const m of ZEBRAS) {

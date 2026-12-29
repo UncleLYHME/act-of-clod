@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { TREAD } from '../audio/tread.ts'
 import { clamp } from '../core/math.ts'
-import { RAPIER } from '../physics/physics.ts'
+import { ORDINARY, RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import { roadbed } from '../world/cars/roadbed.ts'
 import { hubRadius } from '../world/cars/suspension.ts'
@@ -18,7 +18,8 @@ export function scrape(world: FlingWorld, car: Thing, q: THREE.Quaternion, speed
   let touched = false
   for (const hub of a.hubs) if (hub.visible) {
     p.copy(hub.position).applyQuaternion(q).add(walker.pos)
-    const hit = physics.world.castRayAndGetNormal(ray, radius + .036, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, car.body)
+    // Sparks belong on the visible road, below the tyre's rounded approach.
+    const hit = physics.world.castRayAndGetNormal(ray, radius + .036, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, ORDINARY, undefined, car.body)
     if (!hit || hit.normal.y < .5 || hit.timeOfImpact < radius - .068) continue
     touched = true
     p.y += .043 - hit.timeOfImpact

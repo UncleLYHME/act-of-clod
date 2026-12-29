@@ -3,6 +3,7 @@ import { clamp } from '../../core/math.ts'
 import type { Strike, Thing } from '../../physics/thing.ts'
 import type { Axles } from '../axles.ts'
 import type { Site } from '../context.ts'
+import { skidPlate, uprightOnStreet } from './kerb.ts'
 import { Panels } from './panels.ts'
 import { hubRadius, suspension } from './suspension.ts'
 import { severity, SHOCK_WINDOW } from './wear.ts'
@@ -19,6 +20,7 @@ export class Collision {
   private readonly touched = new Map<Thing, number>()
   private readonly panels = new Panels()
   private straight = 0
+  private sliding = false
 
   constructor(s: Site, axles: Axles, relieve: () => void, landing?: Landing) {
     this.s = s
@@ -34,6 +36,15 @@ export class Collision {
     this.refit(t)
   }
 
+  /** A dropped corner can slide up a kerb. Before a hard landing or
+   * rollover the slab itself must take the blow, even after ejection. */
+  support(t: Thing): void {
+    const slide = this.a.parked && this.a.wear.missing > 0 && t.before.y > -3.5 && t.spin < 3.5 && uprightOnStreet(t)
+    if (this.sliding === slide) return
+    this.sliding = slide
+    skidPlate(t, slide)
+  }
+
   /** Workshop repairs keep the lights, ignition and debris at the crash
    * site intact. Only a fresh town or a new traffic car clears the lot. */
   refit(t: Thing): void {
@@ -46,6 +57,7 @@ export class Collision {
     a.glovebox = -1
     a.clearWarning()
     a.wear.reset()
+    if (this.sliding) this.support(t)
     for (const lamp of a.lamps) {
       lamp.fit(a.wear)
       lamp.light(a.headlights)

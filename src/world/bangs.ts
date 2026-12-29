@@ -189,15 +189,25 @@ export class Fuses {
   }
 }
 
-/** One valve, six manhole covers, a whole avenue. */
+/** One valve, seven manhole covers, a whole avenue. Until the pressure
+ * reaches its socket the cap is part of the road. Keep the mesh seated
+ * and let the continuous road collider carry the tyres. */
 export function gasMain(s: Site, valve: Point, covers: readonly Point[]): void {
   const lids = covers.map(([x, z]) => s.add({
-    name: 'Manhole cover', cover: 'street', value: 260, nature: 'loose', at: [x, 0.05, z], mass: 20, friction: 0.7, shapes: [{ kind: 'post', r: 0.5, h: 0.08 }],
+    name: 'Manhole cover', cover: 'street', value: 260, nature: 'loose', at: [x, -.014, z], mass: 20,
+    friction: .7, shapes: [{ kind: 'post', r: .5, h: .08 }], offstage: 'carried',
     object: prototype('manhole', (b) => {
-      b.cyl(0.5, 0.5, 0.08, 0, 0, 0, 0x4d4a55, LOOK.metal, 20)
-      for (let i = 0; i < 4; i++) b.box(0.7, 0.02, 0.06, 0, 0.045, -0.24 + i * 0.16, 0x6d6a75, LOOK.metal, 0)
+      b.cyl(.5, .5, .08, 0, 0, 0, 0x464550, LOOK.metal, 28)
+      b.ring(.45, .018, 0, .04, 0, 0x716d72, LOOK.metal, { rx: Math.PI / 2, s: [1, 1, .34] }, 28)
+      for (let i = -2; i <= 2; i++) b.box(i ? .62 : .73, .008, .045, 0, .043, .14 * i, 0x696570, LOOK.metal, .003)
     }),
   }))
+  for (const lid of lids) {
+    lid.ride()
+    const { x, z } = lid.home.p
+    s.scenery.cyl(.54, .54, .04, x, .003, z, 0x272632, LOOK.matte, 28)
+    s.scenery.ring(.52, .027, x, .023, z, 0x5d5861, LOOK.metal, { rx: Math.PI / 2, s: [1, 1, .24] }, 28)
+  }
   s.add({
     name: 'Gas valve, leave alone', cover: 'hazard', value: 700, nature: 'bolted', at: [valve[0], KERB + 0.55, valve[1]], mass: 30, grip: 26, touchy: 6, shapes: [{ kind: 'post', r: 0.24, h: 1.1 }], debris: { bit: 'puff', color: [0xe8e0d0], n: 14 },
     object: prototype('valve', (b) => {
@@ -216,7 +226,7 @@ export function gasMain(s: Site, valve: Point, covers: readonly Point[]): void {
         const p = lid.home.p
         s.events.explode(new THREE.Vector3(p.x, 0.1, p.z), 0.55)
         s.particles.burst('star', p, { n: 26, speed: 13, size: 0.2, life: 0.9, color: [0xf2a03a, 0x5fa0e0, 0xe8602a], push: { x: 0, y: 14, z: 0 } })
-        lid.body.setLinvel({ x: 0, y: 19, z: 0 }, true)
+        lid.alight(p.clone().setY(.043), lid.home.q, { x: 0, y: 19, z: 0 })
         lid.body.setAngvel({ x: 9, y: 0, z: 5 }, true)
       }))
     },

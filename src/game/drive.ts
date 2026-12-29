@@ -11,6 +11,7 @@ import type { Thing } from '../physics/thing.ts'
 import { shallows, TIDE } from '../world/harbour/chart.ts'
 import { guide, onBelt } from '../world/wash/cycle.ts'
 import { MOTORS, power, rpm, shift } from '../world/cars/motors.ts'
+import { settleKerb } from '../world/cars/kerb.ts'
 import { paved } from '../world/ground.ts'
 import { handleCost } from './doorway.ts'
 import type { FlingWorld } from './fling.ts'
@@ -68,6 +69,7 @@ export class Drive {
   private delivered = 0
   get securing(): boolean { return this.delivered > 0 && !this.world.town.lift.busy }
   private hung = 0
+  private kerb = 0
   revs = 0
   get engine(): number | undefined { return this.transfer ? undefined : this.revs }
   private readonly ray = new RAPIER.Ray(p, down)
@@ -107,7 +109,7 @@ export class Drive {
 
   private seat(car: Thing): void {
     this.honk.reset()
-    this.hung = this.horn = 0
+    this.kerb = this.hung = this.horn = 0
     this.car = car
     this.steer = clamp(this.angle / (.57 * (car.spec.motor?.lock ?? 1)), -1, 1)
     this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = this.grinding = 0
@@ -310,6 +312,7 @@ export class Drive {
     }
     this.grounded = this.wheelsDown(car)
     this.hung = this.grounded ? 0 : this.hung + h
+    this.kerb = this.grounded ? settleKerb(this.world.physics, car, h, this.kerb) : 0
     if (!this.grounded) return
     const motor = car.spec.motor ?? MOTORS.family
     const base = car.spec.axles?.base ?? 2.2

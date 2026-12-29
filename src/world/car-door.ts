@@ -3,7 +3,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Batch, prototype } from '../gfx/batch.ts'
 import { silhouettes } from '../gfx/pool.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
-import { RAPIER, type Physics } from '../physics/physics.ts'
+import { ORDINARY, RAPIER, type Physics } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import { carPart, distance } from './cars/views.ts'
 
@@ -146,7 +146,7 @@ export class CarDoor {
   fit(physics: Physics, car: Thing): void {
     const { low, high, front, back } = jamb(this.van)
     const shape = RAPIER.ColliderDesc.cuboid(.08, (high - low) / 2, (front - back) / 2)
-      .setDensity(0).setEnabled(false).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
+      .setDensity(0).setEnabled(false).setCollisionGroups(ORDINARY).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
     this.contact = physics.world.createCollider(shape, car.body)
     physics.own(this.contact, { kind: 'thing', thing: car })
   }

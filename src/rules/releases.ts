@@ -20,7 +20,7 @@ export const RELEASES: readonly [Release, ...Release[]] = [
       { kind: 'better', text: 'Clip a wall at speed and a wheel can go on without you. Bumpers hang by one end, glass cracks and damaged engines smoke.' },
       { kind: 'new', text: 'Brake between the blue posts at Rear End Repairs. Stranded? Call a tow for a free ride to the workshop.' },
       { kind: 'new', text: 'Switch to the driver’s seat, check the mirrors and turn on the headlights. In the cold you can see the exhaust drift away.' },
-      { kind: 'fixed', text: 'Passing pedestrians no longer jolt the camera as you pull away. Map symbols are clearer on small screens.' },
+      { kind: 'fixed', text: 'Roll over kerbs and drain covers without taking off. Step over TNT cables and break greenhouse panes one at a time.' },
     ],
   },
   {

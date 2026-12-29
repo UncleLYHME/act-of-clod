@@ -43,6 +43,11 @@ export const FEET = (0x0022 << 16) | 0x0011, UNDERFOOT = (0x0010 << 16) | 0x0020
  * controller queries with bit 32 alone, so the same stair can have
  * a smooth path for feet and a solid edge for tumbling bodies. */
 export const WALKABLE = (0x0020 << 16) | 0x0011, TREADS = (0x0001 << 16) | 0xffdf
+/** Only road wheels and the underside of a car missing a wheel see the
+ * rounded approach to a kerb. Keep the hard edge for feet and debris. */
+const WHEEL = 0x0040
+export const ORDINARY = ((0xffff ^ WHEEL) << 16 | 0xffff) >>> 0
+export const ROLLOVER = (WHEEL << 16) | WHEEL
 /** Bits of building go through each other: a pile that has to be worked out brick by brick never lies still. The rooms on their way down push everything but the bits. */
 export const BITS = (0x0001 << 16) | 0xfffe, MASONRY = (0x0001 << 16) | 0xffff
 
@@ -193,6 +198,7 @@ export class Physics {
       t.before.copy(t.body.linvel() as THREE.Vector3)
       t.spin = R.copy(t.body.angvel() as THREE.Vector3).length()
       t.turning?.copy(R)
+      if (t.spec.axles?.wear.missing) t.spec.collision?.support(t)
       t.calm = this.tidy && t.before.lengthSq() < 0.25 ? t.calm + this.world.timestep : 0
       if (t.calm < 0.4) continue
       t.calm = 0
