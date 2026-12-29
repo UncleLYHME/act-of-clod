@@ -394,6 +394,7 @@ async function boot(): Promise<void> {
   const classes = {
     Vector3: THREE.Vector3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Box3: THREE.Box3, Sphere: THREE.Sphere, Frustum: THREE.Frustum, Raycaster: THREE.Raycaster,
     Object3D: THREE.Object3D, Scene: THREE.Scene, Color: THREE.Color, DirectionalLight: THREE.DirectionalLight, HemisphereLight: THREE.HemisphereLight,
+    Mesh: THREE.Mesh, PlaneGeometry: THREE.PlaneGeometry, MeshBasicMaterial: THREE.MeshBasicMaterial,
   }
   Object.assign(window, { clod: { game, post, input, camera, renderer, save, step, THREE: classes } })
   if (manual) {

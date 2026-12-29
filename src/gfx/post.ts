@@ -105,7 +105,7 @@ export class Post {
   private readonly people = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) })
   private readonly opacity: () => number
   private readonly passing: () => boolean
-  private readonly soft = new Soft()
+  private readonly soft: Soft
   private readonly last: FullScreenQuad
   /** Share of the most pixels that this setting allows. */
   private sharp = 1
@@ -118,6 +118,7 @@ export class Post {
     this.renderer = renderer
     this.camera = camera
     this.scene = scene
+    this.soft = new Soft(scene)
     this.opacity = opacity
     this.passing = passing
     this.rehearsal = new Rehearsal(renderer, scene, camera)

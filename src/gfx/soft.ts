@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { hazeFor, type Haze } from './vapour.ts'
 
 /** Covers the whole picture. */
 export const FLAT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }'
@@ -93,9 +94,15 @@ export class Soft {
   private readonly look = quad(LOOK, this.seen, { TAPS: 0, WIDE: '1.4' })
   private readonly spread = quad(SPREAD, { tDiffuse: { value: this.small.texture }, texel: { value: new THREE.Vector2() } })
   private readonly melt = quad(MELT, { tDiffuse: { value: this.small.texture }, texel: { value: new THREE.Vector2() } })
-  readonly materials: readonly THREE.Material[] = [this.pen, this.look, this.spread, this.melt].map((q) => q.material)
+  private readonly haze: Haze
+  readonly materials: readonly THREE.Material[]
   private share = 4
   private glows = true
+
+  constructor(scene: THREE.Scene) {
+    this.haze = hazeFor(scene)
+    this.materials = [this.pen, this.look, this.spread, this.melt, this.haze].map(q => q.material)
+  }
 
   /** `share`: how many times smaller than the real picture. `taps`: how many places to look for whatever is in the way of the light. */
   set(share: number, taps: number, glows: boolean): void {
@@ -128,6 +135,7 @@ export class Soft {
     this.small.texture.generateMipmaps = glows
     renderer.setRenderTarget(this.ink)
     this.pen.quad.render(renderer)
+    if (from.depthTexture) this.haze.draw(renderer, camera, from.depthTexture, u.nib.value)
     if (!glows && !this.look.material.defines.TAPS) return
     renderer.setRenderTarget(this.small)
     this.look.quad.render(renderer)

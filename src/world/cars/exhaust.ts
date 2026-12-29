@@ -14,7 +14,7 @@ const origin = new THREE.Vector3(), orientation = new THREE.Quaternion()
  * the vehicle's velocity quickly and the prevailing wind takes over. */
 export class Exhaust {
   private readonly site: Site
-  private readonly plume = vapour(COUNT)
+  private readonly plume
   private engines: { car: Thing; next: number; vent: number; running: number; heat: number; damage: number }[] = []
   private readonly wisps = Array.from({ length: COUNT }, () => ({
     start: new THREE.Vector3(), kick: new THREE.Vector3(), air: new THREE.Vector3(),
@@ -26,7 +26,7 @@ export class Exhaust {
 
   constructor(site: Site) {
     this.site = site
-    site.scene.add(this.plume.mesh)
+    this.plume = vapour(COUNT, site.scene)
   }
 
   reset(cars: readonly Thing[]): void {

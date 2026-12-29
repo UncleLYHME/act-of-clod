@@ -13,7 +13,7 @@ const BEAT = .32 * TAU / 4
 export class Steam {
   private readonly s: Site
   private readonly loco: Thing
-  private readonly plume = vapour(COUNT)
+  private readonly plume
   private readonly pool = Array.from({ length: COUNT }, () => ({
     start: new THREE.Vector3(), kick: new THREE.Vector3(), breeze: new THREE.Vector3(),
     born: -10, life: 0, alpha: 0, size: 0, seed: 0, rise: 0,
@@ -28,7 +28,7 @@ export class Steam {
   constructor(s: Site, loco: Thing) {
     this.s = s
     this.loco = loco
-    s.scene.add(this.plume.mesh)
+    this.plume = vapour(COUNT, s.scene)
   }
   reset(): void {
     for (const w of this.pool) w.born = -10
