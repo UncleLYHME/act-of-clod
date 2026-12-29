@@ -9,6 +9,10 @@ try {
   page.setDefaultTimeout(3800)
   await ready(page, '?manual&q=low&blank', errors)
   const step = (n = 2) => page.evaluate(n => clod.step(n, 1 / 60, false), n)
+  // Let the compositor present the new street before timing a tap.
+  // Drawing the first frame after a move can outlast the tap on software GL.
+  const presented = () => page.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   const key = async code => { await page.keyboard.press(code); await step() }
   const choose = async name => {
     await page.getByRole('button', { name, exact: typeof name === 'string' }).tap()
@@ -31,6 +35,7 @@ try {
     step(18, 1 / 60, true)
     return g.guide.places.map(p => p.name)
   })
+  await presented()
   await key('m')
   assert.equal(await page.locator('.directory li').count(), 25)
   const active = () => page.locator('.survey header [aria-pressed=true]').innerText()
@@ -50,6 +55,7 @@ try {
     g.stroll(new THREE.Vector3(-54, .12, 56), 0, false, () => {})
     step(32, 1 / 60, true)
   })
+  await presented()
   assert.equal(await here(), undefined)
   await key('m')
   await choose('Places')
@@ -61,6 +67,9 @@ try {
   await key('m')
   await symbol(105, -19)
   assert.equal(await here(), 'Splash & Dash')
+  await key('m')
+  await symbol(54, -176)
+  assert.equal(await here(), 'Boat lift')
   await key('m')
   await symbol(33, 90)
   assert.equal(await here(), 'Garden Halt')

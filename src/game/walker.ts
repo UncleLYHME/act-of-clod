@@ -196,7 +196,7 @@ export class Walker {
     this.stun = seconds
   }
 
-  step(h: number, meet: Encounters, cabin?: Carrier): void {
+  step(h: number, meet: Encounters, cabin?: Carrier, hop?: { deck: Thing; drift: THREE.Vector3 }): void {
     if (!this.on) return
     const { vel, wish, legs, pos } = this, busy = this.rising < 1 || this.stun > 0
     this.t += h
@@ -212,7 +212,7 @@ export class Walker {
     // a step towards the speed they would like
     const far = Math.hypot(wish.x, wish.z), top = (JOG + (RUN - JOG) * wish.run) * (1 - Math.max(...this.limp) * 0.25)
     const k = busy ? 0 : (Math.min(1, far) * top) / Math.max(far, 1e-6)
-    V.set(wish.x * k - vel.x, 0, wish.z * k - vel.z)
+    V.set(wish.x * k + (hop?.drift.x ?? 0) - vel.x, 0, wish.z * k + (hop?.drift.z ?? 0) - vel.z)
     // A walker can plant a foot to brake even on ice. A sprint still takes
     // about two metres to stop in snow and a short shuffle in the dry.
     const d = V.length(), most = (this.grounded ? (far < 0.1 ? 55 : 38) * Math.sqrt(this.grip) : far < 0.1 ? 3 : 18) * (this.stun > 0 ? 0.25 : 1) * h
@@ -302,7 +302,8 @@ export class Walker {
         }
         continue
       }
-      const into = Math.abs(vel.x * c.normal1.x + vel.z * c.normal1.z)
+      const relative = o.thing === hop?.deck ? V.copy(vel).sub(o.thing.before) : vel
+      const into = Math.abs(relative.x * c.normal1.x + relative.z * c.normal1.z)
       kept = Math.min(kept, this.bump(o.thing, into, meet))
       // it may have ended there
       if (!this.on) return

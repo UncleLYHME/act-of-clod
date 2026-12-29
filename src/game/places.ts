@@ -7,6 +7,7 @@ import { ALLEY } from '../world/fair/tinwork.ts'
 import { CLIPPINGS, GLASSHOUSE, LAWNS, REPAIRS, STUNT, TRAMPOLINE, WASH } from '../world/layout.ts'
 import { FIELD } from '../world/football.ts'
 import { DECK, LIGHT, NORTH, SOUTH } from '../world/harbour/chart.ts'
+import { BERTH } from '../world/harbour/winch.ts'
 import { RAIL, WEST } from '../world/rail/line.ts'
 import { COURT } from '../world/park/balance.ts'
 import { DISC } from '../world/park/spin.ts'
@@ -58,6 +59,7 @@ export function attractions() {
     stop('mill', 'The Daily Grind', 'Go inside and smack MILL to grind the wheat', MILL.x, MILL.z - 1.96),
     stop('press', 'Windfall market', 'Smack PRESS to juice the apples', PRESS.x - 1.76, PRESS.z - .72),
     post,
+    stop('launch', 'Boat lift', 'Walk aboard and smack LIFT to launch the boat', BERTH.land, BERTH.z + 6.22),
   ]
   // A service, separate from the shop visit and the outing stamp book.
   const garage = stop('repairs', 'Repair bay', 'Hold the brake between the blue posts', REPAIRS.x, REPAIRS.z)

@@ -23,6 +23,7 @@ export interface FootView {
   orbit?: { x: number; z: number; weight: number }
   striker?: number
   railPitch?: number
+  pullBack?: number
   lookout?: Lookout
   valve?: number
   sidestep?: number
@@ -157,7 +158,10 @@ export class Shoulder {
     const ride = walk?.lookout
     const forward = ride && !calm && !walk.recovering ? THREE.MathUtils.smoothstep(Math.cos(yaw), .16, .82) : 0
     this.window = ride ? damp(this.window, ride.weight * forward, 4.6, dt) : 0
-    this.railway = damp(this.railway, turn && walk.railPitch !== undefined ? 1 : 0, 3, dt)
+    const narrow = 1 - THREE.MathUtils.smoothstep(aspect, .46, .8)
+    // Limit the train's portrait pullback as the launch passes between steel legs.
+    const pullBack = !calm && !this.holdSide && idle > .21 ? (walk?.pullBack ?? 0) / (1 + 1.12 * narrow) : 0
+    this.railway = damp(this.railway, turn && walk.railPitch !== undefined ? 1 : pullBack, 3, dt)
     if (walk?.railPitch !== undefined) {
       this.railPitch = this.railway < .09 ? walk.railPitch : damp(this.railPitch, walk.railPitch, 4.631, dt)
     }
@@ -178,7 +182,6 @@ export class Shoulder {
     this.dip = damp(this.dip, walk?.mowing && turn ? clamp(.63 + pitch, 0, .61) : watchHand, watch ? 9 : 6, dt)
     // In portrait, pushing through a doorway at eye level can put the
     // lever past the edge of the screen. Turn the head, never the stride.
-    const narrow = 1 - THREE.MathUtils.smoothstep(aspect, .46, .8)
     const push = watch && !walk?.workingHand && walk?.turnTo === undefined
     const counter = !calm && idle > .32 ? walk?.counterTurn ?? 0 : 0
     this.leverYaw = damp(this.leverYaw, push ? clamp(angle * .47, -.39, .39) * narrow : counter, 9, dt)

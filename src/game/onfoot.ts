@@ -23,7 +23,7 @@ import type { Encounters, Walker, Wish } from './walker.ts'
 
 /** Metres per second it takes to go through a door, to knock furniture about, to upset anything that is bolted down, and to notice a wall. */
 const DOOR = 5.3, CLUTTER = 4, BOLTS = 6, WALL = 7
-const THROW = { on: 9.5, up: 5.2 }
+const THROW = { on: 9.5, up: 5.2, run: .35 }
 const V = new THREE.Vector3()
 
 /** What the fling does about it. */
@@ -56,6 +56,7 @@ export class OnFoot implements Encounters {
   private pulling = false
   private queued = false
   private lastMat: Thing | null = null
+  private hop?: { deck: Thing; drift: THREE.Vector3 }
   aim(heading: number): number | undefined {
     if (this.drive.car || this.drive.busy || this.mowing.busy || this.me.recovering || this.doorway.busy || this.smack.boot) return
     const yaw = Math.PI - heading
@@ -159,14 +160,31 @@ export class OnFoot implements Encounters {
     const plant = boot && facing !== undefined
     this.me.want(boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
-    this.me.step(h, this, carrier ?? wheel.carrier(this.me.pos) ?? whirl.carrier(this.me.pos)
-      ?? this.w.town.harbour.ferry.aisle.floor(this.me.pos, this.me.underfoot))
+    const deck = this.deck
+    const aisle = this.w.town.harbour.ferry.aisle.floor(this.me.pos, this.me.underfoot)
+      ?? this.w.town.districts.boatyard.aisle.floor(this.me.pos, this.me.underfoot)
+    this.me.step(h, this, carrier ?? wheel.carrier(this.me.pos) ?? whirl.carrier(this.me.pos) ?? aisle, this.hop)
+    // Open decks don't cage the rider like a train. Keep the velocity
+    // at takeoff through the jump, even if the boat subsequently slows.
+    if (deck && !this.me.grounded && this.me.on) {
+      this.hop = { deck, drift: deck.before.clone() }
+      this.me.vel.add(this.hop.drift)
+    } else if (this.hop && (this.me.grounded || !this.me.on)) {
+      if (this.me.underfoot === this.hop.deck) this.me.vel.sub(V.copy(this.hop.deck.before).setY(0))
+      this.hop = undefined
+    }
     if (this.me.on && riding) {
       if (this.me.underfoot !== whirl.disc) whirl.release(this.me.pos, this.me.vel, this.me.vel.y > 0)
       else this.smack.turn(whirl.sweep)
     }
     if (carrier && this.me.on && !railway.carrier(this.me.pos)) railway.disembark(this.me.vel)
     if (this.me.on && !this.doorway.busy) this.smack.step(h, this.w, this.then.smack)
+  }
+
+  /** Include the gunwale, steps and seats outside the flat aisle. */
+  private get deck(): Thing | undefined {
+    const floor = this.me.underfoot, { harbour, districts } = this.w.town
+    if (floor === harbour.ferry.boat || floor === districts.boatyard.boat.body) return floor
   }
 
   /** Nobody is going to throw them, so they do it themselves. */
@@ -181,9 +199,12 @@ export class OnFoot implements Encounters {
       this.w.town.spout.salute(true)
       return this.then.topple(this.w.town.tower.board.throw(this.me.pos), false)
     }
-    const launch = new THREE.Vector3(Math.sin(yaw) * k + vel.x * .35, Math.max(0, vel.y) + THROW.up * this.gear.spring, Math.cos(yaw) * k + vel.z * .35)
+    const launch = new THREE.Vector3(Math.sin(yaw) * k + vel.x * THROW.run, Math.max(0, vel.y) + THROW.up * this.gear.spring, Math.cos(yaw) * k + vel.z * THROW.run)
     const train = this.w.town.railway.carrier(this.me.pos)
     if (train) launch.add(train.body.before)
+    const deck = this.deck
+    if (deck) launch.add(deck.before)
+    else if (this.hop) launch.addScaledVector(V.copy(this.hop.drift).setY(0), 1 - THROW.run)
     const { whirl } = this.w.town.playground
     if (this.me.underfoot === whirl.disc) whirl.release(this.me.pos, launch, false)
     this.then.topple(launch, false)
@@ -294,7 +315,7 @@ export class OnFoot implements Encounters {
     let cue = treadOf(step, this.me.soles?.kind)
     if (cue === TREAD.pavement) {
       const floor = this.me.underfoot
-      if (floor === town.harbour.ferry.boat || floor === town.railway.van.body) cue = TREAD.boards
+      if (floor === town.harbour.ferry.boat || floor === town.railway.van.body || floor === town.districts.boatyard.boat.body) cue = TREAD.boards
       else if (at.y < .12) {
         if (gravel(at.x, at.z)) cue = TREAD.gravel
         else if (town.meadow.brushing(at.x, at.z)) cue = TREAD.grass

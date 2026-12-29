@@ -291,6 +291,7 @@ export class Guide {
     if (a.building) return !!a.building.structure.standing
     if (a === this.lookout) return this.town.tower.standing
     if (a === this.sights.post) return this.town.districts.post.van.state === 'home'
+    if (a.symbol === 'launch') return this.town.districts.boatyard.boat.body.state === 'home'
     if (a.symbol === 'ferry') return this.town.harbour.ferry.boat.state === 'home'
     if (a.symbol === 'wheel') return this.town.wheel.inService
     if (a.symbol === 'duck') return this.town.playground.beam.state === 'home'

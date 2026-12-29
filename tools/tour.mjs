@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { open, ready } from './browser.mjs'
 import { FIELD } from '../src/world/football.ts'
+import { OUTINGS } from '../src/rules/outings.ts'
 
 const query = '?manual&q=low&blank'
 const { page, browser, errors } = await open(query, { width: 948, height: 578 })
@@ -95,7 +96,7 @@ try {
   const places = page.getByRole('button', { name: 'Places', exact: true })
   if (await places.count()) await places.click()
   assert.equal(await page.locator('.directory .checked').count(), 6)
-  assert.equal(await page.locator('.atlas header b').innerText(), '6 / 21 places')
+  assert.equal(await page.locator('.atlas header b').innerText(), '6 / ' + Object.keys(OUTINGS).length + ' places')
   assert.match(await page.locator('.byline').innerText(), /5,000.*12/)
   assert.deepEqual(errors, [])
   console.log('Town tour', after)

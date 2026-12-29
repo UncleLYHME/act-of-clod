@@ -1,5 +1,7 @@
 import type * as THREE from 'three'
 import type { Thing } from '../../physics/thing.ts'
+import { Boatyard } from '../harbour/boatyard.ts'
+import type { Water } from '../harbour/water.ts'
 import type { Wash } from '../wash/wash.ts'
 import { Roadworks } from '../waterworks/roadworks.ts'
 import { AirMail } from '../post/round.ts'
@@ -16,6 +18,7 @@ import { GRAIN, millYard } from '../mill/yard.ts'
 import { Sails } from '../mill/sails.ts'
 
 export class Districts {
+  readonly boatyard: Boatyard
   readonly works: Roadworks
   readonly post: AirMail
   readonly press: Press
@@ -24,7 +27,7 @@ export class Districts {
   readonly grist: Grist
   readonly sails: Sails
   private readonly s: Site
-  constructor(s: Site, van: Thing) {
+  constructor(s: Site, van: Thing, water: Water) {
     this.s = s
     const y = this.yards = new Yards(s.scenery)
     y.terraces()
@@ -36,6 +39,7 @@ export class Districts {
     this.post = new AirMail(s, van)
     depot(s, y)
     this.works = new Roadworks(s, y)
+    this.boatyard = new Boatyard(s, water, y)
   }
   fill(): void {
     millHands(this.s, this.rounds, this.grist)
@@ -43,6 +47,7 @@ export class Districts {
     marketDay(this.s, this.rounds, this.press)
     staff(this.s, this.rounds, this.post)
     this.works.staff(this.rounds)
+    this.boatyard.staff(this.rounds)
   }
 
   inside(p: THREE.Vector3): boolean {
@@ -55,7 +60,7 @@ export class Districts {
   }
   hint(p: THREE.Vector3): string | undefined {
     if (this.inside(p)) return this.grist.hint(p)
-    return this.press.hint(p) ?? this.works.hint(p)
+    return this.press.hint(p) ?? this.works.hint(p) ?? this.boatyard.hint(p)
   }
   watch(p: THREE.Vector3, yaw: number) {
     return this.press.watch(p, yaw)
@@ -68,6 +73,7 @@ export class Districts {
     this.press.step(h)
     this.post.step(h)
     this.works.step(h, cars, wash)
+    this.boatyard.step(h)
     this.grist.step(h, this.sails.speed)
     this.sails.step(h, this.s.time, this.grist.load)
   }
@@ -77,6 +83,7 @@ export class Districts {
     this.press.reset()
     this.post.reset()
     this.works.reset()
+    this.boatyard.reset()
     this.grist.reset()
   }
 }

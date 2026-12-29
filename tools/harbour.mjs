@@ -67,6 +67,57 @@ try {
     need(!events.includes('hoot') && !g.moment.ride?.action, 'horn from behind')
     g.town.reset()
     wait(9)
+    place(0, -154, 0, .12)
+    walk('KeyW', 152)
+    wait(209)
+    const takeoff = w.pos.z - route.z
+    need(Math.abs(route.speed) > 4, 'not under way')
+    tap('Space')
+    wait(6)
+    need(!w.grounded && Math.abs(w.pos.z - route.z - takeoff) < .09, 'left behind in a jump')
+    wait(78)
+    need(w.underfoot === boat && Math.abs(w.pos.z - route.z - takeoff) < .28, 'missed the deck')
+    // Walk beyond the flat aisle onto the stern tread. Keep the
+    // ferry's full speed through a jump followed by a dive.
+    input.press('KeyS')
+    for (let i = 0; i < 75 && w.pos.z < route.z + 2.244; i++) wait()
+    input.release('KeyS')
+    wait(9)
+    const stern = w.pos.z - route.z, flow = boat.before.z
+    need(w.underfoot === boat && stern > 2.31 && flow < -4.2, 'did not reach the stern')
+    tap('Space')
+    wait(10)
+    need(!w.grounded && Math.abs(w.pos.z - route.z - stern) < .06, 'lost motion at the stern')
+    let dive
+    g.state.fling.foot.then.topple = v => { dive = v }
+    const aim = w.yaw
+    tap('KeyF')
+    wait()
+    need(dive && Math.abs(dive.z - 9.5 * Math.cos(aim) - flow) < .12, 'lost motion in a dive')
+    g.town.reset()
+    wait(9)
+    // Start the last stride beside a seated passenger. A jog into
+    // their knees counts at closing speed, without the ferry's speed.
+    const jog = place(0, -154, 0, .12)
+    walk('KeyW', 152)
+    wait(268)
+    w.start(new T.Vector3(-.53, boat.body.translation().y + .023, route.z - .741), Math.PI, false)
+    w.floor = boat
+    wait(2)
+    w.vel.z = -3.7
+    let kneeSpeed = 0
+    const bump = jog.foot.bump.bind(jog.foot)
+    jog.foot.bump = (t, into) => {
+      if (t === boat && !w.grounded) kneeSpeed = Math.max(kneeSpeed, into)
+      return bump(t, into)
+    }
+    input.press('KeyW')
+    tap('Space')
+    wait(6)
+    input.release('KeyW')
+    need(kneeSpeed > 2.5 && kneeSpeed < 4 && !jog.claim.hurt.size, 'spurious collision with seat ' + kneeSpeed)
+    g.town.reset()
+    wait(9)
     const rush = place(.633, route.z, -Math.PI / 2, 1.04)
     input.press('ShiftLeft')
     walk('KeyW', 31)

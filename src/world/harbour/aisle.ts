@@ -10,12 +10,18 @@ import type { Thing } from '../../physics/thing.ts'
 export class Aisle implements Carrier {
   readonly hard = true
   readonly body: Thing
-  constructor(boat: Thing) { this.body = boat }
+  private readonly width: number
+  private readonly length: number
+  constructor(boat: Thing, halfWidth = 1.32, halfLength = 2.31) {
+    this.body = boat
+    this.width = halfWidth
+    this.length = halfLength
+  }
 
   floor(p: THREE.Vector3, underfoot: Thing | null): Carrier | undefined {
-    if (underfoot !== this.body) return
+    if (underfoot !== this.body || this.body.state !== 'home') return
     const deck = this.body.body.translation()
-    if (p.y - deck.y < 1 && Math.abs(p.z - deck.z) < 2.31 && Math.abs(p.x) < 1.32) return this
+    if (p.y - deck.y < 1 && Math.abs(p.z - deck.z) < this.length && Math.abs(p.x - deck.x) < this.width) return this
   }
 
   enclose(p: THREE.Vector3, radius: number, half: number, planted: boolean, rise: number): boolean {

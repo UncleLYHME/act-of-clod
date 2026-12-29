@@ -159,7 +159,7 @@ export class Town {
     tunnels(s)
     flies(s)
     parkway(s)
-    this.districts = new Districts(s, this.park(postalVan()))
+    this.districts = new Districts(s, this.park(postalVan()), this.harbour.water)
     this.lift = new Lift(s, this.districts.yards)
     await breathe()
     this.meadow = new Meadow(s.scene, s.trees.roots(), this.districts.yards)

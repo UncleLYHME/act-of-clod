@@ -15,7 +15,7 @@ test('each activity has a single place and a distinct way to earn a stamp', () =
 test('simultaneous finishes cross each town bonus exactly once', () => {
   const all = Object.values(OUTINGS)
   let done: Outing[] = []
-  for (const [n, fee] of [[5, 0], [7, 2500], [11, 0], [12, 5000], [18, 0], [20, 0], [21, 10000]] as const) {
+  for (const [n, fee] of [[5, 0], [7, 2500], [11, 0], [12, 5000], [18, 0], [all.length - 1, 0], [all.length, 10000]] as const) {
     const marks = new Set(all.slice(0, n))
     const prize = collect(done, marks)!
     assert.equal(prize.fee, fee)

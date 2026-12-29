@@ -3,6 +3,7 @@ import { svg } from './dom.ts'
 
 /** One set of printing plates for the fold-out and its key. */
 const paths: Record<Symbol, string> = {
+  launch: 'M2 3h20M4 3v18M20 3v18M9 3v10m6-10v10M7 13h10l-2 4H9l-2-4ZM7 21q2 1.5 5 0 3 1.5 5 0',
   post: 'M2 5h20v14H2V5Zm0 1 10 8L22 6M3 18l6-6m6 0 6 6',
   mill: 'M8 22l2-9h4l2 9H8Zm4-12L6 2 3 5l9 5 8-6-3-3-5 9 8 5 2-3-10-2-8 5-2-3 10-2Z',
   press: 'M4 21h16M6 20V6h12v14M3 6h18M12 2v9M9 2h6M8 11h8M8 15h8l-1 6H9l-1-6Z',
@@ -29,7 +30,7 @@ const paths: Record<Symbol, string> = {
 const relief = new Map<Symbol, Path2D>()
 export const ink = (symbol: Symbol): string => {
   switch (symbol) {
-    case 'fish': case 'light': case 'ferry': return '#116380'
+    case 'fish': case 'light': case 'ferry': case 'launch': return '#116380'
     case 'garden': case 'apple': case 'ball': case 'mower': case 'mill': case 'press': return '#176449'
     case 'post': return '#b22b24'
     case 'duck': case 'spin': case 'train': case 'hammer': case 'tins': case 'wheel': return '#a93739'

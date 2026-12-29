@@ -26,7 +26,7 @@ const keyPoints: Record<Symbol, [number, number]> = {
   train: [33, RAIL.stop + 9], wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
-  ferry: [9, -165], fish: [7, -214],
+  ferry: [9, -165], fish: [7, -214], launch: [54, -176],
   mill: [-69, -131], press: [-98, -78], post: [92, -96],
 }
 
@@ -169,6 +169,9 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     path('M-21 -210H21V-201H-21Z M-45 -160H45V-151H-45Z', '#efcb92', '#cba677', .6)
     c.fillStyle = '#72c7d4'
     c.fillRect(-EAST, NORTH, EAST * 2, SOUTH - NORTH)
+    path('M46 -180h6v12h-6Z', '#c4b5a0', '#93857e', .46)
+    path('M34 -179h17v8H34', '', '#126279', .93)
+    path('M49 -173v5', '', '#996535', 1.7)
     for (let j = 0; j < 5; j++) for (let k = 0; k < 6; k++) {
       const a = 13 * k - 38 + j % 2 * 4, b = NORTH + 6 + j * 7
       path(`M${a} ${b}q2 -1.5 4 0t4 0`, '', '#afe4df', .88)

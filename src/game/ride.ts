@@ -43,4 +43,9 @@ export function rideCue({ walker, rig, town, physics }: Game): Ride | undefined 
     if (hit && hit.thing === ferry.boat && ferry.helm.onButton(ferry.boat, hit.at)) return { exit, action: 'Horn' }
     return { exit }
   }
+  const { boatyard } = town.districts
+  if (!boatyard.winch.moving && boatyard.inside(p)) {
+    const hit = contact()
+    if (hit?.thing === boatyard.boat.body && boatyard.boat.onButton(hit.at)) return { action: 'Ride' }
+  }
 }
