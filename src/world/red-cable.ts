@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { TAU } from '../core/math.ts'
 import { LOOK, plain, surface, variant } from '../gfx/surface.ts'
+import { RAPIER, UNDERFOOT, type Physics } from '../physics/physics.ts'
 import { footing } from './ground.ts'
 
 type Point = readonly [number, number]
@@ -61,6 +62,7 @@ function halo(): THREE.Mesh {
 export class RedCable {
   readonly length: number
   private readonly rings: THREE.Vector3[]
+  private readonly bounds: THREE.Box3
   private readonly sheath: THREE.BufferGeometry
   private readonly tip = halo()
   private readonly sparks = new THREE.InstancedMesh(
@@ -74,6 +76,7 @@ export class RedCable {
     const n = Math.ceil(this.length / .138)
     this.spacing = this.length / n
     this.rings = curve.getSpacedPoints(n)
+    this.bounds = new THREE.Box3().setFromPoints(this.rings).expandByScalar(1.25)
     this.sheath = plain(new THREE.TubeGeometry(curve, n, RADIUS, SIDES), LOOK.gloss)
     // The colour and heat change as it burns. Keep it out of the
     // scenery batch so a reset also restores every distant section.
@@ -90,6 +93,29 @@ export class RedCable {
     const u = THREE.MathUtils.clamp(distance, 0, this.length) / this.spacing
     const i = Math.min(this.rings.length - 2, Math.floor(u))
     return p.lerpVectors(this.rings[i]!, this.rings[i + 1]!, u - i)
+  }
+
+  /** The scorched casing stays in place. Feet climb the exact bends of
+   * the tube. A tyre squashes it flat and never takes a rigid impulse. */
+  underfoot(physics: Physics): void {
+    const points = this.sheath.getAttribute('position'), index = this.sheath.index!
+    const tube = RAPIER.ColliderDesc.trimesh(new Float32Array(points.array), new Uint32Array(index.array))
+    physics.world.createCollider(tube.setCollisionGroups(UNDERFOOT).setSolverGroups(0))
+  }
+
+  /** Just the part of this bend within reach of a shoe, in the walker's
+   * frame. A sole is wide enough to span adjacent rings. */
+  crossing(p: THREE.Vector3, yaw: number, heel: number): THREE.Vector3[] | undefined {
+    if (!this.bounds.containsPoint(p)) return
+    const c = Math.cos(yaw), s = Math.sin(yaw)
+    let tops: THREE.Vector3[] | undefined
+    for (const q of this.rings) {
+      const x = q.x - p.x, z = q.z - p.z
+      if (x * x + z * z > .91 || Math.abs(q.y + RADIUS - heel) > .22) continue
+      tops ??= []
+      tops.push(new THREE.Vector3(c * x - s * z, q.y + RADIUS - heel, c * z + s * x))
+    }
+    return tops
   }
 
   private colour(start: number, end: number, distance: number) {

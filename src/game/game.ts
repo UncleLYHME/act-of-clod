@@ -160,7 +160,7 @@ export class Game {
     this.climate = new Climate(site, this.sky, this.town.vehicles)
     this.sling = fine(() => new Sling(this.scene))
     this.ragdoll = new Ragdoll(this.physics)
-    this.walker = new Walker(this.physics, this.ragdoll, () => this.save.outfit)
+    this.walker = new Walker(this.physics, this.ragdoll, () => this.save.outfit, this.town.fuses)
     this.deck = new Deck(this.physics)
     this.doll = fine(() => new Doll(outfitOf(o.save.outfit), sitter(o.save).worn))
     this.dressed = this.look(sitter(o.save).worn)

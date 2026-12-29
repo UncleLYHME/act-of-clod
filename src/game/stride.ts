@@ -204,7 +204,16 @@ export class Stride {
     if (speed > .1) v.copy(w.vel).setY(0).normalize().applyAxisAngle(up, -w.yaw)
     else v.set(0, 0, 1)
     this.travel.lerp(v, 1 - Math.exp(-21 * dt))
-    const grade = this.rim(w) ?? this.ground(w, dt, adjust)
+    const heel = w.pos.y - HEIGHT
+    const floorY = w.grounded && heel < .36 ? footing(w.pos.x, w.pos.z) : -Infinity
+    // At a kerb the capsule can still rest on the high side of the
+    // wire when its centre is over the road, up to 16 cm lower.
+    const cord = heel - floorY < .2 && heel - floorY > -.066 ? w.fuses.crossing(w.pos, w.yaw, heel) : undefined
+    // Plant the free shoe on the visible paving. The walk capsule can
+    // be a full cable diameter higher than the ground between the feet.
+    const grade: Grade | undefined = cord ? {
+      cord, y: floorY - heel, plane: 0, along: 0, across: 0, weight: 1, stride: 1, bottom: 0, top: 0,
+    } : this.rim(w) ?? this.ground(w, dt, adjust)
     if (grade?.treads) {
       if (this.marks?.treads !== grade.treads) this.marks = new Landings(grade.treads)
       this.marks.limit = 17 * dt

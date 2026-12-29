@@ -79,3 +79,23 @@ test('swinging uphill bends the knee continuously without inverting it at the hi
     }
   }
 })
+
+test('a low cord clears a leading toe and only lifts the shoe above it', () => {
+  const grade = { ...bank(0), y: 0, cord: [{ x: .05, y: .094, z: .52 }, { x: .19, y: .094, z: .52 }] }
+  const toe = (side: number, forward: number, lift = 0) => {
+    const foot = { forward, lift, pitch: 0 }
+    plant(grade, foot, side, 0, 1, 1.6, .2)
+    return foot.lift
+  }
+  assert.ok(toe(1, .33) >= .094)
+  assert.equal(toe(-1, .33), 0)
+  assert.equal(toe(1, -.28), 0)
+  assert.equal(toe(1, .33, .17), .17)
+  assert.ok(toe(1, .21) > 0 && toe(1, .21) < .094)
+  grade.y = -.094
+  grade.cord = [{ x: 0, z: -.16, y: 0 }, { x: 0, z: .25, y: 0 }]
+  assert.ok(toe(1, 0) < .002 && toe(-1, 0) < .002)
+  grade.cord.forEach(p => p.x = .12)
+  assert.ok(toe(1, 0) >= .094)
+  assert.equal(toe(-1, 0), 0)
+})

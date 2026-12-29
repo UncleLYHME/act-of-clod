@@ -22,6 +22,7 @@ export interface Grade {
   bottom: number
   top: number
   rim?: number
+  cord?: readonly { x: number; y: number; z: number }[]
   treads?: Treads
   landings?: Landings
   /** Shorter strides as the grade steepens. */
@@ -61,7 +62,24 @@ export function plant(g: Grade, foot: Foot, side: number, across: number, forwar
   const along = g.along * forward
   const level = (z: number) => g.plane + along * z + g.across *
     (side * (.12 + .14 * Math.abs(across)) + clamp(z, -.144, .144) * across)
-  if (g.rim) {
+  if (g.cord) {
+    const x = side * (.12 + .14 * Math.abs(across)) + clamp(travel, -.144, .144) * across
+    // Give the heel and toe time to clear the cable, independently
+    // of the centre of the capsule and the phase of the other shoe.
+    const z = travel * forward - .071 * Math.sin(foot.pitch)
+    let lift = foot.lift
+    for (let i = 1; i < g.cord.length; i++) {
+      const p = g.cord[i - 1]!, q = g.cord[i]!
+      const a = q.x - p.x, b = q.z - p.z
+      const t = clamp(((x - p.x) * a + (z + .05 - p.z) * b) / Math.max(.0001, a * a + b * b))
+      const dx = Math.max(0, Math.abs(p.x + t * a - x) - .076)
+      const dz = Math.max(0, Math.abs(p.z + t * b - z - .05) - .179)
+      const u = clamp(1 - Math.hypot(dx / .046, dz / .134))
+      const level = lerp(p.y, q.y, t) - g.y + .005 + Math.sin(foot.pitch) * clamp(p.z + t * b - z, -.107, .207)
+      lift = Math.max(lift, lerp(foot.lift, level, u * u * (3 - 2 * u)))
+    }
+    foot.lift = lift
+  } else if (g.rim) {
     // Fit the whole sole over a rounded lip, including the high
     // point between heel and toe as the foot clears the corner.
     const radius = g.rim

@@ -9,6 +9,7 @@ import { clamp, damp, wrap } from '../core/math.ts'
 import { FEET, GRAVITY, RAPIER, WALKABLE, type Physics, type Zone } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { PersonId } from '../rules/people.ts'
+import type { Fuses } from '../world/bangs.ts'
 import { carry, pivot, type Carrier } from '../physics/carry.ts'
 import { Rebound, support } from '../physics/rebound.ts'
 import { HEIGHT, JOG, RUN, Stride, TALL, type Wish } from './stride.ts'
@@ -98,7 +99,9 @@ export class Walker {
   /** Seconds of wanting to go somewhere and not getting there because something is on top of them. */
   private jammed = 0
 
-  constructor(physics: Physics, ragdoll: Ragdoll, who: () => PersonId) {
+  readonly fuses: Fuses
+  constructor(physics: Physics, ragdoll: Ragdoll, who: () => PersonId, fuses: Fuses) {
+    this.fuses = fuses
     this.physics = physics
     this.ragdoll = ragdoll
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0))

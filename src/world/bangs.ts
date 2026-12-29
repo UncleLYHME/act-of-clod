@@ -128,6 +128,7 @@ export class Fuses {
   /** Lay a cable to somewhere with a name. Returns the match. */
   lay(points: readonly Point[], to: string, end: () => void): () => void {
     const cable = new RedCable(this.site.scene, points)
+    cable.underfoot(this.site.physics)
     const cord: Cord = { cable, end, s: null, spent: false, label: new THREE.Vector3() }
     this.cords.push(cord)
     return () => {
@@ -144,6 +145,13 @@ export class Fuses {
   }
   get burning(): boolean {
     return this.cords.some((c) => c.s !== null)
+  }
+
+  crossing(p: THREE.Vector3, yaw: number, heel: number) {
+    for (const { cable } of this.cords) {
+      const bend = cable.crossing(p, yaw, heel)
+      if (bend) return bend
+    }
   }
 
   private spark(c: Cord): THREE.Vector3 {
