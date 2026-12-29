@@ -223,8 +223,8 @@ export class Town {
     yield
     // Leave the arc of each kerbside door clear of lamps and tree guards.
     const parked: readonly (readonly [number, number, number, number, boolean?])[] = [
-      [-4, 36, 0, 1], [-4, 29.6, 0.05, 3], [-4, 13.5, -0.04, 2], [-3.9, 8, 0, 0, true],
-      [4, 38, Math.PI, 4], [4, 15.8, Math.PI + 0.06, 0], [4, 9, Math.PI, 2],
+      [-4, 36, 0, 1], [-4, 29.6, 0.05, 3], [-4, 13.5, -0.04, 2], [-3.9, 8, 0, 2],
+      [4, 38, Math.PI, 4], [4, 15.8, Math.PI + 0.06, 0], [4, 9, Math.PI, 0, true],
     ]
     for (const [x, z, ry, c, taxi] of parked) this.park(carSpec([x, 0, z], ry, taxi ? 0xe8b23c : (CAR_COLORS[c] ?? CAR_COLORS[0]), taxi))
     this.park(vanSpec([4.05, 0, -30.15], Math.PI, { name: 'Plumber\'s van', color: 0x4f8f9f, band: 0xf0e2c0, value: 1500 }))

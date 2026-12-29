@@ -126,7 +126,7 @@ export class Street {
       } else label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
       this.pointer.style.transform = `rotate(${bearing(g)}deg)`
       const stop = !g.target.building && g.driveUp ? g.target.symbol : null
-      const next = stop === 'post' || stop === 'ices' ? g.town.districts[stop].current : null
+      const next = stop === 'post' || stop === 'ices' || stop === 'taxi' ? g.town.districts[stop].current : null
       label(this.stop, next?.name ?? g.target.name)
       label(this.distance, `${trail ? '' : '≈'}${remaining} m`)
     }
@@ -143,11 +143,15 @@ export class Street {
     if (repair) return repair
     const warning = drive.car?.spec.axles?.wear.notice
     if (warning) return warning
-    const { post, ices } = g.town.districts
+    const { post, ices, taxi } = g.town.districts
     const symbol = g.target && !g.target.building ? g.target.symbol : null
-    if (!drive.car || drive.car === post.van || drive.car === ices.van) {
+    if (!drive.car || drive.car === post.van || drive.car === ices.van || drive.car.spec.axles?.meter) {
       const device = document.documentElement.dataset.device
       const shortcut = !drive.car || device === 'touch' ? '' : device === 'pad' ? (isPlayStation() ? 'R1 · ' : 'RB · ') : 'F · '
+      if (drive.car && !g.trial) {
+        const fare = taxi.hint(drive.car, !g.target || symbol === 'taxi', shortcut)
+        if (fare) return fare
+      }
       const orders = ices.hint(g.at, drive.car, !g.target || symbol === 'ices', shortcut)
       if (orders) return orders
       if (drive.car || !drive.nearby) {
@@ -211,6 +215,11 @@ export class Street {
     }
     if (drive.car) {
       if (!g.trial && g.target !== g.garage && drive.car.spec.axles?.wear.damaged) return 'Find repairs on the map'
+      if (!g.trial && taxi.serves(drive.car) && taxi.current && (!g.target || symbol === 'taxi')) {
+        const cost = drive.car.spec.axles!.meter!.fare
+        const fare = cost == null ? 'Taxi · ' + taxi.progress + ' fares' : 'Meter · $' + cost
+        return g.target ? fare : fare + ' · ' + taxi.current.name
+      }
       if (drive.car === post.van && (!g.target || symbol === 'post') && post.current) return 'Air Mail · ' + post.progress + ' collected'
       if (drive.car === ices.van && (!g.target || symbol === 'ices') && ices.current) return 'Split Second Ices · ' + ices.progress + ' served'
       return drive.car.name

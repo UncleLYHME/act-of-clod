@@ -1,4 +1,4 @@
-import { Group } from 'three'
+import { Group, Vector3 } from 'three'
 import { prototype } from '../../gfx/batch.ts'
 import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
@@ -6,7 +6,7 @@ import { FEET } from '../../life/actor.ts'
 import type { Site } from '../context.ts'
 import { DECK, QUAY, SOUTH } from '../harbour/chart.ts'
 import { Bay } from '../ices/bays.ts'
-import { LOOP } from '../layout.ts'
+import { CROSS, LOOP } from '../layout.ts'
 import { letter } from '../plates.ts'
 import type { Yards } from '../streets/yards.ts'
 
@@ -34,9 +34,75 @@ export class Rank extends Bay {
     return Math.max(this.asphalt, DECK - Math.max(0, ramp) * (DECK + .056))
   }
 
-  override approach(at: { x: number; z: number }) {
-    return Math.hypot(at.x - this.x, at.z - this.z) < 7.2 ? []
-      : [this.point(LOOP.lane - (this.quay ? LOOP.north - this.z : EDGE), -12.1), this.point(-.72, -4.8)]
+  private lane(along: number) {
+    return this.point(LOOP.lane - (this.quay ? LOOP.north - this.z : EDGE), along)
+  }
+
+  /** Join the ring in the direction of travel. Without the intermediate
+   * bearings, the shortest path cuts across the inside lane on every bend. */
+  private ring(at: { x: number; z: number }): Vector3[] | undefined {
+    const from = RANKS[(RANKS.indexOf(this) + RANKS.length - 1) % RANKS.length]!
+    const vertical = Math.abs(this.x) > LOOP.x
+    const cx = Math.sign(vertical ? this.x : from.x) * (LOOP.x - LOOP.bend)
+    const cz = (vertical ? from.z : this.z) < 0 ? LOOP.north + LOOP.bend : LOOP.south - LOOP.bend
+    const radius = LOOP.bend + LOOP.lane
+    const bends = Array.from({ length: 6 }, (_, i) => {
+      const angle = from.yaw - turn * i / 5
+      return new Vector3(cx + radius * Math.cos(angle), .88, cz - radius * Math.sin(angle))
+    })
+    const entry = this.lane(-12.1)
+    if (Math.hypot(at.x - from.x, at.z - from.z) < 7.2) return [from.lane(12.1), ...bends, entry]
+    // After overtaking or getting back into the car, rejoin ahead of
+    // the bonnet. Only use the remainder of this leg of the circuit.
+    const lane = [from.lane(0), ...bends, entry]
+    let best = 8, next = 0, along = 0
+    for (let i = 1; i < lane.length; ++i) {
+      const a = lane[i - 1]!, b = lane[i]!, dx = b.x - a.x, dz = b.z - a.z
+      const t = Math.min(1, Math.max(0, ((at.x - a.x) * dx + (at.z - a.z) * dz) / (dx * dx + dz * dz)))
+      const gap = Math.hypot(at.x - a.x - dx * t, at.z - a.z - dz * t)
+      if (gap < best) { best = gap; next = i; along = t }
+    }
+    if (!next) return
+    let start = lane[next - 1]!.clone().lerp(lane[next]!, along)
+    let lead = 7
+    while (next < lane.length) {
+      const end = lane[next]!, length = start.distanceTo(end)
+      if (length > lead + 1) return [start.lerp(end, lead / length), ...lane.slice(next)]
+      if (length >= lead) return lane.slice(next)
+      lead -= length
+      start = end
+      next++
+    }
+    return [entry]
+  }
+
+  override approach(at: { x: number; z: number }): Vector3[] {
+    const near = (x: number, z: number) => Math.hypot(at.x - x, at.z - z) < 7.2
+    if (near(this.x, this.z)) return []
+    const ring = this.ring(at)
+    const turnIn = this.point(-.72, -4.8)
+    if (ring) return [...ring, turnIn]
+    const route: Vector3[] = []
+    const via = (x: number, z: number) => route.push(new Vector3(x, .88, z))
+    if (this === RANKS[0] && (near(4, 9) || near(7, -85))) {
+      // Join the westbound lane beside the tram tracks.
+      // The plaza cab fits between the memorial benches and the fountain.
+      if (at.z < CROSS) {
+        via(5.9, -75.7)
+        via(6.11, -68)
+        via(6.11, -58)
+        via(1.7, -49)
+        via(1.7, -12)
+        via(-5.5, CROSS + 2.7)
+      } else {
+        via(0, -2.6)
+        via(-4.6, CROSS + 1.8)
+      }
+      via(-76, CROSS + 2.7)
+      via(-81, CROSS + .7)
+      via(-LOOP.x - LOOP.lane, CROSS - 5)
+    }
+    return [...route, this.lane(-12.1), turnIn]
   }
 }
 

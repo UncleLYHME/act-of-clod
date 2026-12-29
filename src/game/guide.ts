@@ -241,7 +241,8 @@ export class Guide {
   private byCar(a: Destination | null): boolean {
     return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a === this.garage ||
       a === this.sights.post && this.vehicle === this.town.districts.post.van ||
-      a === this.sights.ices && this.vehicle === this.town.districts.ices.van)
+      a === this.sights.ices && this.vehicle === this.town.districts.ices.van ||
+      a === this.sights.taxi && this.town.districts.taxi.serves(this.vehicle))
   }
 
   get driveUp(): boolean { return this.byCar(this.target) }
@@ -257,12 +258,12 @@ export class Guide {
   routeTo(a: Destination): Trail | null {
     if (!this.directions || !this.gear && (this.inside || this.tower)) return null
     const mode = !this.gear ? 'walk' : this.byCar(a) ? 'drive' : 'park'
-    // A van already in service range needn't drive out to the road
+    // A driver already in service range needn't drive out to the road
     // grid and back. Keep the pin until the last order is complete.
     if (mode === 'drive') {
-      const { post, ices } = this.town.districts
+      const { post, ices, taxi } = this.town.districts
       const aim = a === this.sights.post && post.atStop ? this.door(a)
-        : a === this.sights.ices ? ices.serviceBay?.aim : undefined
+        : a === this.sights.ices ? ices.serviceBay?.aim : a === this.sights.taxi ? taxi.serviceBay?.aim : undefined
       if (aim) return { legs: [], aim, metres: 0, park: false }
     }
     const nav = a === this.target ? this.directions : this.directions.preview()
@@ -270,7 +271,8 @@ export class Guide {
     // facing straight ahead by the time the bonnet reaches the posts.
     const radius = this.vehicle?.spec.axles?.truck ? 4.24 : 3.51
     const turnIn = a === this.garage ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
-    const bay = mode === 'drive' && a === this.sights.ices ? this.town.districts.ices.current : undefined
+    const bay = mode !== 'drive' ? undefined : a === this.sights.ices ? this.town.districts.ices.current
+      : a === this.sights.taxi ? this.town.districts.taxi.current : undefined
     return nav.follow(this.at, this.door(a), mode, this.town.harbour.ferry.boat.state === 'home', turnIn, bay)
   }
 
@@ -302,6 +304,7 @@ export class Guide {
     if (a === this.lookout) return this.town.tower.standing
     if (a === this.sights.post) return this.town.districts.post.van.state === 'home'
     if (a === this.sights.ices) return this.town.districts.ices.van.state === 'home'
+    if (a === this.sights.taxi) return this.town.districts.taxi.available
     if (a.symbol === 'launch') return this.town.districts.boatyard.boat.body.state === 'home'
     if (a.symbol === 'ferry') return this.town.harbour.ferry.boat.state === 'home'
     if (a.symbol === 'wheel') return this.town.wheel.inService
@@ -315,6 +318,7 @@ export class Guide {
   door(a: Destination): THREE.Vector3 {
     if (a === this.sights.post) return this.town.districts.post.destinationFor(this.vehicle)
     if (a === this.sights.ices) return this.town.districts.ices.destinationFor(this.vehicle)
+    if (a === this.sights.taxi) return this.town.districts.taxi.destinationFor(this.vehicle, this.at) ?? a.front
     if (!a.building && a.symbol === 'mower') return this.town.gardens.lawn(this.at) ?? a.front
     if (!a.building) return a.other && dist(this.at, a.other) < dist(this.at, a.front) ? a.other : a.front
     if (a === this.target && this.room?.through) return this.room.front ? a.front : a.rear
@@ -368,10 +372,13 @@ export class Guide {
     this.gear = drive?.car ? drive.gear : ''
     // Board once to start the round. Honour a different pin, a timed
     // route or a driver who clears the pin to explore independently.
-    const { post, ices } = this.town.districts
+    const { post, ices, taxi } = this.town.districts
     if (this.vehicle && this.vehicle !== previous && !this.target && !this.trial) {
       if (post.current && this.vehicle === post.van) this.pin(this.sights.post)
       if (ices.current && this.vehicle === ices.van) this.pin(this.sights.ices)
+      // The passenger in a different cab leaves on the next town step.
+      // Don't miss the boarding frame while that fare is being cancelled.
+      if (taxi.current && this.vehicle.spec.axles?.meter) this.pin(this.sights.taxi)
     }
     if (!this.trial && !fling.done && fling.foot && !fling.foot.mowing.busy && !fling.foot.doorway.busy &&
         (drive?.car || walker.grounded && !walker.recovering)) this.recovery.offer = drive?.stranded
@@ -404,6 +411,10 @@ export class Guide {
     }
     if (this.target === this.sights.ices && this.vehicle === ices.van) {
       if (!ices.current) this.arrive(fling)
+      return null
+    }
+    if (this.target === this.sights.taxi && taxi.serves(this.vehicle)) {
+      if (!taxi.current) this.arrive(fling)
       return null
     }
     if (drive?.car) {

@@ -36,7 +36,7 @@ export function* plaza(s: Site, carts: Carts, park: (spec: ThingSpec) => Thing):
   sodaMachine(s, [33.6, -65, W])
   postbox(s, [-6, -43])
   park(vanSpec([-14, KERB, -80], 1.1, { name: 'Outside broadcast van', color: 0xe8e0d0, band: 0xcf3a2f, value: 1900, motor: MOTORS.broadcast }))
-  park(carSpec([7, KERB, -85], 2, 0xe8b23c, true))
+  park(carSpec([7, KERB, -85], -.13, 0xe8b23c, true))
   const skittles = picket(s, -8, -75)
   board(s, { name: 'Strike notice', lines: ['ON STRIKE', 'WE WANT BETTER ODDS'], w: 4.4, h: 1.2, bg: '#f2c23a', ink: '#24345c', at: [-8, 2.1, -81.4], legs: 1.2 })
   return skittles

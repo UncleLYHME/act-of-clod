@@ -1,7 +1,7 @@
 // Map symbols, list buttons, and the physical approaches should agree.
 // Keep each place independent of the bell and the 24 address stamps.
 import assert from 'node:assert/strict'
-import { launch, ready } from './browser.mjs'
+import { launch, painted, ready } from './browser.mjs'
 
 const browser = await launch(), errors = []
 try {
@@ -9,12 +9,11 @@ try {
   page.setDefaultTimeout(3800)
   await ready(page, '?manual&q=low&blank', errors)
   const step = (n = 2) => page.evaluate(n => clod.step(n, 1 / 60, false), n)
-  // Let the compositor present the new street before timing a tap.
-  // Drawing the first frame after a move can outlast the tap on software GL.
-  const presented = () => page.evaluate(() => new Promise(resolve =>
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   const key = async code => { await page.keyboard.press(code); await step() }
   const choose = async name => {
+    // Opening the map after a move or rotation submits a new frame.
+    // Wait for that frame before starting the short tap timeout.
+    await painted(page)
     await page.getByRole('button', { name, exact: typeof name === 'string' }).tap()
     await step()
   }
@@ -35,7 +34,7 @@ try {
     step(18, 1 / 60, true)
     return g.guide.places.map(p => p.name)
   })
-  await presented()
+  await painted(page)
   await key('m')
   assert.equal(await page.locator('.directory li').count(), 25)
   const active = () => page.locator('.survey header [aria-pressed=true]').innerText()
@@ -48,6 +47,9 @@ try {
   assert.equal(await active(), 'Places')
   assert.deepEqual(await page.locator('.directory button span').allTextContents(), names)
   const symbol = async (x, z) => point(.5 + x / 288, .5 + (z + 20) / 454)
+  await symbol(5.68, 9.43)
+  assert.equal(await here(), 'Taxi shift')
+  await key('m')
   await symbol(0, 94)
   assert.equal(await here(), 'Lawn patrol')
   await page.evaluate(() => {
@@ -55,7 +57,7 @@ try {
     g.stroll(new THREE.Vector3(-54, .12, 56), 0, false, () => {})
     step(32, 1 / 60, true)
   })
-  await presented()
+  await painted(page)
   assert.equal(await here(), undefined)
   await key('m')
   await choose('Places')
@@ -95,6 +97,7 @@ try {
   await choose('Places')
   await page.setViewportSize({ width: 320, height: 568 })
   await step()
+  await painted(page)
   await symbol(-90, 91)
   assert.equal(await here(), 'Roundabout')
   await key('m')

@@ -140,9 +140,15 @@ try {
     g.stroll(door, Math.atan2(normal.x, -normal.z), false, () => {})
     wait(22)
     tap('KeyC')
-    bot.transfer(true)
+    // At one physics step per frame the driver sits down one whole
+    // frame before the town cancels the fare in the previous cab.
+    for (let i = 0; i < 650 && !g.state.fling.foot.drive.car; ++i) step(1, 1 / 120, false)
     wait(15)
     need(g.state.fling.foot.drive.car === spare && vacant(), 'switching taxis held the other booking')
+    need(g.guide.target?.symbol === 'taxi' && g.guide.driveUp && g.guide.trail?.metres > 0, 'switching cabs lost the pin')
+    spare.spec.axles.wear.strike(town.site.time, 8, 0, .97)
+    wait(132)
+    need(document.querySelector('.tally').textContent.includes('Find repairs'), 'meter hid repair directions')
 
     fresh()
     park(first)

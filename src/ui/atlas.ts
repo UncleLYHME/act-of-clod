@@ -27,35 +27,39 @@ const keyPoints: Record<Symbol, [number, number]> = {
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
   ferry: [9, -165], fish: [7, -214], launch: [54, -176],
-  mill: [-69, -131], press: [-98, -78], post: [92, -96], ices: [85, -149],
+  mill: [-69, -131], press: [-98, -78], post: [92, -96], ices: [85, -149], taxi: [6, 9],
 }
 
-// Lawn patrol follows the nearest working machine. Keep its lead on
-// the same side of the playground as the actual handle.
-function keyPoint(a: Landmark, g: Guide): [number, number] {
-  const point = keyPoints[a.symbol]
-  if (a.symbol === 'post' || a.symbol === 'ices') {
+// Lay out the moving services once, in order. Later symbols must clear
+// the earlier ones as well as the fixed stops, even at a shared kerb.
+const services: readonly Symbol[] = ['post', 'ices', 'taxi']
+
+function symbols(g: Guide): Record<Symbol, [number, number]> {
+  const points = { ...keyPoints }
+  const fixed = g.stops.filter(a => !services.includes(a.symbol))
+  const lawn = fixed.find(a => a.symbol === 'mower')
+  if (lawn) {
+    const { x, z } = g.door(lawn), [u, v] = points.mower
+    if (Math.hypot(x, z - 94) < Math.hypot(x - u, z - v)) points.mower = [0, 94]
+  }
+  for (const id of services) {
+    const a = g.stops.find(place => place.symbol === id)
+    if (!a) continue
     const { x, z } = g.door(a)
-    // The service follows a moving van or its next box. Pull the
-    // symbol clear of other destinations before drawing the leader.
-    const free = (u: number, v: number) => g.stops.every(stop => {
-      // Place Air Mail first, then keep the ice cream van clear of it.
-      if (stop === a || a.symbol === 'post' && stop.symbol === 'ices') return true
-      const [cx, cz] = keyPoint(stop, g)
-      return Math.hypot(cx - u, cz - v) > 29
-    })
-    for (const r of [0, 31, 51, 76]) for (let i = 0; i < 12; i++) {
+    near: for (const r of [0, 31, 51, 76]) for (let i = 0; i < (r ? 12 : 1); i++) {
       const u = Math.max(-127, Math.min(127, x + r * Math.cos(i * Math.PI / 6)))
       const v = Math.max(-230, Math.min(190, z + r * Math.sin(i * Math.PI / 6)))
-      if (free(u, v)) return [u, v]
-      if (!r) break
+      if (fixed.every(stop => {
+        const [cx, cz] = points[stop.symbol]
+        return Math.hypot(cx - u, cz - v) > 29
+      })) {
+        points[id] = [u, v]
+        break near
+      }
     }
+    fixed.push(a)
   }
-  if (a.symbol === 'mower') {
-    const { x, z } = g.door(a)
-    if (Math.hypot(x, z - 94) < Math.hypot(x - point[0], z - point[1])) return [0, 94]
-  }
-  return point
+  return points
 }
 
 export function downtown(x: number, z: number): boolean {
@@ -70,9 +74,10 @@ export function hit(canvas: HTMLCanvasElement, e: MouseEvent, g: Guide, area: Ar
   const v = ((e.clientY - b.top) * canvas.offsetHeight / b.height - canvas.clientTop) / canvas.clientHeight
   const x = (u - .5) * width, z = (v - .5) * height + centre
   if (area === 'places') {
+    const spots = symbols(g)
     let nearest: Landmark | null = null, distance = Math.min(24, Math.max(14, 14 * width / b.width))
     for (const sight of g.stops) {
-      const [a, b] = keyPoint(sight, g), p = g.door(sight)
+      const [a, b] = spots[sight.symbol], p = g.door(sight)
       const d = Math.min(Math.hypot(x - a, z - b), Math.hypot(x - p.x, z - p.z) * 2.2)
       if (d < distance) { nearest = sight; distance = d }
     }
@@ -353,7 +358,8 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     label(String(i + 1), u, v + 0.27, 6.03, a === g.target || a === lit ? INK : PAPER)
   })
   if (local || wide) {
-    const spot = (a: Landmark): [number, number] => local ? [g.door(a).x, g.door(a).z] : keyPoint(a, g)
+    const spots = wide ? symbols(g) : null
+    const spot = (a: Landmark): [number, number] => spots ? spots[a.symbol] : [g.door(a).x, g.door(a).z]
     if (wide) {
       for (const a of g.stops) {
         const p = g.door(a), [u, v] = spot(a)

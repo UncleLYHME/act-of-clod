@@ -37,6 +37,7 @@ export function attractions() {
   const clock = stop('clock', 'Clock tower', 'Climb six flights and ring the bell', TOWER_X, TOWER_Z + WIDE / 2, .66)
   const post = stop('post', 'Air Mail', 'Drive the red van and honk at five postboxes', DEPOT.x + 1.52, DEPOT.z - 1.16)
   const ices = stop('ices', 'Split Second Ices', 'Drive the mint van and honk in four pink bays', QUAYSIDE.x + .74, QUAYSIDE.z + 1.74)
+  const taxi = stop('taxi', 'Taxi shift', 'Drive a cab and honk at four yellow ranks', 5.68, 9.43)
   const ferry = stop('ferry', 'Harbour ferry', 'Smack the call button and ride across', 2.39, SOUTH + 1.25, DECK)
   ferry.other = new Vector3(-2.39, DECK + .88, NORTH - 1.25)
   const places = [
@@ -63,8 +64,9 @@ export function attractions() {
     post,
     stop('launch', 'Boat lift', 'Walk aboard and smack LIFT to launch the boat', BERTH.land, BERTH.z + 6.22),
     ices,
+    taxi,
   ]
   // A service, separate from the shop visit and the outing stamp book.
   const garage = stop('repairs', 'Repair bay', 'Hold the brake between the blue posts', REPAIRS.x, REPAIRS.z)
-  return { clock, places, garage, post, ices }
+  return { clock, places, garage, post, ices, taxi }
 }

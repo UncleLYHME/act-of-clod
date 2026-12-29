@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Directions } from '../src/game/directions.ts'
+import { Survey } from '../src/game/survey.ts'
 import { FEET } from '../src/life/actor.ts'
 import { drains } from '../src/world/streets/plan.ts'
 import { DECK } from '../src/world/harbour/chart.ts'
@@ -45,5 +47,52 @@ test('the ferry asphalt clears every drain bar in its footprint', () => {
   const quay = RANKS.find(stop => stop.quay)!
   for (const g of drains()) {
     if (Math.abs(g.x - quay.x) < 5.5 && Math.abs(g.z - quay.z) < 2.4) assert.ok(quay.asphalt > .045)
+  }
+})
+
+function radius(x: number, z: number): number {
+  const u = Math.abs(x) - LOOP.x + LOOP.bend
+  const v = Math.max(LOOP.north - z, z - LOOP.south) + LOOP.bend
+  return Math.hypot(Math.max(0, u), Math.max(0, v))
+}
+
+test('the shift stays in the left lane through each bend, clear of oncoming traffic', () => {
+  for (const [i, from] of RANKS.entries()) {
+    const to = RANKS[(i + 1) % RANKS.length]!
+    const legs = to.approach(from.aim)
+    // The final diagonal leaves the running lane to pull into the bay.
+    const lane = legs.slice(0, -1)
+    assert.ok(lane.length > 2)
+    for (let j = 1; j < lane.length; j++) {
+      const a = lane[j - 1]!, b = lane[j]!
+      const n = Math.ceil(a.distanceTo(b))
+      for (let k = 0; k <= n; k++) {
+        const { x, z } = a.clone().lerp(b, k / n)
+        const r = radius(x, z) - LOOP.bend
+        assert.ok(Math.abs(r - LOOP.lane) < .25, from.name + ' at ' + x + ', ' + z)
+      }
+    }
+  }
+})
+
+test('resuming at either side of a bend rejoins the left lane without doubling back', () => {
+  const survey = new Survey([])
+  for (const [i, from] of RANKS.entries()) {
+    const to = RANKS[(i + 1) % RANKS.length]!
+    const [a, b, , c, d] = to.approach(from.aim)
+    for (const [p, q] of [[a!, b!], [c!, d!]] as const) {
+      const heading = q.clone().sub(p).normalize()
+      for (const offset of [0, LOOP.lane * 2]) {
+        const start = p.clone().lerp(q, .5)
+        start.x -= offset * heading.z
+        start.z += offset * heading.x
+        const trail = new Directions(survey).follow(start, to.aim, 'drive', true, undefined, to)!
+        const { x, z } = trail.aim
+        assert.ok((x - start.x) * heading.x + (z - start.z) * heading.z > 3, from.name)
+        for (const leg of [trail.aim, ...trail.legs.slice(0, -2)]) {
+          assert.ok(radius(leg.x, leg.z) > LOOP.bend + 1.15, from.name + ' at ' + JSON.stringify(leg))
+        }
+      }
+    }
   }
 })
