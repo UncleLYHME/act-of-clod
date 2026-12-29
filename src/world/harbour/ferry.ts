@@ -6,6 +6,7 @@ import { DECK, TIDE, NORTH, SOUTH } from './chart.ts'
 import { Crossing, HULL } from './crossing.ts'
 import { callBox, launch, type CallBox } from './launch.ts'
 import { Helm } from './helm.ts'
+import { Commuters } from './commuters.ts'
 import { Aisle } from './aisle.ts'
 import type { Water } from './water.ts'
 
@@ -20,6 +21,7 @@ export class Ferry {
   readonly route = new Crossing()
   readonly helm = new Helm()
   readonly aisle: Aisle
+  private readonly commuters: Commuters
   private readonly boxes: CallBox[]
   private readonly s: Site
   private readonly startle: (x: number, z: number) => void
@@ -37,11 +39,17 @@ export class Ferry {
     this.water = water
     const box = (side: 1 | -1) => callBox(s, side, water.reflection, bank => this.boat.state === 'home' ? this.route.call(bank) : 'closed')
     this.boxes = [box(1), box(-1)]
-    this.boat = launch(s, water.reflection, this.helm, () => this.whistle(true))
+    this.commuters = new Commuters(s)
+    this.boat = launch(s, water.reflection, this.helm, this.commuters, () => this.whistle(true))
     this.aisle = new Aisle(this.boat)
   }
 
+  draw(dt: number): void {
+    this.commuters.draw(this.boat, this.route, this.helm.pressed, dt)
+  }
+
   reset(): void {
+    this.commuters.reset()
     this.route.reset()
     this.boat.before.setScalar(0)
     this.helm.pressed = this.horn = -10

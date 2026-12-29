@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
-import { notice } from '../gfx/signs.ts'
+import { notice, sign as enamel } from '../gfx/signs.ts'
 import type { Shape } from '../physics/thing.ts'
 import type { Site } from './context.ts'
 import { FIELD } from './football.ts'
@@ -88,6 +88,25 @@ export function scoreboard(s: Site): (home: number, away: number) => void {
   const sign = notice(['HOME     AWAY', '0   –   0'], 6, 2.16, { bg: '#141f2c', ink: '#ffe3a2', res: 80 })
   const face = sign.face()
   face.position.set(0, -.095, .27)
+  // Coming off the ferry, east is on the left. Keep this face with
+  // the scoreboard when a wild tackle takes it off its legs.
+  const reverse = (text: string, x: number, y: number, w: number, h: number, bg: string) => {
+    const label = enamel([text], w, h, { bg, ink: '#fff2ce', backlit: true, res: 79 })
+    label.position.set(x, y, -.258)
+    label.rotation.y = Math.PI
+    object.add(label)
+  }
+  const sea = '#104457'
+  b.box(6.76, 2.83, .04, 0, 0, -.227, 0xd79943, LOOK.metal, .012)
+  reverse('LOWER PREMIUM', 0, .48, 6.56, 1.67, sea)
+  reverse('CAR WASH', 1.38, -.879, 1.99, .765, '#226da3')
+  reverse('STUNT STRIP', -1.38, -.879, 1.99, .765, '#a22c37')
+  for (const e of [-1, 1]) {
+    b.box(.923, .765, .02, e * 2.82, -.879, -.254, e > 0 ? 0x226da3 : 0xa22c37, LOOK.paint, 0)
+    b.box(.619, .109, .018, e * 2.789, -.879, -.271, WHITE, LOOK.glow, 0)
+    for (const k of [-1, 1]) b.box(.369, .109, .018, e * 2.971, -.879 + k * .103, -.273,
+      WHITE, LOOK.glow, 0, { rz: -e * k * .78 })
+  }
   object.add(b.mesh(), face)
   shapes.push({ kind: 'box', half: [3.46, 1.485, .249] })
   s.add({ name: 'Final score', nature: 'bolted', cover: 'street', value: 850, at: [0, 3.24, BENCH - .4],

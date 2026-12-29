@@ -5,6 +5,7 @@ import { notice } from '../../gfx/signs.ts'
 import type { Shape, Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import { followCap } from '../plunger.ts'
+import type { Commuters } from './commuters.ts'
 import type { Helm } from './helm.ts'
 import type { Reflection } from './reflection.ts'
 import { DECK, NORTH, SOUTH } from './chart.ts'
@@ -15,7 +16,7 @@ const PALE = 0xe4c596, LIGHT = 0xffd87a, GREEN = 0x46ed98
 
 /** A walk-through launch. Low boarding ramps at both ends, with the
  * helm, seats and lifebelts clear of the centre of the deck. */
-export function launch(s: Site, reflection: Reflection, helm: Helm, whistle: () => void): Thing {
+export function launch(s: Site, reflection: Reflection, helm: Helm, commuters: Commuters, whistle: () => void): Thing {
   const g = new THREE.Group(), b = new Batch(), shapes: Shape[] = []
   const solid = (x: number, y: number, z: number, w: number, h: number, d: number) =>
     shapes.push({ kind: 'box', at: [x, y, z], half: [w / 2, h / 2, d / 2] })
@@ -61,6 +62,7 @@ export function launch(s: Site, reflection: Reflection, helm: Helm, whistle: () 
   b.cyl(.123, .147, .29, -.81, 2.658, 0, INK, LOOK.metal, 9)
   b.cyl(.047, .042, 1, -.81, 2.773, 0, INK, LOOK.metal, 8, { rx: Math.PI / 2 })
   helm.mount(g, b, shapes)
+  commuters.mount(shapes)
   const name = notice(['THE DEDUCTIBLE'], 2.26, .303, { bg: '#143a47', ink: '#ffeece', res: 110 })
   for (const side of [-1, 1]) {
     const face = name.face()
@@ -73,7 +75,10 @@ export function launch(s: Site, reflection: Reflection, helm: Helm, whistle: () 
   return s.add({ name: 'The Deductible', nature: 'moved', mass: 2900, grip: Infinity, wilful: true,
     at: [0, DECK, SOUTH - HULL - .09], value: 3150, cover: 'motor', object: g, shapes,
     plunger: (t, at) => helm.onButton(t, at) ? followCap(t, helm.cap) : undefined,
-    onSmack: (t, hit) => { if (helm.onButton(t, hit.at)) whistle() },
+    onSmack: (t, hit) => {
+      if (helm.onButton(t, hit.at)) whistle()
+      else commuters.startle(t, hit.at)
+    },
   })
 }
 

@@ -35,6 +35,7 @@ export class Harbour {
   }
 
   draw(dt: number, eye: THREE.Vector3): void {
+    this.ferry.draw(dt)
     this.market.draw(dt, eye)
     this.gulls.draw(dt, eye)
     this.moorings.draw(eye)

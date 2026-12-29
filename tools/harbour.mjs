@@ -24,7 +24,7 @@ try {
     }
     const sound = g.sound.play.bind(g.sound)
     g.sound.play = (name, cue) => {
-      if (['toll', 'foghorn', 'hoot', 'creak', 'step', 'tick', 'splash', 'wash'].includes(name) && cue?.at && w.pos.distanceTo(cue.at) < 5) events.push(name)
+      if (['toll', 'foghorn', 'hoot', 'creak', 'step', 'tick', 'splash', 'wash', 'yelp'].includes(name) && cue?.at && w.pos.distanceTo(cue.at) < 5) events.push(name)
       sound(name, cue)
     }
     const tap = code => { input.press(code); input.release(code) }
@@ -74,6 +74,16 @@ try {
     need(w.pos.x < -.29 && rush.claim.hurt.size === 1 && !events.includes('hoot'), 'ran into helm without impact')
     g.town.reset()
     wait(9)
+    for (const side of [-1, 1]) {
+      place(0, route.z + side * 1.44, side * Math.PI / 2, 1.03)
+      walk('KeyW', 12)
+      need(side * w.pos.x > .25 && side * w.pos.x < .32 && w.floor === boat, 'walked through a passenger')
+      tap('KeyQ')
+      wait(25)
+      need(events.includes('yelp') && !events.includes('hoot'), 'passenger did not react')
+      g.town.reset()
+      wait(9)
+    }
     // Leave the trigger before the bell finishes, still aboard at the
     // other end of the deck. This isn't a completed crossing.
     place(0, -154, 0, .12)
