@@ -46,6 +46,7 @@ export class Dashboard {
     this.parts.add(this.spokes)
     if (axles.parked) {
       this.instruments = new Instruments(axles.truck)
+      axles.meter?.fit(this.instruments.group)
       this.parts.add(this.instruments.group)
     }
     for (const glass of windows) {

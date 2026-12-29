@@ -5,6 +5,7 @@ import { Bumper, hub } from './cars/parts.ts'
 import { bonnet } from './cars/bonnet.ts'
 import { Headlamp } from './cars/lenses.ts'
 import type { RoofRack } from './cars/luggage.ts'
+import type { Taximeter } from './taxi/meter.ts'
 import { Wear } from './cars/wear.ts'
 import { damp, clamp } from '../core/math.ts'
 import { carPart } from './cars/views.ts'
@@ -20,6 +21,7 @@ export class Axles {
   /** Include roof racks and taxi signs in the clearance under a roller. */
   roof: number
   rack?: RoofRack
+  meter?: Taximeter
   readonly chassis: THREE.Object3D
   readonly contacts: Shape[] = []
   readonly doors: CarDoor[] = []

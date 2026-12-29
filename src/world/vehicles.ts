@@ -1,5 +1,6 @@
 import { checks, jamb, tray } from './car-door.ts'
 import { RoofRack } from './cars/luggage.ts'
+import { Taximeter } from './taxi/meter.ts'
 import { MOTORS, type Motor } from './cars/motors.ts'
 import { carPart, distance } from './cars/views.ts'
 import { rolling } from './axles.ts'
@@ -137,9 +138,6 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
       } else b.pipe([[x, 1.061, -.99], [x, 1.146, -.85], [x, 1.146, .254], [x, 1.061, .361]], .026, TRIM, LOOK.metal, 9)
     }
   }
-  if (taxi) {
-    b.box(0.72, 0.2, 0.26, 0, 1.17, -0.3, 0xfff0c4, LOOK.glow, 0.05)
-  }
 }
 const SIDE = Math.PI / 2
 const HATCH: Cabin = {
@@ -211,11 +209,11 @@ const MODELS: Record<number, readonly [string, Motor]> = {
 export function carSpec(at: readonly [number, number, number], ry: number, color: number, taxi = false): ThingSpec {
   const [name, motor] = MODELS[color] ?? ['Family hatchback', MOTORS.family]
   const car = rolling(carPart(`car${color}${taxi}`, b => hatch(b, color, taxi)), false, color, { cap: roofPaint(color), taxi, tag: plate(color, taxi) })
-  if (taxi) car.axles!.roof = 1.27
+  if (taxi) car.axles!.meter = new Taximeter(car.axles!)
   else if (color === MOVING) car.axles!.rack = new RoofRack(car.axles!)
   else if (motor === MOTORS.touring) car.axles!.roof = 1.172
   return {
-    name: taxi ? 'Taxi (meter running)' : name, motor: taxi ? MOTORS.taxi : motor, cover: 'motor', value: taxi ? 1500 : 1200, nature: 'loose', at: [at[0], at[1] + 0.68, at[2]], ry, mass: 340, bounce: 0.3, friction: 0.5,
+    name: taxi ? 'Taxi' : name, motor: taxi ? MOTORS.taxi : motor, cover: 'motor', value: taxi ? 1500 : 1200, nature: 'loose', at: [at[0], at[1] + 0.68, at[2]], ry, mass: 340, bounce: 0.3, friction: 0.5,
     shapes: [{ kind: 'box', half: [0.87, 0.42, 1.75], at: [0, -0.1, 0] }, { kind: 'box', half: [0.76, 0.4, 0.92], at: [0, 0.68, -0.33] },
       ...car.axles!.rack?.shapes ?? []], cabin: HATCH,
     debris: { bit: 'shard', color: [0xbfe3ea, color, 0xd0ccc0], n: 16 }, ...car,

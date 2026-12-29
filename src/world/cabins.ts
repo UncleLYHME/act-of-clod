@@ -138,8 +138,9 @@ export class Cabins {
       r.fig.prop = r.act === 'text' || r.act === 'call' ? 'phone' : r.act === 'drink' ? 'mug' : 'none'
       r.fig.shade = 0.92
       // Keep the same random sequence for everyone else in town.
-      if (thing.spec.axles?.parked && i < 2) r.who = null
+      if (thing.spec.axles?.parked && (i < 2 || thing.spec.axles.meter)) r.who = null
     })
+    thing.spec.axles?.meter?.show(rig.riders.some(r => !r.seat.drives && r.who) ? 0 : null)
   }
   /** Everything that is parked. Whatever drives is filled when it turns up. */
   cast(): void {
@@ -157,11 +158,13 @@ export class Cabins {
   /** Everybody out. */
   empty(thing: Thing): void {
     for (const r of this.rigs.get(thing)?.riders ?? []) r.who = null
+    thing.spec.axles?.meter?.show(null)
   }
   /** It has gone off. Nobody is hurt, everybody is the same colour. */
   wreck(thing: Thing): void {
     const rig = this.rigs.get(thing)
     if (!rig) return
+    thing.spec.axles?.meter?.show(0)
     for (const w of rig.windows) if (w.broken < 1) this.smash(rig, w, N.set(0, 6, 0))
     for (const r of rig.riders) {
       r.fig.shade = 0.22
