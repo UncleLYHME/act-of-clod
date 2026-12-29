@@ -98,26 +98,32 @@ try {
     wait(9)
     // Start the last stride beside a seated passenger. A jog into
     // their knees counts at closing speed, without the ferry's speed.
-    const jog = place(0, -154, 0, .12)
-    walk('KeyW', 152)
-    wait(268)
-    w.start(new T.Vector3(-.53, boat.body.translation().y + .023, route.z - .741), Math.PI, false)
-    w.floor = boat
-    wait(2)
-    w.vel.z = -3.7
-    let kneeSpeed = 0
-    const bump = jog.foot.bump.bind(jog.foot)
-    jog.foot.bump = (t, into) => {
-      if (t === boat && !w.grounded) kneeSpeed = Math.max(kneeSpeed, into)
-      return bump(t, into)
+    for (const direction of [-1, 1]) {
+      const jog = place(0, -154, 0, .12)
+      walk('KeyW', 152)
+      wait(direction < 0 ? 268 : 212)
+      const x = direction < 0 ? -.53 : .58, z = direction < 0 ? -.741 : .726
+      w.start(new T.Vector3(x, boat.body.translation().y + .023, route.z + z), direction < 0 ? Math.PI : 0, false)
+      w.floor = boat
+      wait(2)
+      w.vel.z = direction * 3.7
+      let kneeSpeed = 0
+      const bump = jog.foot.bump.bind(jog.foot)
+      jog.foot.bump = (t, into) => {
+        if (t === boat && !w.grounded) kneeSpeed = Math.max(kneeSpeed, into)
+        return bump(t, into)
+      }
+      const key = direction < 0 ? 'KeyW' : 'KeyS'
+      input.press(key)
+      tap('Space')
+      wait(direction < 0 ? 6 : 12)
+      input.release(key)
+      need(w.on && !jog.claim.hurt.size, 'spurious injury on the ferry')
+      if (direction < 0) need(kneeSpeed > 2.5 && kneeSpeed < 4, 'knee impact speed ' + kneeSpeed)
+      else need(w.pos.z - route.z > 1.2 && w.pos.y > 2.3 && w.underfoot === boat, 'knocked off the aft seat')
+      g.town.reset()
+      wait(9)
     }
-    input.press('KeyW')
-    tap('Space')
-    wait(6)
-    input.release('KeyW')
-    need(kneeSpeed > 2.5 && kneeSpeed < 4 && !jog.claim.hurt.size, 'spurious collision with seat ' + kneeSpeed)
-    g.town.reset()
-    wait(9)
     const rush = place(.633, route.z, -Math.PI / 2, 1.04)
     input.press('ShiftLeft')
     walk('KeyW', 31)

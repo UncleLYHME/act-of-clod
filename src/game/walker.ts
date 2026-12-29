@@ -1,8 +1,8 @@
 import type { Collider, KinematicCharacterController, RigidBody } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
-import { flaunt, getUp, type Boot } from '../actor/gait.ts'
+import { flaunt, getUp } from '../actor/gait.ts'
 import type { Soles } from '../actor/soles.ts'
-import { POSES, type PoseName } from '../actor/pose.ts'
+import { POSES } from '../actor/pose.ts'
 import { prepareReach, type Handover, type Reach } from '../actor/reach.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
 import { clamp, damp, wrap } from '../core/math.ts'
@@ -11,10 +11,12 @@ import type { Thing } from '../physics/thing.ts'
 import type { PersonId } from '../rules/people.ts'
 import { carry, pivot, type Carrier } from '../physics/carry.ts'
 import { Rebound, support } from '../physics/rebound.ts'
-import { HEIGHT, JOG, RUN, Stride, TALL } from './stride.ts'
+import { HEIGHT, JOG, RUN, Stride, TALL, type Wish } from './stride.ts'
 import { plant } from './kick.ts'
 import { clear } from './overlook.ts'
 
+export type { Wish } from './stride.ts'
+interface Hop { deck: Thing; drift: THREE.Vector3 }
 export type Footfall = (hard: number, at: THREE.Vector3, left: boolean) => void
 
 /** Metres from sole to scalp, and half as wide as a door allows. */
@@ -31,19 +33,6 @@ const LATE = 0.11, EARLY = 0.14
 const RISING = 0.55
 const V = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }
 
-export interface Wish {
-  facing?: number
-  boot?: Boot
-  /** Which way, in the world. Longer than 1 is no faster. */
-  x: number
-  z: number
-  /** Fraction of the way from a jog to a flat-out sprint. */
-  run: number
-  jump: boolean
-  jumpHeld?: boolean
-  /** Showing off. */
-  pose: PoseName | null
-}
 /** What happens on the way. */
 export interface Encounters {
   /** Share of speed left after the impact, or null if there was no contact to act on. */
@@ -196,7 +185,7 @@ export class Walker {
     this.stun = seconds
   }
 
-  step(h: number, meet: Encounters, cabin?: Carrier, hop?: { deck: Thing; drift: THREE.Vector3 }): void {
+  step(h: number, meet: Encounters, cabin?: Carrier, hop?: Hop): void {
     if (!this.on) return
     const { vel, wish, legs, pos } = this, busy = this.rising < 1 || this.stun > 0
     this.t += h
@@ -207,7 +196,7 @@ export class Walker {
     // first, because legs step aside for a tram as if it were a door
     const carrier = this.carrier = cabin?.body
     if (carrier && this.recovering) this.lying?.get('pelvis')?.p.addScaledVector(carrier.before, h)
-    this.dodge(h, meet, cabin?.enclose ? carrier : undefined)
+    this.dodge(h, meet, cabin?.enclose ? carrier : undefined, hop)
     if (!this.on) return
     // a step towards the speed they would like
     const far = Math.hypot(wish.x, wish.z), top = (JOG + (RUN - JOG) * wish.run) * (1 - Math.max(...this.limp) * 0.25)
@@ -278,7 +267,7 @@ export class Walker {
     this.shrug(m, h)
     const was = this.grounded, fall = -vel.y
     this.grounded = (grounded || legs.computedGrounded()) && vel.y <= 0
-    let kept = 1
+    let kept = 1, vessel: Thing | undefined
     const riding = cabin && carry(cabin, h, pos, vel, WIDE + .02, HEIGHT, was && this.floor === carrier, m,
       cabin.hard ? into => { kept = this.bump(cabin.body, into, meet) } : undefined)
     if (!this.on) return
@@ -304,7 +293,11 @@ export class Walker {
       }
       const relative = o.thing === hop?.deck ? V.copy(vel).sub(o.thing.before) : vel
       const into = Math.abs(relative.x * c.normal1.x + relative.z * c.normal1.z)
-      kept = Math.min(kept, this.bump(o.thing, into, meet))
+      const fraction = this.bump(o.thing, into, meet)
+      if (fraction < kept) {
+        kept = fraction
+        vessel = o.thing === hop?.deck ? o.thing : undefined
+      }
       // it may have ended there
       if (!this.on) return
     }
@@ -314,8 +307,8 @@ export class Walker {
       this.normal.copy(UP)
     }
     if (kept < 1 && this.stun <= 0) {
-      vel.x *= kept
-      vel.z *= kept
+      vel.x = vel.x * kept + (vessel?.before.x ?? 0) * (1 - kept)
+      vel.z = vel.z * kept + (vessel?.before.z ?? 0) * (1 - kept)
     } else if (this.stun <= 0 && this.walled()) {
       // nobody runs on the spot against a wall
       const x = m.x / h - (lift?.x ?? 0), z = m.z / h - (lift?.z ?? 0)
@@ -384,7 +377,7 @@ export class Walker {
   }
 
   /** Whatever is coming at them fast enough and is about to arrive. Passing by is not arriving. */
-  private dodge(h: number, meet: Encounters, carrier?: Thing): void {
+  private dodge(h: number, meet: Encounters, carrier?: Thing, hop?: Hop): void {
     const { coming, beside, physics, pos } = this
     coming.length = beside.length = 0
     this.leaving.clear()
@@ -427,7 +420,10 @@ export class Walker {
       if (t.mass <= 3) continue
       // jumping on top of it is their own doing
       const closing = W.copy(t.before).sub(this.vel).dot(V)
-      if (t.before.dot(V) <= SHOVED || closing < 0.5) continue
+      // A passenger travelling with the ferry can jump towards the
+      // stern. Only a change in its speed can run them down.
+      const approach = t.before.dot(V) - (t === hop?.deck ? hop.drift.dot(V) : 0)
+      if (approach <= SHOVED || closing < 0.5) continue
       // two steps ahead: any closer, and the legs have stepped aside already
       if (!c.castShape(t.before, this.shape, pos, UPRIGHT, this.vel, 0.02, h * 2.5, true)) continue
       meet.struck(t, closing)

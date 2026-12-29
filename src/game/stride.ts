@@ -1,6 +1,7 @@
 import type { RigidBody } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { gait, strideOf, type Boot } from '../actor/gait.ts'
+import type { PoseName } from '../actor/pose.ts'
 import { Landings, type Grade } from '../actor/grade.ts'
 import { clamp, damp, TAU } from '../core/math.ts'
 import { GRAVITY, RAPIER, STEP, WALKABLE, type Physics } from '../physics/physics.ts'
@@ -12,6 +13,20 @@ import type { Walker } from './walker.ts'
 export const JOG = 3.7, RUN = 8.8
 const v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
 export const TALL = 1.72, HEIGHT = TALL / 2 + .02
+
+export interface Wish {
+  facing?: number
+  boot?: Boot
+  /** Which way, in the world. Longer than 1 is no faster. */
+  x: number
+  z: number
+  /** Fraction of the way from a jog to a flat-out sprint. */
+  run: number
+  jump: boolean
+  jumpHeld?: boolean
+  /** Showing off. */
+  pose: PoseName | null
+}
 
 interface Progress {
   t: number
