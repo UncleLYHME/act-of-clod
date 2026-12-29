@@ -45,6 +45,18 @@ export class Directions {
 
   get via(): Hall | undefined { return this.trail?.via }
 
+  private get planner(): Itinerary {
+    return this.search ??= new Itinerary(this.survey, this.shops)
+  }
+
+  /** The route search owns a large scratch grid. Each synchronous search
+   * returns independent legs, so only progress needs a separate tracker. */
+  preview(): Directions {
+    const view = new Directions(this.survey, this.shops)
+    view.search = this.planner
+    return view
+  }
+
   follow(at: Point, to: Point, mode: Mode, ferry: boolean, turnIn = 3.5): Trail | null {
     const changed = this.mode !== mode || this.ferry !== ferry || !this.goal || gap(this.goal, to) > .85 ||
       this.route.some(leg => leg.hall && !leg.hall.shop.open())
@@ -67,8 +79,7 @@ export class Directions {
       this.goal = copy(to)
       this.mode = mode
       this.ferry = ferry
-      this.search ??= new Itinerary(this.survey, this.shops)
-      this.route = this.search.find(at, to, mode, ferry)
+      this.route = this.planner.find(at, to, mode, ferry)
       next = this.route.length > 1 && (!drive || this.route[1]!.by === 'drive') ? 1 : 0
     }
     if (!this.route.length) return this.trail = null

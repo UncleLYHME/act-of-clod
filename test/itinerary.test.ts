@@ -40,6 +40,22 @@ test('the compass keeps pointing into the lobby while the walker crosses the sil
   }
 })
 
+test('previewing another trip leaves the active shortcut and compass alone', () => {
+  const d = new Directions(plan, [shop])
+  const pinned = d.follow(street, garden, 'walk', true)!
+  const aim = { ...pinned.aim }
+  for (const by of ['walk', 'park'] as const) {
+    const end = { x: 0, z: NORTH - 6 }
+    const trip = d.preview().follow(street, end, by, true)
+    const actual = new Directions(plan, [shop]).follow(street, end, by, true)
+    assert.ok(trip?.legs.some(l => l.by === 'ferry'))
+    assert.deepEqual(trip, actual)
+    assert.equal(d.via?.entry, shop.front)
+    assert.equal(d.follow(street, garden, 'walk', true), pinned)
+    assert.deepEqual(pinned.aim, aim)
+  }
+})
+
 test('the ferry only joins the two landings, and sinking it reroutes along dry ground', () => {
   const d = new Directions(plan)
   const p = { x: 0, z: SOUTH + 12 }, q = { x: 0, z: NORTH - 6 }

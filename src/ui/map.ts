@@ -6,6 +6,7 @@ import { routesPage } from './routes.ts'
 import { downtown, drawMap, hit, projection, type Area } from './atlas.ts'
 import { ink, key } from './pictograms.ts'
 import type { Landmark } from '../game/places.ts'
+import type { Trail } from '../game/directions.ts'
 import { PRIZES } from '../rules/outings.ts'
 import { money } from '../core/math.ts'
 
@@ -27,12 +28,14 @@ function routeNote(g: Guide): string {
 }
 
 /** A pin in the index also works with the controller, without pointing at a canvas. */
-export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, view: 'here' | Area | 'routes' = 'here'): HTMLElement {
+export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, view: 'here' | Area | 'routes' = 'here',
+  trails = new Map<Destination, Trail | null>()): HTMLElement {
   const change = (to: typeof view): void => {
     const page = back.closest('.sheet')
     if (!page) return
-    page.replaceChildren(mapPage(g, back, resume, to))
-    back.focus({ preventScroll: true })
+    page.replaceChildren(mapPage(g, back, resume, to, trails))
+    const focus = page.querySelector<HTMLButtonElement>('.survey header [aria-pressed=true]') ?? back
+    focus.focus({ preventScroll: true })
   }
   const inside = !!g.here && !!g.inside && !g.gear
   if (view === 'routes') return routesPage(g, back, resume, () => change('street'))
@@ -42,6 +45,15 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   const out = !downtown(g.at.x, g.at.z)
   const wide = view === 'places' || view === 'here' && (g.target ? !g.target.building && g.target !== g.lookout : out)
   const area = wide ? 'places' : 'street'
+  // The world is paused while the map is open. Reuse the same route
+  // for the printed distance, the closest unvisited shops and the ink.
+  const trail = (a: Destination): Trail | null => {
+    if (!trails.has(a)) trails.set(a, g.available(a) ? g.routeTo(a) : null)
+    return trails.get(a) ?? null
+  }
+  const metres = (a: Destination): number => trail(a)?.metres ?? g.metres(a)
+  const range = (a: Destination): string => `${trail(a) ? '' : '≈'}${metres(a)} m`
+  const spoken = (a: Destination): string => `${metres(a)} metres${trail(a) ? '' : ' in a straight line'}`
   const { width, height } = projection[area]
   const canvas = h('canvas', { width: width * 5, height: height * 5,
     'aria-label': wide ? 'Town map. Choose a place or use the list.' : 'Street map. Choose an address or use the list.' })
@@ -57,11 +69,18 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   const wreck = !g.trial && g.recovery.offer
   const blocked = !!wreck && !g.town.lift.accepts(wreck)
   const service = blocked ? 'Clear the repair bay before calling a tow.' : 'Tow to Rear End Repairs for free.'
-  const hint = wreck ? service : g.target === g.garage ? g.garage.tip : wide ? trip
+  const hint = wreck ? service : inside || g.tower ? '≈ Straight-line distances. Go outside for directions.'
+    : g.target === g.garage ? g.garage.tip : wide ? trip
     : progress.count === progress.total ? `All ${progress.total} rooms inspected!`
     : progress.count ? `${progress.count}/${progress.total} rooms · Visit a whole floor for a bonus.` : 'Pin a stop. Walk through its door to earn a stamp.'
   const caption = h('p', { class: 'byline' }, g.trial ? routeNote(g) : hint)
   const heading = h('h2', {}, wide ? 'Town map' : 'Field visits')
+  const tabs = g.trial ? null : h('div', { class: 'shop-tabs', role: 'group', 'aria-label': 'Street map' },
+    ...([['street', 'Addresses'], ['places', 'Places']] as const).map(([id, name]) => {
+      const b = h('button', { type: 'button', 'aria-pressed': String(area === id), class: id + '-button' }, name)
+      b.addEventListener('click', () => { if (area !== id) change(id) })
+      return b
+    }))
   const clear = h('button', { type: 'button', class: 'btn quiet', hidden: !g.target }, g.trial ? 'End route' : 'Clear pin')
   clear.addEventListener('click', () => set(null))
   // The list doubles as a key, also while stepping through it on a pad.
@@ -69,7 +88,7 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   const highlight = (a?: Destination): void => {
     if (g.trial || a === lit) return
     lit = a
-    drawMap(canvas, g, area, lit)
+    drawMap(canvas, g, area, lit, lit ? trail(lit) : g.trail)
     caption.textContent = wreck && lit === g.garage ? service : lit && !lit.building ? lit.tip : hint
   }
   const row = (b: HTMLButtonElement, a: Destination): void => {
@@ -85,28 +104,30 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   list.addEventListener('pointerleave', () => highlight())
   // Keep the numbers in street order. Open the directory at the closest missing stamp.
   const nearby = wide || g.target ? [] : g.addresses.filter(a => !a.visited && a.building.structure.standing)
-    .sort((a, b) => g.metres(a) - g.metres(b)).slice(0, 3)
+    .sort((a, b) => metres(a) - metres(b)).slice(0, 3)
   if (!wide) g.addresses.forEach((a, i) => {
-    const selected = g.target === a, distance = g.metres(a)
+    const selected = g.target === a
     const rooms = progress.progress(a)
-    const status = !a.building.structure.standing ? 'Closed' : selected ? g.trial ? 'Next' : 'Pinned' : rooms || (a.visited ? 'Filed' : `${distance} m`)
-    const label = `${i + 1}. ${a.name}, ${a.visited ? 'visited' : 'unvisited'}, ${distance} metres` + (rooms === '✓' ? ', all rooms' : rooms ? ', rooms ' + rooms : '') + (nearby[0] === a ? ', nearest unvisited' : '')
+    const status = !a.building.structure.standing ? 'Closed' : selected ? g.trial ? 'Next' : 'Pinned' : rooms || (a.visited ? 'Filed' : '')
+    const distance = status === 'Closed' ? '' : range(a)
+    const label = `${i + 1}. ${a.name}, ${a.visited ? 'visited' : 'unvisited'}` + (distance ? ', ' + spoken(a) : '') +
+      (rooms === '✓' ? ', all rooms' : rooms ? ', rooms ' + rooms : '') + (nearby[0] === a ? ', nearest unvisited' : '')
     const b = h('button', { type: 'button', 'aria-pressed': String(selected), class: a.visited ? 'checked' : '', 'aria-label': selected || status === 'Closed' ? label + ', ' + status : label },
-      h('b', {}, String(i + 1)), h('span', {}, a.name), h('small', { class: status === '✓' ? 'tick' : '' }, status))
+      h('b', {}, String(i + 1)), h('span', {}, a.name), h('small', {}, status, status && distance && ' · ', distance))
     b.disabled = !a.building.structure.standing
     if (nearby.includes(a)) b.classList.add(nearby[0] === a ? 'nearest' : 'nearby')
     if (g.trial) b.setAttribute('aria-disabled', 'true')
     row(b, a)
   })
   const add = (a: Landmark): void => {
-    const open = g.available(a), chosen = a === g.target, metres = g.metres(a)
+    const open = g.available(a), chosen = a === g.target
     const done = g.stamped(a)
-    const tag = !open ? 'Closed' : chosen ? 'Pinned' : wide ? `${metres} m` : 'Bell'
+    const tag = !open ? 'Closed' : chosen ? 'Pinned · ' : ''
     const icon = h('b', { class: 'map-symbol' }, key(a.symbol))
     icon.style.backgroundColor = open ? ink(a.symbol) : '#696965'
     const item = h('button', { type: 'button', disabled: !open, 'aria-pressed': String(chosen), class: done ? 'checked' : '',
-      'aria-disabled': g.trial ? 'true' : undefined, 'aria-label': `${a.name}. ${a.tip}. ${done ? 'Completed. ' : ''}${tag}` },
-      icon, h('span', {}, a.name), h('small', {}, done ? '✓ ' + tag : tag))
+      'aria-disabled': g.trial ? 'true' : undefined, 'aria-label': `${a.name}. ${a.tip}. ${done ? 'Completed. ' : ''}${tag}${open ? spoken(a) : ''}` },
+      icon, h('span', {}, a.name), h('small', {}, done ? '✓ ' : '', tag, open && range(a)))
     row(item, a)
   }
   if (wide) g.places.forEach(add)
@@ -121,7 +142,6 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   })
   canvas.addEventListener('pointerleave', () => highlight())
   drawMap(canvas, g, area)
-  const switcher = button(wide ? 'Addresses' : 'Places', () => change(wide ? 'street' : 'places'), { class: 'places-button' })
   const repairs = wreck ? button(blocked ? 'Bay busy' : 'Call tow', () => {
     if (g.requestTow(wreck)) resume()
   }, { class: 'repairs-button dispatch' }) :
@@ -136,9 +156,9 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   }
   const total = wide ? `${g.completed} / ${g.places.length} places` : `${g.count} / ${g.addresses.length}`
   const arrow = g.trail ? 'Solid line to drive, dots to walk.' : wide ? 'Pin a place for directions.' : out ? 'Open Places to see your position.' : 'The red arrow shows where you are.'
-  return h('section', { class: g.trial ? 'atlas survey on-route' : 'atlas survey' }, h('header', {}, heading, h('b', {}, total)),
+  return h('section', { class: g.trial ? 'atlas survey on-route' : 'atlas survey' }, h('header', {}, heading, tabs, h('b', {}, total)),
     caption, h('div', { class: 'fold' }, canvas, list),
-    h('footer', { class: 'row' }, back, repairs, !g.trial && switcher, inside && button('Rooms', () => change('here')),
+    h('footer', { class: 'row' }, back, repairs, inside && button('Rooms', () => change('here')),
       !g.trial && button('Routes', () => change('routes'), { class: 'routes-button' }), clear,
       !inside && h('span', {}, g.trial ? 'Finish the route to move the pin.' : arrow)))
 }

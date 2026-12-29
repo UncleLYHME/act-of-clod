@@ -44,6 +44,18 @@ try {
   await page.evaluate(() => bot.transfer(true))
   assert.equal((await selected())[1], false, 'pin on the shop should still go to the door')
   await key('m')
+  await choose('Places')
+  const wheel = page.getByRole('button', { name: /^Skywheel/ })
+  const distance = await wheel.locator('small').innerText()
+  await wheel.tap()
+  await step()
+  assert.equal(distance, await page.locator('.pin span').innerText())
+  assert.equal(await page.evaluate(() => {
+    const g = clod.game.guide
+    return g.trail.metres > g.metres(g.target) + 50
+  }), true, 'drive should include the ring road')
+  await key('m')
+  await choose('Addresses')
   await wrench(132, -13, 208, REPAIRS.z)
   await key('m')
   await wrench(288, -20, 454, 61)

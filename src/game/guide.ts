@@ -238,21 +238,29 @@ export class Guide {
     }
   }
 
-  get driveUp(): boolean {
-    const a = this.target
+  private byCar(a: Destination | null): boolean {
     return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a === this.garage)
   }
+
+  get driveUp(): boolean { return this.byCar(this.target) }
 
   /** Directions affect the map and compass only. Arrivals, stamps and
    * the room directory still use the actual distance to the entrance. */
   get trail(): Trail | null {
-    if (!this.target || !this.gear && (this.inside || this.tower)) return null
-    const mode = !this.gear ? 'walk' : this.driveUp ? 'drive' : 'park'
+    return this.target && this.routeTo(this.target)
+  }
+
+  /** A map preview uses the same doors and turn-in distances as a pin.
+   * Never move the player's route cursor while browsing another stop. */
+  routeTo(a: Destination): Trail | null {
+    if (!this.directions || !this.gear && (this.inside || this.tower)) return null
+    const nav = a === this.target ? this.directions : this.directions.preview()
+    const mode = !this.gear ? 'walk' : this.byCar(a) ? 'drive' : 'park'
     // Leave enough road to turn a car through a right angle and be
     // facing straight ahead by the time the bonnet reaches the posts.
     const radius = this.vehicle?.spec.axles?.truck ? 4.24 : 3.51
-    const turnIn = this.target === this.garage ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
-    return this.directions?.follow(this.at, this.door(this.target), mode, this.town.harbour.ferry.boat.state === 'home', turnIn) ?? null
+    const turnIn = a === this.garage ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
+    return nav.follow(this.at, this.door(a), mode, this.town.harbour.ferry.boat.state === 'home', turnIn)
   }
 
   get completed(): number { return this.save.outings?.length ?? 0 }

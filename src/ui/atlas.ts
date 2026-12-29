@@ -5,6 +5,7 @@ import { COURT } from '../world/park/balance.ts'
 import { DISC } from '../world/park/spin.ts'
 import { FIELD } from '../world/football.ts'
 import type { Address, Destination, Guide } from '../game/guide.ts'
+import type { Trail } from '../game/directions.ts'
 import type { Landmark, Symbol } from '../game/places.ts'
 import { ink, mark } from './pictograms.ts'
 
@@ -70,8 +71,7 @@ export function hit(canvas: HTMLCanvasElement, e: MouseEvent, g: Guide, area: Ar
 
 /** The ink outline keeps a yellow route visible on both asphalt and paper.
  * Draw each leg in one stroke so the dots stay spaced around corners. */
-function directions(c: CanvasRenderingContext2D, g: Guide, pen: number): void {
-  const trail = g.trail
+function directions(c: CanvasRenderingContext2D, g: Guide, pen: number, trail: Trail | null): void {
   if (!trail) return
   c.save()
   c.lineCap = c.lineJoin = 'round'
@@ -97,7 +97,7 @@ function directions(c: CanvasRenderingContext2D, g: Guide, pen: number): void {
 }
 
 /** One survey drawing. The small copy turns with the camera, the fold-out keeps north at the top. */
-export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local', lit?: Destination): void {
+export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local', lit?: Destination, trail = g.trail): void {
   // Keep alpha even though the paper is opaque. With an opaque overlay some
   // Chromium compositors also punch out a map-sized rectangle above the game.
   const c = canvas.getContext('2d')
@@ -107,6 +107,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   const { width, height, centre } = projection[wide ? 'places' : 'street']
   const scale = local ? w / (g.gear ? 70 : 54) : w / width
   c.setTransform(1, 0, 0, 1, 0, 0)
+  c.lineJoin = c.lineCap = 'round'
   c.fillStyle = '#c0d5a2'
   c.fillRect(0, 0, w, h)
   c.translate(w / 2, h / 2)
@@ -146,7 +147,6 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   c.lineWidth = 3
   c.strokeStyle = '#719568'
   c.stroke()
-  c.lineJoin = c.lineCap = 'round'
   if (!local || z < -85) {
     // Tide line, slipways, walking piers, ferry and the two banks.
     path('M-21 -210H21V-201H-21Z M-45 -160H45V-151H-45Z', '#efcb92', '#cba677', .6)
@@ -297,7 +297,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     }
     c.restore()
   }
-  directions(c, g, wide ? 2.4 : local ? g.gear ? 1.2 : 1 : 1.39)
+  directions(c, g, wide ? 2.4 : local ? g.gear ? 1.2 : 1 : 1.39, trail)
   const clock = g.lookout.front
   if (!local && !wide && g.town.tower.standing) {
     const cx = clock.x, cy = clock.z - 3.2, r = 5.3
@@ -361,10 +361,11 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
       }
     }
   }
-  if (g.target && (local || g.target.building || !wide && g.target === g.lookout)) {
-    const p = g.door(g.target), k = local ? Math.min(1, (w / scale * 0.41) / Math.max(1, g.metres(g.target))) : 1
+  const stop = lit ?? g.target
+  if (stop && (local || stop.building || !wide && stop === g.lookout)) {
+    const p = g.door(stop), k = local ? Math.min(1, (w / scale * 0.41) / Math.max(1, g.metres(stop))) : 1
     const a = x + k * (p.x - x), b = z + k * (p.z - z)
-    if (!local || k === 1 && g.target.building || k < 1 && !g.trail) {
+    if (!local || k === 1 && stop.building || k < 1 && !trail) {
       dot(a, b, local ? 2.5 : wide ? 6.8 : 3, GOLD, INK, local ? .7 : 1.2)
       dot(a, b, wide ? 2 : 1, INK)
     }

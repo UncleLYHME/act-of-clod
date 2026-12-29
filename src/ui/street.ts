@@ -124,7 +124,7 @@ export class Street {
       } else label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
       this.pointer.style.transform = `rotate(${bearing(g)}deg)`
       label(this.stop, g.target.name)
-      label(this.distance, `${remaining} m`)
+      label(this.distance, `${trail ? '' : '≈'}${remaining} m`)
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
     if (drive.securing) return 'Securing the car'

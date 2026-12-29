@@ -339,7 +339,6 @@
 }
 @media (hover: hover) {
   .directory button:hover:enabled:not([aria-disabled], [aria-pressed='true']) { background: #fff8e6; }
-  .atlas .places-button:hover { background: #ffe481; }
 }
 .directory [aria-pressed='true'] { background: var(--marker); }
 .map .directory button:focus-visible, [data-device='pad'] .map .directory button:focus {
@@ -348,10 +347,8 @@
 }
 .on-route canvas, .directory button[aria-disabled], .directory button:disabled { cursor: default; }
 .directory button[aria-disabled]:not([aria-pressed='true']) { color: var(--carbon); font-weight: 600; }
-.atlas .places-button { background: var(--marker); }
 .atlas .repairs-button { display: inline-flex; align-items: center; gap: 6px; }
 .atlas .dispatch:enabled { background: var(--marker); }
-.atlas .dispatch:enabled + .places-button { background: var(--paper); }
 .routes .stops { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .routes .choice { gap: 9px; grid-template-rows: auto 1fr auto; padding: 16px; }
 .routes .choice b { color: var(--ok); font-variant-numeric: tabular-nums; }
@@ -363,7 +360,6 @@
 .directory small { white-space: nowrap; }
 .directory .checked b { background: var(--ok); }
 .directory .checked small { color: var(--ok); }
-.directory .checked small.tick { font-size: 21px; }
 .directory button[aria-pressed='true'] small { font-weight: 900; color: var(--ink); }
 .floor-plan header { flex-wrap: nowrap; margin-bottom: 6px; }
 .floor-plan h2 { margin: 0 auto 0 0; }
@@ -427,6 +423,21 @@
   height: min(100cqh - 44px, 685px, 54cqw + 178px);
 }
 .survey .fold { grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.survey header { flex-wrap: nowrap; margin-block-end: 6px; }
+.survey .shop-tabs { padding: 0; border: none; flex-wrap: nowrap; }
+.survey .shop-tabs button { border: 3px solid var(--ink); border-radius: 8px; padding: 6px 12px; }
+.survey .shop-tabs [aria-pressed='true'] { color: var(--ink); background: var(--marker); }
+.survey .directory small { font-size: 14px; font-variant-numeric: tabular-nums; }
+.survey .byline { min-height: 1.4em; }
+@container (width < 665px) {
+  .survey:not(.on-route) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .survey .shop-tabs button { font-size: 14px; padding-inline: 9px; }
+}
+@container (width < 400px) {
+  .survey .shop-tabs button { font-size: 13px; padding-inline: 7px; }
+  .survey .directory small { font-size: 12px; }
+  .survey header b { white-space: nowrap; }
+}
 .survey .fold canvas, .survey .directory { height: 100%; min-height: 0; }
 .survey footer .btn { min-height: 40px; }
 .survey footer span { font-size: 14px; }
@@ -448,6 +459,7 @@
   .survey .byline { min-height: 2.7em; margin-block-end: 4px; }
 }
 @media (max-width: 352px) and (orientation: portrait) {
+  .survey header b { font-size: 13px; }
   .survey footer:has(.btn:nth-child(4):not([hidden])):not(:has(.btn:nth-child(5):not([hidden]))) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
