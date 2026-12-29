@@ -51,6 +51,35 @@ test('fixed scenery keeps the original triangles in draw order and culls only wh
   assert.deepEqual(draw(), [[length, length]])
 })
 
+test('a shopfront draws together until a panel bends, moves out of sight or changes colour', () => {
+  const mesh = new Roll(5, 20, 30, new THREE.MeshBasicMaterial()), lens = new THREE.PerspectiveCamera(60, 1, .1, 100)
+  const wall = new THREE.Matrix4().makeTranslation(0, 0, -10)
+  for (let i = 0; i < 5; i++) {
+    const id = mesh.addInstance(mesh.addGeometry(bounds(new THREE.PlaneGeometry().translate(i - 2, 0, 0))))
+    mesh.setMatrixAt(id, wall)
+  }
+  mesh.join(0, 5)
+  const ranges = mesh as unknown as { _multiDrawCount: number; _multiDrawCounts: Int32Array; _indirectTexture: THREE.DataTexture }
+  const draw = () => {
+    mesh.onBeforeRender(null, null, lens)
+    return Array.from({ length: ranges._multiDrawCount }, (_, i) => [ranges._indirectTexture.image.data![i], ranges._multiDrawCounts[i]])
+  }
+  const split = [[0, 12], [2, 6], [3, 12]]
+  assert.deepEqual(draw(), [[0, 30]])
+  mesh.setMatrixAt(2, new THREE.Matrix4().makeTranslation(0, 0, -10.03))
+  assert.deepEqual(draw(), split)
+  mesh.setMatrixAt(2, new THREE.Matrix4().makeTranslation(0, 0, 10))
+  assert.deepEqual(draw(), [[0, 12], [3, 12]])
+  mesh.setColorAt(2, new THREE.Vector4(1, 1, 1, .6))
+  mesh.setMatrixAt(2, wall)
+  assert.deepEqual(draw(), split)
+  mesh.setColorAt(2, new THREE.Vector4(1, 1, 1, 1))
+  assert.deepEqual(draw(), [[0, 30]])
+  mesh.deleteInstance(2)
+  mesh.setMatrixAt(3, wall)
+  assert.deepEqual(draw(), [[0, 12], [3, 12]])
+})
+
 /** `Roll` puts shapes away by itself, in fields that three keeps to itself. */
 test('a shape is put away where three would have put it', () => {
   const list = [new Batch().box(1, 2, 3, 0, 1, 0, 0xcc8844), new Batch().ball(0.4, 1, 0, 0, 0x88aacc).pipe([[0, 0, 0], [0, 1, 0]], 0.1, 0x222222), new Batch().box(2, 2, 2, 5, 0, 0, 0xffffff)].map((b) => bounds(b.bake()))

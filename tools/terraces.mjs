@@ -155,6 +155,14 @@ try {
       town.reset()
       need(!pieces().length && Math.max(...offsets()) < .0003 && physics.world.bodies.len() === bodies, 'bad rebuild')
     }
+    // A knock after a rebuild must not leave the returned sheet just
+    // far enough out of line to keep the front in separate draws.
+    hz = 60
+    fresh()
+    knock()
+    wait(29)
+    const pose = kit.mesh.getMatrixAt(sheets[0], new T.Matrix4())
+    need(sheets.every(id => kit.mesh.getMatrixAt(id, matrix).equals(pose)), 'shopfront split after reset and knock')
     // Overfill the pool from both ends of the street, even reusing
     // slots whose old panels are still in flight.
     fresh()

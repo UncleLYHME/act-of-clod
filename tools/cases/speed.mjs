@@ -293,7 +293,13 @@ export default [
         fixed.getMatrixAt(i, M)
         if (!identity.equals(M)) throw new Error('joined scenery has a local transform')
       }
-      let joined = 0, streets = 0, skipped = 0
+      const stock = game.town.site.goods, fronts = new Map(), pose = new THREE.Matrix4()
+      for (const [key, geo] of stock.shared) {
+        const match = /^(?:sheet|flat)([0-9]+)/.exec(key)
+        if (match) fronts.set(geo, match[1])
+      }
+      const shop = stock.items.map(it => fronts.get(it.geo))
+      let joined = 0, streets = 0, boards = 0, skipped = 0
       const sent = (m, list) => {
         const got = new Set(), bytes = m.geometry.index.array.BYTES_PER_ELEMENT
         for (let i = 0; i < m._multiDrawCount; i++) {
@@ -302,7 +308,10 @@ export default [
           do {
             if (id !== first) {
               if (m === fixed) streets++
-              else {
+              else if (m === stock.mesh) {
+                if (!shop[first] || shop[first] !== shop[id] || !m.getMatrixAt(first, pose).equals(m.getMatrixAt(id, M))) throw new Error('joined different shop panels')
+                boards++
+              } else {
                 if (m !== wall.mesh || !faces.has(first) || faces.get(first) !== faces.get(id)) throw new Error('joined across walls')
                 joined++
               }
@@ -382,7 +391,8 @@ export default [
       if (!streets || !skipped) throw new Error('scenery never joined or culled')
       if (edge > same * 1e-4) throw new Error('wrong about ' + edge + ' of ' + same)
       if (!spared) throw new Error('the sun draws everything')
-      return { same, edge, joined, streets, skipped, spared: Math.round(spared / 40), resting: resting.length }
+      if (!boards) throw new Error('no shop panels joined')
+      return { same, edge, joined, streets, boards, skipped, spared: Math.round(spared / 40), resting: resting.length }
     })()`,
   },
 ]

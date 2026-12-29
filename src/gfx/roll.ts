@@ -20,6 +20,8 @@ interface List { ids: Int32Array; at: Int32Array; n: number; start: Int32Array; 
 
 const BUCKETS = 48
 const PV = new THREE.Matrix4(), FRUSTUM = new THREE.Frustum(), BALL = new THREE.Sphere(), P = new Float64Array(24), HEADS = new Int32Array(BUCKETS + 1)
+const A = new THREE.Matrix4(), B = new THREE.Matrix4(), C = new THREE.Vector4(), D = new THREE.Vector4()
+const TOGETHER = 1, APART = 2
 
 /**
  * A `BatchedMesh` that knows who is in it. The original goes through everything it has ever been given to find out
@@ -113,16 +115,23 @@ export class Roll extends THREE.BatchedMesh {
   }
   override deleteInstance(id: number): this {
     this.seen(id, false, false)
+    this.unlink(id)
     return super.deleteInstance(id)
   }
   override setMatrixAt(id: number, m: THREE.Matrix4): this {
     super.setMatrixAt(id, m)
+    if (this.joins) this.align(id)
     const { elements: e } = m, { own, balls } = this, k = id * 4, x = own[k] ?? 0, y = own[k + 1] ?? 0, z = own[k + 2] ?? 0
     const a = e[0], b = e[1], c = e[2], d = e[4], f = e[5], g = e[6], h = e[8], i = e[9], j = e[10]
     balls[k] = a * x + d * y + h * z + e[12]
     balls[k + 1] = b * x + f * y + i * z + e[13]
     balls[k + 2] = c * x + g * y + j * z + e[14]
     balls[k + 3] = (own[k + 3] ?? 0) * Math.sqrt(Math.max(a * a + b * b + c * c, d * d + f * f + g * g, h * h + i * i + j * j))
+    return this
+  }
+  override setColorAt(id: number, color: THREE.Color | THREE.Vector4): this {
+    super.setColorAt(id, color)
+    if (this.joins) this.align(id)
     return this
   }
   override setVisibleAt(id: number, on: boolean): this {
@@ -142,8 +151,15 @@ export class Roll extends THREE.BatchedMesh {
     put(this.camera, id, camera)
     put(this.sun, id, sun)
   }
+  private unlink(id: number): void {
+    if (!this.joins) return
+    if (id) this.joins[id - 1] = 0
+    this.joins[id] = 0
+  }
   /** Which shape they see. The sun is easily fooled. */
   shape(id: number, camera: number, sun: number): void {
+    // A substitute outline need not lie next to the old neighbours.
+    if (this.joins) this.unlink(id)
     const { _geometryInfo: info } = this.inside, bytes = this.geometry.index?.array.BYTES_PER_ELEMENT ?? 4
     for (const [l, s] of [[this.camera, info[camera]], [this.sun, info[sun]]] as const) if (s) {
       l.start[id] = s.start * bytes
@@ -151,16 +167,29 @@ export class Roll extends THREE.BatchedMesh {
     }
   }
 
-  /** Consecutive, fixed faces in world space. Each can draw its
-   * neighbour too, provided both made it through the frustum test. */
+  /** Contiguous faces can share a draw as long as the first one's
+   * transform and tint also describe every neighbour in the range. */
   join(first: number, n: number): void {
     if (n < 2) return
     const links = this.joins ??= new Uint8Array(this.picked.length)
     const { start, count } = this.camera, bytes = this.geometry.index?.array.BYTES_PER_ELEMENT ?? 4
     // Never bridge a gap if the batch reserves padding between shapes.
     for (let i = first; i < first + n - 1; i++) {
-      if ((start[i] as number) + (count[i] as number) * bytes === start[i + 1]) links[i] = 1
+      if ((start[i] as number) + (count[i] as number) * bytes !== start[i + 1]) continue
+      if (this.sun.start[i] !== start[i] || this.sun.start[i + 1] !== start[i + 1] || this.sun.count[i] !== count[i]) continue
+      links[i] = this.match(i)
     }
+  }
+  /** Compare the values actually sent to the GPU, only on a change.
+   * One board can flex or break off, then rejoin its row on reset. */
+  private match(i: number): number {
+    return this.getMatrixAt(i, A).equals(this.getMatrixAt(i + 1, B)) &&
+      this.getColorAt(i, C).equals(this.getColorAt(i + 1, D)) ? TOGETHER : APART
+  }
+  private align(id: number): void {
+    const links = this.joins!
+    if (links[id - 1]) links[id - 1] = this.match(id - 1)
+    if (links[id]) links[id] = this.match(id)
   }
 
   override onBeforeRender = (_r: unknown, _s: unknown, camera: THREE.Camera): void => { this.call(this.camera, camera, this.nearest) }
@@ -208,9 +237,9 @@ export class Roll extends THREE.BatchedMesh {
       let write = 0
       for (let i = 0; i < m; i++) {
         const id = who[i] as number
-        if (this.joins[id - 1] && picked[id - 1]) continue
+        if (this.joins[id - 1] === TOGETHER && picked[id - 1]) continue
         let count = l.count[id] as number
-        for (let j = id; this.joins[j] && picked[j + 1]; j++) count += l.count[j + 1] as number
+        for (let j = id; this.joins[j] === TOGETHER && picked[j + 1]; j++) count += l.count[j + 1] as number
         starts[write] = l.start[id] as number
         counts[write] = count
         who[write++] = id

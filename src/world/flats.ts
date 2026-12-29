@@ -74,6 +74,7 @@ export class Timber {
 export class Flat {
   readonly section: Section
   private readonly boards: Board[] = []
+  private readonly row: number[] = []
   private readonly s: Site
   private readonly pivot: THREE.Vector3
   private touched?: Board
@@ -83,6 +84,7 @@ export class Flat {
     this.pivot = new THREE.Vector3(0, h / 2, 0)
     this.section = (x, y, w, height, depth, draw, sound = 'clink') => {
       const id = s.goods.of(`sheet${index}/${this.boards.length}`, draw, at, ry)
+      this.row.push(id)
       const z = y > SHOP_HEIGHT ? -.018 : depth / 2 - .06
       this.boards.push({ id, sound, centre: new THREE.Vector3(x, y, z), half: [w * .493, height * .49, depth / 2] })
     }
@@ -115,12 +117,16 @@ export class Flat {
   }
 
   reset(): void {
-    if (this.touched) this.s.goods.home(this.touched.id)
+    // After a crash the upright pose has been through Rapier. Restore
+    // the whole row to the same exact matrix when a knock settles.
+    if (this.touched) for (const id of this.row) this.s.goods.home(id)
     this.touched = undefined
   }
 
   skin(braces: number) {
-    const ids = [braces, ...this.boards.map(board => board.id)]
+    const ids = this.row
+    ids.push(braces)
+    this.s.goods.row(ids)
     return {
       place: (p: THREE.Vector3, q: THREE.Quaternion) => {
         for (const id of ids) this.s.goods.place(id, p, q, this.pivot)

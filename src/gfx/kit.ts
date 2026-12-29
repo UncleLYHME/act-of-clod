@@ -91,6 +91,7 @@ export class Kit {
   /** What is left of a piece in each of `VIEWS`. */
   private readonly outlines = new Map<number, readonly (readonly Cut[])[]>()
   private readonly items: Item[] = []
+  private readonly rows: number[][] = []
   private readonly shared = new Map<string, number>()
   private readonly small = new Map<number, number>()
   private readonly details: { id: number; full: number; draft: number; near: boolean }[] = []
@@ -100,6 +101,12 @@ export class Kit {
 
   constructor(cracks: boolean) {
     this.cracks = cracks
+  }
+
+  /** Pieces made side by side in the same frame, like a shop window
+   * and its door. They can come apart without replacing their geometry. */
+  row(ids: number[]): void {
+    this.rows.push(ids)
   }
 
   /** A one-off piece whose geometry is already in world space. */
@@ -168,6 +175,11 @@ export class Kit {
       if (draft !== undefined) this.details.push({ id, full, draft, near: true })
     }
     this.small.clear()
+    for (const row of this.rows) for (let i = 1; i < row.length; ++i) {
+      const prev = row[i - 1]
+      if (prev !== undefined && row[i] === prev + 1) mesh.join(prev, 2)
+    }
+    this.rows.length = 0
     bundles.forEach((bundle, b) => {
       bundle.views = (views[b] ?? []).map((sides) => {
         const view = sides.map(({ shape, way, from }): Side => {
