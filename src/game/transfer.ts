@@ -1,11 +1,10 @@
 import * as THREE from 'three'
 import { Boarding } from '../actor/boarding.ts'
+import { clears, swingDoor } from '../actor/car-doorway.ts'
 import type { Stance } from '../actor/stance.ts'
-import { TREAD } from '../audio/tread.ts'
 import { wrap } from '../core/math.ts'
-import { FEET, RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
-import { jamb, VAN_STEP } from '../world/car-door.ts'
+import { jamb } from '../world/car-door.ts'
 import { paved } from '../world/ground.ts'
 import type { FlingWorld } from './fling.ts'
 import { clear } from './overlook.ts'
@@ -14,8 +13,7 @@ import type { Encounters } from './walker.ts'
 
 const origin = new THREE.Vector3(), angle = new THREE.Quaternion(), flat = new THREE.Quaternion()
 const point = new THREE.Vector3(), delta = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0)
-const face = new THREE.Quaternion(), spin = new THREE.Quaternion()
-const duration = 1.86
+const face = new THREE.Quaternion()
 /** Beyond this lean the step and hand holds no longer line up with the road. */
 export const BOARD_UP = .79
 
@@ -26,43 +24,6 @@ function frame(car: Thing): number {
   const yaw = Math.atan2(front.x, front.z)
   flat.setFromAxisAngle(axis, yaw)
   return yaw
-}
-
-/** Leave room for the full thickness of the panel at every point along
- * the arc. Vans also need space to step up onto the running board. */
-function clearance(w: FlingWorld, car: Thing, path: Boarding): boolean {
-  const { door } = path
-  const { low, roof, front, back } = jamb(door.van)
-  if (door.step) {
-    // A low crate or a fallen pole can be below the sweep of the panel
-    // and still be in the path of the step as it slides out and forward.
-    const { y, width, length } = VAN_STEP
-    const tread = new RAPIER.Cuboid(width / 2, .052, length / 2)
-    for (let i = 0; i <= 4; i++) {
-      door.tread(point, i / 4).setY(y - .042).applyQuaternion(angle).add(origin)
-      if (w.physics.world.intersectionWithShape(point, angle, tread, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
-        FEET, undefined, car.body)) return false
-    }
-  }
-  const shape = new RAPIER.Cuboid(.122, (roof - low) / 2, (front - back) / 2 + .036)
-  const minimum = door.van ? 1.1 : .77
-  // Include the narrowest usable angle even if the last bin or bollard
-  // falls between two samples.
-  const through = Math.ceil(minimum / .08)
-  const steps = through + Math.ceil((path.arc - minimum) / .08)
-  let free = 0
-  for (let k = 1; k <= steps; k++) {
-    const turn = k <= through ? minimum * k / through : minimum + (path.arc - minimum) * (k - through) / (steps - through)
-    door.edge(turn, point).lerp(door.pivot, .5).setY((roof + low) / 2).applyQuaternion(angle).add(origin)
-    face.copy(angle).multiply(spin.setFromAxisAngle(axis, -door.side * turn))
-    if (w.physics.world.intersectionWithShape(point, face, shape, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
-      FEET, undefined, car.body)) {
-      path.arc = free
-      return k > through
-    }
-    free = turn
-  }
-  return true
 }
 
 function landing(w: FlingWorld, car: Thing, path: Boarding): THREE.Vector3 | null {
@@ -128,7 +89,7 @@ export class Transfer {
       if (!exit && Math.abs(local.x) > .65 && door.side !== side) continue
       const path = new Boarding(door, seat.at, 0, w.doll.carrying, exit)
       const at = landing(w, car, path)
-      if (!at || !clearance(w, car, path)) continue
+      if (!at || !clears(w.physics, car, path)) continue
       const cost = exit ? (paved(at.x, at.z) ? 0 : 2) + (door.side === Math.sign(seat.at[0]) ? 0 : 1) : at.distanceToSquared(w.walker.pos)
       options.push({ at, path, cost })
     }
@@ -173,7 +134,7 @@ export class Transfer {
       this.waypoint = undefined
       this.closest = Infinity
     } else if (!this.waypoint && !passing && gap < .045 && this.elapsed >= .15 && Math.abs(wrap(yaw - walker.yaw)) < .09 && Math.hypot(walker.vel.x, walker.vel.z) < 1) {
-      if (!clearance(this.w, this.car, this.path)) return 'abort'
+      if (!clears(this.w.physics, this.car, this.path)) return 'abort'
       this.path.start.y = walker.pos.y - .88 - origin.y
       this.stride = this.w.ragdoll.stance()
       walker.board()
@@ -194,25 +155,7 @@ export class Transfer {
     if (car.state !== 'home' || point.set(0, 1, 0).applyQuaternion(angle).y < BOARD_UP ||
       origin.distanceToSquared(this.start) > .14 || car.before.lengthSq() > 6.25) return 'wreck'
     if (this.approaching) return this.approach(h, meet, passing)
-    const before = this.progress
-    // Once latched, settle the last heel and release the controls. The
-    // case can change hands during the first stride on the pavement.
-    const rate = this.leaving ? -1 - .52 * (1 - THREE.MathUtils.smoothstep(before, .06, .169)) : 1
-    const t = this.progress = THREE.MathUtils.clamp(before + rate * h / duration, path.begin, path.end)
-    path.swing(t, this.leaving)
-    const crossed = (value: number) => this.leaving ? t <= value && before > value : before < value && t >= value
-    const at = point.copy(t > .5 ? path.door.lever.position : path.door.handle.position).applyMatrix4(path.door.leaf.matrix).applyQuaternion(angle).add(origin)
-    if (crossed(this.leaving ? .948 : .164)) w.sound.play('latch', { at, k: .94 })
-    const board = path.door.step
-    if (board && (crossed(this.leaving ? .566 : .435) || crossed(this.leaving ? .516 : .54))) {
-      w.sound.play('step', { at: delta.copy(board.position).applyQuaternion(angle).add(origin), k: .47, step: TREAD.metal })
-    }
-    if ((!board && crossed(.449)) || (this.leaving && crossed(.316))) {
-      w.sound.play('step', { at: delta.copy(path.start).applyQuaternion(angle).add(origin), k: .41 })
-    }
-    if (!this.leaving && crossed(.653)) w.sound.play('thud', { at, k: .14 })
-    if (path.carrying && crossed(1.033)) w.sound.play('grab', { at: origin, k: .22 })
-    if (crossed(this.leaving ? .169 : .94)) w.sound.play('carShut', { at })
+    const t = this.progress = swingDoor(w.sound, car, path, this.progress, this.leaving, h)
     if (!this.leaving && t === path.end) return 'driving'
     if (this.leaving && t === path.begin) {
       const floor = landing(w, car, path)
