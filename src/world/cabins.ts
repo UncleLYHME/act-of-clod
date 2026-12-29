@@ -147,6 +147,23 @@ export class Cabins {
     for (const { thing } of this.rigs.values()) if (!thing.spec.offstage) this.board(thing, thing.spec.nature === 'moved')
   }
 
+  /** Keep the same face and clothes from the rank to the front seat. */
+  passenger(thing: Thing, who: Character | null): void {
+    const rig = this.rigs.get(thing), r = rig?.riders[1]
+    if (!rig || !r) return
+    r.who = who
+    r.fig.shown = false
+    if (!who) return
+    const { size } = rig.cabin
+    r.fig.look = { ...who.look, tall: size, wide: size * who.look.wide }
+    r.fig.prop = 'none'
+    r.fig.shade = .92
+    r.act = 'sit'
+    r.fright = r.turn = r.t = 0
+    r.fig.face.react(r.act, 0, 2)
+    perform(r.fig.limbs, r.act, 0, who.gait, 'none', 11, 1)
+  }
+
   /** The driver gets out, unless they are still going somewhere. */
   out(thing: Thing): Character | null {
     const r = this.rigs.get(thing)?.riders.find((x) => x.seat.drives && x.who), moving = thing.state === 'home' && thing.spec.nature === 'moved'

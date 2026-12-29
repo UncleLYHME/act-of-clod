@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Boarding } from '../actor/boarding.ts'
-import { clears, swingDoor } from '../actor/car-doorway.ts'
+import { BOARD_UP, clears, swingDoor } from '../actor/car-doorway.ts'
 import type { Stance } from '../actor/stance.ts'
 import { wrap } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
@@ -14,8 +14,6 @@ import type { Encounters } from './walker.ts'
 const origin = new THREE.Vector3(), angle = new THREE.Quaternion(), flat = new THREE.Quaternion()
 const point = new THREE.Vector3(), delta = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0)
 const face = new THREE.Quaternion()
-/** Beyond this lean the step and hand holds no longer line up with the road. */
-export const BOARD_UP = .79
 
 function frame(car: Thing): number {
   origin.copy(car.body.translation() as THREE.Vector3)
@@ -86,11 +84,15 @@ export class Transfer {
     const side = Math.sign(local.x)
     const options: { path: Boarding; at: THREE.Vector3; cost: number }[] = []
     for (const door of axles.doors) {
+      // A seated passenger leaves the driver's door free. Sliding across
+      // from the other side would put two people in the same seat.
+      const taken = door.side > 0 && axles.meter && w.town.districts.taxi.hired === car
+      if (taken && !exit) continue
       if (!exit && Math.abs(local.x) > .65 && door.side !== side) continue
       const path = new Boarding(door, seat.at, 0, w.doll.carrying, exit)
       const at = landing(w, car, path)
       if (!at || !clears(w.physics, car, path)) continue
-      const cost = exit ? (paved(at.x, at.z) ? 0 : 2) + (door.side === Math.sign(seat.at[0]) ? 0 : 1) : at.distanceToSquared(w.walker.pos)
+      const cost = exit ? (taken ? 4 : paved(at.x, at.z) ? 0 : 2) + (door.side === Math.sign(seat.at[0]) ? 0 : 1) : at.distanceToSquared(w.walker.pos)
       options.push({ at, path, cost })
     }
     const best = options.sort((a, b) => a.cost - b.cost)[0]

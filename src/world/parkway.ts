@@ -28,7 +28,10 @@ export function parkway(s: Site): void {
       }
     }
     for (const z of [-124, -111, -98, -85, -72, -59, -46, -33, -23, 7, 20, 33, 46, 59, 75, 88]) {
-      s.trees.park(91.02 * side, z + r.range(-.42, .42), r, 'poplar')
+      // Leave a sightline around the back of each taxi rank, even
+      // when the cab stops short of the arrow.
+      const row = side < 0 && z === -85 ? -80.6 : side > 0 && z === 59 ? 56.2 : z
+      s.trees.park(91.02 * side, row + r.range(-.42, .42), r, 'poplar')
     }
     // Spread shade across the walk, opening up opposite each bench.
     for (const [z, size] of [[-118, 1.4], [-89, 1.6], [-60, 1.4], [-40, 1.6], [-21.6, 1.4],

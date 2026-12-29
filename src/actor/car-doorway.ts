@@ -11,6 +11,8 @@ const origin = new THREE.Vector3(), angle = new THREE.Quaternion()
 const point = new THREE.Vector3(), delta = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0)
 const face = new THREE.Quaternion(), spin = new THREE.Quaternion()
 const duration = 1.86
+/** Beyond this lean the step and hand holds no longer line up with the road. */
+export const BOARD_UP = .79
 
 /** Leave room for the full thickness of the panel at every point along
  * the arc. Vans also need space to step up onto the running board. */

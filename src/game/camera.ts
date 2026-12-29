@@ -263,7 +263,7 @@ export class Rig {
     this.finish(this.calm ? 58 : 74, dt)
   }
 
-  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number; wash?: number; slow?: number; bumper?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like; ramp?: boolean } | null = null, driver: number | null = null, walk?: FootView): void {
+  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number; wash?: number; pullIn?: number; slow?: number; bumper?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like; ramp?: boolean } | null = null, driver: number | null = null, walk?: FootView): void {
     const speed = vel.length()
     this.idle = look.x || look.y ? 0 : this.idle + dt
     if (this.atDoor && driver !== null) this.shoulder.depart(this.focus, target, this.yaw, driver)
@@ -340,7 +340,7 @@ export class Rig {
     if (!inside && !this.walking && lean < .1 && this.idle > .4) this.yaw += this.bounds.sidestep(this.focus, this.yaw + side, pitch, dt)
     behind(D, this.yaw + side, pitch)
     const pull = THREE.MathUtils.lerp(clamp(speed / 40) * 2.6, -.75, lean)
-    const want = driver !== null ? 6.8 + clamp(speed / 22) * 1.8
+    const want = driver !== null ? 6.8 + clamp(speed / 22) * 1.8 - (look.pullIn ?? 0)
       : 4.6 + standBack - (walk ? this.shoulder.closer : 0) + pull + (this.walking ? 0 : 1.8 * this.shake)
     if (this.leavingDoor) {
       this.dist = this.shoulder.pullAway(this.cam.position, this.focus, D, this.dist, want, this.viewAge, dt)

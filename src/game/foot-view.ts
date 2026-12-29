@@ -51,8 +51,17 @@ export function followFlight(game: Game, fling: Fling, camera: PerspectiveCamera
   // Line up behind the centre of the car to miss the moving brushes.
   const car = foot?.drive.car
   const wash = car ? town.wash.view(walker.pos) : 0
-  const { ices } = town.districts
-  const show = !seat && !rig.calm && !c.grab && car === ices.van ? ices.showcase : 0
+  const { ices, taxi } = town.districts
+  const show = seat || rig.calm || c.grab ? 0 : car === ices.van ? ices.showcase : car?.spec.axles?.meter ? taxi.showcase : 0
+  // Follow the passenger side low enough to see both the latch and
+  // the step. Keep the full distance on a narrow portrait screen.
+  const boarding = car?.spec.axles?.meter ? show : 0
+  if (boarding) {
+    at.lerp(walker.pos, .67 * boarding)
+    at.x += Math.cos(walker.yaw) * .46 * boarding
+    at.z -= Math.sin(walker.yaw) * .46 * boarding
+  }
+  const pullIn = boarding * 1.71 * MathUtils.smoothstep(camera.aspect, .66, 1.29)
   // A van's driver sits over the front axle. Frame the whole vehicle
   // while manoeuvring, then lead with the cab as the road opens up.
   if (car?.spec.axles?.truck && !c.grab) {
@@ -61,8 +70,8 @@ export function followFlight(game: Game, fling: Fling, camera: PerspectiveCamera
   }
   at.x += (walker.pos.x - at.x) * wash
   rig.follow(at, vel, { x: seat ? 0 : c.lookX, y: seat ? 0 : c.lookY, rear: c.grab, jump: town.stunts.view(at),
-    bumper: walker.pos.y, wash: wash + .58 * Math.abs(show), slow: fling.slow }, dt,
-    foot ? null : cabin ?? town.outlook(at), car ? walker.yaw - .982 * show : null, walk)
+    bumper: walker.pos.y, pullIn, wash: wash + .58 * Math.abs(show), slow: fling.slow }, dt,
+    foot ? null : cabin ?? town.outlook(at), car ? walker.yaw - .982 * show - .2 * boarding : null, walk)
   const { wreck } = rig.driverView
   if (!car?.spec.axles || car.state !== 'home' || rig.calm || game.guide.trial || town.lift.busy || foot?.drive.busy || rig.filming) wreck.reset()
   else if (wreck.frame(game.physics, car, c, !!seat, camera.aspect, dt)) return rig.driverView.draw(camera, null, c, false, dt)

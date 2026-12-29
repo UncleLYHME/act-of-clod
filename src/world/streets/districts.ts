@@ -15,6 +15,7 @@ import type { Site } from '../context.ts'
 import type { Press } from '../market/press.ts'
 import { marketDay, underCanvas, windfall } from '../market/windfall.ts'
 import { MILL, smock } from '../mill/smock.ts'
+import { Taxi } from '../taxi/service.ts'
 import { ranks } from '../taxi/ranks.ts'
 import { Rounds } from './rounds.ts'
 import { avenues, millHands } from './errands.ts'
@@ -26,6 +27,7 @@ import { Sails } from '../mill/sails.ts'
 export class Districts {
   readonly boatyard: Boatyard
   readonly works: Roadworks
+  readonly taxi: Taxi
   readonly post: AirMail
   readonly ices: Ices
   readonly picnic: Picnic
@@ -53,9 +55,11 @@ export class Districts {
     this.ices = new Ices(s, shop, park(shop.spec))
     stands(s, y)
     ranks(s, y)
+    this.taxi = new Taxi(s)
     this.picnic = new Picnic(s, y, this.ices)
   }
-  fill(): void {
+  fill(cars: readonly Thing[]): void {
+    this.taxi.fill(cars)
     millHands(this.s, this.rounds, this.grist)
     avenues(this.s, this.rounds)
     marketDay(this.s, this.rounds, this.press)
@@ -84,11 +88,12 @@ export class Districts {
   incline(p: THREE.Vector3, yaw: number): number | null {
     return this.grist.control.incline(p, yaw) ?? this.press.control.incline(p, yaw)
   }
-  step(h: number, cars: readonly Thing[], wash: Wash): void {
+  step(h: number, cars: readonly Thing[], wash: Wash, driven: Thing | null): void {
     this.rounds.step(this.s, h)
     this.press.step(h)
     this.post.step(h)
     this.ices.step(h)
+    this.taxi.step(h, driven)
     this.picnic.step(h, cars)
     this.works.step(h, cars, wash)
     this.boatyard.step(h)
@@ -101,6 +106,7 @@ export class Districts {
     this.press.reset()
     this.post.reset()
     this.ices.reset()
+    this.taxi.reset()
     this.picnic.reset()
     this.works.reset()
     this.boatyard.reset()

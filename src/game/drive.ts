@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CaseSlot } from '../actor/boarding.ts'
+import { BOARD_UP } from '../actor/car-doorway.ts'
 import { HornPress } from '../actor/horn.ts'
 import type { Handover } from '../actor/reach.ts'
 import { driving, DRIVER_SIZE, SEAT_DROP } from '../actor/steering.ts'
@@ -13,7 +14,7 @@ import { MOTORS, power, rpm, shift } from '../world/cars/motors.ts'
 import { paved } from '../world/ground.ts'
 import { handleCost } from './doorway.ts'
 import type { FlingWorld } from './fling.ts'
-import { BOARD_UP, Transfer } from './transfer.ts'
+import { Transfer } from './transfer.ts'
 import type { Encounters, Footfall } from './walker.ts'
 import { clear } from './overlook.ts'
 
@@ -119,6 +120,7 @@ export class Drive {
    * service over to the same lift that a driver can use from the street. */
   unload(car: Thing, at: THREE.Vector3): void {
     const { walker, rig } = this.world
+    if (car.spec.axles?.meter) this.world.town.districts.taxi.abandon(car)
     car.body.setTranslation(at, true)
     car.body.setRotation(q.identity(), true)
     car.body.setLinvel(p.set(0, 0, 0), true)
@@ -154,6 +156,7 @@ export class Drive {
         q.copy(t.body.rotation() as THREE.Quaternion)
         if (forward.set(0, 1, 0).applyQuaternion(q).y < BOARD_UP || t.before.lengthSq() > 4) continue
         for (const door of t.spec.axles!.doors) {
+          if (door.side > 0 && t.spec.axles?.meter && t === town.districts.taxi.hired) continue
           const bar = forward.copy(door.outer).applyQuaternion(q).add(p)
           const cost = handleCost(walker.pos, bar, heading)
           if (cost < best) { this.nearby = t; best = cost }
@@ -177,12 +180,20 @@ export class Drive {
     }
     if (this.leaving) this.honk.release()
     const wear = this.car.spec.axles?.wear, recovering = wear?.recovering
-    if (this.leaving && !town.lift.busy && !this.honk.reach && !recovering && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
+    const taxi = this.car.spec.axles?.meter ? town.districts.taxi : undefined
+    if (this.leaving && !taxi?.busy && !town.lift.busy && !this.honk.reach && !recovering && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
       this.leaving = false
       const { body } = this.car
       q.copy(body.rotation() as THREE.Quaternion)
       const tipped = forward.set(0, 1, 0).applyQuaternion(q).y < BOARD_UP
       if (!tipped) this.transfer = Transfer.choose(this.world, this.car, true, this.angle)
+      if (this.transfer?.path.door.side === 1 && taxi?.hired === this.car) {
+        // Only the passenger side is clear. The fare gets out first,
+        // then recheck the path before sliding across the empty seat.
+        this.leaving = taxi.giveWay(this.transfer.at, walker)
+        this.transfer = null
+        if (this.leaving) return true
+      }
       if (this.transfer) {
         const spin = body.angvel()
         body.setLinvel({ x: 0, y: body.linvel().y, z: 0 }, true)
@@ -205,10 +216,11 @@ export class Drive {
     if (this.honk.step(dt, tap, recovering, !!wear?.cushion) && !town.districts.ices.horn(this.car)) {
       sound.play('horn', { at: walker.pos })
       town.districts.post.horn(this.car)
+      if (!town.lift.busy) taxi?.horn(this.car)
       town.life.streets.scare(walker.pos, 8)
     }
     // A sideways drag rarely follows a perfectly horizontal line.
-    const held = this.delivered > 0 || this.leaving || town.lift.busy
+    const held = this.delivered > 0 || this.leaving || town.lift.busy || !!taxi?.busy
     this.gas = held || Math.abs(c.y) <= 0.08 ? 0 : c.y
     this.brake = held || c.pull || c.flop
     const speed = walker.vel.length()
@@ -225,6 +237,7 @@ export class Drive {
   }
 
   stop(): void {
+    if (this.car?.spec.axles?.meter) this.world.town.districts.taxi.abandon(this.car)
     this.honk.reset()
     this.transfer?.stop()
     this.transfer = null
