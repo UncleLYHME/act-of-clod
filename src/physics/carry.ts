@@ -7,6 +7,8 @@ import type { Thing } from './thing.ts'
  * against the inside in local metres, reporting contact with the floor. */
 export interface Carrier {
   body: Thing
+  /** A running collision with a fitting counts like one in the street. */
+  hard?: boolean
   enclose?(p: THREE.Vector3, radius: number, half: number, planted: boolean, rise: number): boolean
 }
 const local = new THREE.Vector3(), base = new THREE.Vector3()
@@ -15,7 +17,8 @@ const local = new THREE.Vector3(), base = new THREE.Vector3()
  * physics tick ahead of the colliders in that query. Resolve its rails,
  * roof and floor against the next pose, including while airborne. */
 export function carry(cabin: Carrier, h: number, pos: THREE.Vector3, vel: THREE.Vector3,
-  radius: number, half: number, planted: boolean, move: { x: number; y: number; z: number }): boolean {
+  radius: number, half: number, planted: boolean, move: { x: number; y: number; z: number },
+  hit?: (into: number) => void): boolean {
   const { body } = cabin
   base.copy(body.body.translation()).addScaledVector(body.before, h)
   if (!cabin.enclose) {
@@ -31,6 +34,12 @@ export function carry(cabin: Carrier, h: number, pos: THREE.Vector3, vel: THREE.
   local.set(pos.x + move.x, pos.y + move.y, pos.z + move.z).sub(base)
   const { x, y, z } = local
   const landed = cabin.enclose(local, radius, half, planted, vel.y)
+  // The correction points out of the fitting. Measure approach in
+  // passenger coordinates, without any of the vehicle's own speed.
+  if (hit) {
+    const dx = x - local.x, dz = z - local.z, length = Math.hypot(dx, dz)
+    if (length > 1e-7) hit(Math.max(0, (vel.x * dx + vel.z * dz) / length))
+  }
   // Cancel only the blocked component. Don't build up a running
   // start against the guard or carry an upward speed through the roof.
   if ((x - local.x) * vel.x > 0) vel.x = 0

@@ -2,7 +2,7 @@ import type { Game } from './game.ts'
 import { withinReach } from './smack.ts'
 
 export interface Ride {
-  action?: 'Ride' | 'Whistle'
+  action?: 'Ride' | 'Whistle' | 'Horn'
   cabin?: boolean
   exit?: 'W' | 'S' | 'W A S D'
   tip?: string
@@ -39,6 +39,8 @@ export function rideCue({ walker, rig, town, physics }: Game): Ride | undefined 
   }
   if (ferry.onDeck(p)) {
     const exit = ferry.unloading ? wayOut(-ferry.route.bank * Math.cos(rig.heading), Math.abs(p.x) < .37) : undefined
+    const hit = contact()
+    if (hit && hit.thing === ferry.boat && ferry.helm.onButton(ferry.boat, hit.at)) return { exit, action: 'Horn' }
     return { exit }
   }
 }

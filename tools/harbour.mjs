@@ -24,7 +24,7 @@ try {
     }
     const sound = g.sound.play.bind(g.sound)
     g.sound.play = (name, cue) => {
-      if (['toll', 'foghorn', 'creak', 'step', 'tick', 'splash', 'wash'].includes(name) && cue?.at && w.pos.distanceTo(cue.at) < 5) events.push(name)
+      if (['toll', 'foghorn', 'hoot', 'creak', 'step', 'tick', 'splash', 'wash'].includes(name) && cue?.at && w.pos.distanceTo(cue.at) < 5) events.push(name)
       sound(name, cue)
     }
     const tap = code => { input.press(code); input.release(code) }
@@ -32,6 +32,48 @@ try {
     const need = (ok, why) => {
       if (!ok) throw Error(why + ' ' + JSON.stringify({ p: w.pos, route, events: events.slice(-12), contacts, grounded: w.grounded }))
     }
+    // Turn to port and lean into the brass footrest at cruising speed.
+    // The moving console mustn't drag us down the aisle.
+    place(0, -154, 0, .12)
+    walk('KeyW', 160)
+    wait(90)
+    const turn = a => { input.look(a / (.0022 * input.sensitivity), 0); wait(45) }
+    turn(-Math.PI / 2)
+    const { helm } = g.town.harbour.ferry, centre = w.pos.z - route.z
+    need(g.moment.ride?.action === 'Horn' && !g.rig.reveal, 'hidden helm')
+    input.press('KeyW')
+    for (let i = 0; i < 28; i++) {
+      wait()
+      need(Math.abs(w.pos.z - route.z - centre) < .02 && w.pos.x > -.35 && w.floor === boat, 'sliding along the footrest')
+    }
+    input.release('KeyW')
+    wait(15)
+    for (let i = 0; i < 2; i++) {
+      events.length = 0
+      const before = helm.gauge.rotation.x
+      tap('KeyQ')
+      wait(8)
+      need(!events.includes('hoot') && helm.cap.position.x === -.792, 'horn before contact')
+      wait(6)
+      need(helm.cap.position.x < -.824 && events.includes('tick') && events.includes('hoot') &&
+        helm.gauge.rotation.x < before, 'could not sound horn')
+      wait(25)
+      need(helm.cap.position.x === -.792 && events.filter(n => n === 'hoot').length === 1, 'horn stuck')
+    }
+    turn(Math.PI)
+    events.length = 0
+    tap('KeyQ')
+    wait(20)
+    need(!events.includes('hoot') && !g.moment.ride?.action, 'horn from behind')
+    g.town.reset()
+    wait(9)
+    const rush = place(.633, route.z, -Math.PI / 2, 1.04)
+    input.press('ShiftLeft')
+    walk('KeyW', 31)
+    input.release('ShiftLeft')
+    need(w.pos.x < -.29 && rush.claim.hurt.size === 1 && !events.includes('hoot'), 'ran into helm without impact')
+    g.town.reset()
+    wait(9)
     // Leave the trigger before the bell finishes, still aboard at the
     // other end of the deck. This isn't a completed crossing.
     place(0, -154, 0, .12)

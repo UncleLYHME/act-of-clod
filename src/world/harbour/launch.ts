@@ -4,6 +4,8 @@ import { LOOK } from '../../gfx/surface.ts'
 import { notice } from '../../gfx/signs.ts'
 import type { Shape, Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
+import { followCap } from '../plunger.ts'
+import type { Helm } from './helm.ts'
 import type { Reflection } from './reflection.ts'
 import { DECK, NORTH, SOUTH } from './chart.ts'
 import { HULL, type Bank, type Signal } from './crossing.ts'
@@ -13,7 +15,7 @@ const PALE = 0xe4c596, LIGHT = 0xffd87a, GREEN = 0x46ed98
 
 /** A walk-through launch. Low boarding ramps at both ends, with the
  * helm, seats and lifebelts clear of the centre of the deck. */
-export function launch(s: Site, reflection: Reflection, whistle: () => void): Thing {
+export function launch(s: Site, reflection: Reflection, helm: Helm, whistle: () => void): Thing {
   const g = new THREE.Group(), b = new Batch(), shapes: Shape[] = []
   const solid = (x: number, y: number, z: number, w: number, h: number, d: number) =>
     shapes.push({ kind: 'box', at: [x, y, z], half: [w / 2, h / 2, d / 2] })
@@ -58,10 +60,7 @@ export function launch(s: Site, reflection: Reflection, whistle: () => void): Th
   solid(0, 2.44, 0, 3.57, .234, 3.6)
   b.cyl(.123, .147, .29, -.81, 2.658, 0, INK, LOOK.metal, 9)
   b.cyl(.047, .042, 1, -.81, 2.773, 0, INK, LOOK.metal, 8, { rx: Math.PI / 2 })
-  b.box(.55, 1.066, .868, -1.225, .533, 0, TRIM, LOOK.paint, .036)
-  b.box(.622, .17, .936, -1.192, 1.021, 0, PALE, LOOK.wood, .038)
-  b.cyl(.16, .173, .086, -1.016, 1.143, 0, RED, LOOK.gloss, 14)
-  solid(-1.225, .586, 0, .658, 1.171, .903)
+  helm.mount(g, b, shapes)
   const name = notice(['THE DEDUCTIBLE'], 2.26, .303, { bg: '#143a47', ink: '#ffeece', res: 110 })
   for (const side of [-1, 1]) {
     const face = name.face()
@@ -73,9 +72,8 @@ export function launch(s: Site, reflection: Reflection, whistle: () => void): Th
   reflection.add(g)
   return s.add({ name: 'The Deductible', nature: 'moved', mass: 2900, grip: Infinity, wilful: true,
     at: [0, DECK, SOUTH - HULL - .09], value: 3150, cover: 'motor', object: g, shapes,
-    onSmack: (t, hit) => {
-      if (hit.at.x < -.83 && Math.abs(hit.at.z - t.body.translation().z) < .51) whistle()
-    },
+    plunger: (t, at) => helm.onButton(t, at) ? followCap(t, helm.cap) : undefined,
+    onSmack: (t, hit) => { if (helm.onButton(t, hit.at)) whistle() },
   })
 }
 

@@ -5,6 +5,8 @@ import type { Site } from '../context.ts'
 import { DECK, TIDE, NORTH, SOUTH } from './chart.ts'
 import { Crossing, HULL } from './crossing.ts'
 import { callBox, launch, type CallBox } from './launch.ts'
+import { Helm } from './helm.ts'
+import { Aisle } from './aisle.ts'
 import type { Water } from './water.ts'
 
 const closed = 'Ferry out of service'
@@ -16,6 +18,8 @@ const channel = new RAPIER.Cuboid(1.85, 1.61, 1.04)
 export class Ferry {
   readonly boat: Thing
   readonly route = new Crossing()
+  readonly helm = new Helm()
+  readonly aisle: Aisle
   private readonly boxes: CallBox[]
   private readonly s: Site
   private readonly startle: (x: number, z: number) => void
@@ -33,24 +37,33 @@ export class Ferry {
     this.water = water
     const box = (side: 1 | -1) => callBox(s, side, water.reflection, bank => this.boat.state === 'home' ? this.route.call(bank) : 'closed')
     this.boxes = [box(1), box(-1)]
-    this.boat = launch(s, water.reflection, () => this.whistle())
+    this.boat = launch(s, water.reflection, this.helm, () => this.whistle(true))
+    this.aisle = new Aisle(this.boat)
   }
 
   reset(): void {
     this.route.reset()
     this.boat.before.setScalar(0)
-    this.horn = -10
+    this.helm.pressed = this.horn = -10
+    this.helm.panel(this.boat, this.s.time, this.horn, 0)
     this.wash = this.spray = 0
     this.carried = this.boarded = false
     this.water.ferry.set(this.route.z, 0)
     for (const box of this.boxes) box.show(box.side === this.route.bank)
   }
 
-  private whistle(): void {
-    if (this.boat.state !== 'home' || this.s.time - this.horn < 1.97) return
-    this.horn = this.s.time
+  private whistle(manual = false): void {
+    if (this.boat.state !== 'home') return
     const at = this.boat.body.translation()
-    this.s.sound.play('foghorn', { at })
+    if (manual) {
+      this.helm.pressed = this.s.time
+      this.s.sound.play('tick', { at })
+      this.s.sound.play('hoot', { at })
+    } else {
+      if (this.s.time - this.horn < 1.97) return
+      this.horn = this.s.time
+      this.s.sound.play('foghorn', { at })
+    }
     this.startle(at.x, at.z)
   }
 
@@ -62,6 +75,17 @@ export class Ferry {
     return this.boat.state === 'home' && p.z < SOUTH && p.z > NORTH && this.aboard(p, -.15)
   }
   get unloading(): boolean { return this.carried && !this.route.moving }
+
+  /** Walk under the awning at eye height. Look down at the instrument
+   * panel only when facing it, even if running across the boat. */
+  incline(p: THREE.Vector3, yaw: number): number | null {
+    if (Math.abs(p.z - this.route.z) > 1.85 || !this.onDeck(p)) return null
+    const valve = this.helm.cap.position
+    const x = p.x - valve.x, z = p.z - this.route.z
+    const distance = Math.hypot(x, z), ahead = z * Math.cos(yaw) - x * Math.sin(yaw)
+    const facing = THREE.MathUtils.smoothstep(ahead / Math.max(.01, distance), .66, .98)
+    return -facing * (1 - THREE.MathUtils.smoothstep(distance, .72, 1.25)) * Math.min(1.19, .45 / Math.max(.18, distance))
+  }
 
   hint(p: THREE.Vector3): string | undefined {
     const r = this.route
@@ -106,6 +130,7 @@ export class Ferry {
 
   step(h: number): void {
     const { s, route, boat, water } = this
+    this.helm.panel(boat, s.time, this.horn, h)
     if (boat.state !== 'home') {
       this.carried = this.boarded = false
       route.halt()

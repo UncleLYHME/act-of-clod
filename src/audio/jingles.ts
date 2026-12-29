@@ -51,6 +51,17 @@ export const JINGLES = {
       s.chime({ hz: 476, partials: [1, 1.51, 2.06, 2.63, 4.28], dur: 1.83, vol: vol * k, at })
     }
   },
+  // A finger on the launch's air valve. Two short trumpets come up
+  // to pressure a little apart, then die away as the valve springs shut.
+  hoot: (s, k) => {
+    s.noise({ hz: [3650, 1720, 690], q: 1.16, dur: .31, hold: .52, vol: .17 * k })
+    for (const [hz, at] of [[209, .014], [263, .028]] as const) {
+      s.tone({ hz: [hz * .91, hz, hz * 1.012, hz, hz * .963], at, dur: .398, attack: .041,
+        wave: 'sawtooth', cut: [553, 2060, 1680, 479], vol: k * .253, hold: .63 })
+        .tone({ hz: [hz * 1.94, hz * 2.004, hz * 1.98], at, dur: .399, attack: .055, hold: .55, vol: k * .086 })
+    }
+    s.noise({ hz: [1920, 570], at: .313, q: .82, dur: .136, vol: .123 * k })
+  },
   foghorn: (s, k) => {
     for (const hz of [134, 179, 270]) {
       s.tone({ hz: [hz * .955, hz, hz * 1.003, hz, hz * .966], dur: 1.61, attack: .082, hold: .69,

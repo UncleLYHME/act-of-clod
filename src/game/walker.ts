@@ -278,7 +278,10 @@ export class Walker {
     this.shrug(m, h)
     const was = this.grounded, fall = -vel.y
     this.grounded = (grounded || legs.computedGrounded()) && vel.y <= 0
-    const riding = cabin && carry(cabin, h, pos, vel, WIDE + .02, HEIGHT, was && this.floor === carrier, m)
+    let kept = 1
+    const riding = cabin && carry(cabin, h, pos, vel, WIDE + .02, HEIGHT, was && this.floor === carrier, m,
+      cabin.hard ? into => { kept = this.bump(cabin.body, into, meet) } : undefined)
+    if (!this.on) return
     if (riding) this.grounded = true
     // Rapier adds a tiny downhill separation at every contact, even at rest.
     // Keep the feet planted on a solid stair. A shove or a lost floor still wins.
@@ -289,7 +292,6 @@ export class Walker {
     pos.set(pos.x + m.x, this.grounded ? Math.max(HEIGHT, pos.y + m.y) : pos.y + m.y, pos.z + m.z)
     // it does not always say what they are standing on
     if (!this.grounded) this.floor = null
-    let kept = 1
     for (let i = 0; i < legs.numComputedCollisions(); i++) {
       const c = legs.computedCollision(i), o = c?.collider ? this.physics.ownerOf(c.collider) : undefined
       if (!c || o?.kind !== 'thing') continue

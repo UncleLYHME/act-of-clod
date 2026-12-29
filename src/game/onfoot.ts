@@ -159,7 +159,8 @@ export class OnFoot implements Encounters {
     const plant = boot && facing !== undefined
     this.me.want(boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
-    this.me.step(h, this, carrier ?? wheel.carrier(this.me.pos) ?? whirl.carrier(this.me.pos))
+    this.me.step(h, this, carrier ?? wheel.carrier(this.me.pos) ?? whirl.carrier(this.me.pos)
+      ?? this.w.town.harbour.ferry.aisle.floor(this.me.pos, this.me.underfoot))
     if (this.me.on && riding) {
       if (this.me.underfoot !== whirl.disc) whirl.release(this.me.pos, this.me.vel, this.me.vel.y > 0)
       else this.smack.turn(whirl.sweep)
