@@ -173,10 +173,15 @@ function fascia(b: Batch, w: number, color: number, name: string, r: Rng): void 
   if (r.chance(.66)) striped(b, w - .133, color)
 }
 
-function balcony(b: Batch, w: number, y: number, r: Rng): void {
+type Support = (width: number, height: number, depth: number, y: number, z: number) => void
+
+function balcony(b: Batch, w: number, y: number, r: Rng, support: Support): void {
   const span = w * r.range(.65, .89)
   b.box(span + .24, .151, .812, 0, y, .386, PORTLAND, LOOK.plaster, 0)
   b.box(span, .082, .095, 0, y + .894, .723, NAVY, LOOK.metal, 0)
+  // The front face of the plywood is six centimetres ahead of its pivot.
+  support(span + .24, .151, .812, y, .06 + .386)
+  support(span, .86, .095, y + .505, .06 + .723)
   const n = Math.ceil(span / .31)
   for (let i = 0; i <= n; i++) b.box(.047, .84, .053, span * (i / n - .5), y + .463, .721, NAVY, LOOK.matte, 0)
   for (const e of [-1, 1]) b.box(.056, .073, .73, e * span / 2, y + .894, .377, NAVY, LOOK.metal, 0)
@@ -189,7 +194,7 @@ function balcony(b: Batch, w: number, y: number, r: Rng): void {
 }
 
 /** Return the balcony to be installed on the first upstairs panel. */
-export function frontage(section: Section, block: number, lot: number, x: number, w: number, storey: number, brick: number): (upper: Batch) => void {
+export function frontage(section: Section, block: number, lot: number, x: number, w: number, storey: number, brick: number, support: Support): (upper: Batch) => void {
   const r = makeRng(641 + block * 7 + lot), side = r.chance(.5) ? 1 : -1
   const color = ENAMEL[(block * 5 + lot + r.int(0, 1) * 3) % ENAMEL.length]!, light = r.chance(.32)
   const trade = w > 3.158 && r.chance(block % 5 < 2 ? .89 : .32)
@@ -224,7 +229,7 @@ export function frontage(section: Section, block: number, lot: number, x: number
   }))
   return b => {
     if (w > 2.7 && r.chance(.398)) b.at(x, 0, .06, 0, () =>
-      balcony(b, w, SHOP_HEIGHT + storey * .127, r))
+      balcony(b, w, SHOP_HEIGHT + storey * .127, r, support))
   }
 }
 

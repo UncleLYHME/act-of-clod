@@ -71,7 +71,7 @@ export class Directions {
     if (!changed) for (let i = this.cursor; i < this.route.length; i++) {
       const b = this.route[i]!
       if (drive && b.by !== 'drive') break
-      const a = this.route[i - 1] ?? b
+      const a = this.route[i - 1] ?? this.origin ?? b
       const distance = gap(at, closest(at, a, b))
       if (distance < best) { best = distance; next = i }
     }
@@ -85,7 +85,10 @@ export class Directions {
       if (bay && this.route.length) {
         for (const p of [...entry, to]) this.route.push({ ...copy(p), by: 'drive' })
       }
-      next = this.route.length > 1 && (!drive || this.route[1]!.by === 'drive') ? 1 : 0
+      // A narrow alley can put the first mapped square several metres
+      // away. Guide the walker out before aiming round the first bend.
+      next = this.route.length > 1 &&
+        (drive ? this.route[1]!.by === 'drive' : gap(at, this.route[0]!) <= tolerance) ? 1 : 0
     }
     if (!this.route.length) return this.trail = null
     // Look through a turn only when close. A long look-ahead is useful

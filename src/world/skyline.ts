@@ -26,7 +26,7 @@ function wall(b: Batch, w: number, h: number, depth: number, x: number, y: numbe
 }
 
 /** A saw-cut silhouette on the destructible set, complete with a timber back. */
-export function paintedStreet(b: Batch, r: Rng, w: number, h: number, block: number, section: Section): Shape[] {
+export function paintedStreet(b: Batch, r: Rng, w: number, h: number, block: number, section: Section, props: { depth: number; spread: number }): Shape[] {
   const shapes: Shape[] = []
   const panel = (x: number, y: number, width: number, height: number): void => {
     shapes.push({ kind: 'box', half: [width / 2, height / 2, 0.104], at: [x, y - h / 2, 0] })
@@ -38,7 +38,9 @@ export function paintedStreet(b: Batch, r: Rng, w: number, h: number, block: num
     const cx = x + bw / 2, seed = (bh * 2.34) % 60
     panel(cx, bh / 2 + 0.05, bw, bh)
     const upper = bh - SHOP_HEIGHT, rows = Math.round(upper / 3.12), storey = upper / rows
-    const lower = frontage(section, block, i, cx, bw, storey, c)
+    const lower = frontage(section, block, i, cx, bw, storey, c, (width, height, depth, y, z) => {
+      shapes.push({ kind: 'box', half: [width / 2, height / 2, depth / 2], at: [cx, y - h / 2, z], massless: true })
+    })
     for (let k = 0; k < rows; k++) {
       const y = SHOP_HEIGHT + storey * (k + .5)
       section(cx, y, bw, storey, .22, b => {
@@ -78,9 +80,18 @@ export function paintedStreet(b: Batch, r: Rng, w: number, h: number, block: num
   shapes.push({ kind: 'box', half: [w / 2 - .081, 1.52, .154], at: [0, 1.561 - h / 2, .258] })
   for (const y of [1, h * 0.35, h * 0.66]) b.box(w, 0.14, 0.1, 0, y, -0.12, 0xc79a62, LOOK.wood, 0)
   for (const e of [-1, 0, 1]) b.box(0.14, h * 0.7, 0.1, e * w * 0.42, h * 0.35, -0.12, 0xc79a62, LOOK.wood, 0)
-  const brace = h * .275
-  for (const e of [-1, 1]) b.box(.12, brace * 2, .12, e * w * .3,
-    brace * Math.cos(.4), -.082 - brace * Math.sin(.4), 0xc79a62, LOOK.wood, 0, { rx: .4 })
+  // Tie each raking prop to the middle rail and pin it into a steel
+  // shoe. Use the same endpoints for the timber and its contact box.
+  const top = h * .35, rise = top - .061, run = props.depth - .15
+  const rx = Math.atan2(run, rise), length = Math.hypot(rise, run)
+  const y = top - rise / 2, z = -.15 - run / 2
+  for (const x of [-props.spread, props.spread]) {
+    b.box(.14, length, .14, x, y, z, 0xc79a62, LOOK.wood, 0, { rx })
+    b.box(.338, .076, .354, x, .046, -props.depth, IRON, LOOK.metal, 0)
+    b.box(.181, .229, .194, x, .165, -props.depth + .104 * run / rise, IRON, LOOK.metal, 0, { rx })
+    b.box(.28, .23, .094, x, top, -.176, IRON, LOOK.metal, 0)
+    shapes.push({ kind: 'box', half: [.07, length / 2, .07], at: [x, y - h / 2, z], rx, massless: true })
+  }
   return shapes
 }
 

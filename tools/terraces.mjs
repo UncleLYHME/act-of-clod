@@ -32,6 +32,46 @@ try {
     const facing = panel => 2 * Math.atan2(panel.home.q.y, panel.home.q.w)
     fresh()
 
+    // Compare timber and ironwork with the actual painted triangles.
+    // A ray through a support used to travel all the way to the wall.
+    const contact = (panel, from, toward, limit) => {
+      const origin = point(panel, ...from), dir = new T.Vector3(...toward).applyQuaternion(panel.home.q)
+      const seen = new T.Raycaster(origin, dir, 0, limit).intersectObject(kit.mesh, false)[0]
+      const hit = physics.world.castRay({ origin, dir, pointAt: () => origin }, limit, true)
+      need(seen && hit?.collider.parent().handle === panel.body.handle && Math.abs(hit.timeOfImpact - seen.distance) < .04,
+        'missing support at ' + from + ', saw ' + seen?.distance + ' hit ' + hit?.timeOfImpact)
+      return seen.distance
+    }
+    const rear = panels[0]
+    const checkRear = () => contact(rear, [-2.83, 1.22, -5], [0, 0, 1], 4.6)
+    const brace = checkRear()
+    // The balcony has a solid floor and a separate rail, with room in between.
+    contact(panels[47], [2.145, 3.16, .67], [0, 1, 0], 1)
+    contact(panels[47], [2.145, 4.11, 2], [0, 0, -1], 1.4)
+    const along = z => {
+      at(point(rear, -4.15, .91, z), Math.PI / 2 - facing(rear))
+      input.press('KeyW')
+      wait(54)
+      input.release('KeyW')
+      return walker.pos.clone().sub(rear.home.p).applyQuaternion(rear.home.q.clone().invert()).x
+    }
+    need(along(brace - 5) < -3, 'walked through the timber')
+    need(along(-3.07) > -1.4, 'no passage behind the shops')
+    fresh()
+
+    // The first mapped corner is several strides away from this alcove.
+    // Follow the compass out, sweeping the walker's body past both props.
+    const start = point(panels[22], 0, .94, -2.79)
+    const compass = g.guide.directions.preview(), clock = g.guide.places.find(p => p.symbol === 'clock')
+    for (let i = 0; i < 30; i++) {
+      const { aim } = compass.follow(start, g.guide.door(clock), 'walk', true)
+      const delta = new T.Vector3(aim.x - start.x, 0, aim.z - start.z).clampLength(0, .21)
+      const hit = physics.world.castShape(start, new T.Quaternion(), delta, walker.shape, 0, 1, true,
+        undefined, undefined, undefined, undefined, c => panels.some(t => t.body.handle === c.parent().handle))
+      need(!hit && delta.length() > .15, 'compass led into a brace on step ' + i)
+      start.add(delta)
+    }
+
     let paths = 0
     const walk = (x, z, yaw) => {
       at(new T.Vector3(x, .91, z), yaw)
@@ -187,6 +227,8 @@ try {
     town.reset()
     need(!pieces().length && visible() === all.length && Math.max(...offsets()) < .0003 &&
       physics.world.bodies.len() === bodies, 'lost a panel during reuse')
+    wait(2)
+    need(Math.abs(checkRear() - brace) < .001, 'support moved during reset')
     return { paths, runs, separated, sheets: all.length }
   })
   assert.deepEqual(errors, [])

@@ -108,3 +108,19 @@ test('a missed turn starts a new route from the current side of the block', () =
   assert.ok(around.aim.x > 31)
   assert.equal(d.follow({ x: 31, z: 36 }, { x: 41, z: 36 }, 'walk', false)?.metres, 10)
 })
+
+test('directions clear the feet of sloping supports and pass beneath the high ends', () => {
+  // A timber rises six metres and leans four. Turn one at the body
+  // and the other at the fixture, with their feet pointing outwards.
+  const brace = (x: number, ry: number, local: number, side: number) => ({
+    spec: { nature: 'bolted', at: [x, 3, 95], ry, shapes: [
+      { kind: 'box', half: [.07, Math.hypot(3, 2), .07], rx: side * Math.atan2(2, 3), ry: local },
+    ] },
+  }) as unknown as Thing
+  const survey = new Survey([brace(18, Math.PI / 2, 0, 1), brace(28, 0, Math.PI / 2, -1)])
+  for (const [foot, head] of [[16, 20], [30, 26]] as const) {
+    assert.equal(survey.foot[cell(foot, 95)], 0)
+    assert.equal(survey.road[cell(foot, 95)], 0)
+    assert.ok(survey.foot[cell(head, 95)] && survey.road[cell(head, 95)])
+  }
+})

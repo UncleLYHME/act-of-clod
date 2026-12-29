@@ -96,6 +96,8 @@ export class Flat {
     if (this.touched || me.state !== 'home') return
     const { p, q } = me.home
     const local = at.clone().sub(p).applyQuaternion(q.clone().invert()).add(this.pivot)
+    // A blow to a rear prop already made a thud. Leave the shop window still.
+    if (local.z < -.21) return
     const board = this.boards.find(({ centre, half }) =>
       Math.abs(centre.x - local.x) <= half[0] + .035 && Math.abs(centre.y - local.y) <= half[1] + .023)
     if (!board) return

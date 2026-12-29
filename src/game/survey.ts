@@ -14,6 +14,27 @@ export const STEPS = [-STRIDE, 1, STRIDE, -1, 1 - STRIDE, 1 + STRIDE, -1 + STRID
 export const TIGHT = { walk: 18, drive: 48 }
 export interface Point { x: number; z: number }
 
+const STEP = .29, HEAD = 1.86
+
+/** Clip the four edges of a tilted box to the height a person occupies.
+ * Its feet can be well away from its centre, and the upper end can
+ * project over a perfectly good passage. Depth is along local Z. */
+function atStreet(y: number, h: number, d: number, pitch: number) {
+  const s = Math.sin(pitch), c = Math.cos(pitch)
+  let near = Infinity, far = -Infinity
+  const include = (z: number) => { near = Math.min(near, z); far = Math.max(far, z) }
+  const edge = (mid: number, z: number, rise: number, run: number) => {
+    if (mid + Math.abs(rise) <= STEP || mid - Math.abs(rise) > HEAD) return
+    if (!rise) { include(z - run); include(z + run); return }
+    for (const cut of [STEP, HEAD]) include(z + run * Math.max(-1, Math.min(1, (cut - mid) / rise)))
+  }
+  for (const side of [-1, 1]) {
+    edge(y - side * d * s, side * d * c, h * c, h * s)
+    edge(y + side * h * c, side * h * s, -d * s, d * c)
+  }
+  return near > far ? null : { shift: (near + far) / 2, half: (far - near) / 2 }
+}
+
 /** Keep directions on the quays, the slipways and the lighthouse pier.
  * Feet can wade in the channel, but the piers are too high to climb. */
 function pier(x: number, z: number): boolean {
@@ -136,8 +157,14 @@ export class Survey {
     // Allow for the raised stone wharves and the ramps up to them.
     const base = z < SOUTH + 5 && Math.abs(x) < EAST + 5 ? DECK : 0
     y += at[1] - base
-    if (y + h <= .29 || y - h > 1.86) return
-    this.block(x, z, w, d, yaw + (s.kind === 'box' ? s.ry ?? 0 : 0))
+    const angle = yaw + (s.kind === 'box' ? s.ry ?? 0 : 0)
+    if (s.kind === 'box' && s.rx) {
+      const strip = atStreet(y, h, d, s.rx)
+      if (strip) this.block(x + strip.shift * Math.sin(angle), z + strip.shift * Math.cos(angle), w, strip.half, angle)
+      return
+    }
+    if (y + h <= STEP || y - h > HEAD) return
+    this.block(x, z, w, d, angle)
   }
 
   private block(x: number, z: number, w: number, d: number, yaw: number): void {

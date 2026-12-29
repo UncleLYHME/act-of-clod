@@ -130,7 +130,7 @@ export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => b
   const r = makeRng(31), timber = new Timber(s)
   for (let i = 0; i < 78; i++) {
     // Leave a delivery lane behind the market.
-    const t = (i / 78) * Math.PI * 2, p = oval(t, Math.abs(i - 39) <= 3 ? .981 : .952)
+    const t = (i / 78) * Math.PI * 2, market = Math.abs(i - 39) <= 3, p = oval(t, market ? .981 : .952)
     // Flats are closest together at the ends of the ellipse. Leave
     // clearance for the returns of neighbouring bays and canopies.
     const tangent = Math.hypot(STUDIO.rx * Math.cos(t), STUDIO.rz * Math.sin(t))
@@ -139,7 +139,10 @@ export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => b
     const shapes: Shape[] = []
     const at = [p.x, 0, p.z] as const
     const flat = new Flat(s, i, at, p.ry, h)
-    const braces = s.goods.of(`flat${i}`, k => shapes.push(...paintedStreet(k, r, w, h, i, flat.section)), at, p.ry)
+    // Keep a through path behind the market. The end flats by the
+    // tram tunnel need their feet clear of the stone portal as well.
+    const props = { depth: market ? .82 : 1.88, spread: Math.abs(p.z + 8) < 15 ? 1.21 : w * .3 }
+    const braces = s.goods.of(`flat${i}`, k => shapes.push(...paintedStreet(k, r, w, h, i, flat.section, props)), at, p.ry)
     s.add({
       name: 'Skyline, plywood', cover: 'building', value: 520, nature: 'bolted', at: [p.x, h / 2, p.z], ry: p.ry, mass: 55, grip: 130, friction: 0.8, bounce: 0.05, shapes,
       debris: { bit: 'crumb', color: [0xc79a62, 0xd9b48a, 0xb97a6a], n: 44 }, skin: flat.skin(braces),
