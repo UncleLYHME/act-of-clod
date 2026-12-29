@@ -96,3 +96,17 @@ test('resuming at either side of a bend rejoins the left lane without doubling b
     }
   }
 })
+
+test('recalculating on the final approach never points back to a marker we just passed', () => {
+  const survey = new Survey([])
+  for (const to of RANKS) for (const lane of [-1, 1]) {
+    const edge = fromLoop(to.x, to.z)
+    for (const distance of [12.2, 12, 10, 8, 6, 4, 2]) {
+      const p = to.point(lane * LOOP.lane - edge, -distance)
+      const d = new Directions(survey)
+      const trail = d.follow(p, to.aim, 'drive', true, undefined, to)!
+      const ahead = (trail.aim.x - p.x) * Math.sin(to.yaw) + (trail.aim.z - p.z) * Math.cos(to.yaw)
+      assert.ok(ahead > 0, to.name + ' ' + distance + ' m out, lane ' + lane + ', aim ' + ahead)
+    }
+  }
+})

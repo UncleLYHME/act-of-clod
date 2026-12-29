@@ -219,7 +219,8 @@ export class Town {
     bench(s, [6, 18, W])
     sodaMachine(s, [-8.2, 13.9, E])
     sodaMachine(s, [8.2, 30.6, W])
-    this.carts.add(s, [7, 11, W])
+    // Leave the camera a clear arc behind the taxi as its door closes.
+    this.carts.add(s, [7.23, 12.55, W])
     yield
     // Leave the arc of each kerbside door clear of lamps and tree guards.
     const parked: readonly (readonly [number, number, number, number, boolean?])[] = [

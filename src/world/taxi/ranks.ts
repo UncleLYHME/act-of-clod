@@ -13,6 +13,7 @@ import type { Yards } from '../streets/yards.ts'
 const INK = 0x192735, AMBER = 0xffbb24, MILK = 0xffefd3
 const EDGE = LOOP.half + 1.98
 const turn = Math.PI / 2
+const MERGE = 12.1, TURN_IN = 4.8
 
 /** Face with the traffic. The pavement is on the passenger side. */
 export class Rank extends Bay {
@@ -50,8 +51,8 @@ export class Rank extends Bay {
       const angle = from.yaw - turn * i / 5
       return new Vector3(cx + radius * Math.cos(angle), .88, cz - radius * Math.sin(angle))
     })
-    const entry = this.lane(-12.1)
-    if (Math.hypot(at.x - from.x, at.z - from.z) < 7.2) return [from.lane(12.1), ...bends, entry]
+    const entry = this.lane(-MERGE)
+    if (Math.hypot(at.x - from.x, at.z - from.z) < 7.2) return [from.lane(MERGE), ...bends, entry]
     // After overtaking or getting back into the car, rejoin ahead of
     // the bonnet. Only use the remainder of this leg of the circuit.
     const lane = [from.lane(0), ...bends, entry]
@@ -79,8 +80,16 @@ export class Rank extends Bay {
   override approach(at: { x: number; z: number }): Vector3[] {
     const near = (x: number, z: number) => Math.hypot(at.x - x, at.z - z) < 7.2
     if (near(this.x, this.z)) return []
+    const turnIn = this.point(-.72, -TURN_IN)
+    // Overtaking can trigger a new route even on the final diagonal.
+    // Skip each marker as the bonnet passes it in either traffic lane.
+    const x = this.x - at.x, z = this.z - at.z
+    const ahead = x * Math.sin(this.yaw) + z * Math.cos(this.yaw)
+    const across = x * Math.cos(this.yaw) - z * Math.sin(this.yaw)
+    if (ahead >= 0 && ahead <= MERGE + 1 && Math.abs(across) < EDGE + LOOP.half) {
+      return ahead <= TURN_IN + 1 ? [] : [turnIn]
+    }
     const ring = this.ring(at)
-    const turnIn = this.point(-.72, -4.8)
     if (ring) return [...ring, turnIn]
     const route: Vector3[] = []
     const via = (x: number, z: number) => route.push(new Vector3(x, .88, z))
@@ -102,7 +111,7 @@ export class Rank extends Bay {
       via(-81, CROSS + .7)
       via(-LOOP.x - LOOP.lane, CROSS - 5)
     }
-    return [...route, this.lane(-12.1), turnIn]
+    return [...route, this.lane(-MERGE), turnIn]
   }
 }
 

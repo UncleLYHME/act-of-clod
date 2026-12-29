@@ -158,6 +158,7 @@ try {
             aim.copy(camera.quaternion)
             next()
             velocity.subVectors(camera.position, prior).multiplyScalar(60)
+            assert(camera.position.distanceTo(w.pos) > 3, 'roof hid the road after latching on frame ' + k)
             assert(velocity.length() < 18.1 && aim.angleTo(camera.quaternion) < .09, 'cut to chase view')
             assert(velocity.distanceTo(last) < 6, 'chase camera jerked on frame ' + k)
             last.copy(velocity)
