@@ -60,11 +60,35 @@ try {
     need(!active().length, 'electric exhaust')
     start("Plumber's van", 'fog', 'morning')
     need(active().length > 9, 'no condensation on a cold morning')
-    const car = start(name, 'clear')
-    need(!active().length, 'visible exhaust on a warm day')
-    const x = 78.88, b = car.body, { axles: a } = car.spec
+    const x = 78.88
     town.site.add({ name: 'Test barrier', nature: 'fixed', cover: 'street', at: [x, 1, -98],
       value: 0, shapes: [{ kind: 'box', half: [2, 1, .43] }] })
+    for (const motor of [name, "Plumber's van"]) {
+      const wreck = start(motor, 'snow'), { body } = wreck, { axles, object } = wreck.spec
+      // Follow the actual centre of the dark cap on the tailpipe
+      // through the dent, independently of the particle emitter.
+      const tip = new T.Vector3(.524, axles.truck ? -.48 : -.343, axles.truck ? -2.05 : -1.87)
+      const original = axles.chassis.geometry.getAttribute('position'), cap = new T.Vector3()
+      let index = 0
+      while (index < original.count && cap.fromBufferAttribute(original, index).distanceTo(tip) > .0001) index++
+      need(index < original.count, 'missing tailpipe')
+      body.setTranslation({ x, y: axles.truck ? .84 : .69, z: -103 }, true)
+      body.setRotation(new T.Quaternion(0, 1, 0, 0), true)
+      body.setLinvel({ x: 0, y: 0, z: 21 }, true)
+      body.setAngvel(new T.Vector3(), true)
+      advance(100)
+      input.press('Space')
+      advance(51)
+      input.release('Space')
+      cap.fromBufferAttribute(axles.chassis.geometry.getAttribute('position'), index)
+      need(cap.distanceTo(tip) > .105 && !axles.wear.engine, 'impact missed the tailpipe')
+      const world = cap.applyQuaternion(axles.chassis.quaternion).applyQuaternion(object.quaternion).add(object.position)
+      const latest = active().sort((a, b) => b.born - a.born)[0]
+      need(latest && latest.start.distanceTo(world) < .022, 'exhaust came from the old pipe position')
+    }
+    const car = start(name, 'clear')
+    need(!active().length, 'visible exhaust on a warm day')
+    const b = car.body, { axles: a } = car.spec
     b.setTranslation({ x, y: .68, z: -103 }, true)
     b.setRotation(new T.Quaternion(), true)
     b.setLinvel({ x: 0, y: 0, z: 22 }, true)

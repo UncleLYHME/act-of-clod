@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { jamb } from './car-door.ts'
+import { underbody } from './cars/underbody.ts'
 import { registration } from './plates.ts'
 
 export const TRIM = 0x262839
@@ -78,6 +79,7 @@ export function wings(b: Batch, paint: number, truck: boolean, flatbed = false):
   }
   b.box(width * 1.48, .075, 3.32, 0, sill + .04, 0, TRIM, LOOK.rubber, .024)
   b.box(width * 2, .096, front - rear - 2 * r, 0, sill, 0, TRIM, LOOK.rubber, .025)
+  b.at(0, sill - .048, 0, 0, () => underbody(b, truck, flatbed, rear, front))
   b.box(2 * width - .08, .059, gap + .014, 0, cab.low - .033, mid, TRIM, LOOK.rubber, .014)
   for (const side of [-1, 1]) {
     b.box(.118, .022, gap - .12, side * (width - .09), cab.low, mid, SILVER, LOOK.metal, .008)
