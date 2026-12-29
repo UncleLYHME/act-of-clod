@@ -584,6 +584,9 @@ export class Fling implements Shaken {
     if (this.strolling && this.blame.aside && t !== this.foot?.drive.car && by !== this.foot?.drive.car
       && (t.cover === 'hazard' || t.spec.touchy !== undefined || t.spec.burning || t.spec.nature === 'fixed' || t.spec.tally?.what === 'doors')) return
     if (t.spec.onStrike && speed > 4) {
+      // Give traffic its share of the collision before either vehicle
+      // sheds a part. Detached panels inherit the speed of their parent.
+      if (contact && t.spec.axles && by.spec.axles && by.moving) dislodge(t, by, speed, contact)
       const at = contact && t.spec.axles ? contact.at.clone() : new THREE.Vector3().copy((by.spec.nature === 'fixed' ? t : by).body.translation() as THREE.Vector3)
       const keep = t.spec.onStrike(t, { at, v: by.before.clone(), speed, by, contact })
       if (keep > 0) by.body.setLinvel(W.copy(by.before).multiplyScalar(keep), true)
@@ -593,10 +596,7 @@ export class Fling implements Shaken {
     const at = new THREE.Vector3().copy(t.body.translation() as THREE.Vector3)
     if (t.brittle) this.shatter(t, by.before)
     else {
-      if (t.state === 'home' && (t.spec.nature === 'bolted' || t.spec.nature === 'moved')) {
-        if (speed * by.mass < (t.spec.grip ?? 40)) return
-        dislodge(t, by, contact)
-      }
+      if (!dislodge(t, by, speed, contact)) return
       if (!t.knocked) this.debris(t, at, 0.7)
       this.first(t, speed)
       this.w.sound.play('thud', { k: clamp(speed / 14, 0.15, 0.8), at })

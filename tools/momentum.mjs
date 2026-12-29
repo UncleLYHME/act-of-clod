@@ -40,11 +40,13 @@ try {
       wait(60)
       return car
     }
-    for (const [weight, speed, target, side, across = 0] of [
+    const traffic = []
+    for (const [weight, speed, target, side, across = 0, looseBar] of [
       [24, 14, 0, 0], [24, 14, 0, .83], [24, 12, 1.5, 0],
       [24, 3.62, 0, 0], [340, 14, -8, 0], [340, 13.5, 5.5, 0],
       [520, 11.7, -9, 0], [340, 0, -11, 0],
       [24, 13.5, 0, -.12, 2.3], [340, 14, 0, -.63, 8], [520, 15, 0, .53, -7.5],
+      [340, 20, -8, 0, 0, 'front'], [520, 20, 4, 0, 0, 'rear'],
     ]) {
       const car = startCar(), { body } = car
       const light = weight < 100
@@ -55,6 +57,7 @@ try {
       const prop = light ? pedestrian(0, start) :
         town.life.traffic.drivers.find(d => d.car.thing.mass === weight).car.thing
       if (!light) prop.appear(start.setY(prop.home.p.y))
+      if (looseBar) prop.spec.axles.wear[looseBar].bumper = .97
       prop.body.setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(across, target)), true)
       body.setLinvel({ x: 0, y: 0, z: speed }, true)
       let frame = 0
@@ -67,6 +70,12 @@ try {
       const incoming = car.before.z
       const expected = (incoming * car.mass + target * weight) / (car.mass + weight)
       const after = body.linvel().z, released = prop.body.linvel().z
+      if (looseBar) {
+        const name = looseBar === 'front' ? 'Front bumper' : 'Rear bumper'
+        const parts = g.physics.things.filter(t => t.name === name && t.state !== 'gone')
+        if (parts.length !== 1) throw Error('expected just the traffic bumper to tear free')
+        traffic.push({ looseBar, target, released, part: parts[0].body.linvel().z })
+      }
       const continued = prop.body.linvel().x, drift = body.linvel().x
       const lateral = ((drift - car.before.x) * car.mass + (continued - across) * weight) / (car.mass + weight)
       const wobble = Math.abs(body.angvel().y)
@@ -157,9 +166,14 @@ try {
       if (!seen || post.state === 'home' || !panel) throw Error('failed to tear off bumper')
       parts.push({ carFirst, car: body.linvel().z, part: panel.body.linvel().z })
     }
-    return { straight: rows, turns, rails, brushes, parts }
+    return { straight: rows, turns, rails, brushes, parts, traffic }
   })
   assert.deepEqual(errors, [])
+  console.table(rows.traffic)
+  for (const r of rows.traffic) {
+    // Both the oncoming car's nose and the receding van's rear face -Z.
+    assert.ok(Math.abs(r.released - r.part - 2.44) < .08, 'traffic bumper kept its old velocity')
+  }
   console.table(rows.straight.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(3) : v]))))
   for (const r of rows.straight) {
     assert.ok(Math.abs(r.error) < .65 && Math.abs(r.lateral) < .45, 'lost momentum · ' + JSON.stringify(r))

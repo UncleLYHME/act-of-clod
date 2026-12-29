@@ -6,8 +6,11 @@ import type { Thing } from './thing.ts'
 
 const net = new THREE.Vector3(), drag = new THREE.Vector3()
 
-/** Release a prop or a passer-by once the impact overcomes their grip. */
-export function dislodge(t: Thing, by: Thing, contact?: Contact): void {
+/** Return false only for an object whose mounting holds. Once released,
+ * the same collision can still damage the vehicle but cannot launch it twice. */
+export function dislodge(t: Thing, by: Thing, speed: number, contact?: Contact): boolean {
+  if (t.state !== 'home' || t.spec.nature !== 'bolted' && t.spec.nature !== 'moved') return true
+  if (speed * by.mass < (t.spec.grip ?? 40)) return false
   t.loosen()
   if (by.spec.axles && by.body.isDynamic() && contact) {
     if (contact.impulse) handoff(by, t, contact)
@@ -15,6 +18,7 @@ export function dislodge(t: Thing, by: Thing, contact?: Contact): void {
     // Keep approaching at the old speed until the solver takes over.
     else t.body.setLinvel(t.before, true)
   } else t.body.setLinvel(net.copy(by.before).multiplyScalar(clamp(by.mass / (by.mass + t.mass), .1, .8)), true)
+  return true
 }
 
 /** The solver cannot slow a body fixed to the ground or on rails. If the
