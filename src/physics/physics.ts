@@ -25,7 +25,7 @@ export interface Contact {
   at: THREE.Vector3
   normal: THREE.Vector3
   impulse: number
-  /** Signed speed of the car's striking panel relative to a body on a path. */
+  /** Signed speed of the car's striking panel relative to the obstacle. */
   closing?: number
   /** Capture this before the first of the pair is knocked loose. */
   anchored?: Thing
@@ -51,10 +51,14 @@ const BOUNCE = 1.6
 
 const N = new THREE.Vector3(), R = new THREE.Vector3()
 
-/** Return the free car if the other body is still following a path. */
-function onPath(a: Thing, b: Thing): Thing | undefined {
-  if (a.spec.axles && a.body.isDynamic() && b.body.isKinematic()) return a
-  if (b.spec.axles && b.body.isDynamic() && a.body.isKinematic()) return b
+/** A prop fixed to the pavement, or a body still following its path.
+ * Its first contact can free it before the other contacts are read. */
+function breakaway(t: Thing): boolean {
+  return t.state === 'home' && (t.spec.nature === 'bolted' || t.spec.nature === 'moved')
+}
+function strikingCar(a: Thing, b: Thing): Thing | undefined {
+  if (a.spec.axles && breakaway(b) && a.body.isDynamic()) return a
+  if (b.spec.axles && breakaway(a) && b.body.isDynamic()) return b
 }
 
 export class Physics {
@@ -316,7 +320,7 @@ export class Physics {
     const c1 = this.world.getCollider(h1), c2 = this.world.getCollider(h2)
     let contact: Contact | undefined
     if (c1 && c2 && !c1.isSensor() && !c2.isSensor()) {
-      const paired = car && a.kind === 'thing' && b.kind === 'thing' && onPath(a.thing, b.thing)
+      const paired = car && a.kind === 'thing' && b.kind === 'thing' && strikingCar(a.thing, b.thing)
       const total = paired ? new THREE.Vector3() : null
       const read = (m: RAPIER.TempContactManifold, flipped: boolean) => {
         const n = m.normal()
@@ -324,10 +328,7 @@ export class Physics {
         if (!paired) along = Math.max(along, Math.abs(forward))
         if (!car || (!paired && Math.abs(forward) < 2.5)) return
         const points = m.numSolverContacts()
-        if (!points) {
-          along = Math.max(along, Math.abs(forward))
-          return
-        }
+        if (!points) return
         // A flat wall gives four points. Taking just one makes an
         // ordinary head-on crash rip off an arbitrary corner.
         const at = new THREE.Vector3()
@@ -344,9 +345,13 @@ export class Physics {
           // centre of the car moves backwards, or even stands still.
           const arm = at.clone().sub(paired.body.worldCom())
           const spin = paired.turning ? arm.crossVectors(paired.turning, arm).dot(N) : 0
-          closing = spin + (a.kind === 'thing' && a.thing === paired ? forward : -forward)
-          along = Math.max(along, Math.abs(closing))
-          if (Math.abs(closing) < 2.5) return
+          const fromA = a.kind === 'thing' && a.thing === paired
+          closing = spin + (fromA ? forward : -forward)
+          // A person can still touch a bumper that is already backing
+          // away. Only the panels moving into them deliver a blow.
+          const inward = fromA === flipped ? -closing : closing
+          along = Math.max(along, inward)
+          if (inward < 2.5) return
         }
         let impulse = 0
         for (let i = 0; i < m.numContacts(); i++) impulse += m.contactImpulse(i)
@@ -357,13 +362,19 @@ export class Physics {
         contact = { at, normal: N.clone(), impulse, anchored, closing }
       }
       if (paired) {
+        along = 0
         // A van's upper and lower panels can both meet the bumper in
         // the same step. The first event may be the unloaded panel.
         for (const l of a.thing.colliders) this.world.contactPairsWith(l, r => {
           if (r.parent() === b.thing.body) this.world.contactPair(l, r, read)
         })
       } else this.world.contactPair(c1, c2, read)
-      if (contact && total) contact.impulse = Math.abs(total.dot(contact.normal))
+      if (contact && total) {
+        contact.impulse = Math.abs(total.dot(contact.normal))
+        // Free the obstacle first. Parts and cargo that come off the
+        // car take its speed after the transfer, in either pair order.
+        if (a.kind === 'thing' && a.thing === paired) return hit(b, a, along, contact)
+      }
     }
     hit(a, b, along < 0 ? all * 0.6 : along, contact)
   }

@@ -91,14 +91,6 @@ export class Collision {
     if (Math.abs(contact.normal.y) > .8 && local.y < -.41 && speed < 11) return
     const first = s.time - (this.touched.get(by) ?? -1) >= SHOCK_WINDOW
     if (first) this.touched.set(by, s.time)
-    // The solver met a fixed obstacle. Return the momentum a light
-    // prop cannot absorb once its fasteners give way.
-    if (first && grip && speed < closing && body.isDynamic()) {
-      const after = velocity.copy(body.linvel() as THREE.Vector3)
-      const approach = t.before.dot(n)
-      const change = approach - Math.sign(approach) * speed - after.dot(n)
-      if (approach * change > 0) body.setLinvel(after.addScaledVector(n, change), true)
-    }
     // A fast object can hit the glass hard without moving the whole car.
     // Keep an empty box down by the bumper from breaking the windscreen.
     const localSpeed = Math.max(speed, Math.min(closing, Math.abs(hit.v.dot(n))) * clamp(by.mass / 5))

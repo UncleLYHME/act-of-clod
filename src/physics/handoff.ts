@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
+import { severity } from '../world/cars/wear.ts'
 import type { Contact } from './physics.ts'
 import type { Thing } from './thing.ts'
 
@@ -7,14 +8,16 @@ const net = new THREE.Vector3(), drag = new THREE.Vector3()
 
 /** Release a prop or a passer-by once the impact overcomes their grip. */
 export function dislodge(t: Thing, by: Thing, contact?: Contact): void {
-  const moving = t.body.isKinematic()
   t.loosen()
-  if (moving && by.spec.axles && by.body.isDynamic() && contact?.impulse)
-    handoff(by, t, contact)
-  else t.body.setLinvel(net.copy(by.before).multiplyScalar(clamp(by.mass / (by.mass + t.mass), .1, .8)), true)
+  if (by.spec.axles && by.body.isDynamic() && contact) {
+    if (contact.impulse) handoff(by, t, contact)
+    // A prospective contact may not have applied any impulse yet.
+    // Keep approaching at the old speed until the solver takes over.
+    else t.body.setLinvel(t.before, true)
+  } else t.body.setLinvel(net.copy(by.before).multiplyScalar(clamp(by.mass / (by.mass + t.mass), .1, .8)), true)
 }
 
-/** The solver cannot slow a body that still follows a path. If the
+/** The solver cannot slow a body fixed to the ground or on rails. If the
  * contact set it free, share a single impulse between the two masses.
  * A subsequent contact is dynamic on both sides and needs no help. */
 function handoff(car: Thing, released: Thing, contact: Contact): void {
@@ -23,6 +26,10 @@ function handoff(car: Thing, released: Thing, contact: Contact): void {
   const direction = Math.sign(closing)
   // A little spring back once the car has absorbed the impact.
   const shared = Math.min(impulse, 1.058 * Math.abs(closing) / (1 / car.mass + 1 / released.mass))
+  // The mounting takes some of the impulse too. Street furniture
+  // breaks free cheaply, a rooted tree can stop the whole car.
+  const grip = contact.anchored === released ? released.spec.grip ?? 40 : 0
+  const spent = grip ? Math.max(shared, car.mass * severity(Math.abs(closing), impulse, car.mass, released.mass, grip)) : shared
   // Estimate friction from the change along the face of the bumper.
   // Limit it to the contact's friction cone so it can't include the
   // full force of a simultaneous blow from another direction.
@@ -38,8 +45,8 @@ function handoff(car: Thing, released: Thing, contact: Contact): void {
   // The tyre contacts have already opposed the twist from a corner
   // hit. Reduce the remaining change in spin in the same proportion
   // as the linear impulse, keeping the turn the driver was making.
-  const surplus = Math.min(impulse, lost) - shared
+  const surplus = Math.min(impulse, lost) - spent
   if (surplus <= 0) return
-  car.body.applyImpulse(net.copy(normal).multiplyScalar(direction * surplus).addScaledVector(drag, 1 - fraction), true)
+  car.body.applyImpulse(net.copy(normal).multiplyScalar(direction * surplus).addScaledVector(drag, surplus / impulse), true)
   if (car.turning) car.body.setAngvel(net.copy(car.body.angvel()).lerp(car.turning, surplus / impulse), true)
 }
