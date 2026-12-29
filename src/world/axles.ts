@@ -4,6 +4,7 @@ import { CarDoor } from './car-door.ts'
 import { Bumper, hub } from './cars/parts.ts'
 import { bonnet } from './cars/bonnet.ts'
 import { Headlamp } from './cars/lenses.ts'
+import type { RoofRack } from './cars/luggage.ts'
 import { Wear } from './cars/wear.ts'
 import { damp, clamp } from '../core/math.ts'
 import { carPart } from './cars/views.ts'
@@ -18,6 +19,7 @@ export class Axles {
   readonly root = new THREE.Group()
   /** Include roof racks and taxi signs in the clearance under a roller. */
   roof: number
+  rack?: RoofRack
   readonly chassis: THREE.Object3D
   readonly contacts: Shape[] = []
   readonly doors: CarDoor[] = []
@@ -177,6 +179,7 @@ export class Axles {
    * parked or just abandoned) lets the suspension return to rest. */
   settle(h: number, calm = false): void {
     this.wear.step(h)
+    if (this.rack?.step(h)) this.root.userData.stir++
     if (this.glovebox >= 0 && this.glovebox < 1) this.glovebox = Math.min(1, this.glovebox + h)
     for (const bar of this.bumpers) if (bar.step(h)) this.root.userData.stir++
     if (this.wet > 0) this.wet = Math.max(0, this.wet - h)

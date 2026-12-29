@@ -87,6 +87,7 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
         t.loosen()
         t.body.setLinvel({ x: (s.rng() - 0.5) * 6, y: 9.5, z: (s.rng() - 0.5) * 6 }, true)
         t.body.setAngvel({ x: (s.rng() - 0.5) * 7, y: s.rng() * 3, z: 4 }, true)
+        t.spec.axles?.rack?.spill(t, s, true)
         s.cabins.wreck(t)
         s.events.explode(p.setY(Math.max(0.2, p.y - 0.8)), 0.55)
       })

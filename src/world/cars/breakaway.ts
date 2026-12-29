@@ -23,6 +23,7 @@ export class Breakaway {
   constructor(s: Site) { this.s = s }
 
   reserve(a: Axles): void {
+    a.rack?.reserve(this.s)
     if (this.stock.has('Loose wheel' + a.truck)) return
     this.fill(a, a.tyres[0]!, 'Loose wheel', { kind: 'post', r: a.radius, h: .237, axis: 'x' })
     for (const bar of a.bumpers) this.fill(a, bar.mesh, bar.mesh.name, { kind: 'box', half: bar.half })

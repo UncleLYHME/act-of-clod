@@ -28,6 +28,7 @@ export class Collision {
 
   repair(t: Thing): void {
     this.s.parts.clear(t)
+    this.a.rack?.reset(t)
     this.a.illuminate(false)
     this.refit(t)
   }
@@ -110,6 +111,7 @@ export class Collision {
         body.setLinvel(v, true)
       }
     }
+    if (speed >= (local.y > 1.1 ? 5.6 : 10.4)) a.rack?.spill(t, s)
     this.update(t, speed)
     const k = clamp(speed / 22)
     s.sound.play(speed < 8 ? 'thud' : 'crumple', { at: hit.at, k: .35 + .82 * k })
