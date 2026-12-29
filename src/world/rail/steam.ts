@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { makeRng, TAU } from '../../core/math.ts'
-import { surfaceUniforms } from '../../gfx/surface.ts'
+import { vapour } from '../../gfx/vapour.ts'
 import type { Site } from '../context.ts'
 import type { Thing } from '../../physics/thing.ts'
 
@@ -8,62 +8,12 @@ const COUNT = 96
 // Two double-acting cylinders, a quarter of a turn apart.
 const BEAT = .32 * TAU / 4
 
-function vapour() {
-  const { uLit, uWet, uGrain } = surfaceUniforms
-  const material = new THREE.ShaderMaterial({
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uLit, uWet, uGrain },
-    transparent: true, depthWrite: false, fog: true,
-    vertexShader: `#include <fog_pars_vertex>
-      attribute vec3 centre;
-      attribute vec4 curl;
-      varying vec2 point, noiseAt;
-      varying float fade;
-      void main() {
-        vec4 mvPosition = modelViewMatrix * vec4(centre, 1.);
-        point = position.xy;
-        noiseAt = point * .264 + vec2(curl.z, curl.z * 1.417 - curl.w * .151);
-        fade = curl.y * smoothstep(.62, 1.81, -mvPosition.z);
-        mvPosition.xy += point * curl.x;
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: `#include <fog_pars_fragment>
-      varying vec2 point, noiseAt;
-      varying float fade;
-      uniform sampler2D uGrain;
-      uniform float uLit, uWet;
-      void main() {
-        vec4 a = texture2D(uGrain, noiseAt);
-        vec4 b = texture2D(uGrain, noiseAt * 2.17 + a.ba * .34);
-        float whirl = a.g * .71 + b.r * .52 + b.a * .29 - .76;
-        float d = dot(point, point);
-        float edge = smoothstep(.03, .59, .61 - d + whirl * .89);
-        float shade = .89 + .14 * point.y + whirl * .58 - .17 * uWet;
-        vec3 tint = mix(vec3(1.15, 1.13, 1.09), vec3(.219, .284, .425), smoothstep(1.38, 2.5, uLit));
-        gl_FragColor = vec4(tint * shade, fade * edge * (1. - smoothstep(.59, 1., d)));
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }`,
-  })
-  const quad = new THREE.PlaneGeometry(2, 2)
-  const geometry = new THREE.InstancedBufferGeometry()
-  geometry.setIndex(quad.getIndex())
-  geometry.setAttribute('position', quad.getAttribute('position'))
-  const centre = new THREE.InstancedBufferAttribute(new Float32Array(3 * COUNT), 3).setUsage(THREE.DynamicDrawUsage)
-  const curl = new THREE.InstancedBufferAttribute(new Float32Array(4 * COUNT), 4).setUsage(THREE.DynamicDrawUsage)
-  geometry.setAttribute('centre', centre)
-  geometry.setAttribute('curl', curl)
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.visible = mesh.frustumCulled = false
-  return { mesh, centre, curl }
-}
-
 /** Each little cloud gets a kick from the engine, then spreads in
  * world space. Keep the old exhaust behind on bends and at the halt. */
 export class Steam {
   private readonly s: Site
   private readonly loco: Thing
-  private readonly plume = vapour()
+  private readonly plume = vapour(COUNT)
   private readonly pool = Array.from({ length: COUNT }, () => ({
     start: new THREE.Vector3(), kick: new THREE.Vector3(), breeze: new THREE.Vector3(),
     born: -10, life: 0, alpha: 0, size: 0, seed: 0, rise: 0,

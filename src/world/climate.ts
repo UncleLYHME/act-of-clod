@@ -8,6 +8,7 @@ import type { Site } from './context.ts'
 import { reach } from './edge.ts'
 import type { Thing } from '../physics/thing.ts'
 import { Glints } from './glints.ts'
+import { Exhaust } from './cars/exhaust.ts'
 
 /** Drops live in a box this big that goes wherever the camera goes. */
 const BOX = new THREE.Vector3(46, 32, 46)
@@ -84,6 +85,8 @@ export class Climate {
   private readonly snow = new THREE.Points(cloud(2600, 1), falling(true, { fall: 2.6, size: 0.075, color: 0xffffff, opacity: 0.95 }))
   private readonly bolts = [bolt(3), bolt(4), bolt(9)] as const
   private readonly glints: Glints
+  private readonly exhaust: Exhaust
+  private cold = 0
   private readonly cars: readonly Thing[]
   private readonly pools: THREE.InstancedMesh
   private weather: Weather = WEATHER.clear
@@ -97,6 +100,7 @@ export class Climate {
 
   constructor(site: Site, sky: Sky, cars: readonly Thing[]) {
     this.glints = new Glints(site.scene)
+    this.exhaust = new Exhaust(site)
     this.cars = cars
     this.site = site
     this.sky = sky
@@ -119,12 +123,14 @@ export class Climate {
     this.sky.set(time, weather)
     this.weather = WEATHER[weather]
     this.night = time === 'night'
+    this.cold = weather === 'snow' ? 1 : weather === 'fog' && (time === 'morning' || this.night) ? .52 : 0
     this.rain.visible = weather === 'rain' || weather === 'storm'
     this.snow.visible = weather === 'snow'
     this.pools.visible = this.night
     this.reset()
   }
   reset(): void {
+    this.exhaust.reset(this.cars)
     this.left = STRIKES
     this.wait = this.weather.lightning * 0.6
     this.flash = 0
@@ -143,6 +149,7 @@ export class Climate {
   }
 
   step(h: number): void {
+    this.exhaust.step(h, this.cold)
     const { weather: w, site: s } = this
     if (!w.wind && !w.lightning) return
     const who = s.events.claimant()
@@ -200,6 +207,7 @@ export class Climate {
       if (this.flash < 0.45) for (const b of this.bolts) b.visible = false
     }
     this.glints.draw(eye, this.site.lamps, this.cars, this.night, this.rain.visible)
+    this.exhaust.draw()
     if (!this.night) return
     this.site.lamps.forEach((l, i) => {
       const p = l.home.p
