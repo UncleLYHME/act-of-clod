@@ -64,9 +64,17 @@ try {
         need(first.body.colliders.some(c => c.containsPoint(p)) === closed, 'door clearance ' + y)
       }
     }
+    const [attendant, ...visitors] = wheel.queue.people
+    g.stroll(new THREE.Vector3(-1.43, .08, 145.23), -Math.PI / 2, false, () => {})
+    wait(46)
+    tap('KeyQ')
+    wait(38)
+    need(!attendant.up && visitors.every(a => a.up && a.act === 'cower'), 'no reaction at the arch')
+    town.reset()
     const board = () => {
       g.stroll(new THREE.Vector3(0, .09, start.z - 9), Math.PI, false, () => {})
       wait(24)
+      need(attendant.up && attendant.act === 'wave', 'missed greeting')
       input.press('KeyW')
       wait(Math.round(3.29 * hz))
       input.release('KeyW')
@@ -118,6 +126,8 @@ try {
         shift = Math.max(shift, camera.position.distanceTo(last))
         need(wheel.aboard && w.grounded && w.floor === first.body && drift < .01 && !g.rig.reveal, 'slid off')
         if (!(riding % 90)) { sealed(true); spoke() }
+        if (riding === 120) need(visitors.some(a => a.act === 'film') && visitors.some(a => a.act === 'wave'),
+          'the queue ignored the rider')
         if (run.height > 26.4) {
           if (!apex++) paused()
           need(cue() && !cue().action && !cue().exit, 'ride controls at the top')
@@ -206,7 +216,12 @@ try {
     g.rig.calm = false
     need(run.phase === 'rolling' && w.pos.y > 14, 'missed high point')
     cars[7].body.loosen()
-    wait(717)
+    wait(15)
+    need(run.phase === 'rolling' && visitors.every(a => a.act === 'cower'), 'missed the falling carriage')
+    for (let i = 0; i < 702; i++) {
+      wait()
+      if (wheel.crashed) need(visitors.every(a => a.act !== 'cower'), 'late reaction to the stop')
+    }
     need(wheel.crashed && run.phase === 'halted' && w.grounded && w.floor === first.body &&
       w.pos.y < 1.63 && !run.bar && bonuses.length === 1, 'failed to unload after damage')
     town.reset()

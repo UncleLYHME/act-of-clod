@@ -5,6 +5,7 @@ import type { Site } from '../context.ts'
 import { Gondola } from './gondola.ts'
 import { passengers } from './passengers.ts'
 import { platform } from './platform.ts'
+import { Queue } from './queue.ts'
 import { Wheelwork } from './wheelwork.ts'
 import { AXLE, Revolution, SPACING, WHEEL } from './revolution.ts'
 
@@ -19,6 +20,7 @@ export class Skywheel {
   private readonly wheel: Wheelwork
   private readonly cars: Gondola[]
   readonly first: Gondola
+  readonly queue = new Queue()
   private readonly deck: Carrier
   private readonly seats: (dt: number) => void
   private readonly run = new Revolution()
@@ -46,6 +48,7 @@ export class Skywheel {
 
   reset(): void {
     this.run.reset()
+    this.queue.reset(this.s)
     this.last = -1
     this.crashed = this.damaged = this.arrived = this.aboard = false
     this.first.panel(0, 0)
@@ -138,6 +141,7 @@ export class Skywheel {
 
   step(h: number): void {
     const { run, cars, s } = this
+    this.queue.step(s, run, h)
     if (this.crashed) {
       // Let the loose car land before releasing the catch. Even a
       // wreck rocking on debris must eventually let its rider out.
@@ -154,7 +158,13 @@ export class Skywheel {
     }
     // With a damaged neighbour, finish bringing an occupied car down.
     // A carriage that has broken loose is under gravity from here on.
-    this.damaged ||= cars.some(c => c.body.state !== 'home')
+    if (!this.damaged || this.first.body.state !== 'home') {
+      const broken = cars.find(c => c.body.state !== 'home')
+      if (broken) {
+        this.damaged = true
+        this.queue.startle(s.time, broken.body)
+      }
+    }
     if (this.damaged && (run.phase === 'ready' || this.first.body.state !== 'home')) return this.stop()
     if (run.phase === 'ready') {
       if (this.arrived) {
