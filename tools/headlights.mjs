@@ -21,6 +21,9 @@ try {
       bot.clean()
       g.setting({ time, weather, mode: 'roam' })
       g.play('roam')
+      // Keep rain and wind, but a random lightning blast can fling the
+      // car mid-transfer. The weather-storm case exercises those blasts.
+      if (weather === 'storm') climate.left = 0
       town.life.traffic.most = 0
       for (const d of town.life.traffic.drivers) d.car.leave()
       wait(15)
