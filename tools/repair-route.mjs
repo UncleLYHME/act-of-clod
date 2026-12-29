@@ -1,7 +1,7 @@
 // Select the workshop with the map controls, then turn off Backlash
 // Lane and brake for the blue posts using just the compass and pedals.
 import assert from 'node:assert/strict'
-import { launch, ready } from './browser.mjs'
+import { launch, painted, ready } from './browser.mjs'
 import { REPAIRS, YARD } from '../src/world/layout.ts'
 
 const browser = await launch(), errors = []
@@ -38,6 +38,7 @@ try {
   })
   await key('m')
   assert.equal(await page.locator('.repairs-button').count(), 0)
+  await painted(page)
   await choose(/22\. Rear End Repairs/)
   assert.equal(await page.evaluate(() => clod.game.guide.target?.building.spec.name), '1 Backlash Lane')
   await key('c')

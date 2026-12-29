@@ -1,7 +1,7 @@
 // Lose the two front wheels in separate impacts, call a flatbed on the
 // actual map and get the same car back. Include the on-foot rollover case.
 import assert from 'node:assert/strict'
-import { launch, ready } from './browser.mjs'
+import { launch, painted, ready } from './browser.mjs'
 import { REPAIRS } from '../src/world/layout.ts'
 
 const browser = await launch(), errors = []
@@ -204,6 +204,7 @@ try {
     }
     if (roll) {
       await page.setViewportSize({ width: 320, height: 568 })
+      await painted(page)
       await button('Back').tap()
       await wait()
       await checkPrompt(true)

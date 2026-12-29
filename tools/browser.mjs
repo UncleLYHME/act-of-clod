@@ -27,6 +27,16 @@ export async function ready(page, query = '?manual', errors = []) {
   return took
 }
 
+/** Let the first 3D frame or a phone rotation reach the compositor
+ * before the shorter timeout for finding and tapping a button starts. */
+export async function painted(page) {
+  await page.waitForFunction(async () => {
+    await document.fonts.ready
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    return true
+  }, null, { timeout: 30000 })
+}
+
 /** Headless Chrome in a place that is already ours, which is given back when it closes. */
 async function start(leave, more = []) {
   try {
