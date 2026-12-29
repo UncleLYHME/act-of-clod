@@ -4,12 +4,16 @@ import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
+import { TOWER_X, TOWER_Z, WIDE } from './belfry.ts'
 import type { Site } from './context.ts'
 
 const V = new THREE.Vector3(), DIR = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ')
 const FLAT = { x: 0, y: 0, z: 0, w: 1 }
-/** Clear of every roof in town. Lower than this only over the plaza. */
-const CRUISE = 28
+/** A 24 m roof, chimney pots, the gondola and the rise and fall of the hull. */
+const CRUISE = 31
+// The clock spire rises above cruise altitude. Allow for the diagonal
+// of the eaves, the 5.3 m bow and a little room to bank.
+const TURN_CLEARANCE = WIDE * Math.SQRT1_2 + 6
 const open = (p: THREE.Vector3, pad = 0): boolean => Math.abs(p.x) < 19 - pad && p.z < -49 - pad && p.z > -80 + pad
 const START = [-8, 25, -34] as const
 
@@ -93,14 +97,31 @@ export class Airship {
         if (at.y > 32) this.wander()
       }
     }
-    const turn = clamp(wrap(Math.atan2(to.x - at.x, to.z - at.z) - this.yaw) * 0.6, -0.32, 0.32), up = open(at, 2) && open(to) ? to.y : Math.max(to.y, CRUISE), climb = Math.max(-1.1, Math.min(1.8, (up - at.y) * 0.45))
+    const dx = TOWER_X - at.x, dz = TOWER_Z - at.z, distance = Math.hypot(dx, dz)
+    let aim = Math.atan2(to.x - at.x, to.z - at.z)
+    if (distance < TURN_CLEARANCE + 8) {
+      // Steer for the nearer tangent instead of waiting at the spire
+      // for the pilot to pick a new destination on this side of it.
+      const bearing = Math.atan2(dx, dz), offset = wrap(aim - bearing)
+      const tangent = Math.asin(Math.min(1, (TURN_CLEARANCE + 1) / distance))
+      if (Math.abs(offset) < tangent) aim = bearing + (offset < 0 ? -tangent : tangent)
+    }
+    const turn = clamp(wrap(aim - this.yaw) * 0.6, -0.32, 0.32), up = open(at, 2) && open(to) ? to.y : Math.max(to.y, CRUISE), climb = Math.max(-1.1, Math.min(1.8, (up - at.y) * 0.45))
     // straight up first, if there are roofs in between
     const want = at.y < CRUISE - 1.5 && !open(to) && at.z < -42 ? 0.15 : this.want
     this.v = damp(this.v, want, 0.5, h)
     this.yaw += turn * h
     this.roll = damp(this.roll, -turn * 0.5, 1.2, h)
     this.pitch = damp(this.pitch, -climb * 0.16, 1.2, h)
-    thing.before.set(Math.sin(this.yaw) * this.v, climb, Math.cos(this.yaw) * this.v)
+    const x = Math.sin(this.yaw), z = Math.cos(this.yaw)
+    // The pilot may already be turning back into the plaza, with the
+    // spire on the inside of the turn and outside the forward probe.
+    // Ease off on approach. A tangent or a departure needs no brake.
+    const closing = dx * x + dz * z
+    if (closing > 0) {
+      this.v = Math.min(this.v, Math.max(0, distance - TURN_CLEARANCE) * .55 * distance / closing)
+    }
+    thing.before.set(x * this.v, climb, z * this.v)
     at.addScaledVector(thing.before, h)
     thing.body.setNextKinematicTranslation(V.copy(at).setY(at.y + Math.sin(this.t * 0.6) * 0.4))
     thing.body.setNextKinematicRotation(Q.setFromEuler(E.set(this.pitch + Math.sin(this.t * 0.8) * 0.02, this.yaw, this.roll)))

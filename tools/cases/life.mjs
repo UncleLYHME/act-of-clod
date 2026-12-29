@@ -1,3 +1,5 @@
+import { makeRng } from '../../src/core/math.ts'
+
 // The town minding its own business: people in, people out, traffic, a fountain with a temper, and things nobody planned.
 const EVENTS = ['chase', 'robbery', 'robot', 'fire', 'quarrel', 'ducks', 'funrun', 'cheese', 'party', 'powercut']
 const SETUP = `const { game, step, THREE, camera } = clod, life = game.town.life, { director, traffic, streets, residents, lights } = life
@@ -342,14 +344,26 @@ export default [
     // it gets about, and never through anything
     js: `(() => {
       ${SETUP}
-      const { airship } = game.town.movers, seen = []
+      const { airship } = game.town.movers, seen = [], before = airship.site.rng
       life.wild = true
-      for (let r = 0; r < 3; r++) {
-        airship.cast(true)
-        const box = new THREE.Box3()
-        for (let i = 0; i < 60 * 40; i++) { airship.step(1 / 60); if (i % 15 === 0) { box.expandByPoint(airship.at); if (airship.hits(airship.at, 0, 0)) throw new Error('inside something at ' + airship.at.toArray().map(Math.round)) } }
-        seen.push(Math.round(box.getSize(new THREE.Vector3()).length()))
-      }
+      try {
+        // The first flight used to cut through the clock roof after 18.5 seconds.
+        for (const [seed, hz] of [[42, 60], [42, 120], [42, 30], [453, 60], [332, 60], [174, 60], [3408, 60], [1908, 60]]) {
+          airship.site.rng = (${makeRng})(seed)
+          airship.cast(true)
+          const box = new THREE.Box3()
+          let stopped = 0
+          for (let i = 0; i < hz * 40; i++) {
+            airship.step(1 / hz)
+            stopped = airship.v < .05 ? stopped + 1 : 0
+            if (stopped > 5 * hz) throw new Error('flight ' + seed + ' stalled by the clock')
+            if (i % Math.round(hz / 4)) continue
+            box.expandByPoint(airship.at)
+            if (airship.hits(airship.at, 0, 0)) throw new Error('flight ' + seed + ' at ' + hz + ' Hz inside something at ' + airship.at.toArray().map(Math.round))
+          }
+          seen.push(Math.round(box.getSize(new THREE.Vector3()).length()))
+        }
+      } finally { airship.site.rng = before }
       if (Math.min(...seen) < 10) throw new Error('back and forth: ' + seen)
       return { seen }
     })()`,
