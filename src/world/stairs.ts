@@ -3,9 +3,11 @@ import type { Batch } from '../gfx/batch.ts'
 import { LOOK, PATTERN, type Look } from '../gfx/surface.ts'
 import type { Shape } from '../physics/thing.ts'
 import { ROOM, WALL, type Bay } from './facade.ts'
+import { callPoint, FireAlarm } from './fire-alarm.ts'
 import { FLIGHT, HALL_END, PIER, type Well } from './interiors.ts'
 import { directions, landingPlate, numberPlate } from './plates.ts'
 import { INDOORS, picture, plain, type Decor } from './rooms/decor.ts'
+import { bulletin, chalk, harbour, landscape, map, portrait } from './rooms/prints.ts'
 import type { BuildingSpec, Tenants } from './specs.ts'
 
 const OAK = 0x855032, BRASS = 0xddae61, INK = 0x293348, CREAM = 0xf7e5c6
@@ -143,9 +145,45 @@ function gallery(b: Batch, spec: BuildingSpec, well: Well, y0: number, y1: numbe
   }
 }
 
+/** The newel and brass rail continue along the turn. A light over each
+ * board and a change of subject make the storeys easier to tell apart. */
+function landingWall(b: Batch, length: number, trim: number, seed: number, right: boolean, alarm?: (along: number) => void): void {
+  const half = length / 2, spaces = Math.floor(length / 1.52) || 1
+  const middle = Math.floor((spaces - 1) / 2)
+  b.box(length, 1.415, .027, 0, 1.665, -.013, CREAM, INDOORS, 0)
+  b.box(length, .058, .057, 0, 2.397, .001, OAK, TREAD, 0)
+  b.box(.045, 1.404, .054, (right ? 1 : -1) * (half - .021), 1.67, .004, OAK, TREAD, 0)
+  b.box(length - .05, .021, .046, 0, .892, .014, BRASS, INDOORS, 0)
+  const frames = Math.ceil(length / .68)
+  for (let i = 0; i <= frames; i++) {
+    b.box(.041, .785, .039, (length - .083) * (i / frames - .5), .511, .008, trim, INDOORS, 0)
+  }
+  const art = [harbour, landscape, portrait, chalk, map] as const
+  for (let i = 0; i < spaces; i++) {
+    const at = (i + .5) * length / spaces - half
+    if (alarm && !i) {
+      b.at(at, 0, 0, 0, () => callPoint(b))
+      alarm(at)
+      continue
+    }
+    const main = right && i === middle
+    const offset = right ? (i < middle ? i : i - 1) : spaces - 1 + i
+    b.at(at, 1.568, .028, 0, () => {
+      if (main) bulletin(b, seed, trim)
+      else art[(seed + offset) % art.length]!(b, trim, BRASS, seed + i)
+    }, main ? 1 : .92)
+    b.box(.119, .137, .064, at, 2.239, .022, INK, INDOORS, 0)
+    b.box(.073, .055, .15, at, 2.248, .101, BRASS, LOOK.metal, 0)
+    b.box(.62, .099, .126, at, 2.247, .182, OAK, TREAD, 0)
+    b.box(.571, .052, .117, at, 2.203, .202, 0xffdf93, LOOK.lamp, 0)
+    for (const e of [-1, 1]) b.box(.035, .108, .144, at + .303 * e, 2.24, .181, BRASS, LOOK.metal, 0)
+  }
+}
+
 /** A flight comes away with the floor at its foot. The last level gets a guard
  * in place of the missing up flight. The outside wall is part of the shell. */
-export function stairs(b: Batch, spec: BuildingSpec, well: Well, y0: number, y1: number, level: number, top: boolean): Shape[] {
+export function stairs(b: Batch, spec: BuildingSpec, well: Well, y0: number, y1: number, level: number, top: boolean,
+  mount: (at: [number, number, number]) => void): Shape[] {
   const { x, end, run } = well, d = end - HALL_END, turn = HALL_END + run
   const foot = y0 + 0.15, height = y1 - y0, rise = height / 2, mid = y0 + rise
   const shapes: Shape[] = []
@@ -156,11 +194,6 @@ export function stairs(b: Batch, spec: BuildingSpec, well: Well, y0: number, y1:
     const side = x + e * FLIGHT, z = -HALL_END - d / 2
     box(0.14, height, d, side, mid, z)
     b.box(0.14, height, d, side, mid, z, 0xe8d6b6, INDOORS, 0)
-    if (!top) {
-      const art: Decor = { ...hallway(spec, level), art: level % 2 ? ['abstract', 'landscape'] : ['landscape', 'abstract'] }
-      b.at(side - e * 0.097, 0, -turn - (end - turn - 0.27) / 2, -e * Math.PI / 2, () =>
-        picture(b, art, e < 0 ? 0 : 1, 0, foot + rise + 1.52, 0))
-    }
   }
   if (end < spec.d) {
     box(width, height, 0.16, x, mid, -end)
@@ -208,11 +241,21 @@ export function stairs(b: Batch, spec: BuildingSpec, well: Well, y0: number, y1:
   flight(b, shapes, x, foot + rise, turn, rise, 1)
   const back = end < spec.d ? 0.085 : WALL + 0.041, rear = -end + back, floor = foot + rise
   const trim = hallway(spec, level).second
+  const seed = Math.round(Math.abs(spec.x * 7.53 + spec.z * 2.19)) + 17 * level
+  const rug = landing - back - .44, centre = -turn - .19 - rug / 2
+  b.box(width - .61, .009, rug, x, floor + .005, centre, trim, RUNNER, 0)
+  for (const e of [-1, 1]) {
+    b.box(.028, .004, rug - .187, x + e * (FLIGHT - .403), floor + .011, centre, BRASS, INDOORS, 0)
+    b.box(width - .828, .004, .028, x, floor + .011, centre + e * (rug / 2 - .108), BRASS, INDOORS, 0)
+  }
   b.box(width - 0.14, 0.91, 0.04, x, floor + 0.455, rear + 0.02, trim, INDOORS, 0)
   b.box(width - 0.12, 0.072, 0.09, x, floor + 0.94, rear + 0.05, OAK, TREAD, 0)
   b.box(width - 0.12, 0.13, 0.065, x, floor + 0.066, rear + 0.035, OAK, TREAD, 0)
   for (const e of [-1, 1]) {
     const edge = x + e * (FLIGHT - 0.083), len = landing - back, z = -turn - len / 2
+    const face = edge - e * .009
+    const alarm = !level && e < 0 ? (at: number) => mount(FireAlarm.mount(face, floor, z - at, shapes)) : undefined
+    b.at(face, floor, z, -e * Math.PI / 2, () => landingWall(b, len, trim, seed, e > 0, alarm))
     b.box(0.037, 0.91, len, edge, floor + 0.455, z, trim, INDOORS, 0)
     b.box(0.061, 0.07, len, edge - e * 0.01, floor + 0.94, z, OAK, TREAD, 0)
     b.box(0.066, 0.13, len, edge - e * 0.01, floor + 0.066, z, OAK, TREAD, 0)

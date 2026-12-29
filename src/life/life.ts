@@ -5,6 +5,7 @@ import type { Thing } from '../physics/thing.ts'
 import type { TimeId, WeatherId } from '../rules/conditions.ts'
 import type { Building } from '../world/building.ts'
 import type { Site } from '../world/context.ts'
+import type { FireAlarm } from '../world/fire-alarm.ts'
 import { Crowd } from './crowd.ts'
 import { Appliances } from './appliances.ts'
 import { Displays } from './displays.ts'
@@ -40,6 +41,7 @@ export class Life {
   private readonly indoors: Crowd
   private appliances!: Appliances
   private displays!: Displays
+  private alarms: FireAlarm[] = []
   private bees!: Bees
   private fish!: Fish
   private readonly site: Site
@@ -60,6 +62,7 @@ export class Life {
     this.lights = new Switchboard(site, suites)
     this.appliances = new Appliances(site, buildings)
     this.displays = new Displays(site, suites)
+    this.alarms = buildings.flatMap(b => b.shell.alarms)
     this.glass = new LookingGlass(site, suites, this.indoors)
     this.bees = new Bees(site, suites)
     this.fish = new Fish(site, suites)
@@ -91,6 +94,7 @@ export class Life {
 
   /** Before each physics step. */
   step(h: number, entrance?: Thing): void {
+    for (const alarm of this.alarms) alarm.step(h, this.residents)
     this.streets.step(h, entrance)
     this.traffic.step(h)
     this.director.step(h)

@@ -191,3 +191,66 @@ export function papers(b: Batch, c: number, _d: number, seed: number): void {
     for (let j = 0; j < 3; j++) rect(OAK, 3, x, y - 0.006 - j * 0.038, 0.127 + (i + j) % 3 * 0.019, 0.009, a)
   }
 }
+
+/** Handbills pinned to the half-landing. The lost cat is really in town. */
+export function bulletin(b: Batch, seed: number, trim: number): void {
+  const { rect, text, oval, triangle } = print(b, 1.22, .853, OAK, 0xb57443)
+  const blue = 0x254965, pink = 0xff9695, green = 0x54c0a3, cream = 0xfff9dc
+  const design = seed % 4, x = seed % 3 === 1 ? .253 : -.253, side = x > 0 ? -1 : 1
+  const pin = (u: number, v: number, color = RED): void => {
+    oval(0x673128, 10, u + .004, v - .009, .016, .017)
+    oval(color, 11, u, v, .017, .017)
+    oval(cream, 12, u - .004, v + .005, .005, .005)
+  }
+  rect(pink, 2, x + .028, .014, .557, .614, .122 * side)
+  rect(0x78472e, 3, x + .005, .029, .531, .647)
+  rect(cream, 4, x, .036, .536, .646)
+  rect(design === 1 ? blue : RED, 5, x, .257, .494, .123)
+  text(['LOST', 'WANTED', 'FOUND', 'FREE'][design]!, cream, .082, x, .255)
+  pin(x, .338, blue)
+  oval([green, 0xd9974f, blue, trim][design]!, 5, x, .028, .191, .147)
+  if (design === 0) {
+    for (const e of [-1, 1]) triangle(INK, 6, x + e * .084, .097, .102, .119, -e * .35)
+    oval(INK, 7, x, .014, .134, .098)
+    for (const e of [-1, 1]) {
+      oval(0xcaf678, 8, x + e * .053, .037, .034, .032)
+      oval(INK, 9, x + e * .05, .038, .011, .028)
+      oval(cream, 8, x + e * .025, -.023, .027, .024)
+      for (const k of [-1, 1]) rect(cream, 9, x + e * .115, -.017 + k * .012, .093, .006, k * e * .15)
+    }
+    triangle(pink, 9, x, 0, .031, .029, Math.PI)
+  } else if (design === 1) {
+    oval(GOLD, 6, x - .02, .015, .114, .11)
+    oval(0xe2561c, 7, x + .09, -.018, .095, .034)
+    rect(INK, 8, x - .016, .043, .245, .053, .083)
+    oval(cream, 9, x + .022, .044, .015, .018)
+  } else if (design === 2) {
+    oval(RED, 6, x, .03, .162, .091)
+    oval(INK, 7, x, .029, .151, .065)
+    for (let i = -3; i <= 3; i++) for (const e of [-1, 1]) {
+      rect(cream, 8, x + i * .039, .03 + e * (.03 - .001 * i * i), .035, .041 - .002 * i * i)
+    }
+  } else {
+    triangle(GOLD, 6, x, .017, .237, .217, Math.PI + .263)
+    rect(0xd07126, 7, x - .026, .119, .261, .044, .263)
+    for (const [u, v] of [[-.078, .051], [.031, .075], [-.011, -.006]] as const) oval(RED, 8, x + u, v, .024, .024)
+  }
+  text(['CAT', '500', 'TEETH', 'PIE'][design]!, INK, .071, x, -.192)
+  // A few of the telephone numbers have gone.
+  for (let i = -3; i <= 3; i++) {
+    if (i === seed % 5 - 2 || i === -3) continue
+    rect(cream, 5, x + i * .071, -.336, .062, .111, i === 3 ? -.113 : 0)
+    for (let j = -1; j <= 1; j++) rect(blue, 6, x + i * .071 + j * .013, -.329, .006, .068)
+  }
+  const ad = .333 * side
+  rect(0xffc848, 2, ad + .014, -.163, .37, .386, side * .122)
+  rect(blue, 3, ad, -.19, .341, .357, -.031)
+  text(seed % 2 ? 'TEA' : 'FLING', cream, .066, ad, -.128)
+  text(seed % 2 ? 'AT 4' : '101', GOLD, .062, ad, -.25)
+  pin(ad, -.044, green)
+  rect(green, 3, ad, .216, .371, .276, .096 * side)
+  rect(cream, 4, ad - .018, .202, .387, .261, -.051 * side)
+  text(design === 0 ? 'NO PETS' : 'RENT DUE', RED, .045, ad - .02, .231)
+  for (let i = 0; i < 3; i++) rect(blue, 5, ad - .023 - .012 * i, .166 - .028 * i, .256 - .024 * i, .009)
+  pin(ad - .023, .305, trim)
+}

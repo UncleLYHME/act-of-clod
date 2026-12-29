@@ -12,6 +12,7 @@ import { exitPlate, numberPlate } from './plates.ts'
 import { fieldNumber } from './plans.ts'
 import { boardroomAbove, FLIGHT, HALL_END, levelOf, plateOffset, rearBay, roomNumber, wellOf, type Well } from './interiors.ts'
 import { corridor, hallway, stairs } from './stairs.ts'
+import { FireAlarm } from './fire-alarm.ts'
 import { hallEnd } from './hall-end.ts'
 import { DOOR, entrance, front, HALL, heap, holeFor, partition, partyWall, plainWall, roof, ROOM, slab, surround, WALL, type Bay, type Hole } from './facade.ts'
 import { paved } from './ground.ts'
@@ -98,6 +99,7 @@ export class Shell {
   readonly rooms = new Map<number, Suite>()
   readonly well: Well | null
   readonly flights: { cell: number; thing: Thing }[] = []
+  readonly alarms: FireAlarm[] = []
   readonly slabs: number[] = []
   readonly roofs: { piece: number; shapes: Shape[] }[] = []
   readonly heaps: { piece: number; at: THREE.Vector3 }[] = []
@@ -268,10 +270,19 @@ export class Shell {
     const { site, spec } = this
     let shapes: Shape[] = []
     const lamp = site.lighting.fitting(top ? this.to(well.x, y1 - 0.44, -(HALL_END + well.end) / 2) : this.to(well.x, (y0 + y1) / 2 + 2.1, -well.end + 0.45))
-    const piece = this.piece(cell, b => b.inside(lamp, () => { shapes = stairs(b, spec, well, y0, y1, level, top) }), undefined, true)
+    let alarm: FireAlarm | undefined
+    const piece = this.piece(cell, b => b.inside(lamp, () => {
+      shapes = stairs(b, spec, well, y0, y1, level, top, at => {
+        alarm = new FireAlarm(site, this.to(...at), spec.ry + Math.PI / 2)
+        this.alarms.push(alarm)
+      })
+    }), undefined, true)
     const thing = site.add({
       name: 'Staircase', nature: 'fixed', cover: 'building', value: 160, at: [spec.x, 0, spec.z], ry: spec.ry, shapes, stairs: true,
-      skin: { place: () => undefined, show: on => site.masonry.show(piece, on) },
+      skin: { place: () => undefined, show: on => { site.masonry.show(piece, on); alarm?.show(on) } },
+      plunger: (_, at) => alarm?.onCap(at) ? alarm.follow : undefined,
+      onSmack: (_, hit) => alarm?.press(hit.at),
+      onReset: () => alarm?.reset(),
     })
     this.flights.push({ cell, thing })
     return lamp
