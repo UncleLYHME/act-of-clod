@@ -135,6 +135,7 @@ try {
       wait(.17)
       need(recovery.offer === car && !!drive.car !== roll && debris().length === 2, 'stranded without help')
       need(!document.querySelector('.hud').hidden && document.body.innerText.includes('Call a tow'), 'missing directions')
+      if (!roll && input.device === 'keys') need(document.querySelector('.hud .keys').textContent.includes('Get out'), 'no way out of the wreck')
     }
     const block = (offset = 0) => park(other, bay.x, bay.z + offset)
     const clear = () => { other.setEnabled(false); tick(4) }

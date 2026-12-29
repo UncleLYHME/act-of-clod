@@ -84,15 +84,19 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   const clear = h('button', { type: 'button', class: 'btn quiet', hidden: !g.target }, g.trial ? 'End route' : 'Clear pin')
   clear.addEventListener('click', () => set(null))
   // The list doubles as a key, also while stepping through it on a pad.
+  const rows = new Map<Destination, HTMLButtonElement>()
   let lit: Destination | undefined
   const paint = (): void => drawMap(canvas, g, area, lit, lit ? trail(lit) : g.trail)
   const highlight = (a?: Destination): void => {
     if (g.trial || a === lit) return
+    if (lit) rows.get(lit)?.classList.remove('preview')
     lit = a
+    if (lit) rows.get(lit)?.classList.add('preview')
     paint()
     caption.textContent = wreck && lit === g.garage ? service : lit && !lit.building ? lit.tip : hint
   }
   const row = (b: HTMLButtonElement, a: Destination): void => {
+    rows.set(a, b)
     b.addEventListener('click', () => set(a))
     b.addEventListener('focus', () => {
       b.scrollIntoView({ block: 'nearest' })
@@ -104,19 +108,20 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   }
   list.addEventListener('pointerleave', () => highlight())
   // Keep the numbers in street order. Open the directory at the closest missing stamp.
-  const nearby = wide || g.target ? [] : g.addresses.filter(a => !a.visited && a.building.structure.standing)
-    .sort((a, b) => metres(a) - metres(b)).slice(0, 3)
+  const nearest = wide || g.target ? null : g.addresses.filter(a => !a.visited && a.building.structure.standing)
+    .sort((a, b) => metres(a) - metres(b))[0]
   if (!wide) g.addresses.forEach((a, i) => {
     const selected = g.target === a
     const rooms = progress.progress(a)
-    const status = !a.building.structure.standing ? 'Closed' : selected ? g.trial ? 'Next' : 'Pinned' : rooms || (a.visited ? 'Filed' : '')
+    const status = !a.building.structure.standing ? 'Closed' : selected ? g.trial ? 'Next' : 'Pinned'
+      : rooms || (a.visited ? 'Filed' : nearest === a ? g.count ? 'Nearest new' : 'Nearest' : '')
     const distance = status === 'Closed' ? '' : range(a)
     const label = `${i + 1}. ${a.name}, ${a.visited ? 'visited' : 'unvisited'}` + (distance ? ', ' + spoken(a) : '') +
-      (rooms === '✓' ? ', all rooms' : rooms ? ', rooms ' + rooms : '') + (nearby[0] === a ? ', nearest unvisited' : '')
+      (rooms === '✓' ? ', all rooms' : rooms ? ', rooms ' + rooms : '') + (nearest === a ? ', nearest unvisited' : '')
     const b = h('button', { type: 'button', 'aria-pressed': String(selected), class: a.visited ? 'checked' : '', 'aria-label': selected || status === 'Closed' ? label + ', ' + status : label },
       h('b', {}, String(i + 1)), h('span', {}, a.name), h('small', {}, status, status && distance && ' · ', distance))
     b.disabled = !a.building.structure.standing
-    if (nearby.includes(a)) b.classList.add(nearby[0] === a ? 'nearest' : 'nearby')
+    if (nearest === a) b.classList.add('nearest')
     if (g.trial) b.setAttribute('aria-disabled', 'true')
     row(b, a)
   })
@@ -170,9 +175,10 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
     repairs.addEventListener('pointerenter', () => highlight(g.garage))
     repairs.addEventListener('pointerleave', () => highlight())
   }
-  const total = wide ? `${g.completed} / ${g.places.length} places` : `${g.count} / ${g.addresses.length}`
+  const total = h('b', {}, h('span', {}, wide ? `${g.completed} / ${g.places.length}` : `${g.count} / ${g.addresses.length}`),
+    wide ? ' places' : ' addresses')
   const arrow = g.trail ? 'Solid line to drive, dots to walk.' : wide ? 'Pin a place for directions.' : out ? 'Open Places to see your position.' : 'The red arrow shows where you are.'
-  return h('section', { class: g.trial ? 'atlas survey on-route' : 'atlas survey' }, h('header', {}, heading, tabs, h('b', {}, total)),
+  return h('section', { class: g.trial ? 'atlas survey on-route' : 'atlas survey' }, h('header', {}, heading, tabs, total),
     caption, h('div', { class: 'fold' }, canvas, list),
     h('footer', { class: 'row' }, back, repairs, inside && button('Rooms', () => change('here')),
       !g.trial && button('Routes', () => change('routes'), { class: 'routes-button' }), clear,

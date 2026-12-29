@@ -67,6 +67,7 @@ try {
     tap('KeyQ')
     wait(111)
     need(book.completed === 6 && f.advance === 2500 && save.people.gary.cash === 2500, 'sixth stamp bonus')
+    need(document.querySelector('.street > span').textContent.includes('6/24 places'), 'mistook a place bonus for an address')
     need(!book.count && !book.inspections.count, 'counted an address or room')
     // Gary earns ten per cent extra on the goal, and no extra on the
     // $2,500 already paid into the wallet for visiting six places.

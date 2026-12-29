@@ -49,7 +49,11 @@ export class Street {
       this.glance = false
       this.driving = !!g.gear
     }
-    if (g.speed >= 3) {
+    // Don't hold the brake reminder through a tow offer. The driver can walk away.
+    if (this.driving && g.recovery.offer) {
+      this.moving = this.idle = 0
+      this.glance = false
+    } else if (g.speed >= 3) {
       this.idle = 0
       if ((this.moving += dt) > 1.1) this.glance = true
     } else if ((this.idle += dt) > 2.4) {
@@ -102,7 +106,7 @@ export class Street {
     const done = g.count === g.addresses.length
     this.node.classList.toggle('filed', this.stamp > 0 || done && !inside && !tower)
     label(this.count, this.stamp ? this.receipt
-      : this.rooms || (done ? 'All visited!' : `${g.count}/${g.addresses.length} visited`))
+      : this.rooms || (done ? 'All addresses!' : `${g.count}/${g.addresses.length} addresses`))
     if (g.gear) {
       label(this.number, String(g.speed))
       label(this.gear, g.gear)

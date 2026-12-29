@@ -42,10 +42,10 @@
   font-variant-numeric: tabular-nums;
 }
 .street canvas { display: block; width: 100%; border-radius: 10px; }
-.street > span { padding: 4px 0 1px; text-align: center; }
+.street > span { padding: 4px 0 1px; text-align: center; text-wrap: balance; }
 .hud.roaming .tally { max-width: min(310px, 36cqw); text-align: right; overflow-wrap: anywhere; line-height: 1.25; white-space: pre-line; font-variant-numeric: tabular-nums; }
 .street.filed { border-color: var(--ok); background: var(--ok); }
-.street.filed > span { color: #fff; text-wrap: balance; }
+.street.filed > span { color: #fff; }
 .dials, .pin { display: flex; align-items: center; gap: 8px; padding: 6px 10px; position: absolute; left: calc(100% + 10px); bottom: -4px; background: var(--ink); border-radius: 9px; white-space: nowrap; }
 .dials b { color: var(--ink); background: var(--marker); padding: 2px 7px; border-radius: 4px; font: 14px var(--shout); }
 .dials b.braking { background: var(--stamp); color: #fff; }
@@ -352,8 +352,9 @@
 .routes .choice:disabled { opacity: .65; cursor: default; }
 .directory button b { color: var(--paper); background: var(--ink); border-radius: 50%; min-width: 28px; text-align: center; line-height: 28px; }
 .directory button b.map-symbol { display: grid; place-items: center; height: 28px; }
-.directory .nearest { background: #ffdf7899; }
-.directory :is(.nearest, .nearby) b { background: var(--marker); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.directory .nearest small { color: var(--ok); }
+.map .survey .directory button.preview { box-shadow: inset 4px 0 var(--stamp); }
+.map .survey .directory button.preview:not([aria-pressed='true']) { background: #fff8e6; }
 .directory small { white-space: nowrap; }
 .directory .checked b { background: var(--ok); }
 .directory .checked small { color: var(--ok); }
@@ -421,6 +422,8 @@
 }
 .survey .fold { grid-template-rows: minmax(0, 1fr); min-height: 0; }
 .survey header { flex-wrap: nowrap; margin-block-end: 6px; }
+.survey header b { text-align: end; text-wrap: balance; line-height: 1.15; }
+.survey header b span { white-space: nowrap; }
 .survey .shop-tabs { padding: 0; border: none; flex-wrap: nowrap; }
 .survey .shop-tabs button { border: 3px solid var(--ink); border-radius: 8px; padding: 6px 12px; }
 .survey .shop-tabs [aria-pressed='true'] { color: var(--ink); background: var(--marker); }
@@ -433,7 +436,6 @@
 @container (width < 400px) {
   .survey .shop-tabs button { font-size: 13px; padding-inline: 7px; }
   .survey .directory small { font-size: 12px; }
-  .survey header b { white-space: nowrap; }
 }
 .survey .fold canvas, .survey .directory { height: 100%; min-height: 0; }
 .survey footer .btn { min-height: 40px; }
@@ -446,6 +448,18 @@
 }
 @media (max-height: 545px) {
   .survey { height: max(238px, 100cqh - 21px); }
+}
+/* A landscape phone has room for a full-height map beside the index. */
+@container (width >= 500px) and (height <= 460px) and (aspect-ratio >= 1.5) {
+  .survey { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; }
+  .survey .fold { display: contents; }
+  .survey .fold canvas { grid-area: 1 / 1 / -1 / 2; }
+  .survey:not(.on-route) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .survey header b { font-size: 14px; }
+  .survey .directory button { font-size: 14px; }
+  .survey .directory small { font-size: 12px; }
+  .survey footer { gap: 6px; }
+  .survey footer .btn { font-size: 14px; padding-inline: 8px; }
 }
 @media (max-width: 599px) and (orientation: portrait) {
   .survey { height: min(100cqh - 26px, 940px); }

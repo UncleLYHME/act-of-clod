@@ -296,7 +296,7 @@ export class Guide {
       this.cue = 'found'
     }
     storeSave(this.save)
-    return { mark: n === total ? 'All places' : `${n}/${total}` + (earned.fee ? '' : ' places'), fee: earned.fee }
+    return { mark: n === total ? 'All places' : `${n}/${total} places`, fee: earned.fee }
   }
 
   available(a: Destination): boolean {
@@ -441,7 +441,7 @@ export class Guide {
       a.visited = true
       const fee = inspectionPay(++this.count, this.addresses.length)
       this.pay(fling, `Inspection, ${a.name}`, fee)
-      stamp = { mark: `${this.count}/${this.addresses.length}`, fee }
+      stamp = { mark: `${this.count}/${this.addresses.length} addresses`, fee }
     }
     if (room && !room.lost && !this.inspections.has(room)) {
       const award = this.inspections.enter(room, this.save)

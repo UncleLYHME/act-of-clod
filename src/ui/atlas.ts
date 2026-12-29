@@ -327,11 +327,13 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   const clock = g.lookout.front
   if (!local && !wide && g.town.tower.standing) {
     const cx = clock.x, cy = clock.z - 3.2, r = 5.3
-    dot(cx, cy, r, g.target === g.lookout || lit === g.lookout ? GOLD : PAPER, INK, 0.92)
+    if (lit === g.lookout) dot(cx, cy, 6.9, STAMP, INK, .84)
+    dot(cx, cy, r, g.target === g.lookout ? GOLD : PAPER, INK, 0.92)
     path(`M${cx - r * 0.49} ${cy - r * 0.39}L${cx} ${cy}l${r * 0.43} ${-r * 0.58}`, '', INK, r * 0.247)
   }
   if (!local && !wide && g.showGarage) {
-    const { x, z } = REPAIRS, selected = g.target === g.garage || lit === g.garage
+    const { x, z } = REPAIRS, selected = g.target === g.garage
+    if (lit === g.garage) dot(x, z, 7, STAMP, INK, .84)
     dot(x, z, 5.45, selected ? GOLD : ink('repairs'), selected ? INK : PAPER, .84)
     mark(c, 'repairs', x, z, 4.2, selected ? INK : PAPER)
   }
@@ -354,8 +356,8 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
       return
     }
     if (a === lit) dot(u, v, 6.3, STAMP, INK, .84)
-    dot(u, v, 5, a === g.target || a === lit ? GOLD : a.visited ? GREEN : INK, PAPER, 0.48)
-    label(String(i + 1), u, v + 0.27, 6.03, a === g.target || a === lit ? INK : PAPER)
+    dot(u, v, 5, a === g.target ? GOLD : a.visited ? GREEN : INK, PAPER, 0.48)
+    label(String(i + 1), u, v + 0.27, 6.03, a === g.target ? INK : PAPER)
   })
   if (local || wide) {
     const spots = wide ? symbols(g) : null
@@ -371,7 +373,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
       const [u, v] = spot(a)
       if (local && (Math.hypot(u - x, v - z) > 47 || !g.available(a))) continue
       const colour = g.available(a) ? ink(a.symbol) : '#696965', r = wide ? 12.5 : 3.38
-      const selected = a === g.target || a === lit
+      const selected = a === g.target
       if (lit === a) dot(u, v, r * 1.23, STAMP, INK, 1)
       dot(u, v + r * .1, r * 1.05, INK)
       dot(u, v, r, selected ? GOLD : colour, selected ? INK : PAPER, r * .12)
@@ -393,7 +395,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     const p = g.door(stop), k = local ? Math.min(1, (w / scale * 0.41) / Math.max(1, g.metres(stop))) : 1
     const a = x + k * (p.x - x), b = z + k * (p.z - z)
     if (!local || k === 1 && stop.building || k < 1 && !trail) {
-      dot(a, b, local ? 2.5 : wide ? 6.8 : 3, GOLD, INK, local ? .7 : 1.2)
+      dot(a, b, local ? 2.5 : wide ? 6.8 : 3, stop === g.target ? GOLD : PAPER, INK, local ? .7 : 1.2)
       dot(a, b, wide ? 2 : 1, INK)
     }
   }
