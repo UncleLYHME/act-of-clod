@@ -76,12 +76,19 @@ export default [
       // drawn together has to mean drawn in the same place, and not at all when it is hidden
       const { game, THREE } = clod, { pool, scene } = game, M = new THREE.Matrix4()
       game.play('single')
+      // The serving counter takes the ice cream van past the normal
+      // limit for pooled meshes. Its lighter drawings still have to run.
+      const van = game.town.districts.ices.van.spec.axles.chassis
+      const tub = pool.tubs.find(t => t.members.some(m => m.mesh === van))
+      const body = tub?.members.find(m => m.mesh === van)
+      if (!body || body.shapes.length !== 4) throw new Error('missing distant van')
       bot.fling({ yaw: 0.02, pitch: 0.05 })
       let checked = 0, tiny = 0
       ${COUNT}
       try { for (let n = 0; n < 6; n++) {
         clod.step(30, 1 / 60, false)
         clod.step(1, 1 / 60, true)
+        if (!n && (body.level < 1 || !(tub.all.camera.count[body.id] < van.geometry.index.count / 2))) throw new Error('full counter from the sling')
         for (const { all, members, material } of pool.tubs) for (const m of members) {
           let shown = !m.mesh.layers.isEnabled(1)
           if (m.mesh.geometry !== m.geometry || m.mesh.material !== material) {
@@ -286,11 +293,11 @@ export default [
       // lengths instead of trusting the renderer about what got joined.
       const wall = game.town.site.masonry, faces = new Map()
       for (const b of wall.bundles.values()) for (const view of b.views) for (const face of view) faces.set(face.id, view)
-      const fixed = rolls.find(m => m.name === 'Fixed scenery')
-      if (!fixed) throw new Error('no fixed scenery')
+      const fixed = rolls.find(m => m.name === 'Fixed scenery'), skyline = rolls.find(m => m.name === 'Studio skyline')
+      if (!fixed || !skyline) throw new Error('missing street or skyline')
       const identity = new THREE.Matrix4()
-      for (let i = 0; i < fixed.instanceCount; ++i) {
-        fixed.getMatrixAt(i, M)
+      for (const m of [fixed, skyline]) for (let i = 0; i < m.instanceCount; ++i) {
+        m.getMatrixAt(i, M)
         if (!identity.equals(M)) throw new Error('joined scenery has a local transform')
       }
       const stock = game.town.site.goods, fronts = new Map(), pose = new THREE.Matrix4()
@@ -299,7 +306,7 @@ export default [
         if (match) fronts.set(geo, match[1])
       }
       const shop = stock.items.map(it => fronts.get(it.geo))
-      let joined = 0, streets = 0, boards = 0, skipped = 0
+      let joined = 0, streets = 0, boards = 0, skipped = 0, towers = 0, unseen = 0
       const sent = (m, list) => {
         const got = new Set(), bytes = m.geometry.index.array.BYTES_PER_ELEMENT
         for (let i = 0; i < m._multiDrawCount; i++) {
@@ -308,6 +315,7 @@ export default [
           do {
             if (id !== first) {
               if (m === fixed) streets++
+              else if (m === skyline) towers++
               else if (m === stock.mesh) {
                 if (!shop[first] || shop[first] !== shop[id] || !m.getMatrixAt(first, pose).equals(m.getMatrixAt(id, M))) throw new Error('joined different shop panels')
                 boards++
@@ -357,6 +365,7 @@ export default [
         for (const m of rolls) {
           const got = sent(m, m.camera), { ids, n: size } = m.camera
           if (m === fixed) skipped += size - got.size
+          if (m === skyline) unseen += size - got.size
           for (let i = 0; i < size; i++) {
             m.getMatrixAt(ids[i], M)
             m.getBoundingSphereAt(m.getGeometryIdAt(ids[i]), ball).applyMatrix4(M)
@@ -392,7 +401,8 @@ export default [
       if (edge > same * 1e-4) throw new Error('wrong about ' + edge + ' of ' + same)
       if (!spared) throw new Error('the sun draws everything')
       if (!boards) throw new Error('no shop panels joined')
-      return { same, edge, joined, streets, boards, skipped, spared: Math.round(spared / 40), resting: resting.length }
+      if (!towers || !unseen) throw new Error('skyline never joined or culled')
+      return { same, edge, joined, streets, boards, skipped, towers, unseen, spared: Math.round(spared / 40), resting: resting.length }
     })()`,
   },
 ]

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { makeRng } from '../core/math.ts'
 import { Batch } from '../gfx/batch.ts'
+import { scenery } from '../gfx/scenery.ts'
 import { build } from '../gfx/tier.ts'
 import { skyDome, SUN } from '../gfx/sky.ts'
 import { LOOK } from '../gfx/surface.ts'
@@ -72,7 +73,9 @@ function scar(r: ReturnType<typeof makeRng>): THREE.Mesh {
 export function studio(s: Site, reflect?: (face: THREE.Mesh) => void): () => void {
   const r = makeRng(61), { shapes, geometry } = shell(), scars = Array.from({ length: 7 }, () => scar(r)), chunks: Thing[] = []
   s.scene.add(skyDome(geometry, CENTRE), ...scars)
-  const skyline = new Batch(), backing = mural(skyline), relief = skyline.mesh()
+  // The camera rarely sees even half of the perimeter. The harbour
+  // reflection can still use the whole world-space geometry in one pass.
+  const skyline = new Batch(), backing = mural(skyline), relief = scenery(skyline, 'Studio skyline', false)
   s.scene.add(relief)
   reflect?.(relief)
   const bright = (k: number): void => s.events.lights(k)

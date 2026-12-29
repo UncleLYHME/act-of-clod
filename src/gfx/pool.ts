@@ -8,7 +8,7 @@ import { simplifier } from './simplify.ts'
 
 /** Below this it is not worth a pool of its own. */
 const FEW = 12
-/** Anything with more corners than this is worth a drawing to itself, and too big to keep twice. */
+/** Don't make extra copies of large meshes unless they already have lighter drawings. */
 const HUGE = 12000
 
 /** The size of a pixel, in metres, once something is out of reach, again from down the road, and again from right across town. The second will also do for a shadow. */
@@ -74,7 +74,8 @@ export class Pool {
     scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || o instanceof THREE.BatchedMesh || o instanceof THREE.SkinnedMesh) return
       const { material, geometry } = o as THREE.Mesh
-      if (Array.isArray(material) || material.transparent || !(geometry instanceof THREE.BufferGeometry) || !geometry.index || geometry.getAttribute('position').count > HUGE) return
+      if (Array.isArray(material) || material.transparent || !(geometry instanceof THREE.BufferGeometry) || !geometry.index) return
+      if (geometry.getAttribute('position').count > HUGE && !silhouettes.has(geometry)) return
       if (o.renderOrder !== 0 || !o.frustumCulled || geometry.groups.length || Object.keys(geometry.morphAttributes).length) return
       const key = `${material.uuid} ${layout(geometry)}`, had = groups.get(key)
       if (had) had.push(o)
