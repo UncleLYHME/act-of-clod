@@ -181,13 +181,15 @@ export function vanCab(b: Batch, color: number, tag: string, open = false): void
 function van(b: Batch, color: number, band: number): void {
   vanCab(b, color, tags[color] ?? 'L8')
   b.box(1.945, 0.945, 2.725, 0, 0.919, -0.55, color, LOOK.gloss, 0.143)
-  b.box(1.973, 0.24, 2.666, 0, 0.277, -0.55, band, LOOK.paint, 0.025)
+  if (distance(b)) b.box(1.973, .24, 2.666, 0, .277, -.55, band, LOOK.paint, .025)
+  else b.put(new THREE.BoxGeometry(1.973, .24, 2.666, 1, 2, 18), band, LOOK.enamel, 0, .277, -.55)
   for (const e of [-1, 1]) {
     // Sliding door runners and pressings in the cargo bay.
     b.box(0.034, 0.047, 2.37, e * 0.971, 0.512, -0.525, TRIM, LOOK.rubber, 0.012)
     b.box(0.056, 0.37, 2.02, e * 0.954, 0.942, -0.506, new THREE.Color(color).multiplyScalar(0.82), LOOK.gloss, 0.025)
     for (const z of [-1.49, 0.49]) b.box(0.038, 0.31, 0.052, e * 0.972, 0.942, z, color, LOOK.gloss, 0.014)
-    b.box(0.032, 0.085, 2.035, e * 0.972, 0.039, -0.22, TRIM, LOOK.rubber, 0.015)
+    if (distance(b)) b.box(.032, .085, 2.035, e * .972, .039, -.22, TRIM, LOOK.rubber, .015)
+    else b.put(new THREE.BoxGeometry(.032, .085, 2.035, 1, 1, 14), TRIM, LOOK.rubber, e * .972, .039, -.22)
     b.box(0.065, 0.17, 0.046, e * 0.983, 0.811, 0.641, TRIM, LOOK.metal, 0.012)
     b.box(0.759, 0.69, 0.055, e * 0.394, 0.916, -1.907, TRIM, LOOK.rubber, 0.027)
     b.box(0.689, 0.62, 0.038, e * 0.394, 0.916, -1.926, 0x374e62, LOOK.gloss, 0.016)

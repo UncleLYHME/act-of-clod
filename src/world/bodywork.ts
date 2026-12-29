@@ -23,8 +23,11 @@ function shell(sections: Station[], view: number): THREE.BufferGeometry {
       [w - .16, top], [(w - .16) * .8, top + .005], [(w - .16) * .6, top + .01],
       [(w - .16) * .4, top + .015], [(w - .16) * .2, top + .02], [0, top + .025],
     ] as const
+    const span = depth - 2 * bevel
     const side = view === 2 ? [curve[0], curve[2], curve[4], curve[6], curve[12]]
-      : view ? [curve[0], curve[1], curve[3], curve[4], curve[5], curve[7], curve[12]] : curve
+      : view ? [curve[0], curve[1], curve[3], curve[4], curve[5], curve[7], curve[12]]
+        : [curve[0], ...[.25, .5, .75].map(k => [(w - .09) * k, low - .01 * (1 - k)] as const),
+          ...curve.slice(1, 4), [w, low + bevel + span * .35], [w, low + bevel + span * .68], ...curve.slice(4)] as const
     count = 2 * (side.length - 1)
     const start = xyz.length / 3
     for (const [x, y] of side) xyz.push(x, y, z)
@@ -37,8 +40,24 @@ function shell(sections: Station[], view: number): THREE.BufferGeometry {
   }
   // Duplicate the end rings so the bumper faces don't round the corners of the wings.
   for (const end of [0, sections.length - 1]) {
-    const start = xyz.length / 3
+    let start = xyz.length / 3
     xyz.push(...xyz.slice(end * 3 * count, (end + 1) * 3 * count))
+    // Keep a front or rear blow local to the metal behind it. A single
+    // fan pulled the entire grille flat between the wings.
+    const [z, , top, low] = sections[end]!
+    if (!view && Math.abs(z) > 1.7) {
+      const rim = start, centre = (top + low) / 2
+      for (const k of [.76, .52, .28]) {
+        const ring = xyz.length / 3
+        for (let j = 0; j < count; j++) {
+          const v = (rim + j) * 3
+          xyz.push(xyz[v]! * k, centre + (xyz[v + 1]! - centre) * k, z)
+          const n = (j + 1) % count, a = end ? j : n, b = end ? n : j
+          faces.push(start + a, start + b, ring + a, start + b, ring + b, ring + a)
+        }
+        start = ring
+      }
+    }
     for (let i = 1; i + 1 < count; i++) {
       if (end) faces.push(start, start + i, start + i + 1)
       else faces.push(start, start + i + 1, start + i)
@@ -73,15 +92,27 @@ export function wings(b: Batch, paint: number, truck: boolean, flatbed = false):
     }
   }
   stations.push([nose - 0.12, width - 0.036, top(nose - 0.12), sill + 0.01], [nose, width - 0.164, top(nose) - 0.078, sill + 0.08])
+  // Follow the wheel lips and the short van nose exactly. On a van
+  // the panel between the arches also has to bend with its long trim.
+  if (!view) for (let i = stations.length - 1; i > 0; i--) {
+    const a = stations[i - 1]!, b = stations[i]!
+    const side = truck && a[0] < 0 && b[0] > 0
+    if (!side && a[0] < (truck ? 1.6 : .94) && b[0] > -1.39) continue
+    const cuts = Math.ceil((b[0] - a[0]) / (side ? .148 : truck ? .044 : .062))
+    for (let n = 1; n < cuts; n++) {
+      const at = (j: number) => THREE.MathUtils.lerp(a[j]!, b[j]!, n / cuts)
+      stations.splice(i + n - 1, 0, [at(0), at(1), at(2), at(3)])
+    }
+  }
   // Stop the body at each jamb. The van has a step above the wheel
   // arch, while the hatch has a low sill and a recessed footwell.
   const cab = jamb(truck), mid = (cab.front + cab.back) / 2, gap = cab.front - cab.back
   const wing = (z: number, roof: number): Station => [z, width, roof, truck ? sill + Math.sqrt(Math.max(0, r ** 2 - (z - front) ** 2)) : sill]
-  b.put(shell([...stations.filter(([z]) => z < cab.back), wing(cab.back, top(cab.back))], view), paint, LOOK.gloss)
-  b.put(shell([wing(cab.front, top(cab.front)), ...stations.filter(([z]) => z > cab.front)], view), paint, LOOK.gloss)
+  b.put(shell([...stations.filter(([z]) => z < cab.back), wing(cab.back, top(cab.back))], view), paint, LOOK.enamel)
+  b.put(shell([wing(cab.front, top(cab.front)), ...stations.filter(([z]) => z > cab.front)], view), paint, LOOK.enamel)
   if (truck) {
     const lower: Station[] = stations.filter(([z]) => z > cab.back && z < cab.front).map(([z]) => wing(z, .086))
-    b.put(shell([wing(cab.back, .086), ...lower, wing(cab.front, .086)], view), paint, LOOK.gloss)
+    b.put(shell([wing(cab.back, .086), ...lower, wing(cab.front, .086)], view), paint, LOOK.enamel)
   }
   b.box(width * 1.48, .075, 3.32, 0, sill + .04, 0, TRIM, LOOK.rubber, .024)
   b.box(width * 2, .096, front - rear - 2 * r, 0, sill, 0, TRIM, LOOK.rubber, .025)
@@ -103,12 +134,19 @@ export function nose(b: Batch, truck: boolean, painted?: number): void {
     // Recessed round lamps on the milk float.
     for (const e of [-1, 1]) {
       const u = e * .596
-      b.box(.564, .375, .116, u, .172, z - .015, painted, LOOK.gloss, .046)
+      b.box(.564, .375, .116, u, .172, z - .015, painted, LOOK.enamel, .046)
     }
     return
   }
-  b.box(0.79, 0.168, 0.04, 0, y - 0.017, z, TRIM, LOOK.rubber, 0.028)
-  for (const h of [-0.063, 0, 0.062]) b.box(0.738, 0.015, 0.021, 0, y + h - 0.017, z + 0.024, h ? SILVER : 0x586475, LOOK.metal, 0)
+  if (distance(b)) {
+    b.box(.79, .168, .04, 0, y - .017, z, TRIM, LOOK.rubber, 0)
+    for (const h of [-.063, 0, .062]) b.box(.738, .015, .021, 0, y + h - .017, z + .024, h ? SILVER : 0x586475, LOOK.metal, 0)
+  } else {
+    b.put(new THREE.BoxGeometry(.79, .168, .04, 10, 2), TRIM, LOOK.rubber, 0, y - .017, z)
+    for (const h of [-.063, 0, .062]) {
+      b.put(new THREE.BoxGeometry(.738, .015, .021, 10), h ? SILVER : 0x586475, LOOK.metal, 0, y + h - .017, z + .024)
+    }
+  }
   b.ring(0.064, 0.013, 0, y - 0.01, z + 0.05, 0xe9b750, LOOK.metal, {}, 12)
 }
 

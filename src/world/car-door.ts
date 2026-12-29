@@ -49,13 +49,15 @@ function panel(b: Batch, s: number, van: boolean, paint: number, cap: number, ta
   const length = front - back, z = (front + back) / 2, inner = w - .142
   const height = high - low, mid = (high + low) / 2
   const skin = new THREE.Shape([
-    [inner, low], [w - .039, low], [w, low + .058], [w, high - .12], [w - .022, high - .057],
+    [inner, low], [w - .039, low], [w, low + .058],
+    ...(distance(b) ? [] : [[w, low + height * .32], [w, low + height * .565]]),
+    [w, high - .12], [w - .022, high - .057],
     [w - .072, high - .012], [inner, high],
   ].map(([x, y]) => new THREE.Vector2(s * x!, y)))
   const pressing = new THREE.ExtrudeGeometry(skin, distance(b)
     ? { depth: length - .023, steps: 1, bevelEnabled: false }
     : { depth: length - .039, steps: 6, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 })
-  b.put(pressing, paint, LOOK.gloss, 0, 0, back + (distance(b) ? .0115 : .0195))
+  b.put(pressing, paint, LOOK.enamel, 0, 0, back + (distance(b) ? .0115 : .0195))
   b.box(.043, height - .038, length - .075, s * inner, mid, z, LINER, LOOK.matte, .017)
   b.box(.022, height * .42, length - .103, s * (inner - .022), mid - .011, z, 0x666781, LOOK.paint, .011)
   b.box(.087, .043, length * .63, s * (inner - .056), mid - .041, z, INK, LOOK.rubber, .018)
@@ -79,7 +81,8 @@ function panel(b: Batch, s: number, van: boolean, paint: number, cap: number, ta
   } else {
     // The rolled lip of the door skin reaches 8 mm past the nominal
     // width. Leave the face of the rubbing strip proud of that bevel.
-    b.box(.028, .075, length - .042, s * .885, -.17, z, 0x3e4952, LOOK.rubber, .01)
+    if (distance(b)) b.box(.028, .075, length - .042, s * .885, -.17, z, 0x3e4952, LOOK.rubber, .01)
+    else b.put(new THREE.BoxGeometry(.028, .075, length - .042, 1, 1, 6), 0x3e4952, LOOK.rubber, s * .885, -.17, z)
     b.box(.155, .046, .055, s * .817, .392, .553, INK, LOOK.rubber, .01)
     b.box(.212, .134, .133, s * .944, .435, .535, cap, LOOK.gloss, .062)
     b.box(.153, .082, .025, s * .95, .438, .471, 0x7d91a6, LOOK.metal, .012)

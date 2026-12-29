@@ -1,8 +1,9 @@
+import { BoxGeometry } from 'three'
 import { MOTORS } from '../cars/motors.ts'
 import type { Site } from '../context.ts'
 import { spill } from './spill.ts'
 import type { Batch } from '../../gfx/batch.ts'
-import { carPart } from '../cars/views.ts'
+import { carPart, distance } from '../cars/views.ts'
 import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { ThingSpec } from '../../physics/thing.ts'
@@ -30,36 +31,50 @@ function coachwork(b: Batch): void {
   b.box(1.93, .55, .388, 0, .391, .611, YELLOW, LOOK.gloss, .049)
     .box(1.799, .062, .129, 0, .671, .58, COAL, LOOK.rubber, .016)
     .box(1.825, .067, .111, 0, 1.222, .58, COAL, LOOK.rubber, .013)
-    .box(2.019, .121, 2.532, 0, 1.317, -.661, YELLOW, LOOK.gloss, .036)
     .box(1.998, .102, 2.401, 0, .152, -.736, YELLOW, LOOK.gloss, .018)
     .box(1.909, .037, 2.328, 0, .193, -.741, COAL, LOOK.rubber, .006)
-    .box(1.943, .184, .117, 0, 1.282, -1.855, YELLOW, LOOK.gloss, .022)
-    .box(.544, .041, .034, 0, 1.286, -1.91, 0xb72d39, LOOK.gloss, .015)
     .box(1.922, .465, .154, 0, .221, -1.824, YELLOW, LOOK.gloss, .008)
-    .box(.557, .213, .054, 0, 1.4, 1.426, YELLOW, LOOK.gloss, .022)
-  badge(b, 0, 1.466, 1.463)
   badge(b, 0, .241, 1.996)
   for (const y of [-.112, -.068, -.024]) b.box(.496, .019, .029, 0, y, 1.986, COAL, LOOK.rubber, .006)
   for (const e of [-1, 1]) {
     b.box(.107, 1.128, .261, .898 * e, .778, .636, YELLOW, LOOK.gloss, .014)
       .box(.137, .559, .142, e * .793, .95, .58, COAL, LOOK.rubber, .015)
       .box(.064, 1.097, .068, e * .947, .729, -1.866, YELLOW, LOOK.metal, .011)
-      .box(.073, .461, .066, e * .946, 1.145, -1.746, YELLOW, LOOK.metal, .01, { rx: .686 })
-      .box(.059, .236, 1.59, e * .991, 1.289, -.691, DAIRY_BLUE, LOOK.gloss, .022)
-      .box(.048, .368, 1.313, e * .959, -.147, -.084, YELLOW, LOOK.gloss, .024)
-      .box(.052, .08, 1.491, e * .961, .039, -.047, DAIRY_BLUE, LOOK.gloss, .011)
-    // Rolled shelves over the front two cases, resting on four uprights.
-    b.box(.893, .036, 1.501, e * .451, .57, -.349, COAL, LOOK.metal, .011)
+    // Follow the dent along the whole sill, including the reflectors.
+    const trim = (w: number, h: number, d: number, x: number, y: number, z: number, colour: number) => {
+      if (distance(b)) b.box(w, h, d, e * x, y, z, colour, LOOK.gloss, 0)
+      else b.put(new BoxGeometry(w, h, d, 1, Math.ceil(h / .093), Math.ceil(d / .148)), colour, LOOK.enamel, e * x, y, z)
+    }
+    trim(.048, .368, 1.313, .959, -.147, -.084, YELLOW)
+    trim(.052, .08, 1.491, .961, .039, -.047, DAIRY_BLUE)
+    for (const z of [-.327, .162]) trim(.022, .184, .423, .986, -.156, z, 0xbb7827)
     for (const z of [-1.091, .393]) {
       b.box(.049, .391, .046, e * .907, .391, z, DAIRY_BLUE, LOOK.gloss, .005)
     }
-    for (const z of [-.327, .162]) b.box(.022, .184, .423, e * .986, -.156, z, 0xbb7827, LOOK.gloss, .008)
+  }
+}
+
+/** Above the crumple zone the canopy, top racks and roof sign stay
+ * rigid. Sharing them separately keeps both parts in the render pool. */
+function canopy(b: Batch): void {
+  b.box(2.019, .121, 2.532, 0, 1.317, -.661, YELLOW, LOOK.gloss, .036)
+    .box(1.943, .184, .117, 0, 1.282, -1.855, YELLOW, LOOK.gloss, .022)
+    .box(.544, .041, .034, 0, 1.286, -1.91, 0xb72d39, LOOK.gloss, .015)
+    .box(.557, .213, .054, 0, 1.4, 1.426, YELLOW, LOOK.gloss, .022)
+  badge(b, 0, 1.466, 1.463)
+  for (const e of [-1, 1]) {
+    b.box(.073, .461, .066, e * .946, 1.145, -1.746, YELLOW, LOOK.metal, .01, { rx: .686 })
+      .box(.059, .236, 1.59, e * .991, 1.289, -.691, DAIRY_BLUE, LOOK.gloss, .022)
+      .box(.893, .036, 1.501, e * .451, .57, -.349, COAL, LOOK.metal, .011)
     rack(b, e * .456, .588, -.717)
   }
 }
 
 export function milkFloat(s: Site): ThingSpec {
   const body = carPart('milk-float', coachwork)
+  const roof = carPart('dairy-canopy', canopy)
+  roof.name = 'Dairy canopy'
+  body.add(roof)
   for (const e of [-1, 1]) {
     const board = sign(['CLOVER DAIRY'], 1.559, .218, { bg: '#143d76', ink: '#fff8d5', border: '#ffd15b', res: 198 })
     board.position.set(e * 1.023, 1.289, -.691)

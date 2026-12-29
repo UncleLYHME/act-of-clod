@@ -157,7 +157,7 @@ try {
     wreck()
     put(-30, 78.25, Math.PI)
     const brokenLamp = a.lamps.find(l => l.broken), before = brokenLamp.frame.position.clone()
-    const folded = ['position', 'normal', 'color'].map(channel => {
+    const folded = ['position', 'normal', 'color', 'aLook'].map(channel => {
       const array = a.chassis.geometry.getAttribute(channel).array
       return { array, crushed: array.slice(), original: paint.getAttribute(channel).array }
     })

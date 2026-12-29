@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { clamp } from '../../core/math.ts'
+import { PATTERN } from '../../gfx/surface.ts'
 import type { Axles } from '../axles.ts'
 import type { Wear } from './wear.ts'
 
 const sideCentre = (bias: number, van: boolean): number => bias * (van ? 1.95 : 1.75)
+const ridge = (offset: number, half: number) => clamp(1 - Math.abs(offset) / half)
 
 /** The bumper folds first, then the wings concertina towards the
  * bulkhead. Leave the windscreen, door frames and final rear seat clear.
@@ -14,11 +16,17 @@ export function dent(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y:
   const flank = wear.sides[x < 0 ? 0 : 1]
   if (flank.crease && Math.abs(x) > .692 && y < .398) {
     const middle = z - sideCentre(flank.bias, van)
+    // The skin can crumple as far as the inner card. Keep the lock
+    // and handle mounts on the reinforced top of the door.
+    const high = van ? .382 : .153
     const force = damage * flank.crease * clamp((Math.abs(x) - .692) * 5.2) * clamp(1 - (middle / .802) ** 2) *
-      clamp(1 - ((y + .016) / .341) ** 2)
-    const crease = Math.sin(23 * z + 11 * y)
-    out.x -= Math.sign(x) * force * (.141 + .044 * crease)
-    out.y += force * (.059 * crease + .018)
+      clamp(1 - ((y + .016) / .398) ** 2) * clamp((high - y) * 9)
+    const crease = ridge(middle + y * .72, .28) - .61 * ridge(middle - y * .28 - .23, .19)
+    // The trim spans small puckers in the thinner cargo panel.
+    const stiff = van ? 1 - .17 * clamp((Math.abs(x) - .97) / .016) : 1
+    out.x -= Math.sign(x) * force * stiff * (.072 + .042 * crease)
+    // The load deck braces a delivery body's sill from above.
+    out.y += force * (.056 * crease + .008) * (van ? .23 : 1)
     if (force > 0) return force
   }
   if (!end.crease) return 0
@@ -26,12 +34,25 @@ export function dent(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y:
   const reach = front ? van ? .33 : .82 : van ? .45 : .34
   const t = clamp(1 - (edge - a) / reach) * clamp(((van ? .64 : .407) - y) * 9)
   if (!t) return 0
-  const force = damage * end.crease * clamp(1 - Math.abs(end.bias) * Math.abs(x - end.bias) * .755, .052, 1)
-  const fold = Math.sin(t * Math.PI)
-  const rib = Math.sin(t * 15.7 + Math.sin(x * 9) * 1.22 + x * 2) * fold
-  out.z -= Math.sign(z) * force * (reach * .458 * t ** 1.41 + rib * .024)
-  out.y += force * (fold * (front && !van ? .189 : .069) + rib * .074 - t * .061) * clamp((y + .18) * 3.9)
-  out.x += force * (Math.sign(x) * fold * .048 - end.bias * .081 * t)
+  // The rear plate bridges two mounts. Interpolate between them to
+  // keep the lettering on the plate even on a slightly off-centre hit.
+  const offset = !front && Math.abs(x) < .32 && Math.abs(end.bias) < .32
+    ? .32 - x * end.bias / .32 : Math.abs(x - end.bias)
+  const force = damage * end.crease * clamp(1 - Math.abs(end.bias) * offset * .755, .052, 1)
+  // A diagonal ridge folds back over the rail, then a shorter one
+  // rises behind the grille. The lower edge is held down by the sill.
+  const centre = x - end.bias * .395
+  const seam = .36 + .127 * Math.abs(centre + .154) - .056 * x
+  const fold = ridge(t - seam, .257) + .62 * ridge(t - (.756 - .086 * Math.abs(centre - .26)), .164)
+  const buckle = ridge(centre + .048, .316) - .48 * ridge(centre - .354, .164)
+  const twist = front ? end.crease * t * t * buckle : 0
+  // When the tyre is still there it supports the lip of the wing.
+  const wheel = (x > 0 ? 2 : 0) + (front ? 1 : 0)
+  const lip = wear.wheels[wheel] === 1 ? 0 : clamp((Math.abs(x) - .68) * 6.8) * clamp((.13 - y) * 3.58)
+  out.z -= Math.sign(z) * force * reach * ((.453 - .333 * lip) * t ** 1.34 + .067 * twist)
+  out.y += force * (fold * (front && !van ? .267 : .124) - .072 * twist - t * .042) *
+    clamp((y + (van ? .263 : .21)) * 3.43)
+  out.x += force * (clamp(x * 2, -1, 1) * fold * .086 - end.bias * .081 * t)
   return force * t
 }
 
@@ -97,7 +118,7 @@ export class Panels {
     const v = this.v
     const dx = offset?.x ?? 0, dy = offset?.y ?? 0, dz = offset?.z ?? 0
     const src = this.copy(mesh), p = src.getAttribute('position'), color = src.getAttribute('color')
-    const normal = mesh.geometry.getAttribute('normal')
+    const normal = mesh.geometry.getAttribute('normal'), look = mesh.geometry.getAttribute('aLook')
     const moved = mesh.geometry.getAttribute('position'), rubbed = mesh.geometry.getAttribute('color')
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + dx, y = p.getY(i) + dy, z = p.getZ(i) + dz
@@ -109,10 +130,11 @@ export class Panels {
         if (z > 0 ? lamp.broken : lamp.tailBroken) v.set(0, 0, 0)
       }
       moved.setXYZ(i, v.x - dx, v.y - dy, v.z - dz)
-      const raw = Math.cos(61 * v.y + 24 * x + 13 * z)
-      const dark = 1 - k * (.528 + .24 * raw)
-      const scuff = raw > .74 ? k * .15 : 0
-      rubbed.setXYZ(i, color.getX(i) * dark + scuff, color.getY(i) * dark + scuff, color.getZ(i) * dark + scuff)
+      // Polished enamel dulls on the most stretched part of the panel.
+      // A subsequent strike can move the dent, so write the zeroes too.
+      if (look.getW(i) === PATTERN.enamel) look.setX(i, 200 + Math.round(340 * k))
+      const dark = 1 - k * .374
+      rubbed.setXYZ(i, color.getX(i) * dark, color.getY(i) * dark, color.getZ(i) * dark)
     }
     // Calculate in floats before packing into the four-byte surface normal.
     mesh.geometry.deleteAttribute('normal')
@@ -124,7 +146,7 @@ export class Panels {
       normal.setXYZ(i, n.getX(i), n.getY(i), n.getZ(i))
     }
     mesh.geometry.setAttribute('normal', normal)
-    normal.needsUpdate = moved.needsUpdate = rubbed.needsUpdate = true
+    normal.needsUpdate = moved.needsUpdate = rubbed.needsUpdate = look.needsUpdate = true
     mesh.geometry.computeBoundingSphere()
   }
 
@@ -143,6 +165,7 @@ export class Panels {
         if (!p.array[j] && !p.array[j + 1] && !p.array[j + 2]) target.fill(0, j, j + 3)
       }
       this.strokes.push(blend(p, target), blend(bent.getAttribute('normal'), base.getAttribute('normal').array),
+        blend(bent.getAttribute('aLook'), base.getAttribute('aLook').array),
         blend(bent.getAttribute('color'), base.getAttribute('color').array))
       // One conservative culling sphere contains the full stroke.
       if (!base.boundingSphere) base.computeBoundingSphere()
@@ -155,7 +178,7 @@ export class Panels {
 
 type Channel = Pick<THREE.BufferAttribute, 'array' | 'normalized' | 'needsUpdate'>
 function blend(attribute: Channel, to: THREE.TypedArray): (t: number) => void {
-  const out = attribute.array, from = out.slice(), packed = attribute.normalized
+  const out = attribute.array, from = out.slice(), packed = attribute.normalized || out instanceof Uint16Array
   return t => {
     if (!t) out.set(from)
     else for (let i = 0; i < out.length; i++) {

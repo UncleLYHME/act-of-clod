@@ -24,7 +24,8 @@ try {
     const originals = cargo.map(c => c.geometry)
     need(cargo.length === 8 && new Set(originals).size === 2, 'secured trays not shared')
     const rack = chassis.children.find(o => o.name === 'Unstrapped pints')
-    const parts = new Set([chassis, rack, ...cargo])
+    const roof = chassis.children.find(o => o.name === 'Dairy canopy')
+    const parts = new Set([chassis, rack, roof, ...cargo])
     const { lamps, hazards, bumpers } = truck.spec.axles
     const nose = [chassis, hazards, bumpers[0].mesh, ...lamps.flatMap(l => [l.frame.children[0], l.lit])]
     const views = new Map()
@@ -177,6 +178,31 @@ try {
         }
         truck.spec.collision.refit(truck)
         need(cargo.every((tray, i) => tray.geometry === originals[i]), 'side dent survived service')
+
+        // The body below the load must concertina with the long blue
+        // stripe, the yellow cladding and both amber reflectors.
+        const source = chassis.geometry.attributes.position
+        for (const side of [-1, 1]) for (const offset of [-.36, 0, .36]) {
+          const axis = normal.clone().multiplyScalar(side)
+          truck.spec.collision.hit(truck, {
+            by: barrier, speed: 22, v: truck.before.clone().addScaledVector(axis, -22),
+            at: new T.Vector3(side * .97, 0, offset * 1.95).applyQuaternion(rotation).add(body.translation()),
+            contact: { normal: axis, impulse: truck.mass * 22 },
+          })
+          need(truck.spec.axles.wear.sides[side < 0 ? 0 : 1].crease > .9, 'missed the cladding')
+          const shell = new T.Mesh(chassis.geometry, chassis.material)
+          const check = (y, z, face) => {
+            const ray = new T.Raycaster(new T.Vector3(2 * side, y, z), new T.Vector3(-side, 0, 0))
+            const first = ray.intersectObject(shell, false)[0]
+            need(first && Math.abs(source.getX(first.face.a) - side * face) < .0001,
+              'buried trim ' + [side, offset, y, z, face])
+          }
+          for (const z of [-.66, -.39, -.15, 0, .175, .41, .64]) check(.036, z, .987)
+          for (const z of [-.63, -.082, .48]) check(-.12, z, .983)
+          for (const z of [-.327, .162]) check(-.16, z, .997)
+          truck.spec.collision.refit(truck)
+          need(chassis.geometry.attributes.position === source, 'side repair did not restore the cab')
+        }
       }
     }
     return tests
