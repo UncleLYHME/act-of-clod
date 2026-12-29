@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { clamp, makeRng, TAU } from '../src/core/math.ts'
 import { ON_FOOT, perform, type Act } from '../src/life/acts.ts'
+import { flight, heightAt, impact, land } from '../src/life/bounce.ts'
+import { JOBS } from '../src/life/jobs.ts'
+import { COMPRESSION, deflection } from '../src/physics/rebound.ts'
 import { Figure } from '../src/life/crowd.ts'
 import { somebody, type Character } from '../src/life/looks.ts'
 import { plantFeet, strideLength } from '../src/life/stride.ts'
@@ -104,4 +107,45 @@ test('a walker plants on both levels of the kerb and stops with both feet down',
   plantFeet(f, 'carry', gait, .12, 0, 0, Math.PI / 2)
   assert.ok(Math.abs(sole(f, false).y) < .001 && Math.abs(sole(f, true).y) < .001)
   assert.ok(f.limbs.armR > 1, 'dropped the glass while waiting')
+})
+
+test('standing guests cheer on both feet while riders keep their knees bent', () => {
+  const { look, gait } = somebody(makeRng(95))
+  const f = new Figure(look)
+  for (const name of ['railway', 'cake', 'tesla', 'horse', 'cow', 'dinghy'] as const) {
+    const job = JOBS[name]!
+    let raised = false
+    for (let i = 0; i < 360; i++) {
+      perform(f.limbs, job.act, i / 60, gait, 'none', 60, 1)
+      raised ||= Math.min(f.limbs.armL, f.limbs.armR) > 2.35
+      for (const right of [true, false]) {
+        const y = sole(f, right).y
+        assert.ok(job.where === 'on' ? y > .1 : Math.abs(y) < .001, name + ' shoe ' + y)
+      }
+    }
+    assert.ok(raised, name + ' never cheered')
+  }
+})
+
+test('the castle takes the weight of both shoes, then releases a single jump regardless of gesture', () => {
+  for (const build of [0, 2, 3, 6] as const) {
+    const { look, gait } = somebody(makeRng(51), { build })
+    const f = new Figure(look)
+    for (const act of ['hooray', 'disco', 'jumps', 'fall', 'hail'] as const) {
+      const high = .66, speed = impact(1.7)
+      const air = flight(high)
+      assert.ok(Math.abs(heightAt(COMPRESSION + air / 2, high) - high) < .001)
+      assert.ok(Math.abs(heightAt(COMPRESSION + air - .0001, high) / .0001 - impact(high)) < .002)
+      for (let i = 0; i <= 120; i++) {
+        const t = COMPRESSION * i / 120
+        perform(f.limbs, act, t + .37, gait, 'none', 60, 1)
+        land(f, t, high, speed)
+        const fabric = -.212 * deflection(t, speed)
+        assert.equal(heightAt(t, high), 0)
+        for (const right of [true, false]) {
+          assert.ok(Math.abs(sole(f, right).y - fabric) < .001, act + ' lost contact')
+        }
+      }
+    }
+  }
 })

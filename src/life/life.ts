@@ -124,6 +124,7 @@ export class Life {
     this.site.trees.draw(dt)
     this.director.stage.eye.copy(camera.position)
     for (const a of this.site.extras) if (a.shown) a.animate(dt)
+    this.regulars.draw()
     this.site.crowd.draw(camera)
     this.hoist.draw()
   }

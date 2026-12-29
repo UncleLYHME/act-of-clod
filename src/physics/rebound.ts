@@ -20,6 +20,8 @@ export function support(physics: Physics, at: Vector3, capsule: Collider, heel: 
 /** The mat takes the weight before releasing it. The legs bend with the
  * fabric, but the capsule stays above the real ground throughout. */
 export const COMPRESSION = .117
+/** Metres of travel at the centre of a landing at 8 m/s. */
+export const MAT_DEPTH = .212
 export const deflection = (t: number, speed: number): number =>
   Math.sin(t * Math.PI / COMPRESSION) * Math.exp(-Math.max(0, t - .055) * 8) * clamp(speed / 8, .25, 1.2)
 

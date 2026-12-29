@@ -49,6 +49,16 @@ export const ACTS = {
   drive: (l, t) => { const k = sin(t * 0.9) * 0.18; l.armL = 1.2 + k; l.armR = 1.2 - k; l.elbowL = l.elbowR = 0.4; l.outL = l.outR = -0.06; l.lean = -0.04; l.turn = sin(t * 0.37) * 0.25; l.roll = k * 0.2 },
   duck: (l, t) => { l.armL = l.armR = 2.5; l.elbowL = l.elbowR = 1.9; l.outL = l.outR = -0.1; l.lean = 0.22; l.nod = 0.45; l.roll = sin(t * 34) * 0.02 },
   slump: (l, t, g) => { seated(l, t, g); l.lean = -0.3; l.nod = 0.5 + sin(t * 1.5) * 0.06; l.armL = l.armR = 0.15; l.outL = 0.5; l.up = sin(t * 1.5) * 0.01 },
+  /** On their feet. The grandstand and the sofa have a seated cheer. */
+  hooray: (l, t) => {
+    const k = now(t + .43, 3.9, .51), pump = k * beat(t, 2.1)
+    l.armL = 0.4 + 1.99 * k + .34 * pump
+    l.armR = 0.44 + 2.2 * k + .17 * pump
+    l.outL = l.outR = .12 - .45 * k
+    l.elbowL = l.elbowR = 1.09 - .55 * k - .36 * pump
+    l.waist = .088 * Math.sin(t * 3)
+    l.nod = -.16 * k + .08 * pump
+  },
   cheer: (l, t, g) => { seated(l, t, g); const k = now(t, 6, 0.4); l.armL = l.armR = 0.5 + k * 2.2; l.elbowL = l.elbowR = 0.9 - k * 0.7; l.up = k * beat(t, 2.5) * 0.16; l.lean = -0.08 },
   read: (l, t) => { l.armL = l.armR = 0.85; l.elbowL = l.elbowR = 0.75; l.outL = l.outR = -0.04; l.nod = 0.2; l.turn = sin(t * 0.9) * 0.14 },
   sleep: (l, t) => { l.outL = 0.3; l.armR = 0.25; l.elbowR = 0.36; l.up = 0.006 * sin(t * 1.4); l.nod = 0.1 + sin(t * 1.4) * 0.03; l.legL = 0.12; l.kneeL = 0.25; l.roll = sin(t * 1.4) * 0.012 },

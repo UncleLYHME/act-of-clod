@@ -313,7 +313,7 @@ export class Town {
     if (this.tower.board.step(this.tower.blocks[2], h)) {
       const pond = new THREE.Vector3(0, 3, BASIN_Z)
       this.spout.salute()
-      this.life.streets.gather(() => pond, 24, 7, ['film', 'cheer', 'gawp'])
+      this.life.streets.gather(() => pond, 24, 7, ['film', 'hooray', 'gawp'])
       this.site.sound.play('snap', { at: this.tower.bell.home.p })
       this.site.sound.play('quack', { at: pond })
       for (const e of [-1, 1]) this.site.particles.burst('paper', pond.clone().setX(3.4 * e), {

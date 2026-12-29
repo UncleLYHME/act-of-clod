@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import type { Rng } from '../core/math.ts'
+import { COMPRESSION } from '../physics/rebound.ts'
 import { place, type Site } from '../world/context.ts'
 import { CASTLE } from '../world/inflatables.ts'
 import type { Act } from './acts.ts'
 import { FEET } from './actor.ts'
+import { flight, heightAt, impact, land } from './bounce.ts'
 import type { Order } from './looks.ts'
 import { Post } from './post.ts'
 import type { Rhythm } from './rhythm.ts'
@@ -16,7 +18,7 @@ const CASTLE_FLOOR = 1.17 + FEET
 export class Regulars {
   private readonly site: Site
   private readonly stalls: readonly Stall[]
-  private readonly bouncers: readonly { post: Post; t: number; high: number; act: Act }[]
+  private readonly bouncers: readonly { post: Post; t: number; high: number; speed: number; act: Act }[]
   private next = 0
   private cry = 4
 
@@ -29,7 +31,7 @@ export class Regulars {
     this.stalls = [stall(7, 11, -E, 0.95, frank), stall(-12, -46, 0.4, 0.95, frank), ...[-60, -65, -70].map((z) => stall(19, z, -E, 1.15, fruit))]
     this.bouncers = [[-1.6, -0.6], [1.5, -1], [1.58, 1.56]].map(([x = 0, z = 0]) => {
       const [px, , pz] = place(CASTLE.x, CASTLE.z, CASTLE.ry)(x, 0, z)
-      return { post: new Post(site, 900).at(px, pz, CASTLE.ry), t: 0, high: 1, act: 'jumps' }
+      return { post: new Post(site, 900).at(px, pz, CASTLE.ry), t: 0, high: 1, speed: 0, act: 'jumps' }
     })
   }
 
@@ -45,7 +47,12 @@ export class Regulars {
         continue
       }
       b.post.cast('Grown adult on a bouncy castle', { prop: 'none', hat: r.pick(['none', 'party', 'none'] as const) })
-      Object.assign(b, { t: r() * 6, high: r.range(0.7, 1.7), act: r.pick(['jumps', 'cheer', 'disco', 'hail'] as const) })
+      const { actor, x, z } = b.post
+      b.high = r.range(.7, 1.7)
+      b.t = COMPRESSION + r() * flight(b.high)
+      b.act = r.pick(['jumps', 'hooray', 'disco', 'hail'])
+      actor.at.set(x, CASTLE_FLOOR + heightAt(b.t, b.high), z)
+      actor.place()
     }
   }
   scare(at: THREE.Vector3, radius: number): void {
@@ -68,19 +75,27 @@ export class Regulars {
         if (actor.shown && actor.down > 4 && !actor.thing.moving) actor.leave()
         continue
       }
-      const was = Math.floor(b.t)
-      b.t += h * 0.95
-      if (Math.floor(b.t) !== was) {
+      const cycle = COMPRESSION + flight(b.high)
+      b.t += h
+      if (b.t >= cycle) {
+        b.t -= cycle
+        b.speed = impact(b.high)
         b.high = rng.range(0.6, 1.9)
-        if (rng.chance(0.3)) b.act = rng.pick(['jumps', 'cheer', 'disco', 'hail', 'fall'])
-        this.site.mats.castle?.press(actor.at, this.site.time, 3.4 * b.high)
+        if (rng.chance(0.3)) b.act = rng.pick(['jumps', 'hooray', 'disco', 'hail', 'fall'])
+        this.site.mats.castle?.press(actor.at, this.site.time - b.t, b.speed)
         if (rng.chance(0.25)) sound.play('boing', { k: 0.3, at: actor.at })
       }
-      const k = b.t % 1
-      actor.at.set(post.x, CASTLE_FLOOR + 4 * b.high * k * (1 - k), post.z)
+      actor.at.set(post.x, CASTLE_FLOOR + heightAt(b.t, b.high), post.z)
       actor.yaw += h * 0.8
       actor.do(b.act)
       actor.place(h)
+    }
+  }
+
+  draw(): void {
+    for (const b of this.bouncers) {
+      const { actor } = b.post
+      if (actor.up) land(actor.fig, b.t, b.high, b.speed)
     }
   }
 }

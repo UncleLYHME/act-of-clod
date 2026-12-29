@@ -25,7 +25,7 @@ export class Expression {
         brows = act === 'argue' ? -1 : loud ? 0.9 : 0.16 + 0.23 * open
         break
       }
-      case 'disco': case 'dance': case 'wave': case 'cheer': case 'twist':
+      case 'disco': case 'dance': case 'wave': case 'hooray': case 'cheer': case 'twist':
         smile = 0.98; open = 0.46 + 0.16 * Math.sin(t * 6.6); brows = 0.36
         break
       case 'sulk': case 'puff': case 'rob': case 'chase': case 'lift': case 'box':

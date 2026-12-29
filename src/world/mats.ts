@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
-import { deflection } from '../physics/rebound.ts'
+import { deflection, MAT_DEPTH } from '../physics/rebound.ts'
 import type { ThingSpec } from '../physics/thing.ts'
 import type { Site } from './context.ts'
 
@@ -61,7 +61,7 @@ class Fabric {
   private flex(t: number): void {
     const { mat, rest, normals, dents, radius } = this
     const positions = mat.geometry.getAttribute('position'), ns = mat.geometry.getAttribute('normal')
-    const depths = dents.map(d => .212 * deflection(t - d.t, d.force))
+    const depths = dents.map(d => MAT_DEPTH * deflection(t - d.t, d.force))
     const k = 1 / (radius * radius)
     for (let i = 0; i < rest.count; i++) {
       const x = rest.getX(i), y = rest.getY(i), z = rest.getZ(i)
