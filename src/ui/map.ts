@@ -55,7 +55,7 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   const range = (a: Destination): string => `${trail(a) ? '' : '≈'}${metres(a)} m`
   const spoken = (a: Destination): string => `${metres(a)} metres${trail(a) ? '' : ' in a straight line'}`
   const { width, height } = projection[area]
-  const canvas = h('canvas', { width: width * 5, height: height * 5,
+  const canvas = h('canvas', { width, height,
     'aria-label': wide ? 'Town map. Choose a place or use the list.' : 'Street map. Choose an address or use the list.' })
   const set = (a: Destination | null): void => {
     if (a && (g.trial || !g.available(a))) return
@@ -85,10 +85,11 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   clear.addEventListener('click', () => set(null))
   // The list doubles as a key, also while stepping through it on a pad.
   let lit: Destination | undefined
+  const paint = (): void => drawMap(canvas, g, area, lit, lit ? trail(lit) : g.trail)
   const highlight = (a?: Destination): void => {
     if (g.trial || a === lit) return
     lit = a
-    drawMap(canvas, g, area, lit, lit ? trail(lit) : g.trail)
+    paint()
     caption.textContent = wreck && lit === g.garage ? service : lit && !lit.building ? lit.tip : hint
   }
   const row = (b: HTMLButtonElement, a: Destination): void => {
@@ -141,7 +142,20 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
     if (e.pointerType === 'mouse') highlight(hit(canvas, e, g, area) ?? undefined)
   })
   canvas.addEventListener('pointerleave', () => highlight())
-  drawMap(canvas, g, area)
+  // A large atlas reduced to a phone screen drops strokes from the icons.
+  // Draw at twice the displayed resolution and keep rounding out of layout.
+  canvas.style.aspectRatio = `${width} / ${height}`
+  new ResizeObserver(([box], observer) => {
+    if (!canvas.isConnected) return observer.disconnect()
+    if (!box?.contentRect.width) return
+    const pixels = box.devicePixelContentBoxSize?.[0]?.inlineSize ?? box.contentRect.width * devicePixelRatio
+    const w = Math.min(1440, Math.round(pixels * 2))
+    if (!w || w === canvas.width) return
+    canvas.width = w
+    canvas.height = Math.round(w * height / width)
+    paint()
+  }).observe(canvas)
+  paint()
   const repairs = wreck ? button(blocked ? 'Bay busy' : 'Call tow', () => {
     if (g.requestTow(wreck)) resume()
   }, { class: 'repairs-button dispatch' }) :
