@@ -36,6 +36,7 @@ export class Roll extends THREE.BatchedMesh {
   private readonly own: Float32Array
   private readonly picked: Int32Array
   private readonly bucket: Uint8Array
+  private joins: Uint8Array | null = null
   /** Everything a shape has, but no corners. For `addView`. */
   private readonly bare = new THREE.BufferGeometry()
 
@@ -150,6 +151,18 @@ export class Roll extends THREE.BatchedMesh {
     }
   }
 
+  /** Consecutive, fixed faces in world space. Each can draw its
+   * neighbour too, provided both made it through the frustum test. */
+  join(first: number, n: number): void {
+    if (n < 2) return
+    const links = this.joins ??= new Uint8Array(this.picked.length)
+    const { start, count } = this.camera, bytes = this.geometry.index?.array.BYTES_PER_ELEMENT ?? 4
+    // Never bridge a gap if the batch reserves padding between shapes.
+    for (let i = first; i < first + n - 1; i++) {
+      if ((start[i] as number) + (count[i] as number) * bytes === start[i + 1]) links[i] = 1
+    }
+  }
+
   override onBeforeRender = (_r: unknown, _s: unknown, camera: THREE.Camera): void => { this.call(this.camera, camera, this.nearest) }
   override onBeforeShadow = (_r: unknown, _o: unknown, _c: unknown, sun: THREE.Camera): void => { this.call(this.sun, sun, false, true) }
 
@@ -186,6 +199,23 @@ export class Roll extends THREE.BatchedMesh {
       starts[to] = l.start[id] as number
       counts[to] = l.count[id] as number
       who[to] = id
+    }
+    if (this.joins) {
+      // The near-to-far order needn't put neighbours next to each
+      // other. Use the scratch list as a membership table instead.
+      picked.fill(0)
+      for (let i = 0; i < m; i++) picked[who[i] as number] = 1
+      let write = 0
+      for (let i = 0; i < m; i++) {
+        const id = who[i] as number
+        if (this.joins[id - 1] && picked[id - 1]) continue
+        let count = l.count[id] as number
+        for (let j = id; this.joins[j] && picked[j + 1]; j++) count += l.count[j + 1] as number
+        starts[write] = l.start[id] as number
+        counts[write] = count
+        who[write++] = id
+      }
+      m = write
     }
     inside._indirectTexture.needsUpdate = true
     inside._multiDrawCount = m

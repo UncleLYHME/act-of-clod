@@ -277,6 +277,29 @@ export default [
       bot.fling({ yaw: 0.4778, pitch: 0.17 })
       let same = 0, edge = 0, left = []
       const { sun } = game.sky, toward = new THREE.Vector3(), at = new THREE.Vector3(), LIT = new THREE.Frustum()
+      // Expand real GPU ranges back into faces. Check the offsets and
+      // lengths instead of trusting the renderer about what got joined.
+      const wall = game.town.site.masonry, faces = new Map()
+      for (const b of wall.bundles.values()) for (const view of b.views) for (const face of view) faces.set(face.id, view)
+      let joined = 0
+      const sent = (m, list) => {
+        const got = new Set(), bytes = m.geometry.index.array.BYTES_PER_ELEMENT
+        for (let i = 0; i < m._multiDrawCount; i++) {
+          const first = m._indirectTexture.image.data[i]
+          let start = m._multiDrawStarts[i], n = m._multiDrawCounts[i], id = first
+          do {
+            if (id !== first) {
+              if (m !== wall.mesh || !faces.has(first) || faces.get(first) !== faces.get(id)) throw new Error('joined across walls')
+              joined++
+            }
+            if (list.at[id] < 0 || got.has(id) || list.start[id] !== start || list.count[id] > n) throw new Error('wrong face in draw range')
+            got.add(id)
+            start += bytes * list.count[id]
+            n -= list.count[id++]
+          } while (n > 0)
+        }
+        return got
+      }
       // every shadow that was left out of the last map, and from where it falls
       for (const m of rolls) {
         const usual = m.onBeforeShadow
@@ -285,7 +308,7 @@ export default [
           left = left.filter((l) => l.m !== m)
           toward.copy(sun.position).sub(sun.target.position).normalize()
           LIT.setFromProjectionMatrix(M.multiplyMatrices(a[3].projectionMatrix, a[3].matrixWorldInverse))
-          const got = new Set(m._indirectTexture.image.data.subarray(0, m._multiDrawCount)), { ids, n: size } = m.sun
+          const got = sent(m, m.sun), { ids, n: size } = m.sun
           for (let i = 0; i < size; i++) if (!got.has(ids[i])) {
             m.getMatrixAt(ids[i], M)
             m.getBoundingSphereAt(m.getGeometryIdAt(ids[i]), ball).applyMatrix4(M)
@@ -308,7 +331,7 @@ export default [
         spared += left.length
         F.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
         for (const m of rolls) {
-          const got = new Set(m._indirectTexture.image.data.subarray(0, m._multiDrawCount)), { ids, n: size } = m.camera
+          const got = sent(m, m.camera), { ids, n: size } = m.camera
           for (let i = 0; i < size; i++) {
             m.getMatrixAt(ids[i], M)
             m.getBoundingSphereAt(m.getGeometryIdAt(ids[i]), ball).applyMatrix4(M)
@@ -339,9 +362,10 @@ export default [
         missing()
       } } finally { C.stop(); for (const u of undone) u() }
       if (!C.draws) throw new Error('nothing was drawn')
+      if (!joined) throw new Error('no adjacent faces were joined')
       if (edge > same * 1e-4) throw new Error('wrong about ' + edge + ' of ' + same)
       if (!spared) throw new Error('the sun draws everything')
-      return { same, edge, spared: Math.round(spared / 40), resting: resting.length }
+      return { same, edge, joined, spared: Math.round(spared / 40), resting: resting.length }
     })()`,
   },
 ]

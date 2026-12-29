@@ -169,12 +169,18 @@ export class Kit {
     }
     this.small.clear()
     bundles.forEach((bundle, b) => {
-      bundle.views = (views[b] ?? []).map((sides) => sides.map(({ shape, way, from }): Side => {
-        const id = mesh.addInstance(shape), box = mesh.getBoundingBoxAt(shape, BOX)
-        mesh.setMatrixAt(id, M.identity())
-        if (box) bundle.box.union(box)
-        return { id, way, from, seen: true }
-      }))
+      bundle.views = (views[b] ?? []).map((sides) => {
+        const view = sides.map(({ shape, way, from }): Side => {
+          const id = mesh.addInstance(shape), box = mesh.getBoundingBoxAt(shape, BOX)
+          mesh.setMatrixAt(id, M.identity())
+          if (box) bundle.box.union(box)
+          return { id, way, from, seen: true }
+        })
+        // Only whole walls share a transform. Loose pieces above have
+        // their own matrices and tints, even when they are back at home.
+        if (view[0]) mesh.join(view[0].id, view.length)
+        return view
+      })
       bundle.block = mesh.addInstance(plain)
       // just inside the walls, or they would stand in their own shade
       mesh.setMatrixAt(bundle.block, M.compose(bundle.box.getCenter(V), Q, bundle.box.getSize(S).subScalar(EDGE * 2)))

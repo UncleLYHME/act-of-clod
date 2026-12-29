@@ -9,6 +9,14 @@ export interface Piece { geo: THREE.BufferGeometry; cuts: readonly (readonly Cut
 /** One side of the lot of them. `shape` is its number in the mesh. */
 export interface Face extends Pick<Facet, 'way'> { shape: number; from: number }
 
+/** Put sides that can be seen together next to one another in the
+ * index buffer. Opposite sides stay apart, curved trim in the middle. */
+function order({ way }: Facet): number {
+  if (!way) return 3
+  const axis = way[0] ? 0 : way[1] ? 1 : 2
+  return axis + (way[axis] > 0 ? 0 : 4)
+}
+
 /**
  * Puts pieces that are mostly drawn as one in a mesh. Every corner goes in once, next to the corners that are drawn with
  * it; the pieces and all the sides of all the views are lists of them.
@@ -47,7 +55,7 @@ export class Packer {
       views.push(facets(list.subarray(0, m), looks, room.subarray(used, used += m)))
     }
     const to = together(views, n), whole = this.lay(pieces, start, to, n), place = whole.getAttribute('position').array as Float32Array, base = mesh.getGeometryRangeAt(mesh.addGeometry(whole))?.vertexStart ?? 0
-    const faces = views.map((sides) => sides.map((side): Face => {
+    const faces = views.map((sides) => sides.sort((a, b) => order(a) - order(b)).map((side): Face => {
       const { corners, way } = side
       for (let i = 0; i < corners.length; i++) corners[i] = to[corners[i] as number] as number
       const { box, ball, from } = extent(side, place)

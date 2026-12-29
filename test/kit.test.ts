@@ -84,8 +84,11 @@ for (const coarse of [false, true]) test(`a wall made of lists of corners is the
     assert.equal(bundles.size, FLOORS)
     let sides = 0, crooked = 0
     for (const [key, { views, members }] of bundles) views.forEach((view, k) => {
-      const want = plainSides(members.map((i) => plain[i]?.[k] ?? assert.fail()))
-      assert.deepEqual(view.map(({ id, way, from }) => ({ way, from: from + 0, ...shapeOf(mesh, id) })), want.map(({ geometry, way, from }) => ({ way, from: from + 0, ...plainShape(geometry) })), `${key}, view ${k}`)
+      // Packed faces follow the neighbours they can draw with. Match
+      // each side by its direction before comparing every triangle.
+      const bySide = (a: Pick<Side, 'way'>, b: Pick<Side, 'way'>) => String(a.way).localeCompare(String(b.way))
+      const want = plainSides(members.map((i) => plain[i]?.[k] ?? assert.fail())).sort(bySide)
+      assert.deepEqual([...view].sort(bySide).map(({ id, way, from }) => ({ way, from: from + 0, ...shapeOf(mesh, id) })), want.map(({ geometry, way, from }) => ({ way, from: from + 0, ...plainShape(geometry) })), `${key}, view ${k}`)
       // and each side is drawn from corners that lie next to each other, however little of the bundle is left in this view
       for (const { id, way } of view) if (way) assert.equal(gaps(mesh, id), 0, `${key}, view ${k}, ${way}`)
       sides += view.length
@@ -126,6 +129,41 @@ test('a wall looks the same in one piece and in pieces, and goes back together',
   assert.deepEqual(seen('sun'), [...loose, ...[...bundles.values()].map((b) => b.block)].sort((a, b) => a - b))
   assert.ok(picture(seen('camera')).length < picture([...every, ...loose]).length)
   for (const b of bundles.values()) assert.equal(b.view, 3)
+})
+
+test('a gap splits a draw, without bridging a hidden face, a moving piece or a different floor', async () => {
+  const { kit, inside: { mesh, bundles } } = await kitOf(17)
+  const eye = new THREE.OrthographicCamera(-100, 100, 100, -100, .1, 300)
+  eye.position.z = 80
+  eye.updateMatrixWorld()
+  kit.view(new THREE.Vector3(0, 2, 6))
+  const draw = mesh as unknown as {
+    _multiDrawCount: number; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array
+    _indirectTexture: { image: { data: Uint32Array } }
+  }
+  const check = (expected: number[][]) => {
+    mesh.onBeforeRender(null, null, eye)
+    const got: number[][] = []
+    for (let i = 0; i < draw._multiDrawCount; i++) {
+      got.push([draw._indirectTexture.image.data[i]!, draw._multiDrawStarts[i]!, draw._multiDrawCounts[i]!])
+    }
+    const want = expected.map(ids => {
+      const ranges = ids.map(id => mesh.getGeometryRangeAt(mesh.getGeometryIdAt(id))!)
+      return [ids[0]!, ranges[0]!.start * mesh.geometry.index!.array.BYTES_PER_ELEMENT, ranges.reduce((sum, r) => sum + r.count, 0)]
+    })
+    assert.deepEqual(got.sort(), want.sort())
+  }
+  const [floor, other] = [...bundles.values()].map(b => b.views[0]!.map(f => f.id))
+  assert.ok(floor && floor.length > 3 && other)
+  for (let id = 0; id < mesh.instanceCount; id++) mesh.setVisibleAt(id, false)
+  // Make the visibility list run in a different order from the index buffer.
+  const loose = 4, gap = floor[1]!
+  for (const id of [...floor, loose, ...other].reverse()) mesh.setVisibleAt(id, true)
+  check([floor, [loose], other])
+  mesh.setVisibleAt(gap, false)
+  check([floor.slice(0, 1), floor.slice(2), [loose], other])
+  mesh.setVisibleAt(gap, true)
+  check([floor, [loose], other])
 })
 
 test('distant stock shares its geometry, sharpens on a camera cut and follows a moving body', async () => {
