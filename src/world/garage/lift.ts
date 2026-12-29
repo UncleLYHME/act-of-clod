@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { clamp } from '../../core/math.ts'
-import { GRAVITY } from '../../physics/physics.ts'
+import { FEET, GRAVITY, RAPIER } from '../../physics/physics.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import { REPAIRS } from '../layout.ts'
@@ -71,7 +71,18 @@ export class Lift {
   }
 
   get busy(): boolean { return !!this.car }
+  get aligned(): boolean { return this.ready && !this.finished }
   get raised(): number { return this.height }
+
+  /** Check the whole unloading lane, including the cab and the space
+   * the car will occupy after the lift replaces its missing wheels.
+   * Both the car and the person calling travel with the tow truck. */
+  accepts(t: Thing): boolean {
+    const lane = new RAPIER.Cuboid(1.48, 1.95, 7.5)
+    return !this.busy && !this.site.physics.world.intersectionWithShape(
+      { x, y: 2, z: z + 4.5 }, new THREE.Quaternion(), lane,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, undefined, t.body)
+  }
 
   reset(): void {
     this.car?.spec.collision?.straighten(0)

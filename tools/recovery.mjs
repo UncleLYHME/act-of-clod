@@ -1,0 +1,231 @@
+// Lose the two front wheels in separate impacts, call a flatbed on the
+// actual map and get the same car back. Include the on-foot rollover case.
+import assert from 'node:assert/strict'
+import { launch, ready } from './browser.mjs'
+import { REPAIRS } from '../src/world/layout.ts'
+
+const browser = await launch(), errors = []
+try {
+  const page = await browser.newPage({ viewport: { width: 920, height: 540 }, hasTouch: true })
+  await ready(page, '?manual&q=low&blank', errors)
+  page.setDefaultTimeout(5000)
+  const wait = (n = 2) => page.evaluate(n => rig.tick(n), n)
+  const key = async k => { await page.keyboard.press(k); await wait() }
+  const button = name => page.getByRole('button', { name, exact: typeof name === 'string' })
+  const call = async () => { await key('m'); await button('Call tow').tap(); await wait() }
+  const setup = (hz = 60, roll = false) => page.evaluate(args => rig.crash(...args), [hz, roll])
+  await page.evaluate(bay => {
+    const { game: g, input, step, camera, THREE: T } = clod
+    const { town, guide, physics } = g, { lift } = town, { recovery } = guide
+    // Leave the first bumper and wheel free to roll without affecting
+    // the next hit. Each test has a clear approach on the ring road.
+    const walls = [[78.88, -98], [83.8, -123]]
+    for (const [x, z] of walls) town.site.add({ name: 'Barrier', nature: 'fixed', cover: 'street',
+      at: [x, 1, z], value: 0, shapes: [{ kind: 'box', half: [2, 1, .43] }] })
+    const car = town.parked.find(t => t.name === 'Family hatchback'), { body } = car, a = car.spec.axles
+    const other = town.parked.find(t => t !== car).body
+    const debris = () => physics.things.filter(t => t.name === 'Loose wheel' && t.state !== 'gone')
+    let hz = 60, drive
+    const tick = (n = 1) => step(n, 1 / hz, false)
+    const wait = s => tick(Math.round(s * hz))
+    const tap = code => { input.press(code); input.release(code); tick() }
+    const need = (ok, why) => {
+      if (!ok) throw Error(why + ' ' + JSON.stringify({ hz, at: body.translation(), missing: a.wear.missing, time: recovery.age }))
+    }
+    const park = (b, x, z, rolled = false) => {
+      b.setTranslation({ x, y: rolled ? 1.51 : .71, z }, true)
+      b.setRotation(new T.Quaternion(0, 0, +rolled, +!rolled), true)
+      b.setLinvel(new T.Vector3(), true)
+      b.setAngvel(new T.Vector3(), true)
+      wait(rolled ? 2.25 : .5)
+    }
+    const seat = rate => {
+      hz = rate
+      bot.clean()
+      g.setting({ mode: 'roam', time: 'day', weather: 'clear' })
+      g.play('roam')
+      const traffic = town.life.traffic
+      traffic.most = 0
+      for (const d of traffic.drivers) d.car.leave()
+      wait(.27)
+      tap('KeyC')
+      bot.transfer(true)
+      drive = g.state.fling.foot.drive
+      need(drive.car === car && !recovery.offer && !recovery.active && !a.wear.missing, 'offer for a sound car')
+    }
+    const perch = () => {
+      seat(60)
+      town.site.add({ name: 'High kerb', nature: 'fixed', cover: 'street', at: [81, .24, -115],
+        value: 0, shapes: [{ kind: 'box', half: [.41, .24, .56] }] })
+      body.setTranslation({ x: 81, y: 1.02, z: -115 }, true)
+      body.setRotation(new T.Quaternion(), true)
+      body.setLinvel(new T.Vector3(), true)
+      body.setAngvel(new T.Vector3(), true)
+      wait(.4)
+      need(!recovery.offer, 'brief loss of grip counted as stranded')
+      wait(.75)
+      need(!drive.grounded && !a.wear.damaged && recovery.offer === car, 'no help for a beached car')
+    }
+    const crash = (rate, roll) => {
+      seat(rate)
+      tap('KeyH')
+      for (const [i, [, z]] of walls.entries()) {
+        park(body, 81.34, z - 5)
+        body.setLinvel({ x: 0, y: 0, z: 22 }, true)
+        tick()
+        need(!recovery.offer, 'tow while moving')
+        wait(1.72)
+        need(a.wear.missing === i + 1, 'missed the corner')
+        if (!i) {
+          park(body, bay.x, bay.z)
+          need(!recovery.offer && lift.hint(g.walker.pos, true)?.includes('Hold'), 'tow displaced the brake prompt')
+        }
+      }
+      input.press('Space')
+      wait(.77)
+      input.release('Space')
+      if (roll) {
+        park(body, 78.88, -113, true)
+        const near = g.walker.pos.clone()
+        g.walker.start(new T.Vector3(81, 0, -106), 0, false)
+        wait(.33)
+        need(!recovery.offer, 'called from across the street')
+        g.walker.start(near.setY(0), 0, false)
+      }
+      wait(.17)
+      need(recovery.offer === car && !!drive.car !== roll && debris().length === 2, 'stranded without help')
+      need(!document.querySelector('.hud').hidden && document.body.innerText.includes('Call a tow'), 'missing directions')
+    }
+    const block = (offset = 0) => park(other, bay.x, bay.z + offset)
+    const clear = () => { other.setEnabled(false); tick(4) }
+    const progress = () => [recovery.age, ...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov]
+    function finish(roll) {
+      const start = new T.Vector3().copy(body.translation()), view = progress().slice(1)
+      need(recovery.active && g.moment.kind === 'boarding' && document.querySelector('.hud').hidden, 'active controls')
+      let z = car.spec.object.position.z, peak = 0
+      const t = g.state.fling.time
+      for (let i = 0; i < hz * 4 && recovery.active; i++) {
+        tick()
+        if (!recovery.active) break
+        const now = car.spec.object.position.z
+        peak = Math.max(peak, (z - now) * hz)
+        need(now <= z + .0001 && now >= bay.z - .01 && peak < 5.4, 'load jerked or rolled forward')
+        z = now
+        need(g.state.fling.time === t && start.distanceTo(body.translation()) < .0001 &&
+          a.wear.missing === 2 && !lift.busy, 'moved the solver or granted repairs while unloading')
+        need(recovery.truck.skates.filter(o => o.visible).length === 2, 'skates missing')
+        if (g.rig.calm) need(progress().slice(1).every((n, i) => n === view[i]), 'calm camera moved')
+      }
+      need(!recovery.active && !recovery.truck.root.visible && a.wear.missing === 2 && !recovery.offer, 'delivery state')
+      need(drive.car === car && Math.abs(body.translation().z - bay.z) < .01 &&
+        camera.position.y > 3.6 && camera.position.z < bay.z - 5.5, 'lost the driver or chase camera')
+      need(!document.querySelector('.hud').hidden && document.body.innerText.includes('Securing'), 'asked for manual brake')
+      need(!guide.target && !guide.stamped(guide.garage), 'garage pin or stamp')
+      wait(.61)
+      need(lift.busy && !recovery.offer, 'automatic brake')
+      wait(5)
+      need(!lift.busy && !a.wear.damaged && debris().length === 2 && a.tyres.every(o => o.visible), 'repairs or debris')
+      need(g.doll.root.visible && a.headlights !== roll, 'switch or player lost')
+      input.press('KeyW')
+      wait(1.21)
+      input.release('KeyW')
+      need(body.translation().z > bay.z + 5 && !a.wear.damaged, 'no drive after recovery')
+      return { hz, peak, roll }
+    }
+    const inLane = () => park(body, bay.x, bay.z + 6.5)
+    window.rig = { tick, crash, perch, block, clear, progress, finish, car, body, a, need, guide, lift, recovery, inLane }
+  }, REPAIRS)
+  const rows = []
+  for (const hz of [30, 60, 120]) {
+    const roll = hz === 120
+    await setup(hz, roll)
+    if (hz === 30) {
+      for (const z of [0, 10.5]) {
+        await page.evaluate(z => rig.block(z), z)
+        await key('m')
+        assert.equal(await button('Bay busy').isDisabled(), true)
+        assert.equal(await button('Call tow').count(), 0)
+        await key('m')
+        assert.equal(await page.evaluate(() => !rig.recovery.active && rig.body.translation().z < -90 && rig.a.wear.missing === 2), true)
+      }
+      await page.evaluate(() => { rig.clear(); rig.guide.start(rig.guide.courses[0]); rig.tick() })
+      await key('m')
+      assert.equal(await button('Call tow').count(), 0)
+      await button('End route').tap()
+      await wait()
+    }
+    await page.evaluate(calm => { clod.game.rig.calm = calm; rig.guide.pin(rig.guide.garage) }, roll)
+    await key('m')
+    for (const [width, height] of [[568, 320], [320, 568], [920, 540]]) {
+      await page.setViewportSize({ width, height })
+      await wait()
+      for (const action of ['Call tow', 'Clear pin']) {
+        const b = await button(action).boundingBox()
+        assert(b && b.height >= 39 && b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height,
+          JSON.stringify({ action, b, width, height }))
+      }
+    }
+    if (roll) await page.setViewportSize({ width: 320, height: 568 })
+    await button('Call tow').tap()
+    await wait(Math.round(hz * .41))
+    if (hz === 60) {
+      await key('m')
+      assert.equal(await page.locator('.map, .phone').count(), 0)
+      const before = await page.evaluate(() => rig.progress())
+      await key('p')
+      await key('m')
+      await wait(106)
+      assert.equal(await button(/Street map/).count(), 0)
+      assert.deepEqual(await page.evaluate(() => rig.progress()), before)
+      await button(/Carry on/).tap()
+      await wait(3)
+    }
+    rows.push(await page.evaluate(r => rig.finish(r), roll))
+  }
+  await page.setViewportSize({ width: 920, height: 540 })
+  await setup()
+  await page.evaluate(() => rig.inLane())
+  await call()
+  await wait(218)
+  await key('c')
+  await page.evaluate(() => {
+    const { need, a, lift, recovery, car, tick } = rig
+    bot.transfer(false)
+    tick(26)
+    need(!lift.busy && a.wear.missing === 2 && recovery.offer === car, 'could not exit before servicing')
+  })
+  await key('m')
+  assert(await button('Call tow').isEnabled())
+  await key('m')
+  for (const reason of ['key', 'restart', 'menu']) {
+    await setup()
+    await call()
+    await wait(93)
+    if (reason === 'key') await key('r')
+    else {
+      await key('p')
+      await button(reason === 'restart' ? /Restart free roam/ : /Quit to menu/).tap()
+      await wait(3)
+    }
+    const result = await page.evaluate(() => {
+      const { recovery, lift, a, body } = rig, { game: g } = clod
+      return [g.state.kind, recovery.active, recovery.truck.root.visible, lift.busy, a.wear.missing, body.translation().z < -90]
+    })
+    assert.deepEqual(result, reason === 'menu' ? ['menu', false, false, false, 0, false] : ['claim', false, false, false, 2, true])
+  }
+  await setup()
+  await page.evaluate(() => {
+    const { car, recovery, tick, need } = rig
+    car.spec.onStrike(car, { at: new clod.THREE.Vector3().copy(car.body.translation()), v: new clod.THREE.Vector3(0, 0, 21), speed: 21, by: null })
+    tick(2)
+    need(car.spec.burning() && !recovery.offer, 'tow extinguished a fire')
+  })
+  await page.evaluate(() => rig.perch())
+  await key('c')
+  await page.evaluate(() => { bot.transfer(false); rig.tick(53) })
+  await call()
+  await wait(550)
+  assert.equal(await page.evaluate(() => !rig.lift.busy && clod.game.state.fling.foot.drive.car === rig.car), true)
+  assert.deepEqual(errors, [])
+  console.table(rows)
+} finally { await browser.close() }

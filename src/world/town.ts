@@ -244,6 +244,8 @@ export class Town {
   }
 
   private driven: Thing | null = null
+  /** Survives a tumble and getting back up beside a rolled car. */
+  lastDriven?: Thing
   /** Apply parking friction as soon as the driver reaches for the latch.
    * Keep the car dynamic so an impact can still interrupt the manoeuvre. */
   handbrake(on: boolean): void {
@@ -262,10 +264,12 @@ export class Town {
     // Handbrake back on before abandoning a car, even when a reset interrupts a drive.
     if (this.driven) this.wash.leave(this.driven)
     this.lift.reset()
-    this.driven?.spec.axles?.input(null)
+    // The driver keeps the same light switch setting after a tow.
+    if (car !== this.driven) this.driven?.spec.axles?.input(null)
     this.handbrake(true)
     this.driven = car
     if (!car) return
+    this.lastDriven = car
     this.handbrake(false)
     this.site.cabins.out(car)
   }
@@ -443,6 +447,7 @@ export class Town {
   /** The same, for whoever has other things to do. */
   *restore(): Generator<void> {
     this.takeWheel(null)
+    this.lastDriven = undefined
     this.tracks.reset()
     this.footprints.reset()
     this.site.forget()

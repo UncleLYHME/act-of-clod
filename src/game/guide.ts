@@ -11,6 +11,7 @@ import { RUN, WELL } from '../world/belfry.ts'
 import { attractions, type Landmark } from './places.ts'
 import { Directions, type Trail } from './directions.ts'
 import { Survey } from './survey.ts'
+import { Recovery } from './recovery.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Ascent } from '../world/tower.ts'
 import type { Building } from '../world/building.ts'
@@ -75,6 +76,7 @@ export class Guide {
   readonly lookout = this.sights.clock
   readonly places = this.sights.places
   readonly garage = this.sights.garage
+  readonly recovery = new Recovery()
   private readonly roadStops = [...this.places, this.garage]
   get showGarage(): boolean { return !!this.gear && !this.trial || this.target === this.garage }
   get stops(): readonly Landmark[] { return this.showGarage ? this.roadStops : this.places }
@@ -314,6 +316,7 @@ export class Guide {
   /** A stamp is paid and saved on entry, like finding a gnome. Filing later cannot pay it twice. */
   update(fling: Fling, walker: Walker): Stamp | null {
     this.cue = null
+    this.recovery.offer = undefined
     const visit = fling.foot ? this.walk(fling, walker) : null
     return !fling.done && fling.strolling ? this.outings(fling) ?? visit : visit
   }
@@ -329,6 +332,8 @@ export class Guide {
     this.speed = Math.round(Math.hypot(walker.vel.x, walker.vel.z) * 3.6)
     this.vehicle = drive?.car ?? null
     this.gear = drive?.car ? drive.gear : ''
+    if (!this.trial && !fling.done && fling.foot && !fling.foot.mowing.busy && !fling.foot.doorway.busy &&
+        (drive?.car || walker.grounded && !walker.recovering)) this.recovery.offer = drive?.stranded
     this.mowing = !!fling.foot?.mowing.busy
     const wasInside = this.inside
     this.inside = null

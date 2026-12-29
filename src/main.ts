@@ -255,7 +255,7 @@ async function boot(): Promise<void> {
     // Safari passes on the Esc that let go of the mouse as well, and that would carry on again in the next frame
     input.flush()
     input.unlock()
-    const limbo = hold.start(map), guide = game.state.kind === 'flight' && game.state.fling.foot ? game.guide : undefined
+    const limbo = hold.start(map), guide = game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active ? game.guide : undefined
     if (map && guide) return menus.map(guide, resume)
     menus.pause(save, limbo, { guide, resume, restart: () => { resume(); game.retry() }, menu: () => { paused = false; hold.stop(); game.toMenu() } })
   }
@@ -292,7 +292,7 @@ async function boot(): Promise<void> {
     // action, and LB must not turn into the airborne tantrum (a dive).
     const c = input.read(dt, !!foot?.drive.car, !!foot && !foot.drive.car)
     if (game.replay.screen) return
-    if (c.map && game.state.kind === 'flight' && game.state.fling.foot) {
+    if (c.map && game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active) {
       if (!paused) pause(true)
       else if (menus.root.querySelector('.map')) resume()
     } else if (c.pause) {

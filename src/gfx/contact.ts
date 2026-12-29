@@ -51,6 +51,16 @@ export class Contact {
     mesh.setMatrixAt(mesh.count++, m.compose(spot.set(p.x, floor + 0.026, p.z), q.setFromEuler(tilt), scale.set(w, l, opacity)))
   }
 
+  /** Add a patch to the current batch on a moving surface, with the
+   * gradient parallel to the surface instead of the ground below. */
+  onDeck(at: THREE.Vector3, pitch: number, width: number, depth: number, alpha: number): void {
+    const mesh = this.patches
+    if (mesh.count >= mesh.instanceMatrix.count) return
+    q.setFromEuler(tilt.set(-Math.PI / 2 + pitch, 0, 0))
+    mesh.setMatrixAt(mesh.count++, m.compose(at, q, scale.set(width, depth, alpha)))
+    tilt.x = -Math.PI / 2
+  }
+
   /** Return the same support plane for the shoes and the case. */
   draw(physics: Physics, town: Town, w: Walker, r: Ragdoll, riding: boolean, eye: THREE.Vector3): number {
     this.patches.count = 0

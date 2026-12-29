@@ -127,6 +127,8 @@ export class Street {
       label(this.distance, `${remaining} m`)
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
+    if (drive.securing) return 'Securing the car'
+    if (g.recovery.offer) return 'Call a tow on the map'
     if (drive.blocked) return drive.car ? 'No room to get out' : 'Door blocked · Try the other side'
     if (drive.car && g.target === g.garage && g.speed > 24 && g.metres(g.garage) < 22) return 'Slow down for the repair bay'
     const repair = g.town.lift.hint(g.at, !!drive.car)

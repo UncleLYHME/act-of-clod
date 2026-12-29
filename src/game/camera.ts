@@ -32,6 +32,7 @@ export class Rig {
   private atDoor = false
   private viewAge = Infinity
   private rear = false
+  cutToDriver = false
   /** Something big going on elsewhere, and the spot it is being filmed from. */
   private view: { at: () => THREE.Vector3; left: number; out: THREE.Vector3 | null; size: number; spot: THREE.Vector3 | null; age: number } | null = null
   /** How far open the peephole is, 0..1. See `surface.ts`. */
@@ -116,7 +117,7 @@ export class Rig {
     this.bounds.cramped = 0
     this.driverView.restore(this.cam)
     this.driverView.reset()
-    this.rear = this.atDoor = false
+    this.rear = this.atDoor = this.cutToDriver = false
     this.viewAge = Infinity
     this.shoulder.reset()
     this.eyes = this.indoors = false
@@ -294,7 +295,8 @@ export class Rig {
       return this.finish(this.calm ? 58 : 72, dt, this.threshold)
     }
     // Cut between two chase views. Orbiting through 180° takes eyes off the road.
-    const rear = driver !== null && !!look.rear, flip = rear !== this.rear
+    const rear = driver !== null && !!look.rear, flip = rear !== this.rear || this.cutToDriver
+    this.cutToDriver = false
     this.rear = rear
     if (rear || flip) {
       this.yaw = driver === null ? wrap(this.yaw + Math.PI) : (rear ? 0 : Math.PI) - driver

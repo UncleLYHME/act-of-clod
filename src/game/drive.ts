@@ -60,6 +60,9 @@ export class Drive {
   private quiet = 0
   private last = 0
   private ratio = 0
+  private delivered = 0
+  get securing(): boolean { return this.delivered > 0 && !this.world.town.lift.busy }
+  private hung = 0
   revs = 0
   get engine(): number | undefined { return this.transfer ? undefined : this.revs }
   private readonly ray = new RAPIER.Ray(p, down)
@@ -77,6 +80,56 @@ export class Drive {
     if (this.brake || v * this.gas < -0.6) return 'Brake'
     if (Math.abs(v) < 0.25 && !this.gas) return 'N'
     return v < -0.25 || this.gas < 0 ? 'R' : 'D'
+  }
+
+  /** A rollover can leave the driver on the verge beside a car with
+   * no usable doors. Keep track only of the car they were driving. */
+  get stranded(): Thing | undefined {
+    const car = this.car ?? this.world.town.lastDriven
+    const { lift } = this.world.town
+    if (!car || car.state !== 'home' || this.busy || this.delivered > 0 || lift.busy ||
+      this.car && lift.aligned || car.spec.burning?.()) return
+    const { body } = car, wear = car.spec.axles!.wear
+    if (!this.car && this.world.walker.pos.distanceToSquared(body.translation() as THREE.Vector3) > 5 ** 2) return
+    const v = body.linvel(), spin = body.angvel()
+    if (Math.hypot(v.x, v.y, v.z) >= .45 || Math.hypot(spin.x, spin.y, spin.z) >= .36) return
+    const upright = body.rotation()
+    if (wear.missing || 1 - 2 * (upright.x ** 2 + upright.z ** 2) < BOARD_UP) return car
+    // The driving step stops testing the axles once the driver steps out.
+    // An intact but beached car can still need help, until it is dislodged.
+    if (this.car ? this.hung >= .66 : !this.wheelsDown(car)) return car
+  }
+
+  private seat(car: Thing): void {
+    this.honk.reset()
+    this.hung = this.horn = 0
+    this.car = car
+    this.steer = clamp(this.angle / (.57 * (car.spec.motor?.lock ?? 1)), -1, 1)
+    this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = this.grinding = 0
+    this.brake = this.grounded = this.afloat = false
+    this.world.town.takeWheel(car)
+    car.spec.axles?.input(this.angle)
+    this.world.blame.on(car, true)
+  }
+
+  /** The flatbed has lowered the car onto the alignment marks. Hand
+   * service over to the same lift that a driver can use from the street. */
+  unload(car: Thing, at: THREE.Vector3): void {
+    const { walker, rig } = this.world
+    car.body.setTranslation(at, true)
+    car.body.setRotation(q.identity(), true)
+    car.body.setLinvel(p.set(0, 0, 0), true)
+    car.body.setAngvel(p, true)
+    car.before.set(0, 0, 0)
+    car.sync()
+    walker.board()
+    this.pass.resume(false)
+    this.warning = this.angle = 0
+    this.nearby = null
+    this.seat(car)
+    this.delivered = .62
+    this.draw(0)
+    rig.cutToDriver = true
   }
 
   control(c: Controls, dt: number, heading: number, best: number): boolean {
@@ -116,7 +169,7 @@ export class Drive {
       return true
     }
     if (c.cancel) {
-      this.warning = 0
+      this.warning = this.delivered = 0
       this.leaving = true
     }
     if (this.leaving) this.honk.release()
@@ -150,8 +203,9 @@ export class Drive {
       town.life.streets.scare(walker.pos, 8)
     }
     // A sideways drag rarely follows a perfectly horizontal line.
-    this.gas = this.leaving || town.lift.busy || Math.abs(c.y) <= 0.08 ? 0 : c.y
-    this.brake = this.leaving || town.lift.busy || c.pull || c.flop
+    const held = this.delivered > 0 || this.leaving || town.lift.busy
+    this.gas = held || Math.abs(c.y) <= 0.08 ? 0 : c.y
+    this.brake = held || c.pull || c.flop
     const speed = walker.vel.length()
     const yaw = walker.yaw, forwardSpeed = walker.vel.x * Math.sin(yaw) + walker.vel.z * Math.cos(yaw)
     const turn = town.lift.busy ? 0 : this.brake ? -c.x : guide(walker.pos, yaw, forwardSpeed, -c.x)
@@ -204,17 +258,9 @@ export class Drive {
       const result = change.step(h, meet, this.pass.moving)
       if (!result) return
       this.transfer = null
-      const { town, blame } = this.world
+      const { town } = this.world
       if (result === 'driving') {
-        this.honk.reset()
-        this.horn = 0
-        this.car = change.car
-        this.steer = clamp(this.angle / (.57 * (change.car.spec.motor?.lock ?? 1)), -1, 1)
-        this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = this.grinding = 0
-        this.brake = this.grounded = this.afloat = false
-        town.takeWheel(this.car)
-        this.car.spec.axles?.input(this.angle)
-        blame.on(this.car, true)
+        this.seat(change.car)
       } else if (result === 'walking') {
         this.pass.resume(change.path.left)
         town.takeWheel(null)
@@ -231,6 +277,7 @@ export class Drive {
     }
     const { car } = this
     if (!car) return
+    this.delivered = Math.max(0, this.delivered - h)
     const body = car.body
     q.copy(body.rotation() as THREE.Quaternion)
     if (car.state !== 'home' || forward.set(0, 1, 0).applyQuaternion(q).y < 0.45) {
@@ -243,6 +290,7 @@ export class Drive {
       return
     }
     this.grounded = this.wheelsDown(car)
+    this.hung = this.grounded ? 0 : this.hung + h
     if (!this.grounded) return
     const motor = car.spec.motor ?? MOTORS.family
     const base = car.spec.axles?.base ?? 2.2

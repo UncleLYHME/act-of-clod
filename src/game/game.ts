@@ -355,6 +355,7 @@ export class Game {
   }
 
   private reload(): void {
+    this.guide.recovery.reset()
     this.replay.reset()
     this.rig.aside(0)
     this.rig.forget()
@@ -544,6 +545,10 @@ export class Game {
 
   update(dt: number, c: Controls): void {
     this.rig.driverView.restore(this.camera)
+    const rescue = this.guide.recovery
+    if (rescue.active && rescue.show(this, dt, c.retry, {
+      camera: this.camera, sound: this.sound, contact: this.contact, hud: this.hud,
+    })) return
     this.t += dt
     this.pulling = c.pull
     const s = this.state
@@ -697,7 +702,7 @@ export class Game {
     if (this.state.kind === 'aim') return this.charging ? { kind: 'pulling' } : { kind: 'aim', off: this.mayLeave }
     if (this.state.kind !== 'flight') return null
     const f = this.state.fling
-    if (f.foot?.drive.busy) return { kind: 'boarding' }
+    if (f.foot?.drive.busy || this.guide.recovery.active) return { kind: 'boarding' }
     if (f.foot) {
       const car = f.foot.drive.action ?? f.foot.doorway.action ?? f.foot.mowing.action
       return { kind: 'foot', car, headlights: f.foot.drive.car?.spec.axles?.headlights, inside: !!this.guide.inside, highDive: f.foot.highDive, ride: car ? undefined : rideCue(this) }
