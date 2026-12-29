@@ -9,6 +9,7 @@ export default [
     name: 'speed-budget',
     js: `(() => {
       const { game, camera, post } = clod, out = {}
+      if (post.quality !== 'low' || game.pool.fine !== post.detail.fine) throw new Error('expected Fast graphics, got ' + [post.quality, game.pool.fine])
       ${COUNT}
       try {
         game.play('single')

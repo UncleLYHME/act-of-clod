@@ -268,6 +268,7 @@ export default [
   },
   {
     name: 'boot-menu',
+    retire: true,
     // a second game in a frame, the way people get it: the menu is there before the town, and what they do meanwhile counts
     js: `(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -295,9 +296,7 @@ export default [
           frame.remove()
         }
       }
-      const key = 'act-of-clod.v1', mine = localStorage.getItem(key), deaf = (e) => e.stopImmediatePropagation()
-      // this page would take over what the other ones store
-      addEventListener('storage', deaf, true)
+      const key = 'act-of-clod.v1', mine = localStorage.getItem(key)
       try {
         await start(async ({ w, d, ready, button, town }) => {
           button('Night').click()
@@ -356,8 +355,6 @@ export default [
       } finally {
         if (mine === null) localStorage.removeItem(key)
         else localStorage.setItem(key, mine)
-        await wait(100)
-        removeEventListener('storage', deaf, true)
       }
     })()`,
   },
@@ -436,6 +433,7 @@ export default [
   },
   {
     name: 'boot-exit',
+    retire: true,
     // the loading screen on its way out is a picture over a menu that already works
     js: `(async () => {
       const page = new DOMParser().parseFromString(await (await fetch('?manual&q=low&blank')).text(), 'text/html'), box = document.adoptNode(page.getElementById('loading'))
@@ -451,9 +449,7 @@ export default [
         box.remove()
       }
       // a first visit and a second one, in a game that runs by itself
-      const key = 'act-of-clod.v1', mine = localStorage.getItem(key), deaf = (e) => e.stopImmediatePropagation()
-      // this page would take over what the other one stores
-      addEventListener('storage', deaf, true)
+      const key = 'act-of-clod.v1', mine = localStorage.getItem(key)
       try {
         localStorage.removeItem(key)
         for (const way of ['go', 'fade']) {
@@ -472,9 +468,6 @@ export default [
       } finally {
         if (mine === null) localStorage.removeItem(key)
         else localStorage.setItem(key, mine)
-        // the last of the news may still be on its way
-        await new Promise((r) => setTimeout(r, 200))
-        removeEventListener('storage', deaf, true)
       }
     })()`,
   },

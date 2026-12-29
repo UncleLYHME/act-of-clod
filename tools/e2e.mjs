@@ -38,6 +38,9 @@ async function worker() {
   for (let c = queue.shift(); c; c = queue.shift()) {
     session ??= await open(`?manual&q=low&blank${process.env.ARGS ?? ''}`, { width: 320, height: 180 })
     const { page, errors } = session, t0 = Date.now(), took = () => `${((Date.now() - t0) / 1000).toFixed(0)}s`
+    // Other tabs can change the renderer through a storage event.
+    // Restoring the old save here doesn't notify the tab that wrote it.
+    let retire = c.retire
     try {
       await page.evaluate('bot.clean()')
       const out = await page.evaluate(c.js)
@@ -48,7 +51,9 @@ async function worker() {
       failed++
       owe(c.name)
       console.log('FAIL', c.name, took(), `after ${last}:`, e.message.split('\n')[0])
-      // whatever broke it should not break the next one as well
+      retire = true
+    }
+    if (retire) {
       await session.browser.close()
       session = null
     }
