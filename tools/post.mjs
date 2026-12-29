@@ -130,14 +130,29 @@ try {
     need(!wear.damaged && Math.abs(body.translation().z - bay.z) < 1 &&
       guide.vehicle === van && post.current === boxes[1] && guide.door(key) === boxes[1].aim, 'tow lost the round')
     fresh()
+    // Watch a complete trip at the counter. A van can be on its way
+    // before the porter returns, at which point distant walkers pause.
+    if (long) {
+      const porter = rounds.people.find(p => p.round.name === 'Post runner')
+      const { stops } = porter.round
+      const a = porter.actor
+      g.stroll(new T.Vector3(99, .85, -87.6), 0, false, () => {})
+      let next = 0
+      for (let frame = 0; frame < 750 && next <= stops.length; ++frame) {
+        wait()
+        const [x, z] = stops[next % stops.length]
+        const load = next < 3 ? 'sack' : 'none'
+        if (a.up && Math.hypot(a.at.x - x, a.at.z - z) < .26 && a.fig.prop === load) ++next
+      }
+      need(next === stops.length + 1, 'missed a parcel at stop ' + next + ' · ' + JSON.stringify(a.at))
+    }
     const drive = board()
     need(guide.target === key && guide.driveUp, 'no collection route')
     guide.pin(null)
     wait(3)
     need(!guide.target, 'cannot clear the collection pin')
     guide.pin(key)
-    const trip = [], porter = rounds.people.find(p => p.round.name === 'Post runner')
-    const stops = new Set(), load = new Set()
+    const trip = []
     const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
     for (const [i, box] of boxes.entries()) {
       need(post.current === box && guide.target === key && guide.door(key) === box.aim, 'lost the postbox')
@@ -155,8 +170,6 @@ try {
           input.stick.x = -Math.max(-1, Math.min(1, turn * 3.62))
           input.stick.y = w.vel.length() < (Math.abs(turn) > .41 || metres < 12 ? 6.2 : 10.6) ? 1 : 0
           wait()
-          stops.add(porter.index)
-          load.add(porter.actor.fig.prop)
           ++frames
           if (++stale > 180 || frames > 2400 || drive.car !== van)
             throw Error('stuck ' + JSON.stringify({ i, frames, here: here(), metres, aim, route: guide.trail?.legs.slice(0, 5) }))
@@ -190,7 +203,6 @@ try {
     tap('KeyF')
     wait(48)
     need(delivered() === 1 && save.outings?.includes('post') && !guide.target && guide.stamped(key), 'incorrect payout')
-    if (long) need(stops.size === porter.round.stops.length && load.has('sack') && load.has('none'), 'missed a parcel')
     fresh()
     board()
     tap('KeyF')
