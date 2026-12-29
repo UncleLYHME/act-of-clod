@@ -1,14 +1,15 @@
+import * as THREE from 'three'
 import { Batch } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import { makeRng } from '../../core/math.ts'
 import type { Shape } from '../../physics/thing.ts'
 import { place, type Site } from '../context.ts'
-import { DECK, EAST, LIGHT, NORTH, SOUTH, WHARF } from './chart.ts'
+import { DECK, EAST, LIGHT, NORTH, SOUTH, QUAY, WHARF } from './chart.ts'
 import type { Water } from './water.ts'
 
 const BEAM = 0x614334, BAND = 0x414953, WHITE = 0xf9ecd5, PAINT = 0x12696a
 const OAK = [0xbf8559, 0xb7784e, 0xcc9467, 0xc78955]
-const WIDTH = 2.63
+const WIDTH = QUAY.width
 
 /** Raised quays with a walk all the way round and slipways in the corners.
  * Low tide means someone who falls in can walk straight back out. */
@@ -31,7 +32,7 @@ export function quay(s: Site, water: Water): void {
         b.box(width, .18, d, u, cy, cz, side < 0 ? 0xbb9f79 : 0xab9480, LOOK.paving, 0, { rx })
         shapes.push({ kind: 'box', half: [width / 2, .09, d / 2], at: at(u, cy, cz), rx, ry })
       }
-      ramp(0, DECK + .056, w, 2.69, WIDTH, 1)
+      ramp(0, DECK + .056, slip ? w : w + 2 * WIDTH, QUAY.ramp, WIDTH, 1)
       if (slip) for (const e of [-1, 1]) {
         const u = e * 34
         ramp(u, DECK + .04, 5.8, 4.3, 0, -1)
@@ -54,7 +55,22 @@ export function quay(s: Site, water: Water): void {
   }
   bank(0, SOUTH, 0, (EAST + WIDTH) * 2, true)
   bank(0, NORTH, Math.PI, (EAST + WIDTH) * 2, true)
-  for (const e of [-1, 1]) bank(e * EAST, (SOUTH + NORTH) / 2, e * Math.PI / 2, SOUTH - NORTH, false)
+  for (const e of [-1, 1]) {
+    bank(e * EAST, (SOUTH + NORTH) / 2, e * Math.PI / 2, SOUTH - NORTH, false)
+    // Mitre each corner. The two grades meet along a diagonal ridge,
+    // with one continuous solid underneath the feet and tyres.
+    for (const k of [-1, 1]) {
+      const x = (EAST + WIDTH) * e, z = (k > 0 ? SOUTH : NORTH) + k * WIDTH
+      const a = new THREE.Vector3(x, DECK, z)
+      const u = new THREE.Vector3(x + QUAY.ramp * e, -.056, z)
+      const v = new THREE.Vector3(x, -.056, z + QUAY.ramp * k)
+      const c = new THREE.Vector3(u.x, -.056, v.z)
+      shapes.push({ kind: 'hull', points: [a, u, c, v, new THREE.Vector3(x, -.056, z)] })
+      const corner = new THREE.BufferGeometry().setFromPoints(e === k ? [a, v, c, a, c, u] : [a, u, c, a, c, v])
+      corner.computeVertexNormals()
+      b.put(corner, 0xab9480, LOOK.paving)
+    }
+  }
   // Stone pier below the lantern.
   b.cyl(LIGHT.base, LIGHT.base, DECK, LIGHT.x, DECK / 2, LIGHT.z, 0x9e8876, LOOK.setts, 48)
   b.cyl(LIGHT.base + .05, LIGHT.base, .17, LIGHT.x, DECK - .098, LIGHT.z, 0xe1c9a7, LOOK.matte, 48)

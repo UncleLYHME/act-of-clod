@@ -1,6 +1,7 @@
 /** Metres at low tide. The shallow harbour has a solid floor at street level. */
 export const TIDE = .68, DECK = 1.02
 export const EAST = 41, NORTH = -201, SOUTH = -160
+export const QUAY = { width: 2.63, ramp: 2.69 }
 export const LIGHT = { x: -18, z: -190, base: 5.6 }
 export const WHARF = 18
 

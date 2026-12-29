@@ -2,10 +2,11 @@
 // the two ground-floor suites and a drive from the starting parking bay.
 import assert from 'node:assert/strict'
 import { open } from './browser.mjs'
+import { DECK, EAST, QUAY, NORTH, SOUTH } from '../src/world/harbour/chart.ts'
 
 const { page, browser, errors } = await open('?manual&q=low&blank', { width: 896, height: 504 })
 try {
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(({ height, edge, bank, farBank, ramp }) => {
     const { game: g, step, input, THREE, camera } = clod
     const { guide, town, walker, physics } = g
     const tick = (n = 1) => step(n, 1 / 60, false)
@@ -27,17 +28,23 @@ try {
     const car = new walker.shape.constructor(.01, .985)
     const still = { x: 0, y: 0, z: 0, w: 1 }
     let scanned = 0, segments = 0
-    const elevation = p => Math.abs(p.x) < 44 ? 1.02 * Math.max(0, Math.min(1, (-154.68 - p.z) / 2.69)) : 0
+    const elevation = p => height * Math.max(0, 1 - Math.max(0, p.z - bank, farBank - p.z, Math.abs(p.x) - edge) / ramp)
     // Sweep the outdoor parts of each line against the real colliders.
     // Doorways and ferry crossings have their own traversal tests.
     const sweep = (a, b, stop) => {
       if (b.by === 'hall' || b.by === 'ferry' || gap(a, b) < .01) return
-      // Split at the two ends of the sloping walkway up to the quay.
-      for (const z of [-154.68, -157.37]) if ((a.z - z) * (b.z - z) < 0) {
-        const p = { x: a.x + (b.x - a.x) * (z - a.z) / (b.z - a.z), z, by: b.by }
-        sweep(a, p, stop)
-        sweep(p, b, stop)
-        return
+      // A trip to the yard walks up the southern apron, across the
+      // flat corner and down the east apron. Sweep each grade separately.
+      if (Math.min(a.z, b.z) < bank + ramp) {
+        for (const [axis, q] of [['z', bank + ramp], ['z', bank], ['z', farBank], ['z', farBank - ramp], ['x', edge], ['x', -edge],
+          ['x', edge + ramp], ['x', -edge - ramp]]) {
+          if ((a[axis] - q) * (b[axis] - q) >= 0) continue
+          const t = (q - a[axis]) / (b[axis] - a[axis])
+          const p = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, by: b.by, [axis]: q }
+          sweep(a, p, stop)
+          sweep(p, b, stop)
+          return
+        }
       }
       const driving = b.by === 'drive'
       const from = { x: a.x, z: a.z, y: (driving ? 1.21 : 1.01) + elevation(a) }
@@ -124,6 +131,25 @@ try {
     walk(true)
     need(guide.at.x < 10 && guide.target, 'wrong side of the shop')
 
+    // A route can be recalculated just east or west of a waypoint.
+    // Cut across each join as a walker. A straight capsule sweep from
+    // the original start alone misses the drop between the two aprons.
+    for (const e of [-1, 1]) for (const k of [-1, 1]) {
+      const z = k > 0 ? bank : farBank
+      g.stroll(new THREE.Vector3(e * (edge - 1.27), .14, z + 3.51 * k), Math.atan2(e * .44, k), false, () => {})
+      tick(26)
+      input.press('KeyW')
+      let peak = 0
+      for (let i = 0; i < 163; i++) {
+        tick()
+        const p = walker.pos
+        peak = Math.max(peak, p.y)
+        need(Math.abs(p.y - .88 - elevation(p)) < .149, 'walked off quay ' + p.toArray())
+      }
+      input.release('KeyW')
+      need(peak > 1.66 && (z - walker.pos.z) * k > 3.95, 'caught on the ramp ' + walker.pos.toArray())
+    }
+
     start()
     // Remove passing traffic so a pedestrian or a reversing van cannot
     // change the steering test. Keep the real parked cars and kerbs.
@@ -171,7 +197,7 @@ try {
     input.stick.x = input.stick.y = 0
     need(!guide.target && guide.metres(stop('wash')) <= 4, 'missed the entrance')
     return { scanned, segments, walk: meters, drive: approach }
-  })
+  }, { height: DECK, edge: EAST + QUAY.width, bank: SOUTH + QUAY.width, farBank: NORTH - QUAY.width, ramp: QUAY.ramp })
   assert.deepEqual(errors, [])
   console.log('PASS directions', result)
 } finally { await browser.close() }
