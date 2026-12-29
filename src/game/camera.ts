@@ -114,7 +114,7 @@ export class Rig {
   }
   forget(): void {
     this.air.mode = 'off'
-    this.bounds.cramped = 0
+    this.bounds.cramped = this.bounds.dip = 0
     this.driverView.restore(this.cam)
     this.driverView.reset()
     this.rear = this.atDoor = this.cutToDriver = false
@@ -263,7 +263,7 @@ export class Rig {
     this.finish(this.calm ? 58 : 74, dt)
   }
 
-  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number; wash?: number; slow?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like; ramp?: boolean } | null = null, driver: number | null = null, walk?: FootView): void {
+  follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number; wash?: number; slow?: number; bumper?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like; ramp?: boolean } | null = null, driver: number | null = null, walk?: FootView): void {
     const speed = vel.length()
     this.idle = look.x || look.y ? 0 : this.idle + dt
     if (this.atDoor && driver !== null) this.shoulder.depart(this.focus, target, this.yaw, driver)
@@ -296,6 +296,7 @@ export class Rig {
     }
     // Cut between two chase views. Orbiting through 180° takes eyes off the road.
     const rear = driver !== null && !!look.rear, flip = rear !== this.rear || this.cutToDriver
+    if (driver === null) this.bounds.dip = 0
     this.cutToDriver = false
     this.rear = rear
     if (rear || flip) {
@@ -348,6 +349,7 @@ export class Rig {
     const peek = inside && D.dot(inside.out) > 0.8
     // from outside the wall, as far back as the building across the way allows
     let free = walk ? this.shoulder.distance(walk.at, D, want, this.dist, this.yaw + this.shoulder.offset - was, dt, walk)
+      : driver !== null ? this.bounds.drive(this.focus, D, vel, want, dt, flip, look.bumper)
       : peek ? inside.depth + 0.6 + room(this.physics, T.copy(this.focus).addScaledVector(D, inside.depth + 0.6), D, 4.6) : room(this.physics, this.focus, D, want)
     if (lean >= .1 && free < 3.5) free = this.bounds.impact(this.focus, D, free, want)
     // A bin or a parked van behind the player should lift the lens, not fill it with a shirt.
@@ -468,7 +470,7 @@ export class Rig {
   /** Put this shot aside, whatever it was of. Call what comes back to return to it. */
   bookmark(): () => void {
     const { cam, yaw, pitch, dist, lens, view, share, idle, rear, peep, shake, atDoor, viewAge } = this
-    const { cramped } = this.bounds, air = { ...this.air }, t = this.t
+    const { cramped, dip } = this.bounds, air = { ...this.air }, t = this.t
     const { eyes, indoors, threshold, incline, reveal } = this, lift = this.shoulder.lift
     const at = cam.position.clone(), look = this.focus.clone(), q = cam.quaternion.clone(), fov = cam.fov
     const hole = surfaceUniforms.uPeep.value.clone(), feet = surfaceUniforms.uFeet.value
@@ -477,6 +479,7 @@ export class Rig {
       this.cut(at, look)
       this.shoulder.lift = lift
       this.bounds.cramped = cramped
+      this.bounds.dip = dip
       Object.assign(this.air, air)
       this.t = t
       Object.assign(this, { yaw, pitch, dist, lens, view, idle, rear, peep, shake, atDoor, viewAge, eyes, indoors, threshold, incline, reveal })

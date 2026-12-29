@@ -61,7 +61,7 @@ export function followFlight(game: Game, fling: Fling, camera: PerspectiveCamera
   }
   at.x += (walker.pos.x - at.x) * wash
   rig.follow(at, vel, { x: seat ? 0 : c.lookX, y: seat ? 0 : c.lookY, rear: c.grab, jump: town.stunts.view(at),
-    wash: wash + .58 * Math.abs(show), slow: fling.slow }, dt,
+    bumper: walker.pos.y, wash: wash + .58 * Math.abs(show), slow: fling.slow }, dt,
     foot ? null : cabin ?? town.outlook(at), car ? walker.yaw - .982 * show : null, walk)
   const { wreck } = rig.driverView
   if (!car?.spec.axles || car.state !== 'home' || rig.calm || game.guide.trial || town.lift.busy || foot?.drive.busy || rig.filming) wreck.reset()
