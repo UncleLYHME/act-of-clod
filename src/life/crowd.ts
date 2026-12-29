@@ -59,7 +59,7 @@ export class Figure {
     this.look = look
   }
   get opacity(): number {
-    return 1 - .94 * THREE.MathUtils.smoothstep(this.obstruction, 0, 1)
+    return 1 - this.obstruction * this.obstruction
   }
   get wears(): Readonly<{ hat: number; hand: number; garment: number; hair: number }> {
     const { worn: w, look: k, prop } = this
@@ -235,6 +235,12 @@ export class Crowd {
         desired = THREE.MathUtils.clamp(f.obstruction,
           depth * (1 - THREE.MathUtils.smoothstep(gap, 0, this.swing ? .48 : .2)),
           depth * (1 - THREE.MathUtils.smoothstep(gap, this.swing ? .49 : .09, this.swing ? .93 : .3)))
+        // A head right beside the lens can fill a corner without ever
+        // crossing the player's shoulders. Leave people beyond Gary alone.
+        if (p.z > -2) {
+          const close = THREE.MathUtils.smoothstep(p.z, -2, -1.22)
+          desired = Math.max(desired, depth * close * (1 - THREE.MathUtils.smoothstep(Math.abs(p.x), .9, 1.36)))
+        }
       }
     }
     // A pan can move the silhouette past the entire handle in a frame.
@@ -287,7 +293,7 @@ export class Crowd {
       s.vertexShader = `uniform vec4 uPassing[${groups}]; varying float vPassing;\n` + s.vertexShader
         .replace('#include <project_vertex>', 'vPassing = uPassing[gl_InstanceID / 4][gl_InstanceID % 4];\n#include <project_vertex>')
       s.fragmentShader = 'varying float vPassing;\n' + s.fragmentShader
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = vPassing;')
+        .replace('#include <opaque_fragment>', 'if (vPassing <= 0.) discard;\n#include <opaque_fragment>\ngl_FragColor.a = vPassing;')
     }
     passing.customProgramCacheKey = () => 'clod-passer-by-' + groups
     this.foreground = new Layer(all, passing, null, this.opacity.length)

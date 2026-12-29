@@ -29,6 +29,27 @@ test('a burst stays small as it crosses the camera and keeps its size in the wor
   }
 })
 
+test('glass tumbles down and comes to rest on its broad face, even after a bounce', () => {
+  const scene = new THREE.Scene(), particles = new Particles(scene)
+  const matrix = new THREE.Matrix4(), point = new THREE.Vector3()
+  const surfaces = [[1, 3, .02], [12, -8, .021], [6, 3, .14], [0, -62, .19], [86.2, 14, .018]] as const
+  for (const [x, z, surface] of surfaces) for (const hz of [30, 60, 120]) {
+    particles.clear()
+    particles.burst('shard', { x, y: 1.3, z }, { n: 24, size: .17, speed: 0, spread: 0, life: 3, color: 0xbfe3ea })
+    for (let i = 0; i < hz; ++i) particles.update(1 / hz)
+    const glass = scene.children.find(o => o.visible)
+    assert.ok(glass instanceof THREE.InstancedMesh && glass.count === 24)
+    const vertices = glass.geometry.getAttribute('position')
+    for (let i = 0; i < glass.count; ++i) {
+      glass.getMatrixAt(i, matrix)
+      for (let j = 0; j < vertices.count; ++j) {
+        point.fromBufferAttribute(vertices, j).applyMatrix4(matrix)
+        assert.ok(point.y > surface && point.y < surface + .03, `glass at ${point.y} m above ${surface}, ${hz} Hz`)
+      }
+    }
+  }
+})
+
 test('the outer finish covers the edges of floor slabs and stair landings without burying the brass plates', () => {
   for (const hole of [null, { w: 1.9, h: 2.9, lo: .15 }, { w: 2.3, h: 2, lo: .72 }]) {
     const b = new Batch()

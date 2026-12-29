@@ -6,7 +6,9 @@ import { reach, taper } from '../world/edge.ts'
 import type { Rig } from './camera.ts'
 import { GROUPS } from './overlook.ts'
 
-const LENS = new RAPIER.Ball(.25)
+// Keep the shoulders in the shot too. A narrow centreline can skim a
+// shop pillar and leave half of a sprawled claimant behind it.
+const SHOULDERS = new RAPIER.Ball(.62), LENS = new RAPIER.Ball(.25)
 const STILL = { x: 0, y: 0, z: 0, w: 1 }
 const SOLID = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.ONLY_FIXED
 const MINIMUM = 3.2
@@ -46,11 +48,11 @@ export class ClaimView {
     rig.aside(clamp((1 - left / innerWidth) / 2, .12, .43))
   }
 
-  private space(angle: number, lift: number, radius: number): number {
+  private space(angle: number, lift: number, radius: number, flags = SOLID, shape = SHOULDERS): number {
     this.dir.set(Math.sin(angle), lift, Math.cos(angle)).normalize()
     this.probe.copy(this.focus).addScaledVector(this.dir, radius)
     if (reach(this.probe.x, this.probe.z) > .965 * taper(this.probe.y)) return 0
-    const hit = this.physics.world.castShape(this.focus, STILL, this.dir, LENS, 0, radius, false, SOLID, GROUPS, undefined, this.car?.body)
+    const hit = this.physics.world.castShape(this.focus, STILL, this.dir, shape, 0, radius, false, flags, GROUPS, undefined, this.car?.body)
     return hit ? Math.max(0, hit.time_of_impact - .06) : radius
   }
 
@@ -62,11 +64,18 @@ export class ClaimView {
     const start = axles && !this.distance ? Math.atan2(this.dir.x, this.dir.z) - .92
       : Math.atan2(from.x - this.focus.x, from.z - this.focus.z)
     const radius = this.car ? 7.8 : 5.9
+    // Compose around loose wreckage. If something has landed on top of
+    // the claimant, still give solid walls priority over the cutaway.
+    this.compose(start, radius, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS)
+    if (this.distance === MINIMUM) this.compose(start, radius, SOLID)
+  }
+
+  private compose(start: number, radius: number, flags: number): void {
     let best = -Infinity
     for (let i = 0; i < 16; ++i) {
       const angle = start + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8
       for (const lift of [.45, .96, .15, 2]) {
-        const d = this.space(angle, lift, radius)
+        const d = this.space(angle, lift, radius, flags)
         const score = d - .29 * Math.abs(angle - start) - .48 * Math.abs(lift - .45)
         if (score <= best) continue
         best = score
@@ -89,7 +98,7 @@ export class ClaimView {
     // search again once the claimant has moved out of that corner.
     const cramped = this.distance === MINIMUM
     if (first || (cramped ? this.focus.distanceToSquared(this.chosenAt) > .25
-      : this.space(this.angle, this.lift, this.distance) < this.distance - .15)) this.choose(from)
+      : this.space(this.angle, this.lift, this.distance, SOLID, LENS) < this.distance - .15)) this.choose(from)
     if (this.turning && !calm) {
       const next = this.angle + .16 * dt
       if (this.space(next, this.lift, this.distance) >= this.distance) this.angle = next

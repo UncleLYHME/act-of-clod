@@ -151,3 +151,21 @@ test('a shopper walking beside the player stays solid until they cross the view'
   frames(20, true, false)
   assert.equal(shopper.opacity, 1)
 })
+
+test('a head at the edge of the lens clears the street without leaving a ghost on the paving', () => {
+  const { person, frames, hand } = street()
+  const near = person(.87, -1.1), behind = person(.87, -5)
+  frames(12, true, false)
+  assert.equal(near.opacity, 0)
+  assert.equal(behind.opacity, 1)
+  near.p.z = -2.8
+  frames(2, true, false)
+  assert.ok(near.opacity > 0 && near.opacity < 1)
+  frames(18, true, false)
+  assert.equal(near.opacity, 1)
+  // In first person the fishmonger across the counter is part of the scene.
+  hand.z = -.1
+  near.p.z = -1.1
+  frames(12, true, false)
+  assert.equal(near.opacity, 1)
+})

@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { TAU } from '../core/math.ts'
+import { footing } from '../world/ground.ts'
+import { footpath } from '../world/streets/plan.ts'
 import { build } from './tier.ts'
 import { LOOK, plain, surface, surfaceUniforms, type Look } from './surface.ts'
 
@@ -69,7 +71,8 @@ function shapes(): Record<Bit, THREE.BufferGeometry> {
   }
   return {
     star: new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }),
-    shard: new THREE.TetrahedronGeometry(1).scale(1, 1, 0.12),
+    // A broad triangular face with thin, glinting edges. Its flat side is down.
+    shard: new THREE.ConeGeometry(1, .08, 3).scale(1, 1, .66),
     puff: new THREE.PlaneGeometry(2, 2),
     paper: new THREE.BoxGeometry(1.5, 0.02, 2.1),
     leaf: leaf(),
@@ -180,8 +183,12 @@ export class Particles {
         it.v.y -= ph.gravity * dt
         it.v.multiplyScalar(Math.exp(-ph.drag * dt))
         it.p.addScaledVector(it.v, dt)
-        if (it.p.y < 0.05 && bit !== 'puff') {
-          it.p.y = 0.05
+        // Keep the broad base just above the drawn road, kerb or cobbles.
+        const floor = bit === 'shard'
+          ? Math.max(footing(it.p.x, it.p.z), footpath(it.p.x, it.p.z) ? .018 : 0) + .04 * it.size + .003
+          : .05
+        if (it.p.y < floor && bit !== 'puff') {
+          it.p.y = floor
           it.v.set(it.v.x * 0.5, Math.abs(it.v.y) * 0.3, it.v.z * 0.5)
           it.spin *= 0.6
         }
@@ -204,16 +211,24 @@ export class Particles {
           const limit = bit === 'puff' ? 0.085 : bit === 'crumb' ? 0.055 : 0.066
           size = Math.min(size, distance * limit) * THREE.MathUtils.smoothstep(distance, 0.28, 1.5)
         }
-        if (bit === 'leaf') {
+        S.setScalar(size)
+        if (bit === 'shard') {
+          // Roll onto the broad face before the tip goes into the ground.
+          // A high rebound gives the chip room to tumble again.
+          const bank = THREE.MathUtils.smoothstep(it.p.y, floor, floor + it.size * 1.6)
+          Q.setFromEuler(tilt.set(bank * (1.7 * it.axis.x + Math.sin(it.angle)), it.angle,
+            bank * (1.5 * it.axis.z + Math.cos(it.angle))))
+          S.z *= .8 + it.axis.y * .45
+        } else if (bit === 'leaf') {
           // Bank into the next change of direction. Settle flat on landing.
           const sway = (it.max - it.life) * (6 + it.axis.x) + it.axis.y * TAU
           const bank = Math.sin(sway) * THREE.MathUtils.smoothstep(it.p.y, .05, .48)
           it.p.x += dt * bank * it.axis.z
           it.p.z += dt * bank * it.axis.x
           Q.setFromEuler(tilt.set(bank * .71, it.angle * .56, bank * 1.19))
-        } else if (bit === 'drop') Q.setFromUnitVectors(UP, S.copy(it.v).normalize())
+        } else if (bit === 'drop') Q.setFromUnitVectors(UP, offset.copy(it.v).normalize())
         else Q.setFromAxisAngle(it.axis, it.angle)
-        k.mesh.setMatrixAt(live++, M.compose(it.p, Q, S.setScalar(size)))
+        k.mesh.setMatrixAt(live++, M.compose(it.p, Q, S))
       }
       k.mesh.count = live
       k.mesh.visible = live > 0
