@@ -6,10 +6,11 @@ import type { Site } from '../context.ts'
 import { Pillar } from './pillar.ts'
 import { GOLD, MAIL_SLOT, NAVY, PAPER, POST } from './van.ts'
 
-/** The first collection is beside the driver's door. The remaining
+/** The first collection is just beyond the nose, leaving room to
+ * frame the driver from the handle to the rear wing. The remaining
  * four are made without leaving the outer lane of the boulevard. */
 const stops = [
-  ['Post yard', 92.59, -91.61, -Math.PI / 2, 2.63],
+  ['Post yard', 92.59, -94.76, -Math.PI / 2, 2.63],
   ['Quayside', 46.72, -153.39, 0, 3.25],
   ['Stunt strip', -86.39, -27.15, Math.PI / 2, 3.25],
   ['Fairground', -48.71, 113.39, Math.PI, 3.25],

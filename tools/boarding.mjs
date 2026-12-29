@@ -41,6 +41,7 @@ try {
       const local = new T.Matrix4(), doll = g.doll
       const mass = car.body.mass()
       let error = 0, foot = 0, head = 0
+      assert(g.rig.reveal === 1 && camera.position.distanceTo(w.pos) >= 2.3, 'entry hidden behind scenery')
       for (const leaving of [false, true]) {
         const prior = camera.position.clone(), aim = camera.quaternion.clone()
         tap()

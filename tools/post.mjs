@@ -71,7 +71,7 @@ try {
     tap('KeyC')
     bot.transfer(true)
     const ordinary = g.state.fling.foot.drive.car
-    ordinary.body.setTranslation({ x: 87.87, y: .719, z: -87.12 }, true)
+    ordinary.body.setTranslation({ x: 86.87, y: .719, z: boxes[0].at.z + 2.25 }, true)
     wait(25)
     need(g.state.fling.foot.drive.car === ordinary && boxes[0].at.distanceTo(ordinary.body.translation()) < 7, 'lost the hatchback')
     tap('KeyF')
