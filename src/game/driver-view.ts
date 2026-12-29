@@ -3,6 +3,8 @@ import type { Controls } from '../core/input.ts'
 import { clamp, damp } from '../core/math.ts'
 import { surfaceUniforms } from '../gfx/surface.ts'
 import type { Axles } from '../world/axles.ts'
+import type { Rear } from '../gfx/rear.ts'
+import { Mirrors } from '../world/cars/mirrors.ts'
 import type { Drive } from './drive.ts'
 
 const UP = new THREE.Vector3()
@@ -18,10 +20,21 @@ export class DriverView {
   private readonly position = new THREE.Vector3()
   private readonly rotation = new THREE.Quaternion()
   private lens = 0
+  private mirrors?: Mirrors
   get active(): boolean { return this.lens !== 0 }
+
+  fit(rear: Rear): THREE.Group {
+    this.mirrors = new Mirrors(rear)
+    return this.mirrors.group
+  }
+
+  warm(renderer: THREE.WebGLRenderer): void {
+    this.mirrors?.rear.warm(renderer)
+  }
 
   restore(cam: THREE.PerspectiveCamera): void {
     if (!this.active) return
+    this.mirrors?.stow()
     cam.position.copy(this.position)
     cam.quaternion.copy(this.rotation)
     cam.fov = this.lens
@@ -80,6 +93,7 @@ export class DriverView {
     cam.fov = (truck ? 81 : 75) + 24 * clamp((1.32 - cam.aspect) / .8) - (truck ? 7 : 5) * narrow
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
+    this.mirrors?.aim(axles, cam)
     surfaceUniforms.uPeep.value.set(0, 0, 0, 0)
   }
 }

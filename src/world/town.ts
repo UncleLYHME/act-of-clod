@@ -405,6 +405,7 @@ export class Town {
     this.life.scare(at, radius * 1.7)
   }
   get foreground(): boolean { return this.site.crowd.inFront }
+  get crowd() { return this.site.crowd }
 
   /** Once a frame. `dt` is game time. */
   draw(dt: number, camera: THREE.PerspectiveCamera, action?: THREE.Vector3, swing = false): void {

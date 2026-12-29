@@ -406,6 +406,7 @@ async function boot(): Promise<void> {
     await post.warm()
     await loading.report(0.965, 'Telling your next of kin')
     post.render(0)
+    game.rig.driverView.warm(renderer)
     await loading.report(1, 'Letting go')
     // taken away during one of these waits
     if (gone) return

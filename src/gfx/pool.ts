@@ -47,6 +47,8 @@ const layout = (g: THREE.BufferGeometry): string => (g.index ? Object.entries(g.
  * not drawn by themselves any more.
  */
 export class Pool {
+  /** Damaged or repainted pieces drawing independently of the shared shapes. */
+  readonly separate = new Set<THREE.Mesh>()
   private readonly scene: THREE.Scene
   private readonly tubs: Tub[] = []
   private frame = 0
@@ -134,6 +136,7 @@ export class Pool {
       if (mesh.geometry !== m.geometry || mesh.material !== material) {
         if (m.separate) continue
         m.separate = true
+        this.separate.add(mesh)
         m.seen = false
         all.seen(m.id, false, false)
         mesh.layers.disable(LAYER.pooled)
@@ -142,6 +145,7 @@ export class Pool {
       }
       if (m.separate) {
         m.separate = false
+        this.separate.delete(mesh)
         mesh.layers.enable(LAYER.pooled)
         mesh.layers.disable(LAYER.shown)
       }

@@ -12,7 +12,7 @@ const q = new THREE.Quaternion(), spot = new THREE.Vector3(), point = new THREE.
 
 /** Soft occlusion underneath people and vehicles, even in the shade of a building. */
 export class Contact {
-  private readonly patches = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+  readonly patches = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     uniforms: { ramp: { value: new THREE.Vector4(STUNT.x, STUNT.lip, STUNT.half, STUNT.run) } },
     // A plane's unused third column carries opacity. Values above one
@@ -38,6 +38,7 @@ export class Contact {
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
 
   constructor(scene: THREE.Scene) {
+    this.patches.material.allowOverride = false
     this.patches.count = 0
     this.patches.frustumCulled = false
     this.patches.instanceMatrix.setUsage(THREE.DynamicDrawUsage)

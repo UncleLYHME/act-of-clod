@@ -23,6 +23,7 @@ test('a hidden, damaged part returns to its place only after both repairs and cl
     scene.updateMatrixWorld()
     ;(pool as unknown as { sync(eye: THREE.Vector3): void }).sync(eye)
     assert.equal(part.layers.mask, layer)
+    assert.equal(pool.separate.has(part), !(layer & (1 << LAYER.pooled)))
     assert.equal(roll!.getVisibleAt(0), batched)
     assert.equal(roll!.instanceCount, 12)
     if (batched) assert.ok(roll!.within(0, part.position, .01))

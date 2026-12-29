@@ -39,6 +39,37 @@ function street() {
   return { person, frames, crowd, hand }
 }
 
+test('the rear glass sees a pedestrian independently of the windscreen and main shadow list', () => {
+  const { crowd, person, frames } = street()
+  const rear = new THREE.PerspectiveCamera(32, 4, 2, 26)
+  rear.rotateY(Math.PI)
+  rear.updateMatrixWorld()
+  const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(rear.projectionMatrix, rear.matrixWorldInverse))
+  const pedestrian = person(1, 7)
+  const front = person(2, -8)
+  // Outside both the street range and the mirror, after a visible figure.
+  person(1, 60)
+  const image = crowd.mirror(view)!
+  frames(1, false)
+  assert.equal(image.count, 1)
+  const pose = new THREE.Matrix4()
+  image.getMatrixAt(0, pose)
+  assert.ok(new THREE.Vector3().setFromMatrixPosition(pose).distanceTo(pedestrian.p) < .0001)
+  assert.equal(crowd.sees(pedestrian.p), false)
+  assert.equal(crowd.sees(front.p), true)
+  pedestrian.p.z = -5
+  frames(1, false)
+  assert.equal(image.count, 0)
+  assert.equal(image.visible, false)
+  crowd.mirror()
+  pedestrian.p.z = 8
+  frames(1, false)
+  assert.equal(image.count, 0)
+  assert.equal(crowd.mirror(view), image)
+  frames(1, false)
+  assert.equal(image.count, 1)
+})
+
 test('a passer-by stays faint as the camera arcs round the van door and back', () => {
   const { person, frames, crowd } = street()
   const passing = person(0, -2), beside = person(1.04, -2), behind = person(0, -5)

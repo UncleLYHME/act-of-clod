@@ -21,6 +21,7 @@ import { Deck } from '../launcher/deck.ts'
 import { dots, drawDots } from '../launcher/dots.ts'
 import { REST, ROOF, Sling } from '../launcher/sling.ts'
 import { Pool } from '../gfx/pool.ts'
+import { Rear } from '../gfx/rear.ts'
 import { Physics } from '../physics/physics.ts'
 import type { Line } from '../rules/claim.ts'
 import { perksAt, rankName, rankOf, toNext, type Perks } from '../rules/career.ts'
@@ -185,7 +186,8 @@ export class Game {
     // Keep their clothes and body out of the town's merged batches.
     this.doll.root.removeFromParent()
     await this.pool.collect(new Set(this.physics.things.flatMap(({ spec: { object: o, nature } }) => (o && nature !== 'moved' ? [o] : []))), (done) => report(0.95 + done * 0.05, 'Rounding down your chances'))
-    this.scene.add(this.doll.root)
+    const rear = new Rear(this.scene, this.pool, this.town.crowd, this.contact.patches)
+    this.scene.add(this.doll.root, this.rig.driverView.fit(rear))
     this.seals = new Seals(this.scene, this.guide)
     this.built = true
     // they may have asked for other weather in the meantime

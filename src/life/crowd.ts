@@ -73,7 +73,7 @@ export class Figure {
   }
 }
 
-const POSE = /* glsl */ `
+export const POSE = /* glsl */ `
 attribute vec3 aBone; attribute vec4 iPaint, iArms, iLegs, iBits, iWorn, iMade;
 vec2 clodSpin(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }
 bool clodWorn() { float slot = aBone.z; if (slot < .5) return true; float rail = floor(slot / 32.), n = slot - rail * 32.; vec4 w = iWorn; return abs((rail < .5 ? w.x : rail < 1.5 ? w.y : rail < 2.5 ? w.z : w.w) - n) < .5; }
@@ -171,6 +171,11 @@ vec3 clodPose(vec3 p, bool aim) {
 vec3 clodInk(float c) { return pow(vec3(floor(c / 65536.), mod(floor(c / 256.), 256.), mod(c, 256.)) / 255., vec3(2.2)); }
 `
 const PLACE = 'vec3 transformed = clodWorn() ? clodPose(position, false) : vec3(0., -.3, 0.);'
+export const CLOTH = /* glsl */ `
+  float bare = mod(iMade.z, 4.), tone = aBone.y; bool shorts = mod(bare, 2.) > .5, arms = bare > 1.5;
+  float ink = tone < 1.5 ? iPaint.x : tone < 2.5 ? iPaint.y : tone < 3.5 ? iPaint.z : tone < 4.5 ? iPaint.w : tone < 5.5 ? (shorts ? iPaint.z : iPaint.y) : (arms ? iPaint.z : iPaint.x);
+  if (tone > 6.5) ink = iPaint.x;
+  vec3 cloth = (tone < .5 ? color.rgb : clodInk(ink)) * iMade.x;`
 
 const EYE = new THREE.Matrix4(), M = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), VIEW = new THREE.Matrix4(), FRUSTUM = new THREE.Frustum(), SPHERE = new THREE.Sphere(new THREE.Vector3(), 2.5)
 
@@ -183,6 +188,8 @@ export class Crowd {
   private readonly body: Layer
   /** The same people from further off, and everybody's shadow. */
   private readonly plain: Layer
+  private reflected?: Layer
+  private rear?: THREE.Frustum
   private readonly worn = new Map<number, Layer>()
   /** Metres. Further away than this they are one pixel. */
   far: number
@@ -248,11 +255,7 @@ export class Crowd {
         // the wallpaper scale is for walls
         .replace('vLP = position;', 'vLP = position * (vCoat > .5 ? 3.4 : 1.);')
         .replace('vLook = vec4(aLook.xyz * .001, aLook.w);', 'float vCoat = step(abs(aBone.y - 1.), .1); vLook = vec4(aLook.xyz * .001, aLook.w); vLook.z = max(vLook.z, iMade.y); if (vCoat > .5) vLook.w = floor(mod(iMade.z, 128.) / 4.);')
-        .replace('#include <color_vertex>', `
-          float bare = mod(iMade.z, 4.), tone = aBone.y; bool shorts = mod(bare, 2.) > .5, arms = bare > 1.5;
-          float ink = tone < 1.5 ? iPaint.x : tone < 2.5 ? iPaint.y : tone < 3.5 ? iPaint.z : tone < 4.5 ? iPaint.w : tone < 5.5 ? (shorts ? iPaint.z : iPaint.y) : (arms ? iPaint.z : iPaint.x);
-          if (tone > 6.5) ink = iPaint.x;
-          vColor = vec4((tone < .5 ? color.rgb : clodInk(ink)) * iMade.x, 1.);`)
+        .replace('#include <color_vertex>', `${CLOTH} vColor = vec4(cloth, 1.);`)
     }
     m.customProgramCacheKey = () => 'clod-crowd'
     let d: THREE.MeshDepthMaterial | null = null
@@ -314,16 +317,29 @@ export class Crowd {
     return FRUSTUM.intersectsSphere(SPHERE)
   }
 
+  /** A driver can see people behind them. Keep the small silhouettes in
+   * a separate draw list so a rear view cannot affect the main shadows. */
+  mirror(view?: THREE.Frustum): THREE.InstancedMesh | undefined {
+    this.rear = view
+    if (!view) return
+    this.reflected ??= new Layer(wardrobe(true), this.plain.mesh.material as THREE.Material, null, this.plain.mesh.instanceMatrix.count)
+    return this.reflected.mesh
+  }
+
   /** Once a frame: whoever could be seen goes to the graphics card, and nobody else. */
   draw(camera: THREE.PerspectiveCamera): void {
     const { body, plain, worn, close, eye } = this
+    const reflected = this.rear && this.reflected
+    if (reflected) reflected.count = 0
     this.look(camera)
     if (this.foreground) this.foreground.count = 0
     if (this.watching) this.sight.copy(this.action).applyMatrix4(EYE.copy(camera.matrixWorld).invert())
     body.count = plain.count = 0
     for (const l of worn.values()) l.count = 0
     for (const f of this.figures) {
-      if (!f.shown || !this.sees(f.p)) { f.obstruction = 0; continue }
+      const front = f.shown && this.sees(f.p)
+      const behind = reflected && f.shown && this.rear?.intersectsSphere(SPHERE.set(f.p, 2.5))
+      if (!front) { f.obstruction = 0; if (!behind) continue }
       const far = f.p.distanceToSquared(eye)
       if (far >= 64) f.obstruction = 0
       const { limbs: l, look: k } = f
@@ -353,6 +369,8 @@ export class Crowd {
       // The ordinary shape factor is nonnegative. During a twist the
       // integer part stores build and the fraction stores ±2 radians.
       if (Math.abs(l.waist) > .0001) ROW[39] = -(Math.round(k.belly * 1024) + .5 + .25 * l.waist)
+      if (behind) reflected.push()
+      if (!front) continue
       if (far < 64 && this.obstructs(f)) {
         close.set(ROW, (body.count + this.foreground!.count) * ROW.length)
         this.foreground!.push()
@@ -371,6 +389,7 @@ export class Crowd {
     for (let i = 0; i < near; i++) plain.push(close, i * ROW.length)
     this.foreground?.send(false)
     body.send(false)
+    reflected?.send(false)
     plain.send(true)
     for (const l of worn.values()) l.send(this.fussy)
   }

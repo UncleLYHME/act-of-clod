@@ -14,6 +14,12 @@ const HATCH = { width: .88, back: -.34, front: .657, low: -.252, high: .31, glas
 const VAN = { width: .97, back: .814, front: 1.637, low: .101, high: .63, glass: .89, frame: 1.42, roof: 1.244, bar: .977, hand: .472 }
 export const jamb = (van: boolean) => van ? VAN : HATCH
 
+/** The door carries the backing. In the driver view a live pane sits
+ * just proud of its silver face. */
+const wing = { x: .95, y: .438, z: .471, width: .153, height: .082, depth: .025 }
+const truckWing = { x: 1.026, y: .8, z: 1.46, width: .12, height: .24, depth: .027 }
+export const wingMirror = (van: boolean) => van ? truckWing : wing
+
 /** Lined tray between the seats. Its base is just above the footwell. */
 const trays = [{ y: HATCH.low + .016, z: .014 }, { y: VAN.low + .016, z: 1.154 }] as const
 export const tray = (van: boolean) => trays[van ? 1 : 0]
@@ -74,9 +80,10 @@ function panel(b: Batch, s: number, van: boolean, paint: number, cap: number, ta
   b.box(.027, .085, .247, s * w, hand - .018, bar, INK, LOOK.rubber, .013)
   b.cyl(.022, .022, .024, s * (w + .003), hand - .098, bar - .067, SILVER, LOOK.metal, 10, { rz: Math.PI / 2 })
   for (const a of [back + .01, front - .01]) b.box(.008, height - .134, .015, s * (w - .005), mid - .023, a, INK, LOOK.rubber, 0)
+  const mirror = wingMirror(van)
   if (van) {
     b.box(.172, .3, .12, s * 1.026, .793, 1.514, INK, LOOK.rubber, .047)
-    b.box(.12, .24, .027, s * 1.026, .8, 1.46, 0x7c93a2, LOOK.metal, .013)
+    b.box(mirror.width, mirror.height, mirror.depth, s * mirror.x, mirror.y, mirror.z, 0x7c93a2, LOOK.metal, .013)
     b.box(.24, .052, .05, s * .973, .702, 1.494, INK, LOOK.rubber, .01)
   } else {
     // The rolled lip of the door skin reaches 8 mm past the nominal
@@ -85,7 +92,7 @@ function panel(b: Batch, s: number, van: boolean, paint: number, cap: number, ta
     else b.put(new THREE.BoxGeometry(.028, .075, length - .042, 1, 1, 6), 0x3e4952, LOOK.rubber, s * .885, -.17, z)
     b.box(.155, .046, .055, s * .817, .392, .553, INK, LOOK.rubber, .01)
     b.box(.212, .134, .133, s * .944, .435, .535, cap, LOOK.gloss, .062)
-    b.box(.153, .082, .025, s * .95, .438, .471, 0x7d91a6, LOOK.metal, .012)
+    b.box(mirror.width, mirror.height, mirror.depth, s * mirror.x, mirror.y, mirror.z, 0x7d91a6, LOOK.metal, .012)
     if (taxi) checks(b, s, true)
   }
 }
