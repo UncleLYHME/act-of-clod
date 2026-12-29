@@ -301,8 +301,29 @@ try {
       next(3)
       check(!d.grounded && d.car === car, 'expected an immobilised car')
       tap()
-      check(!d.car && !d.busy && w.body.isEnabled() && w.grounded, 'trapped in leaning car')
+      check(d.car === car && d.busy && !d.transfer && !w.body.isEnabled(), 'jumped out before the car landed')
+      for (let i = 0; !d.transfer && i < 150; ++i) next()
+      check(d.transfer?.path.door.side === -Math.sign(tilt), 'opened into a lamp after landing')
+      bot.transfer(false)
+      check(!d.car && !d.busy && w.body.isEnabled() && w.grounded, 'stuck after landing')
       lamp.reset()
+    }
+    // The soles have touched down. A car hit while the driver shuts the
+    // door should move away without taking the driver along with it.
+    for (const i of [4, 7]) {
+      const { car, d, w } = start(i, -1)
+      tap()
+      bot.transfer(true)
+      tap()
+      check(d.transfer?.leaving, 'missing ordinary exit')
+      const at = d.transfer.at.clone()
+      for (let n = 0; d.transfer?.progress > .156 && n < 160; n++) next()
+      check(d.transfer && !w.body.isEnabled(), 'missed the last step out')
+      car.body.setLinvel(new T.Vector3(0, 0, 4).applyQuaternion(car.home.q), true)
+      next(3)
+      check(!d.car && !d.busy && w.grounded && w.body.isEnabled() && w.pos.distanceTo(at) < 1,
+        'pulled back into the upright car after stepping onto the pavement')
+      check(car.spec.axles.doors.every(door => !door.angle && !door.contact.isEnabled()), 'door left solid')
     }
     // A car balanced off the road can be upright and still stranded.
     // Also block all four escapes after the door has started to open.

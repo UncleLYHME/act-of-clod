@@ -120,8 +120,7 @@ try {
       bot.transfer(false)
       check(!drive.car && !button.position.z && heard === before, 'cancelled tap sounded after exit')
 
-      // If a wreck throws us out mid-press there is no exit pose to
-      // finish releasing the badge before the next car.
+      // The belt catches the driver. A roll still releases the badge.
       advance(hz / 3)
       tap('KeyC'); advance(); bot.transfer(true)
       check(drive.car === car, 'could not reboard')
@@ -133,7 +132,7 @@ try {
       car.body.setTranslation(car.home.p.clone().add(new T.Vector3(0, .6, 0)), true)
       car.body.setRotation(car.home.q.clone().multiply(q.setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI)), true)
       advance(8)
-      check(!drive.car && !drive.honk.reach && !drive.honk.down && !button.position.z, 'stuck horn after rollover')
+      check(drive.car === car && !drive.honk.reach && !drive.honk.down && !button.position.z, 'lost driver or stuck horn after rollover')
     }
     check(slip < .00005 && gap < .002 && roll < 32, JSON.stringify({ slip, gap, roll }))
     return { heard, frames, slip, gap, roll }

@@ -126,6 +126,10 @@ try {
       }
       if (roll) {
         park(body, 78.88, -113, true)
+        need(drive.car === car && recovery.offer === car && !g.walker.body.isEnabled(), 'thrown through the roof')
+        tap('KeyC')
+        need(drive.transfer?.leaving, 'no climb out of the overturned car')
+        bot.transfer(false)
         const near = g.walker.pos.clone()
         g.walker.start(new T.Vector3(81, 0, -106), 0, false)
         wait(.33)

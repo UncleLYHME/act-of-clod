@@ -177,6 +177,8 @@ try {
     step(8, 1 / 60, false)
   })
   assert.ok(!await active(), 'a rollover must restore an upright view')
+  assert.ok(await page.evaluate(() => clod.game.state.fling.foot.drive.car?.spec.axles.truck &&
+    !clod.game.walker.body.isEnabled() && clod.game.doll.root.visible), 'changing view ejected the driver')
   assert.deepEqual(errors, [])
   console.log('PASS both cabs, glance, pause, map, rear check, exit, reset and rollover')
 } finally {

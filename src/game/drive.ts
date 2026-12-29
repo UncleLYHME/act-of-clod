@@ -69,6 +69,7 @@ export class Drive {
   private delivered = 0
   get securing(): boolean { return this.delivered > 0 && !this.world.town.lift.busy }
   private hung = 0
+  private resting = 0
   private kerb = 0
   revs = 0
   get engine(): number | undefined { return this.transfer ? undefined : this.revs }
@@ -89,8 +90,13 @@ export class Drive {
     return v < -0.25 || this.gas < 0 ? 'R' : 'D'
   }
 
-  /** A rollover can leave the driver on the verge beside a car with
-   * no usable doors. Keep track only of the car they were driving. */
+  get overturned(): boolean {
+    if (!this.car) return false
+    const { x, z } = this.car.body.rotation()
+    return 1 - 2 * (x * x + z * z) < BOARD_UP
+  }
+
+  /** Call from the driver's seat or from beside the last car driven. */
   get stranded(): Thing | undefined {
     const car = this.car ?? this.world.town.lastDriven
     const { lift } = this.world.town
@@ -101,7 +107,9 @@ export class Drive {
     const v = body.linvel(), spin = body.angvel()
     if (Math.hypot(v.x, v.y, v.z) >= .45 || Math.hypot(spin.x, spin.y, spin.z) >= .36) return
     const upright = body.rotation()
-    if (wear.missing || 1 - 2 * (upright.x ** 2 + upright.z ** 2) < BOARD_UP) return car
+    if (1 - 2 * (upright.x ** 2 + upright.z ** 2) < BOARD_UP)
+      return !this.car || this.resting > .1 || body.isSleeping() ? car : undefined
+    if (wear.missing) return car
     // The driving step stops testing the axles once the driver steps out.
     // An intact but beached car can still need help, until it is dislodged.
     if (this.car ? this.hung >= .66 : !this.wheelsDown(car)) return car
@@ -109,7 +117,7 @@ export class Drive {
 
   private seat(car: Thing): void {
     this.honk.reset()
-    this.kerb = this.hung = this.horn = 0
+    this.kerb = this.hung = this.horn = this.resting = 0
     this.car = car
     this.steer = clamp(this.angle / (.57 * (car.spec.motor?.lock ?? 1)), -1, 1)
     this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = this.grinding = 0
@@ -184,12 +192,15 @@ export class Drive {
     if (this.leaving) this.honk.release()
     const wear = this.car.spec.axles?.wear, recovering = wear?.recovering
     const taxi = this.car.spec.axles?.meter ? town.districts.taxi : undefined
-    if (this.leaving && !taxi?.busy && !town.lift.busy && !this.honk.reach && !recovering && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
+    const { body } = this.car, spin = body.angvel(), v = body.linvel()
+    const tipped = this.overturned
+    // Speed alone can look like a stop at the top of a bounce.
+    const still = Math.hypot(v.x, v.y, v.z) < .48 && Math.hypot(spin.x, spin.y, spin.z) < .36
+    this.resting = tipped && still ? this.resting + dt : 0
+    const stopped = still && (!tipped || this.resting > .1 || body.isSleeping())
+    if (this.leaving && !taxi?.busy && !town.lift.busy && !this.honk.reach && !recovering && stopped) {
       this.leaving = false
-      const { body } = this.car
-      q.copy(body.rotation() as THREE.Quaternion)
-      const tipped = forward.set(0, 1, 0).applyQuaternion(q).y < BOARD_UP
-      if (!tipped) this.transfer = Transfer.choose(this.world, this.car, true, this.angle)
+      this.transfer = Transfer.choose(this.world, this.car, true, this.angle)
       if (this.transfer?.path.door.side === 1 && taxi?.hired === this.car) {
         // Only the passenger side is clear. The fare gets out first,
         // then recheck the path before sliding across the empty seat.
@@ -198,14 +209,13 @@ export class Drive {
         if (this.leaving) return true
       }
       if (this.transfer) {
-        const spin = body.angvel()
-        body.setLinvel({ x: 0, y: body.linvel().y, z: 0 }, true)
+        body.setLinvel({ x: 0, y: v.y, z: 0 }, true)
         body.setAngvel({ x: spin.x, y: 0, z: spin.z }, true)
         town.handbrake(true)
         this.car.spec.axles?.input(this.angle, true)
         return true
       }
-      if ((tipped || this.car.spec.axles?.wear.missing || !this.wheelsDown(this.car)) && this.exit()) return true
+      if (!tipped && (this.car.spec.axles?.wear.missing || !this.wheelsDown(this.car)) && this.exit()) return true
       sound.play('denied')
       this.warning = 1.6
     }
@@ -247,7 +257,7 @@ export class Drive {
     this.leaving = false
   }
 
-  /** Emergency fallback for a wreck or rollover. A sound car can drive clear. */
+  /** Last resort for a destroyed car or an upright wreck high off the road. */
   private exit(): boolean {
     const { walker, physics, sound } = this.world, car = this.car
     if (!car) return false
@@ -292,7 +302,9 @@ export class Drive {
           this.world.sound.play('denied')
           this.warning = 1.6
         }
-        if (result === 'wreck' && this.car && !this.exit()) town.handbrake(false)
+        // A fresh impact can interrupt the exit. Keep the belt on and
+        // return control instead of relocating the driver into the street.
+        if (result === 'wreck' && this.car) town.handbrake(false)
       }
       return
     }
@@ -301,12 +313,21 @@ export class Drive {
     this.delivered = Math.max(0, this.delivered - h)
     const body = car.body
     q.copy(body.rotation() as THREE.Quaternion)
-    if (car.state !== 'home' || forward.set(0, 1, 0).applyQuaternion(q).y < 0.45) {
+    if (car.state !== 'home') {
       this.exit()
       return
     }
     if (this.world.town.lift.guide(car, h, this.brake, this.leaving)) {
       this.grounded = false
+      car.spec.axles?.load(0, 0)
+      return
+    }
+    // A ray through an inverted axle can touch the road through the
+    // roof. Let the car tumble freely until it can land on its tyres.
+    if (forward.set(0, 1, 0).applyQuaternion(q).y < .45) {
+      this.grounded = false
+      this.gas = this.slip = this.kerb = this.hung = 0
+      this.honk.reset()
       car.spec.axles?.load(0, 0)
       return
     }
