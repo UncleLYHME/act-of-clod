@@ -367,7 +367,7 @@ export class Shell {
     at[1] += hy
     const id = s.goods.of(it.build.length > 1 ? `${key}|${tint.join()}` : key, (b) => it.build(b, tint), at, ry, true), cash = it.cash ?? 0, lift = it.lift ?? ((it.bounce ?? 0) > 1 ? 7 : 0)
     return { piece: id, thing: s.add({
-      groups: CONTENTS, name: it.name, cover: it.cover ?? 'contents', value: it.value, nature: 'loose', at, ry, mass: it.mass, friction: 0.5, spring: it.spring, bounce: Math.min(LIVELY, it.bounce ?? 0.2), shapes: [{ kind: 'box', half: [hx, hy, hz] }],
+      groups: CONTENTS, name: it.name, cover: it.cover ?? 'contents', value: it.value, nature: 'loose', at, ry, mass: it.mass, friction: 0.5, spring: it.spring, bounce: Math.min(LIVELY, it.bounce ?? 0.2), shapes: it.shapes ?? [{ kind: 'box', half: [hx, hy, hz] }],
       ...(it.debris ? { debris: it.debris } : {}), ...(it.mark ? { mark: it.mark } : {}),
       skin: { place: (p, q) => s.goods.place(id, p, q), show: (on) => s.goods.show(id, on) },
       // First contact is voiced by onKnock. A second push can still

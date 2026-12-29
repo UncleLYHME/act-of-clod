@@ -411,6 +411,7 @@ async function boot(): Promise<void> {
     await loading.report(0.965, 'Telling your next of kin')
     post.render(0)
     game.rig.driverView.warm(renderer)
+    game.town.life.glass.warm(renderer, game.doll.root, game.ragdoll.position(new THREE.Vector3()))
     await loading.report(1, 'Letting go')
     // taken away during one of these waits
     if (gone) return

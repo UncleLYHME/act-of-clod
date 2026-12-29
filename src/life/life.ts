@@ -13,6 +13,7 @@ import { Glaziers } from './glaziers.ts'
 import { Notices } from './notices.ts'
 import { Hoist } from './hoist.ts'
 import { Regulars } from './regulars.ts'
+import { LookingGlass } from './looking-glass.ts'
 import { likely, rhythm } from './rhythm.ts'
 import { Director } from './happenings/director.ts'
 import { Stage } from './happenings/stage.ts'
@@ -31,6 +32,7 @@ export class Life {
   hoist!: Hoist
   glaziers!: Glaziers
   regulars!: Regulars
+  glass!: LookingGlass
   notices!: Notices
   /** Off for tests that need the same town every time. */
   wild = true
@@ -44,7 +46,7 @@ export class Life {
 
   constructor(site: Site) {
     this.site = site
-    this.indoors = new Crowd(site.scene, 620, { shadow: false, far: 75 })
+    this.indoors = new Crowd(site.scene, 620, { shadow: false, far: 75, reflectClothes: true })
   }
   /** Nobody lives here until this is done. */
   *moveIn(buildings: readonly Building[], tram: Thing, upset: (t: Thing) => void): Generator<void> {
@@ -55,6 +57,7 @@ export class Life {
     yield
     this.lights = new Switchboard(site, suites)
     this.appliances = new Appliances(site, buildings)
+    this.glass = new LookingGlass(site, suites, this.indoors)
     this.bees = new Bees(site, suites)
     this.fish = new Fish(site, suites)
     this.residents = new Residents(site, this.indoors, suites, this.lights, 620)
@@ -121,6 +124,7 @@ export class Life {
     this.appliances.draw(dt, camera.position, this.lights, this.time, this.weather)
     this.bees.draw(dt, camera.position, this.lights)
     this.fish.draw(dt, camera.position, this.lights)
+    this.glass.aim(camera, this.lights)
     this.residents.update(dt, camera)
     this.indoors.draw(camera)
     this.streets.eye.copy(camera.position)

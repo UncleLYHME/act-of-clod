@@ -2,6 +2,7 @@ import type { Effect } from '../../audio/sound.ts'
 import type { Batch } from '../../gfx/batch.ts'
 import type { Bit } from '../../gfx/particles.ts'
 import { LOOK, type Look } from '../../gfx/surface.ts'
+import type { Shape } from '../../physics/thing.ts'
 import type { Cover } from '../../rules/cover.ts'
 
 /** Two colours from the room it stands in. */
@@ -12,6 +13,8 @@ export interface Item {
   value: number
   mass: number
   half: readonly [number, number, number]
+  /** A narrower contact surface inside the space reserved on the floor. */
+  shapes?: readonly Shape[]
   /** Spills banknotes when hit. */
   cash?: number
   debris?: { bit: Bit; color: readonly number[]; n?: number }

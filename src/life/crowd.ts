@@ -189,6 +189,7 @@ export class Crowd {
   /** The same people from further off, and everybody's shadow. */
   private readonly plain: Layer
   private reflected?: Layer
+  private readonly reflectClothes: boolean
   private rear?: THREE.Frustum
   private readonly worn = new Map<number, Layer>()
   /** Metres. Further away than this they are one pixel. */
@@ -244,8 +245,9 @@ export class Crowd {
     return true
   }
 
-  constructor(scene: THREE.Scene, most: number, o: { shadow: boolean; far: number }) {
+  constructor(scene: THREE.Scene, most: number, o: { shadow: boolean; far: number; reflectClothes?: boolean }) {
     this.far = o.far
+    this.reflectClothes = !!o.reflectClothes
     const m = variant(), usual = surface().onBeforeCompile
     m.onBeforeCompile = (s, r) => {
       usual.call(m, s, r)
@@ -317,13 +319,24 @@ export class Crowd {
     SPHERE.center.copy(p)
     return FRUSTUM.intersectsSphere(SPHERE)
   }
+  /** Animate people seen in either direction, without adding them to the wrong draw list. */
+  inMirror(p: THREE.Vector3): boolean {
+    return this.rear?.intersectsSphere(SPHERE.set(p, 2.5)) ?? false
+  }
 
-  /** A driver can see people behind them. Keep the small silhouettes in
-   * a separate draw list so a rear view cannot affect the main shadows. */
+  /** Share the same vertices with an independent list of people behind
+   * the camera. A full-length mirror is close enough to see outfits. */
   mirror(view?: THREE.Frustum): THREE.InstancedMesh | undefined {
     this.rear = view
     if (!view) return
-    this.reflected ??= new Layer(wardrobe(true), this.plain.mesh.material as THREE.Material, null, this.plain.mesh.instanceMatrix.count)
+    if (!this.reflected) {
+      const source = (this.reflectClothes ? this.foreground : this.plain).mesh.geometry
+      const geometry = new THREE.BufferGeometry().setIndex(source.index)
+      for (const [name, a] of Object.entries(source.attributes)) {
+        if (!(a instanceof THREE.InstancedBufferAttribute)) geometry.setAttribute(name, a)
+      }
+      this.reflected = new Layer(geometry, this.plain.mesh.material as THREE.Material, null, this.plain.mesh.instanceMatrix.count)
+    }
     return this.reflected.mesh
   }
 
@@ -339,7 +352,7 @@ export class Crowd {
     for (const l of worn.values()) l.count = 0
     for (const f of this.figures) {
       const front = f.shown && this.sees(f.p)
-      const behind = reflected && f.shown && this.rear?.intersectsSphere(SPHERE.set(f.p, 2.5))
+      const behind = reflected && f.shown && this.inMirror(f.p)
       if (!front) { f.obstruction = 0; if (!behind) continue }
       const far = f.p.distanceToSquared(eye)
       if (far >= 64) f.obstruction = 0

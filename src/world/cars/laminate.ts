@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import { makeRng, TAU } from '../../core/math.ts'
 
+let shared: THREE.CanvasTexture | undefined
+
 /** A metre of fractured glass. Draw the thin branches once and let
  * the mipmaps soften them as the car recedes. All panes share this
  * texture, with a different angle, centre and reach at each impact. */
 export function fractures(): THREE.CanvasTexture {
+  if (shared) return shared
   const panel = document.createElement('canvas')
   panel.width = panel.height = 768
   const g = panel.getContext('2d')!, rng = makeRng(791)
@@ -60,7 +63,7 @@ export function fractures(): THREE.CanvasTexture {
     g.globalAlpha = rng.range(.31, .92)
     g.fillRect(r * Math.cos(angle), r * Math.sin(angle), rng.range(.7, 3.1), rng.range(.8, 3.4))
   }
-  return new THREE.CanvasTexture(panel)
+  return shared = new THREE.CanvasTexture(panel)
 }
 
 export const FRACTURE = /* glsl */ `

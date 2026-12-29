@@ -327,7 +327,7 @@ export class Residents {
     for (let k = 0; k < this.people.length; k++) {
       const p = this.people[k]
       if (!p?.actor.shown) continue
-      const { actor } = p, seen = this.crowd.sees(actor.fig.p)
+      const { actor } = p, seen = this.crowd.sees(actor.fig.p) || this.crowd.inMirror(actor.fig.p)
       if (!seen) {
         p.near = -1
         if (now - p.last < (p.pace === 'sneak' ? TORCH : UNSEEN) && !(you && actor.at.distanceToSquared(you) < REACH ** 2)) continue
@@ -338,7 +338,7 @@ export class Residents {
       if (actor.up) this.live(p, h, you, dt)
       else actor.fig.shade = 1
       // or that step may just have taken them into it
-      if (!seen && !this.crowd.sees(actor.fig.p)) continue
+      if (!seen && !this.crowd.sees(actor.fig.p) && !this.crowd.inMirror(actor.fig.p)) continue
       const d = actor.at.distanceToSquared(eye)
       p.near = d < CLOSE ** 2 || actor.thing.state === 'loose' ? 2 : d < NEAR ** 2 ? 1 : 0
       // all the time they were out of the picture in one go, so that they are found in the middle of it

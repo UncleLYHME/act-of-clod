@@ -99,6 +99,8 @@ function place(keys: readonly ItemKey[], room: Space, r: Rng, compact: boolean):
     const spots: [number, number, number][] = i === 0 && !room.aisle && !compact
       ? [[flip * r.range(0, 0.5), r.range(0.4, 0.62), face + jitter], [flip * -0.6, 0.5, face], [0, 0.5, face], [0, 0.5, away + Math.PI / 2]]
       : round
+    // Catch the visitor's eye as they come through the tailor's door.
+    if (room.shop && room.aisle && key === 'fitting') spots.unshift([1, .78, -.52])
     // Make a sightline across the room. Keep any bed or chest by the
     // window, clear of both the screen and the hall door.
     if (seat >= 0 && !compact) {

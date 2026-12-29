@@ -633,6 +633,7 @@ export class Game {
     const wet = drench(this, V, indoors, !!car)
     this.doll.update(this.ragdoll, dt * slow, gaze, this.state.kind === 'aim' ? this.sling.pitch * 0.4 : 0, fling?.foot ? driver?.ankles : undefined, floor, this.camera)
     weatherOnClothes(this, wet, dt * slow)
+    this.town.life.glass.visit(this.doll.root, this.ragdoll, floor)
     this.town.harbour.water.reflection.visit(this.doll.root, car?.spec.object)
     this.sound.update({ speed, motor: car?.spec.motor, engine: car ? fling?.foot?.drive.engine : fling?.foot?.mowing.revs,
       pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
