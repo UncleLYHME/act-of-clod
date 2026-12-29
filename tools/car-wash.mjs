@@ -54,8 +54,9 @@ try {
       const axles = car.spec.axles, coat = () => finish.finishes.get(car)
       if (van) {
         need(!coat(), 'clean paint no longer pooled')
-        // Aim a little across the rails to check the wheels actually line up.
-        car.body.setTranslation(new T.Vector3(x + 1.25, .885, start - 1.4), true)
+        // Aim across the rails, a full vehicle length clear of the
+        // parked courtesy car so contact cannot change the approach.
+        car.body.setTranslation(new T.Vector3(x + 1.25, .885, start - 4.66), true)
         car.body.setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI - .097), true)
         wait(115)
       } else need(finish.finishes.size === 1 && coat().x > .95, 'no dirt at start')
