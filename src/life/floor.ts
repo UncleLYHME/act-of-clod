@@ -43,6 +43,22 @@ export class Floor {
     return this.taken.every((b) => Math.abs(x - b.x) > b.w || Math.abs(z - b.z) > b.d)
   }
 
+  /** Back away from the aisle. Leave the door swing clear and a
+   * straight walk back to the job, even if interrupted mid-stride. */
+  aside(from: { x: number; z: number }, job: Spot): number | null {
+    const { w, doorX, through, shop } = this.suite
+    const side = Math.sign(from.x - doorX)
+    if (!through || !side || !this.empty(from.x, from.z)) return null
+    // No partition between bays on a shop floor. A sweep of the
+    // person's whole body checks stock and shoppers in the next bay.
+    const edge = shop ? w / 2 - .08 : Math.min(w / 2 - .53, side * doorX + 1.68)
+    for (let x = Math.min(edge, side * from.x + .95); x > side * from.x + .13; x -= .08) {
+      const to = { x: side * x, z: from.z }
+      if (this.empty(to.x, to.z) && this.clear(from, to) && this.clear(to, job)) return to.x
+    }
+    return null
+  }
+
   /** Room to lean over the work. Clamping to the wall alone can put the
    * worker inside an appliance, with their coat hanging out in the hall. */
   keep(p: { x: number; z: number }): { x: number; z: number } | null {

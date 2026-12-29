@@ -20,6 +20,15 @@ try {
       if (!ok) throw new Error(message + ' at ' + JSON.stringify({ p: w.pos, v: w.vel, under: w.floor?.name }))
     }
     const n = .35
+    // A jumper used to land right in front of the chase camera when
+    // descending. Leave room along the steps and the town's north axis.
+    const jumpers = g.town.life.regulars.bouncers
+    check(jumpers.length === 3, 'Empty castle')
+    for (const { post } of jumpers) {
+      const dx = post.x - 22, dz = post.z + 85.5
+      const across = Math.abs(dx * Math.cos(n) + dz * Math.sin(n))
+      check(across > 1.75 && across < 2.57 && (dz <= 0 || Math.abs(dx) > 1.75), 'Crowded jump lane')
+    }
     start(22 - Math.sin(n) * 8, .36, -85.5 + Math.cos(n) * 8, n)
     input.press('KeyW')
     wait(120)

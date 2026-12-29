@@ -29,7 +29,9 @@ export class Regulars {
     const frank = { name: 'Frank', order: { hat: 'cap', garment: 'apron', prop: 'spoon' }, cries: HOT, acts: ['cook', 'cook', 'hail', 'sweep', 'text'] } as const
     const fruit = { name: 'Fruit seller', order: { garment: 'apron', prop: 'none' }, cries: FRUIT, acts: ['hail', 'present', 'toss', 'stand', 'scratch'] } as const
     this.stalls = [stall(7, 11, -E, 0.95, frank), stall(-12, -46, 0.4, 0.95, frank), ...[-60, -65, -70].map((z) => stall(19, z, -E, 1.15, fruit))]
-    this.bouncers = [[-1.6, -0.6], [1.5, -1], [1.58, 1.56]].map(([x = 0, z = 0]) => {
+    // Leave the middle tubes free all the way up the steps. The third
+    // jumper used to rise into the lens whenever the visitor landed.
+    this.bouncers = [[-2.12, -1.96], [1.9, -1.67], [-2.19, 1.13]].map(([x = 0, z = 0]) => {
       const [px, , pz] = place(CASTLE.x, CASTLE.z, CASTLE.ry)(x, 0, z)
       return { post: new Post(site, 900).at(px, pz, CASTLE.ry), t: 0, high: 1, speed: 0, act: 'jumps' }
     })

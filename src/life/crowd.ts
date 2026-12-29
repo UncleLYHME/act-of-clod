@@ -200,13 +200,13 @@ export class Crowd {
   private readonly eye = new THREE.Vector3()
   private readonly action = new THREE.Vector3()
   private readonly sight = new THREE.Vector3()
-  private readonly foreground?: Layer
-  private readonly opacity?: Float32Array
+  private readonly foreground: Layer
+  private readonly opacity: Float32Array
   private watching = false
   private swing = false
   private dt = 0
 
-  get inFront(): boolean { return !!this.foreground?.count }
+  get inFront(): boolean { return this.foreground.count > 0 }
 
   /** A visitor walking right between the lens and the working hand fades
    * as a whole, including their clothes. Keep the shadow under their feet. */
@@ -218,7 +218,8 @@ export class Crowd {
   }
 
   private obstructs(f: Figure): boolean {
-    if (!this.foreground || !this.opacity || !this.watching && !f.obstruction) return false
+    if (!this.watching && !f.obstruction) return false
+    if (this.foreground.count >= this.opacity.length) { f.obstruction = 0; return false }
     const target = this.sight
     let desired = 0
     if (this.watching) {
@@ -272,26 +273,26 @@ export class Crowd {
     const plain = this.plain = new Layer(wardrobe(true), m, d, most)
     // Store opacity on the front surface only. Alpha blending separate
     // clothes would put eyes through hair and a shirt through a coat.
-    if (o.shadow) {
-      // The wardrobe uses the full 16 vertex attributes on WebGL 2.
-      const groups = Math.ceil(most / 4)
-      this.opacity = new Float32Array(groups * 4)
-      const passing = variant()
-      passing.onBeforeCompile = (s, r) => {
-        m.onBeforeCompile(s, r)
-        s.uniforms.uPassing = { value: this.opacity }
-        s.vertexShader = `uniform vec4 uPassing[${groups}]; varying float vPassing;\n` + s.vertexShader
-          .replace('#include <project_vertex>', 'vPassing = uPassing[gl_InstanceID / 4][gl_InstanceID % 4];\n#include <project_vertex>')
-        s.fragmentShader = 'varying float vPassing;\n' + s.fragmentShader
-          .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = vPassing;')
-      }
-      passing.customProgramCacheKey = () => 'clod-passer-by-' + groups
-      this.foreground = new Layer(all, passing, null, most)
-      this.foreground.mesh.layers.set(LAYER.foreground)
-      scene.add(this.foreground.mesh)
+    // The wardrobe uses the full 16 vertex attributes on WebGL 2.
+    // Share one shader across both crowds. A full block of flats
+    // needs no more simultaneous fades than a street full of people.
+    const groups = Math.min(40, Math.ceil(most / 4))
+    this.opacity = new Float32Array(groups * 4)
+    const passing = variant()
+    passing.onBeforeCompile = (s, r) => {
+      m.onBeforeCompile(s, r)
+      s.uniforms.uPassing = { value: this.opacity }
+      s.vertexShader = `uniform vec4 uPassing[${groups}]; varying float vPassing;\n` + s.vertexShader
+        .replace('#include <project_vertex>', 'vPassing = uPassing[gl_InstanceID / 4][gl_InstanceID % 4];\n#include <project_vertex>')
+      s.fragmentShader = 'varying float vPassing;\n' + s.fragmentShader
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = vPassing;')
     }
+    passing.customProgramCacheKey = () => 'clod-passer-by-' + groups
+    this.foreground = new Layer(all, passing, null, this.opacity.length)
+    this.foreground.mesh.layers.set(LAYER.foreground)
+    scene.add(this.foreground.mesh)
     plain.mesh.onBeforeShadow = () => { plain.mesh.count = plain.count }
-    plain.mesh.onBeforeRender = () => { plain.mesh.count = plain.count - body[1].count - (this.foreground?.count ?? 0) }
+    plain.mesh.onBeforeRender = () => { plain.mesh.count = plain.count - body[1].count - this.foreground.count }
     scene.add(plain.mesh)
     for (const [slot, l] of layers) {
       if (slot) this.worn.set(slot, l)
@@ -332,7 +333,7 @@ export class Crowd {
     const reflected = this.rear && this.reflected
     if (reflected) reflected.count = 0
     this.look(camera)
-    if (this.foreground) this.foreground.count = 0
+    this.foreground.count = 0
     if (this.watching) this.sight.copy(this.action).applyMatrix4(EYE.copy(camera.matrixWorld).invert())
     body.count = plain.count = 0
     for (const l of worn.values()) l.count = 0
@@ -372,12 +373,12 @@ export class Crowd {
       if (behind) reflected.push()
       if (!front) continue
       if (far < 64 && this.obstructs(f)) {
-        close.set(ROW, (body.count + this.foreground!.count) * ROW.length)
-        this.foreground!.push()
+        close.set(ROW, (body.count + this.foreground.count) * ROW.length)
+        this.foreground.push()
         continue
       }
       if (far < this.fine ** 2) {
-        close.set(ROW, (body.count + (this.foreground?.count ?? 0)) * ROW.length)
+        close.set(ROW, (body.count + this.foreground.count) * ROW.length)
         body.push()
       } else plain.push()
       if (hat) worn.get(hat)?.push()
@@ -385,9 +386,9 @@ export class Crowd {
       worn.get(64 + garment)?.push()
       worn.get(96 + hair)?.push()
     }
-    const near = body.count + (this.foreground?.count ?? 0)
+    const near = body.count + this.foreground.count
     for (let i = 0; i < near; i++) plain.push(close, i * ROW.length)
-    this.foreground?.send(false)
+    this.foreground.send(false)
     body.send(false)
     reflected?.send(false)
     plain.send(true)

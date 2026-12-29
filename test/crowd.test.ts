@@ -17,9 +17,23 @@ test('a resident at work leaves room to step behind a shop or yard door and pull
   }
 })
 
-function street() {
+test('the retreat from an entrance respects the fittings, door swing and opposite aisle', () => {
+  const room = { front: true, shop: true, doorX: 0, deep: 6, through: true, w: 4, goods: [
+    { put: { x: 1.54, z: 3.35, key: 'fitting', turn: -Math.PI / 2 } },
+  ] } as unknown as Suite
+  const floor = new Floor(room)
+  const job = { x: -1.03, z: 3.4, yaw: 0 }
+  assert.equal(floor.aside(job, job), -1.92)
+  assert.equal(floor.aside({ x: .94, z: 3.4 }, job), null)
+  assert.equal(floor.aside({ x: 1.22, z: 4.72 }, job), null)
+  assert.equal(floor.aside({ x: 1.1, z: 1.6 }, job), null)
+  assert.equal(new Floor({ ...room, shop: false }).aside(job, job), -1.47)
+  assert.equal(new Floor({ ...room, through: false }).aside(job, job), null)
+})
+
+function street(shadow = true, count = 12) {
   const camera = new THREE.PerspectiveCamera(55, 16 / 9)
-  const crowd = new Crowd(new THREE.Scene(), 12, { shadow: true, far: 30 })
+  const crowd = new Crowd(new THREE.Scene(), count, { shadow, far: 30 })
   const person = (x: number, z: number) => {
     const f = crowd.add({
       coat: 1, legs: 1, skin: 1, hair: 1, cut: 'short', hat: 'none', garment: 'coat',
@@ -38,6 +52,16 @@ function street() {
   }
   return { person, frames, crowd, hand }
 }
+
+test('residents between the lens and the door fade like pedestrians, leaving the far side visible', () => {
+  const { person, frames, crowd } = street(false, 620)
+  const neighbour = person(0, -1), clerk = person(0, -4.6)
+  frames(9)
+  assert.ok(crowd.inFront && neighbour.opacity < .07)
+  assert.equal(clerk.opacity, 1)
+  frames(20, false)
+  assert.ok(!crowd.inFront && neighbour.opacity === 1)
+})
 
 test('the rear glass sees a pedestrian independently of the windscreen and main shadow list', () => {
   const { crowd, person, frames } = street()

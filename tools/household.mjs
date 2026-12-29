@@ -205,6 +205,52 @@ try {
   })
   assert.ok(visit.distance < 0.8 && !visit.seated && visit.clearance > 0.04, JSON.stringify(visit))
   assert.ok(visit.act === 'cower' && visit.smile < -0.6, JSON.stringify(visit))
+  // Recreate the shopper who filled the screen as the handle came
+  // into view. Walk past, check the return, then try with the gap full.
+  const shop = await page.evaluate(() => {
+    const { game: g, step, input } = clod
+    bot.clean()
+    g.play('roam')
+    step(5, 1 / 60, false)
+    const { residents } = g.town.life
+    const room = [...g.town.buildings[4].shell.rooms.values()].find(s => s.front && s.through)
+    const host = (x, offset) => {
+      const p = residents.people.filter(p => p.actor.up && !p.actor.fig.seated && !p.stops[p.i].on)[offset]
+      const job = { x, z: 3.37, yaw: room.yaw, act: 'scratch', prop: 'none', secs: [100, 100], on: null, window: false }
+      // People out of view can have up to half a second to catch up on.
+      Object.assign(p, { suite: room, walking: false, i: 0, wait: 100, scare: 0, stops: [job],
+        plan: null, before: null, last: residents.t - .31, near: -1 })
+      p.actor.at.copy(room.spot(x, job.z))
+      p.actor.place()
+      return p.actor
+    }
+    for (const p of residents.people) if (p.suite === room) p.actor.leave()
+    const shopper = host(-1.03, 0), from = shopper.at.clone()
+    const enter = () => g.stroll(room.spot(-.37, 1.05), -room.yaw, false, () => {})
+    enter()
+    const prev = from.clone()
+    let clearance = Infinity, speed = 0, walked = false
+    input.press('KeyW')
+    for (let i = 0; i < 65; i++) {
+      step(1, 1 / 60, false)
+      speed = Math.max(speed, prev.distanceTo(shopper.at) * 60)
+      walked ||= shopper.act === 'walk'
+      prev.copy(shopper.at)
+      clearance = Math.min(clearance, shopper.at.distanceTo(g.walker.pos))
+    }
+    input.release('KeyW')
+    const back = shopper.at.distanceTo(from)
+    g.stroll(room.spot(0, -3.5), -room.yaw, false, () => {})
+    step(266, 1 / 60, false)
+    const restored = shopper.act === 'scratch' && shopper.at.distanceTo(from) < .01
+    const neighbour = host(-1.81, 1)
+    step(3, 1 / 60, false)
+    enter()
+    step(46, 1 / 60, true)
+    return { walked, speed, clearance, back, restored, gap: neighbour.at.distanceTo(shopper.at) }
+  })
+  assert.ok(shop.walked && shop.speed <= 1.86 && shop.clearance > 1.43 && shop.back > .77, JSON.stringify(shop))
+  assert.ok(shop.restored && shop.gap > .54, JSON.stringify(shop))
   assert.deepEqual(errors, [])
-  console.log('PASS household', report, visit)
+  console.log('PASS household', report, visit, shop)
 } finally { await browser.close() }

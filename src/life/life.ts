@@ -111,8 +111,12 @@ export class Life {
     this.indoors.fine = metres
   }
 
+  get foreground(): boolean { return this.indoors.inFront || this.site.crowd.inFront }
+
   /** Once a frame, in game time. */
-  draw(dt: number, camera: THREE.PerspectiveCamera): void {
+  draw(dt: number, camera: THREE.PerspectiveCamera, action?: THREE.Vector3, swing = false): void {
+    this.indoors.frame(action, dt, swing)
+    this.site.crowd.frame(action, dt, swing)
     this.lights.update(dt, camera.position)
     this.appliances.draw(dt, camera.position, this.lights, this.time, this.weather)
     this.bees.draw(dt, camera.position, this.lights)

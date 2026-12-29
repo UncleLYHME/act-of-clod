@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { clamp, damp, wrap, type Rng } from '../core/math.ts'
+import { damp, type Rng } from '../core/math.ts'
 import type { Mood } from '../gfx/lights.ts'
 import type { TimeId } from '../rules/conditions.ts'
 import type { Site } from '../world/context.ts'
@@ -15,6 +15,7 @@ import { placeAt, type Stop } from './furniture.ts'
 import { somebody, type Order } from './looks.ts'
 import { rhythm, type Rhythm } from './rhythm.ts'
 import type { Switchboard } from './switchboard.ts'
+import { faceGuest, makeRoom } from './visitor.ts'
 
 interface Resident {
   actor: Actor
@@ -27,6 +28,7 @@ interface Resident {
   /** Seconds of alarm left, and what it looks like. */
   scare: number
   scared: Act
+  aside?: THREE.Vector3 | null
   prop: Prop
   /** When they last did anything, whether they were near enough to be seen at it (-1 is out of the picture), and when they last struck a pose. */
   last: number
@@ -333,7 +335,7 @@ export class Residents {
       } else if ((p.near === 0 || p.near === 1) && (frame + k) % (p.near ? 2 : 6)) continue
       const h = Math.min(UNSEEN + 0.1, now - p.last)
       p.last = now
-      if (actor.up) this.live(p, h, you)
+      if (actor.up) this.live(p, h, you, dt)
       else actor.fig.shade = 1
       // or that step may just have taken them into it
       if (!seen && !this.crowd.sees(actor.fig.p)) continue
@@ -391,7 +393,7 @@ export class Residents {
     actor.place()
   }
 
-  private live(p: Resident, dt: number, you: THREE.Vector3 | null): void {
+  private live(p: Resident, dt: number, you: THREE.Vector3 | null, frame: number): void {
     const { actor, suite } = p, stop = p.stops[p.i], lit = this.lights.glow(suite, actor.at)
     actor.fig.shade = 0.34 + 0.66 * Math.min(1, lit)
     actor.fig.glow = lit * 0.12
@@ -416,25 +418,19 @@ export class Residents {
         actor.at.y = damp(actor.at.y, suite.spot(0, 0).y, 10, dt)
       }
       actor.recline(inBed, dt)
-      actor.do(inBed ? 'wake' : p.scared)
       if (actor.fig.prop === 'paper') actor.hold('none')
       actor.eyes.turn = 0
-      if (!inBed && you) {
-        const visitor = this.site.events.pedestrian()?.pos
-        if (visitor) actor.brace = clamp((1.85 - visitor.distanceTo(actor.at)) / 0.88)
-        if (p.scared !== 'cower') {
-          const to = visitor ?? you, dx = to.x - actor.at.x, dz = to.z - actor.at.z
-          const yaw = Math.atan2(dx, dz)
-          if (actor.fig.seated) actor.eyes.turn = clamp(wrap(yaw - actor.yaw), -1.1, 1.1)
-          else actor.turn(yaw, 9, dt)
-          // Meet the visitor's eyes, including when looking up from a low chair.
-          const height = actor.at.y + 0.61 + (actor.fig.seated ? 1.1 : 1.46) * (actor.fig.look.tall - 1)
-          actor.eyes.nod = clamp(Math.atan2(height - to.y - (visitor ? 0.68 : 0), Math.hypot(dx, dz)), -0.56, 0.37)
-        }
+      const guest = !inBed && you ? this.site.events.pedestrian()?.pos : undefined
+      // Start a reaction on this frame. Catch-up time from before
+      // the visitor arrived mustn't propel a shopper across the room.
+      if (!guest || p.before || !makeRoom(p, stop, guest, this.floor(suite), this.site, frame)) {
+        actor.do(inBed ? 'wake' : p.scared)
+        if (!inBed && you) faceGuest(p, you, guest, dt)
       }
       actor.place()
       return
     }
+    p.aside = undefined
     if (!p.walking) {
       this.settle(p, stop, 9, dt, you && stop.window ? this.gaze(actor, you) : null)
       p.wait -= dt

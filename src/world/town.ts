@@ -404,12 +404,11 @@ export class Town {
     for (const b of this.buildings) b.blast(at, radius, power)
     this.life.scare(at, radius * 1.7)
   }
-  get foreground(): boolean { return this.site.crowd.inFront }
+  get foreground(): boolean { return this.life.foreground }
   get crowd() { return this.site.crowd }
 
   /** Once a frame. `dt` is game time. */
   draw(dt: number, camera: THREE.PerspectiveCamera, action?: THREE.Vector3, swing = false): void {
-    this.site.crowd.frame(action, dt, swing)
     const cut = this.site.eye.distanceToSquared(camera.position) > 9
     this.site.eye.copy(camera.position)
     this.tracks.age(dt)
@@ -431,7 +430,7 @@ export class Town {
     this.site.mats.draw(this.site.time, camera.position)
     this.site.cabins.draw(dt, camera.position, this.life.wipers, this.life.lights.calm)
     this.blinds.update(camera.position, cut)
-    this.life.draw(dt, camera)
+    this.life.draw(dt, camera, action, swing)
     this.site.masonry.view(camera.position)
     this.site.goods.view(camera.position)
     this.site.distance.update(camera.position, cut)
