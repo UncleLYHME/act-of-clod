@@ -5,7 +5,9 @@ import { launch, painted, ready } from './browser.mjs'
 
 const browser = await launch(), errors = []
 try {
-  const page = await browser.newPage({ viewport: { width: 1024, height: 720 }, hasTouch: true })
+  const page = await browser.newPage({ viewport: { width: 1024, height: 720 }, deviceScaleFactor: 2, hasTouch: true })
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)) })
   await ready(page, '?manual&q=low&blank', errors)
   page.setDefaultTimeout(3800)
   const step = (n = 2) => page.evaluate(n => clod.step(n, 1 / 60, false), n)

@@ -147,9 +147,11 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   canvas.style.aspectRatio = `${width} / ${height}`
   new ResizeObserver(([box], observer) => {
     if (!canvas.isConnected) return observer.disconnect()
-    if (!box?.contentRect.width) return
-    const pixels = box.devicePixelContentBoxSize?.[0]?.inlineSize ?? box.contentRect.width * devicePixelRatio
-    const w = Math.min(1440, Math.round(pixels * 2))
+    if (!box?.contentRect.width || !canvas.offsetWidth) return
+    // The UI also zooms on large monitors. Measure that separately from
+    // the screen density, which can differ from the compositor's.
+    const zoom = canvas.getBoundingClientRect().width / canvas.offsetWidth
+    const w = Math.min(1440, Math.round(box.contentRect.width * zoom * devicePixelRatio * 2))
     if (!w || w === canvas.width) return
     canvas.width = w
     canvas.height = Math.round(w * height / width)
