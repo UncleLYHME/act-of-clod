@@ -11,6 +11,19 @@ export interface Release {
 /** What players are told about each version, newest first. The newest has to be the one in package.json; test/releases.test.ts checks. */
 export const RELEASES: readonly [Release, ...Release[]] = [
   {
+    version: '0.6', date: '2026-12-29', title: 'Fare game',
+    notes: [
+      { kind: 'new', text: 'Lower Premium has tripled in size. Open Places on the map to find 24 activities, from the harbour ferry to Folly Fair.' },
+      { kind: 'new', text: 'Pick up a taxi fare with a honk at a yellow rank. Drive gently for a tip, or try delivering letters and ice cream.' },
+      { kind: 'new', text: 'Smack a button, shake an apple loose or put both sauces on a hot dog. Jump on the bouncy castle to see over the walls.' },
+      { kind: 'better', text: 'Try the hot hatch after the milk float. Each motor has its own sound, pulling power and top speed.' },
+      { kind: 'better', text: 'Clip a wall at speed and a wheel can go on without you. Bumpers hang by one end, glass cracks and damaged engines smoke.' },
+      { kind: 'new', text: 'Brake between the blue posts at Rear End Repairs. Stranded? Call a tow for a free ride to the workshop.' },
+      { kind: 'new', text: 'Switch to the driver’s seat, check the mirrors and turn on the headlights. In the cold you can see the exhaust drift away.' },
+      { kind: 'fixed', text: 'Passing pedestrians no longer jolt the camera as you pull away. Map symbols are clearer on small screens.' },
+    ],
+  },
+  {
     version: '0.5', date: '2026-12-27', title: 'After you',
     notes: [
       { kind: 'new', text: 'Walk up to a door and Gary works the handle. Choose Open to peek inside, then Close to pull it shut. Running still gets you through the expensive way.' },
