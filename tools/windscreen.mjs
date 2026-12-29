@@ -88,10 +88,29 @@ try {
     g.town.life.lights.calm = true
     wait(140)
     const stopped = marks(false)
-    return { front, rear, resting, skip, before, restart, stopped }
+    // The same raindrops and camera on every draw. A crack should have
+    // a dense origin and a few long branches, leaving the road visible.
+    const whole = pixels(), { slot } = dashboard.blades.find(b => !b.rear).glass
+    const hit = mesh.geometry.getAttribute('aHit')
+    hit.setXYZW(slot, -.2, -.14, .96, .42)
+    hit.needsUpdate = true
+    const cracked = pixels()
+    let centre = 0, rays = 0, outside = 0
+    for (let i = 0; i < w * h; ++i) {
+      if (Math.abs(whole[i * 4] - cracked[i * 4]) < 5) continue
+      const d = Math.hypot((i % w + .5 - w / 2) / h + .2, (Math.floor(i / w) + .5) / h - .36)
+      if (d < .06) centre++
+      else if (d > .56) outside++
+      else if (d > .2) rays++
+    }
+    cabins.glaze(car)
+    const mended = pixels()
+    if (!mended.every((v, i) => v === whole[i])) throw Error('marks remained after replacing the windscreen')
+    return { front, rear, resting, skip, before, restart, stopped, centre, rays, outside }
   })
   console.log(result)
   assert.deepEqual(errors, [])
+  assert.ok(result.centre > 50 && result.rays > 24 && !result.outside, 'missing or displaced fracture')
   for (const pass of [result.front, result.rear]) {
     assert.ok(pass.behind > 60 && !pass.ahead && !pass.edge)
   }

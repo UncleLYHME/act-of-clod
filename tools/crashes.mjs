@@ -138,7 +138,19 @@ try {
       need(!a.wear.missing && !car.spec.burning(), 'symmetric impact')
       if (speed === 3) need(!a.wear.damaged && !loose().length && !a.hazards.visible, 'bent or flashed on a nudge')
       if (speed === 12) need(a.wear.front.crease > 0 && a.wear.engine > 0 && !loose().length, 'no intermediate dent')
-      if (speed === 22) need(a.wear.engine > .89 && loose().length === 1 && a.lamps.every(l => l.broken), 'undamaged nose')
+      if (speed === 22) {
+        need(a.wear.engine > .89 && loose().length === 1 && a.lamps.every(l => l.broken), 'undamaged nose')
+        const pane = town.site.cabins.rigs.get(car).windows.find(w => w.pane.screen)
+        need(pane.broken > .85 && pane.broken < 1 && heard.includes('crack'), 'first crash lost the laminated sheet')
+        // Line up the same car for a second impact, clear of the first bumper.
+        body.setTranslation({ x: x + .89, y: .69, z: -105 }, true)
+        body.setRotation(new T.Quaternion(), true)
+        body.setAngvel(new T.Vector3(), true)
+        body.setLinvel({ x: 0, y: 0, z: 18 }, true)
+        heard.length = 0
+        advance(45)
+        need(pane.broken === 1 && heard.includes('glass'), 'second crash left the loose sheet in place')
+      }
     }
     prepare(0, Math.PI)
     body.setLinvel({ x: 0, y: 0, z: 21 }, true)
@@ -210,6 +222,25 @@ try {
     advance(24)
     const screen = town.site.cabins.rigs.get(van).windows.find(w => w.pane.screen)
     need(van.spec.axles.wear.engine > .3 && screen.broken > .5, 'a rooted tree counted as a flying load')
+    // A single collision spanning two neighbouring wall sections.
+    const bays = [-1, 1].map(side => town.site.add({ name: 'Bay', nature: 'fixed', cover: 'street',
+      at: [x + side, 1, -98], value: 0, shapes: [{ kind: 'box', half: [1, 1, .43] }] }))
+    const { cabins } = town.site, strike = cabins.strike.bind(cabins), shocks = new Set()
+    cabins.strike = (t, hit) => {
+      if (t === car && bays.includes(hit.by)) shocks.add(hit.by)
+      strike(t, hit)
+    }
+    for (const dx of [-.23, .23]) {
+      prepare(dx)
+      wall.body.setEnabled(false)
+      shocks.clear()
+      body.setLinvel({ x: 0, y: 0, z: 22 }, true)
+      advance(30)
+      const pane = cabins.rigs.get(car).windows.find(w => w.pane.screen)
+      need(pane.broken > 0 && pane.broken < 1, 'split wall tore out the windscreen on the first impact')
+      if (shocks.size === 2) break
+    }
+    need(shocks.size === 2, 'fixture missed the joint between the two bays')
     return runs
   })
   assert.deepEqual(errors, [])

@@ -1,5 +1,8 @@
 import { clamp } from '../../core/math.ts'
 
+/** Contacts this close together form a single blow to the car. */
+export const SHOCK_WINDOW = .155
+
 /** A car's share of the closing speed. Two similar cars share the change
  * in velocity. For a fixed wall, the whole stop belongs to this one.
  * A glancing contact can only deliver as much as the solver measured. */
@@ -82,7 +85,7 @@ export class Wear {
    * Four colliders arriving at once still give just one blow. */
   strike(time: number, speed: number, x: number, z: number): boolean {
     if (speed < 4.1) return false
-    const same = time - this.last < .155
+    const same = time - this.last < SHOCK_WINDOW
     if (same && speed <= this.peak + 1.6) return false
     const v = same ? Math.sqrt(speed ** 2 - this.peak ** 2) : speed
     this.x = clamp(x, -1, 1)

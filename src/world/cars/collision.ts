@@ -4,7 +4,7 @@ import type { Strike, Thing } from '../../physics/thing.ts'
 import type { Axles } from '../axles.ts'
 import type { Site } from '../context.ts'
 import { Panels } from './panels.ts'
-import { severity } from './wear.ts'
+import { severity, SHOCK_WINDOW } from './wear.ts'
 
 type Landing = (car: Thing, floor: Thing, speed: number) => boolean
 const q = new THREE.Quaternion(), local = new THREE.Vector3(), velocity = new THREE.Vector3()
@@ -88,7 +88,7 @@ export class Collision {
     q.copy(body.rotation() as THREE.Quaternion).invert()
     local.copy(hit.at).sub(body.translation() as THREE.Vector3).applyQuaternion(q)
     if (Math.abs(contact.normal.y) > .8 && local.y < -.41 && speed < 11) return
-    const first = s.time - (this.touched.get(by) ?? -1) >= .155
+    const first = s.time - (this.touched.get(by) ?? -1) >= SHOCK_WINDOW
     if (first) this.touched.set(by, s.time)
     // The solver met a fixed obstacle. Return the momentum a light
     // prop cannot absorb once its fasteners give way.

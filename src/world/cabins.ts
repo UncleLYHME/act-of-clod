@@ -6,6 +6,8 @@ import type { Figure } from '../life/crowd.ts'
 import { somebody, type Character, type Order } from '../life/looks.ts'
 import type { Strike, Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
+import { FRACTURE, fractures } from './cars/laminate.ts'
+import { SHOCK_WINDOW } from './cars/wear.ts'
 import { Dashboard } from './dashboard.ts'
 import { BLADE, SHOW_WATER, WATER } from './windscreen.ts'
 
@@ -17,7 +19,12 @@ export interface Seat { at: Spot; drives?: boolean }
 export interface Crew { odds: readonly number[]; order: Order }
 export interface Cabin { panes: readonly Pane[]; seats: readonly Seat[]; /** People, as a share of life size. */ size: number; crew?: Crew }
 
-interface Window { id: number; pane: Pane; slot: number; local: THREE.Matrix4; back: THREE.Matrix4; /** 0 is whole, up to 1 is cracked, and 1 is gone. */ broken: number }
+interface Window {
+  id: number; pane: Pane; slot: number; local: THREE.Matrix4; back: THREE.Matrix4
+  /** 0 is whole, up to 1 is cracked, and 1 is gone. */
+  broken: number
+  shock?: { time: number; initial: number }
+}
 interface Rider { seat: Seat; fig: Figure; who: Character | null; act: Act; t: number; /** Seconds until they come out from under their arms. */ fright: number; turn: number }
 interface Rig { thing: Thing; cabin: Cabin; windows: Window[]; riders: Rider[]; dashboard?: Dashboard; p: THREE.Vector3; axle: THREE.Quaternion; q: THREE.Quaternion; stale: boolean; shown: boolean }
 
@@ -29,18 +36,6 @@ const DRIVING = [1, 0.55, 0.35, 0.3] as const, PARKED = [0.8, 0.45, 0.25, 0.2] a
 const WAITING = ['text', 'sit', 'drink', 'call', 'read'] as const satisfies readonly Act[], RIDING = ['sit', 'text', 'chat', 'drink', 'sit'] as const satisfies readonly Act[]
 const CUBES = [0xdff5ee, 0xb9e4da, 0xeafaf6, 0x9fd6cb] as const
 const M = new THREE.Matrix4(), W = new THREE.Matrix4(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1)
-
-/** Spokes and rings around wherever it was hit, further out the harder it was. */
-const WEB = /* glsl */ `
-if (vHit.z > 0.) {
-  vec2 d = vPane - vHit.xy; float r = length(d), a = atan(d.y, d.x) / 6.28318 * 15., s = floor(a), h = fract(sin(s * 12.99 + vHit.w * 7.) * 4375.5), far = vHit.z * 1.5 * (.55 + h * .7);
-  float spoke = smoothstep(.007, .002, abs(fract(a) - .25 - h * .5) * r * .42) * step(r, far);
-  float n = r * 13. + h * .55, k = fract(sin(floor(n) * 7.1 + s * 3.3) * 917.3);
-  float ring = smoothstep(.0065, .002, abs(fract(n) - .5) / 13.) * step(.3, k) * step(r, far * .8);
-  float web = max(max(spoke, ring), smoothstep(.11, .02, r) * .85);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, .96), max(web, vHit.z * .16)); diffuseColor.a = max(diffuseColor.a, web * .92);
-}
-`
 
 /** The windows of everything with wheels, and whoever is sitting behind them. */
 export class Cabins {
@@ -58,19 +53,19 @@ export class Cabins {
     this.hits = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage)
     g.setAttribute('aHit', this.hits)
     g.setAttribute('aSweep', this.sweeps)
-    const m = glass(.235), usual = m.onBeforeCompile
+    const m = glass(.235), usual = m.onBeforeCompile, cracks = fractures()
     m.defines = { ...m.defines, CAR_GLASS: '' }
     m.side = THREE.DoubleSide
     m.onBeforeCompile = (s, r) => {
       usual.call(m, s, r)
+      s.uniforms.uFractures = { value: cracks }
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aHit, aSweep; varying vec4 vHit, vSweep; varying vec2 vPane, vSize; varying float vSalt;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vHit = aHit; vSweep = aSweep; vSalt = float(gl_InstanceID);
           vSize = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
           vPane = position.xy * vSize;`)
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vHit; varying vec2 vPane;\n' + WATER)
-        .replace('#include <alphatest_fragment>', `${WEB}#include <alphatest_fragment>`)
-        .replace('#include <opaque_fragment>', `${SHOW_WATER}#include <opaque_fragment>`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vHit; varying vec2 vPane; uniform sampler2D uFractures;\n' + WATER)
+        .replace('#include <opaque_fragment>', `${SHOW_WATER}${FRACTURE}#include <opaque_fragment>`)
     }
     m.customProgramCacheKey = () => 'clod-cabin'
     this.mesh = new THREE.InstancedMesh(g, m, MOST)
@@ -115,6 +110,7 @@ export class Cabins {
     rig.stale = true
     for (const w of rig.windows) {
       w.broken = 0
+      w.shock = undefined
       this.hits.setXYZW(w.slot, 0, 0, 0, 0)
     }
     this.hits.needsUpdate = true
@@ -192,13 +188,26 @@ export class Cabins {
         continue
       }
       const was = w.broken
-      w.broken = Math.min(1, w.broken + 0.22 + s.speed / 26)
+      // Lamination holds the first shock through the body. A second
+      // impact can push the sheet out. Direct hits still punch through.
+      const body = thing.spec.axles && s.contact && s.by && !projectile
+      const same = body && w.shock && this.site.time - w.shock.time < SHOCK_WINDOW
+      if (!same) w.shock = body ? { time: this.site.time, initial: was } : undefined
+      // When two bays of the same wall stop the car, use the stronger
+      // contact, never add two fracture patterns for that one stop.
+      const held = w.shock?.initial === 0
+      const damage = Math.min(held ? .96 : 1, (w.shock?.initial ?? was) + .22 + s.speed / 26)
+      if (damage <= was) continue
+      w.broken = damage
       if (w.broken >= 1) this.smash(rig, w, s.v)
       else {
-        if (was === 0) this.hits.setXYZW(w.slot, x * 0.8, y * 0.8, w.broken, this.site.rng())
+        // The bottom of the pane extends behind the dash. Cracks
+        // transmitted from the bonnet begin above that bonded strip.
+        const start = held ? Math.max(-.20 * pane.h, y * .8) : y * .8
+        if (was === 0) this.hits.setXYZW(w.slot, x * .8, start, w.broken, this.site.rng())
         else this.hits.setZ(w.slot, w.broken)
         this.hits.needsUpdate = true
-        this.site.sound.play('crack', { k: 0.6 + w.broken * 0.4, at: s.at })
+        if (!same) this.site.sound.play('crack', { k: 0.6 + w.broken * 0.4, at: s.at })
         if (was === 0) this.site.events.smashed({ id: w.id, name: 'Windscreen, cracked', cover: 'glass', value: 140 }, s.at)
       }
     }
@@ -218,11 +227,11 @@ export class Cabins {
     const at = new THREE.Vector3().setFromMatrixPosition(W), out = N.setFromMatrixColumn(W, 2), push = { x: out.x * 1.6 + v.x * 0.22, y: 1.2 + Math.max(0, v.y * 0.15), z: out.z * 1.6 + v.z * 0.22 }, big = pane.w * pane.h, spread = Math.min(pane.w, pane.h) * 0.62
     if (pane.screen) {
       // comes out in one sheet, more or less
-      particles.burst('shard', at, { n: Math.round(10 + big * 12), speed: 2.6, size: 0.15, life: 4, color: [0xe6f4f2, 0xcfe6e6, 0xffffff], spread, push })
-      particles.burst('cube', at, { n: Math.round(16 * site.mess), speed: 3, size: 0.03, life: 5, color: CUBES, spread, push })
+      particles.burst('shard', at, { n: Math.round(10 + big * 12), speed: 2.6, size: .084, life: 4, color: [0xe6f4f2, 0xcfe6e6, 0xffffff], spread, push })
+      particles.burst('cube', at, { n: Math.round(16 * site.mess), speed: 3, size: .015, life: 5, color: CUBES, spread, push })
       sound.play('glass', { at })
     } else {
-      particles.burst('cube', at, { n: Math.round((36 + big * 60) * (0.4 + site.mess * 0.6)), speed: 4.2, size: 0.033, life: rng.range(5, 7.5), color: CUBES, spread, push })
+      particles.burst('cube', at, { n: Math.round((36 + big * 60) * (0.4 + site.mess * 0.6)), speed: 4.2, size: .014, life: rng.range(5, 7.5), color: CUBES, spread, push })
       sound.play('cubes', { at })
     }
     site.events.smashed({ id: pane.screen ? w.id - 5000 : w.id, name: pane.screen ? 'Windscreen, all of it' : pane.ry === Math.PI ? 'Back window, toughened' : 'Side window, toughened', cover: 'glass', value: pane.screen ? 260 : 170 }, at)
