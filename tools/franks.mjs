@@ -34,7 +34,12 @@ try {
       c.pumps.every(p => p.sauce.state === 'gone' && p.bottle.visible && p.bottle.scale.y === 1 && p.jet.every(d => !d.visible))
     const catches = []
     need(carts.stalls.length === 4, 'missing cart')
+    const awnings = town.buildings.flatMap(b => b.shell.signs)
+      .filter(s => s.spec.name.endsWith(' awning')).map(s => new T.Box3().setFromObject(s.spec.object, true))
+    need(awnings.length > 0, 'no awnings to check')
     for (const [i, c] of carts.stalls.entries()) {
+      const canopy = new T.Box3().setFromObject(c.shade, true)
+      need(!awnings.some(a => a.intersectsBox(canopy)), 'awning over cart ' + i)
       const hz = [30, 60, 120, 60][i], z = [.926, 1.122, 1.338, 1.253][i]
       const tray = c.grill[1], groups = tray.food.colliders[0].collisionGroups()
       stand(c, tray.lever.position.x, z)
@@ -55,9 +60,8 @@ try {
       catches.push({ hz, z, error })
     }
 
-    const c = carts.stalls.find(c => c.cart.home.p.x > 10)
     town.reset()
-    for (const [i, p] of c.pumps.entries()) {
+    for (const c of carts.stalls) for (const [i, p] of c.pumps.entries()) {
       stand(c, p.key.position.x)
       need(carts.hint(g.walker.pos)?.includes(i ? 'mustard' : 'ketchup'), 'wrong button')
       tap('KeyQ')
@@ -66,6 +70,7 @@ try {
       wait(26)
       need(p.jet.every(d => !d.visible) && c.grill[3].roll.children[i].visible && heard.includes('sizzle') && heard.includes('squeak'), 'no dressing')
     }
+    const c = carts.stalls.find(c => c.cart.home.p.x > 10)
     stand(c, -.194)
     tap('KeyQ')
     wait(25)

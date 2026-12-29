@@ -411,7 +411,8 @@ export class Shell {
     this.signs.push(...board(s, { name: `${shop.name} sign`, lines: [shop.name.toUpperCase()], w: w * 0.86, h: 0.72,
       bg: shop.signBg, ink: shop.signInk, trade: shop.goods, at: to(0, 4.2, 0.24), ry: spec.ry }))
     // striped canvas: the best trampoline money can buy
-    const canvas = new Batch(), shapes = awning(canvas, w, shop)
-    this.signs.push(s.add({ name: `${shop.name} awning`, cover: 'building', value: 380, nature: 'bolted', at: to(0, 3.05, 1.3), ry: spec.ry, bounce: 0.95, spring: .74, mass: 60, grip: 1100, object: canvas.mesh(), shapes }))
+    const inset = shop.openBay ? this.bay(this.structure.grid.cols - 1).w - .5 : 0
+    const canvas = new Batch(), shapes = awning(canvas, w - inset, shop)
+    this.signs.push(s.add({ name: `${shop.name} awning`, cover: 'building', value: 380, nature: 'bolted', at: to(-inset / 2, 3.05, 1.3), ry: spec.ry, bounce: 0.95, spring: .74, mass: 60, grip: 1100, object: canvas.mesh(), shapes }))
   }
 }

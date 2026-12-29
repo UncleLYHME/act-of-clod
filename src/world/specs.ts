@@ -6,6 +6,8 @@ export interface Shop {
   name: string
   color: number
   awning: readonly [number, number]
+  /** Leave the last display window uncovered for a pavement stall. */
+  openBay?: boolean
   signBg: string
   signInk: string
   goods: Trade
