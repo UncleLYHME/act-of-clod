@@ -8,12 +8,21 @@ export default [
   {
     name: 'speed-budget',
     js: `(() => {
-      const { game } = clod, out = {}
+      const { game, camera, post } = clod, out = {}
       ${COUNT}
       try {
         game.play('single')
         clod.step(20, 1 / 60, false)
         out.aim = frames(6)
+        // Look behind between scheduled maps, then back at the sling.
+        // The next frames include shadows from every direction.
+        const facing = camera.quaternion.clone()
+        try {
+          post.frame = 1
+          camera.rotateY(Math.PI)
+          post.render(0)
+        } finally { camera.quaternion.copy(facing) }
+        out.turn = frames(6)
         bot.fling({ yaw: 0.05, pitch: 0.3 })
         clod.step(50, 1 / 60, false)
         out.flight = frames(6)

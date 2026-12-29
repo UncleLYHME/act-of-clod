@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Ragdoll } from '../actor/ragdoll.ts'
 import { LAYER } from '../gfx/layers.ts'
 import { Roll } from '../gfx/roll.ts'
-import { PATTERN, surfaceUniforms } from '../gfx/surface.ts'
+import { mirrorSides, PATTERN, surfaceUniforms } from '../gfx/surface.ts'
 import type { Limb } from '../physics/physics.ts'
 import { fractures } from '../world/cars/laminate.ts'
 import type { Site } from '../world/context.ts'
@@ -174,6 +174,7 @@ export class LookingGlass {
     pass.matrixWorldAutoUpdate = false
     pass.background = surfaceUniforms.uMid.value
     pass.overrideMaterial = reflectedPaint(this.left, this.right)
+    mirrorSides(pass.overrideMaterial)
     for (const child of site.scene.children) if (child instanceof Roll) pass.children.push(child)
     this.camera.layers.enable(LAYER.away)
     this.camera.layers.enable(LAYER.portrait)

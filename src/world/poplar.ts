@@ -1,15 +1,14 @@
 import * as THREE from 'three'
 import { makeRng, TAU } from '../core/math.ts'
-import { Batch, prototype, solid } from '../gfx/batch.ts'
-import { silhouettes } from '../gfx/pool.ts'
+import { Batch, prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Shape } from '../physics/thing.ts'
 import { Wood } from './branches.ts'
-import { leaflet } from './canopy.ts'
+import { type Crown, foliageMesh, layers, leaflet } from './canopy.ts'
 
 const { cos, sin } = Math
 const spray = leaflet(), heart = new THREE.IcosahedronGeometry(1, 0)
-const foliage = new Map<string, THREE.BufferGeometry>()
+const foliage = new Map<string, Crown>()
 const height = (kind: number): number => [8.72, 7.3, 6.86, 7.96][kind] ?? 8
 
 /** A central leader and steep forks, closer together near the tip.
@@ -52,12 +51,13 @@ function forks(b: Batch, kind: number, snow?: number): void {
  * Leaves lean out from the centre and get lighter above the canopy. */
 function column(base: number, kind: number): THREE.Mesh {
   const key = `${base}-${kind}`, known = foliage.get(key)
-  if (known) return solid(known)
+  if (known) return foliageMesh(known)
   const fine = new Batch(), mid = new Batch(), far = new Batch(), last = new Batch()
+  const core = [new Batch(), new Batch(), new Batch(), new Batch()] as const
   const r = makeRng(88657 + kind)
   buds(kind, (i, p, dx, dy, a) => {
     const green = new THREE.Color(base).offsetHSL(.023 * sin(i * .68), -.05, 0).multiplyScalar(.78 + .017 * i)
-    for (const [batch, scale, tint] of [[fine, .82, .61], [mid, .87, .68], [far, .95, .77], [last, 1.03, .87]] as const) {
+    for (const [batch, scale, tint] of [[core[0], .82, .61], [core[1], .87, .68], [core[2], .95, .77], [core[3], 1.03, .87]] as const) {
       batch.put(heart, green.clone().multiplyScalar(tint), LOOK.matte, p.x, p.y, p.z,
         { s: [dx * scale, dy * scale, dx * scale], rx: .13 * cos(a), ry: a, rz: -.15 * sin(a) })
     }
@@ -78,10 +78,9 @@ function column(base: number, kind: number): THREE.Mesh {
       }
     }
   })
-  const geo = fine.bake()
-  silhouettes.set(geo, [mid.bake(), far.bake(), last.bake()])
+  const geo = { sprays: layers(fine, mid, far, last), core: layers(...core) }
   foliage.set(key, geo)
-  return solid(geo)
+  return foliageMesh(geo)
 }
 
 export function poplar(kind: number, snow: number) {

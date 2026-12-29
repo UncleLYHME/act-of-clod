@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { CLOTH, POSE, type Crowd } from '../life/crowd.ts'
 import { LAYER } from './layers.ts'
 import type { Pool } from './pool.ts'
-import { PATTERN, surfaceUniforms } from './surface.ts'
+import { mirrorSides, PATTERN, surfaceUniforms } from './surface.ts'
 import { SUN } from './sky.ts'
 
 /** A single wide, short-range view behind the car. Share the street
@@ -73,6 +73,7 @@ export class Rear {
           gl_FragColor = vec4(mix(paint, horizon, fog), 1.);
         }`,
     })
+    mirrorSides(pass.overrideMaterial)
     pass.children.push(footprints)
     // Borrow the big batches without reparenting them. Their lists
     // are culled by each camera, from the same frame's world matrices.

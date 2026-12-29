@@ -310,10 +310,22 @@ const peepers = new Set<THREE.Material>()
 /** A copy, for something that needs to change a few things. */
 export function variant(cracked = false): THREE.MeshStandardMaterial {
   const from = surface(cracked), m = from.clone()
+  // MeshStandardMaterial.copy reinstates STANDARD and drops options
+  // already active at load time, including the Fast lighting path.
+  m.defines = { ...from.defines }
   m.onBeforeCompile = from.onBeforeCompile
   m.customProgramCacheKey = from.customProgramCacheKey
   peepers.add(m)
   return m
+}
+
+/** The reflection shaders borrow the street batches. Only two-sided
+ * batches (leaves) should show their backs in the glass. */
+export function mirrorSides(paint: THREE.Material): void {
+  paint.onBeforeRender = (_r, _s, _eye, _g, part) => {
+    paint.side = part instanceof THREE.BatchedMesh && part.material.side === THREE.DoubleSide
+      ? THREE.DoubleSide : THREE.FrontSide
+  }
 }
 /** Glass, for a shape that has been through `pane`: what is behind it, and the sky and the street in front of it. */
 export function glass(opacity: number): THREE.MeshStandardMaterial {

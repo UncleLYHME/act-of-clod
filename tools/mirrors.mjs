@@ -1,13 +1,14 @@
 // Use the painted pixels, not just the rear camera's position. The milk
 // float should pass from left to right in the glass, then leave it.
 import assert from 'node:assert/strict'
+import { DoubleSide, FrontSide } from 'three'
 import { open } from './browser.mjs'
 
 const { page, browser, errors } = await open('?manual&q=low&blank', { width: 1104, height: 621 })
 
 try {
   for (const truck of [false, true]) {
-    const result = await page.evaluate(truck => {
+    const result = await page.evaluate(({ truck, DoubleSide, FrontSide }) => {
       const { game: g, input, step, THREE: T, renderer, camera, post } = clod
       const check = (yes, why) => { if (!yes) throw Error(why) }
       const wait = (n = 1) => step(n, 1 / 60, false)
@@ -39,8 +40,20 @@ try {
       set(car, 0, 0)
       const { driverView } = g.rig, { mirrors } = driverView, { rear } = mirrors
       const glass = mirrors.housing.children[1], gl = renderer.getContext()
-      const render = renderer.render
-      let rearDraws = 0
+      const render = renderer.render, draw = renderer.renderBufferDirect
+      let rearDraws = 0, leaves = 0, solids = 0
+      renderer.renderBufferDirect = function (eye, scene, geometry, paint, object, group) {
+        if (eye === rear.camera && object.isBatchedMesh) {
+          if (object.material.side === DoubleSide) {
+            check(paint.side === DoubleSide, 'rear mirror culled the underside of the leaves')
+            leaves++
+          } else {
+            check(paint.side === FrontSide, 'rear mirror showed the inside of a solid object')
+            solids++
+          }
+        }
+        return draw.call(this, eye, scene, geometry, paint, object, group)
+      }
       renderer.render = function (scene, eye) {
         if (eye === rear.camera) rearDraws++
         return render.call(this, scene, eye)
@@ -90,9 +103,13 @@ try {
         post.render(0)
         check(!mirrors.group.visible && rearDraws === count + 1, 'chase view still drew a mirror')
         check(gl.getError() === gl.NO_ERROR, 'WebGL error')
-      } finally { renderer.render = render }
+        check(leaves && solids, 'rear mirror missed the leaf or street batch')
+      } finally {
+        renderer.render = render
+        renderer.renderBufferDirect = draw
+      }
       return { truck, samples, rearDraws }
-    }, truck)
+    }, { truck, DoubleSide, FrontSide })
     console.log(JSON.stringify(result))
     const [left, right, away, back] = result.samples
     assert.ok(left[1] < -18 && right[1] > 18 && back[1] < -18, 'mirror direction or stale image')

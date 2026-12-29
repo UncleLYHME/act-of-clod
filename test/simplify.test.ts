@@ -3,8 +3,10 @@ import { test } from 'node:test'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { levels } from '../src/gfx/pool.ts'
+import { hurry, surface, variant } from '../src/gfx/surface.ts'
 import { simplifier, simplify } from '../src/gfx/simplify.ts'
-import { canopy } from '../src/world/canopy.ts'
+import { canopy, leaflet } from '../src/world/canopy.ts'
+import { poplar } from '../src/world/poplar.ts'
 
 const tris = (g: THREE.BufferGeometry): number => (g.index?.count ?? 0) / 3
 const size = (g: THREE.BufferGeometry): THREE.Vector3 => {
@@ -48,6 +50,34 @@ test('a cloud keeps its string however far away it is', () => {
   const cloud = mergeGeometries([new THREE.SphereGeometry(2, 24, 16), new THREE.CylinderGeometry(0.02, 0.02, 20, 6).translate(0, 11, 0)])
   for (const g of levels(cloud)) assert.ok(size(g ?? new THREE.BufferGeometry()).y > 20)
   assert.deepEqual(levels(new THREE.SphereGeometry(0.02, 8, 6)).map((g) => g !== null), [true, false, false, false])
+})
+
+test('copied materials keep the lighting path selected before the town loaded', () => {
+  hurry(true)
+  try {
+    const m = variant()
+    assert.equal(m.defines?.BRISK, '')
+    assert.notEqual(m.defines, surface().defines)
+  } finally { hurry(false) }
+})
+
+test('every leaf is visible from the street and the sky with one set of faces', () => {
+  const round = canopy(0x73994a, 1, 2), tall = poplar(1, 0xf6f9fc).crown(0x97aa49)
+  assert.equal(tris(leaflet()), 3)
+  assert.ok(!Array.isArray(round.material))
+  assert.equal(round.material.side, THREE.DoubleSide)
+  assert.equal(round.material, tall.material)
+  for (const crown of [round, tall]) {
+    assert.ok(crown.castShadow && crown.receiveShadow)
+    const core = crown.children[0]
+    assert.ok(core instanceof THREE.Mesh && core.castShadow && core.material.side === THREE.FrontSide)
+    for (const view of levels(crown.geometry)) {
+      const indices = view!.index!.array
+      const faces = new Set<string>()
+      for (let i = 0; i < indices.length; i += 3) faces.add(indices.slice(i, i + 3).sort().join())
+      assert.equal(faces.size, indices.length / 3)
+    }
+  }
 })
 
 test('the four shapes of tree keep their outline when seen from across town', () => {

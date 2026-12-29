@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { makeRng, TAU } from '../core/math.ts'
 import { Batch, solid } from '../gfx/batch.ts'
 import { silhouettes } from '../gfx/pool.ts'
-import { LOOK } from '../gfx/surface.ts'
+import { LOOK, variant } from '../gfx/surface.ts'
 
 /** The branch, leaves and snow all follow the same outline. */
 export function bough(i: number, variety: number): { angle: number; reach: number; height: number } {
@@ -21,20 +21,53 @@ export const boughs = (size: number, variety: number, visit: Bough): void => {
   }
 }
 
-// A folded spray of leaves. The back is visible from the pavement, the top from the sling.
+// Share one material for both kinds of tree. Each leaf casts a shadow
+// and can be seen from below without a second copy of every triangle.
+let leaves: THREE.MeshStandardMaterial | undefined
+export interface Crown { sprays: THREE.BufferGeometry; core: THREE.BufferGeometry }
+
+/** Keep the opaque centre in the ordinary batch. Only its back faces
+ * cast shadows, even when the sun uses the larger distant silhouette. */
+export function layers(near: Batch, mid: Batch, far: Batch, last: Batch): THREE.BufferGeometry {
+  const g = near.bake()
+  silhouettes.set(g, [mid.bake(), far.bake(), last.bake()])
+  return g
+}
+
+export function foliageMesh({ sprays, core }: Crown): THREE.Mesh {
+  if (!leaves) {
+    leaves = variant()
+    leaves.side = THREE.DoubleSide
+    // Daylight shows through a leaf. Keep the sunlit normal on the
+    // underside too, with a little less colour coming through.
+    const standard = leaves.onBeforeCompile
+    leaves.customProgramCacheKey = () => 'clod-leaves'
+    leaves.onBeforeCompile = (shader, renderer) => {
+      standard(shader, renderer)
+      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `
+        #undef DOUBLE_SIDED
+        #include <normal_fragment_begin>
+        if (!gl_FrontFacing) diffuseColor.rgb *= .82;`)
+    }
+  }
+  const mesh = solid(sprays)
+  mesh.material = leaves
+  mesh.add(solid(core))
+  return mesh
+}
+
+// A folded spray of leaves.
 export function leaflet(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute([
     0, -0.02, 0, -0.41, 0.08, 0.46, -0.165, 0.05, 0.823, 0.126, 0, 1, 0.37, 0.16, 0.472,
   ], 3))
-  const faces = [0, 1, 4, 4, 1, 2, 4, 2, 3]
-  g.setIndex(faces)
+  g.setIndex([0, 1, 4, 4, 1, 2, 4, 2, 3])
   g.computeVertexNormals()
-  g.setIndex([...faces, ...faces.reverse()])
   return g
 }
 
-const LEAF = leaflet(), TIP = LEAF.clone().setIndex([0, 1, 3, 3, 4, 0, 3, 1, 0, 0, 4, 3])
+const LEAF = leaflet(), TIP = LEAF.clone().setIndex([0, 1, 3, 3, 4, 0])
 const SHADE = new THREE.IcosahedronGeometry(1, 1)
 const points = SHADE.getAttribute('position')
 // Break up the outline of a bough without opening gaps between its faces.
@@ -44,15 +77,16 @@ for (let i = 0; i < points.count; i++) {
   points.setXYZ(i, k * x, k * y * 0.68, k * z)
 }
 
-const grown = new Map<string, THREE.BufferGeometry>()
+const grown = new Map<string, Crown>()
 export function canopy(color: number, size: number, variety: number): THREE.Mesh {
   const key = `${color}|${size}|${variety}`, known = grown.get(key)
-  if (known) return solid(known)
+  if (known) return foliageMesh(known)
   const b = new Batch(), middle = new Batch(), far = new Batch(), last = new Batch()
+  const core = [new Batch(), new Batch(), new Batch(), new Batch()] as const
   const rng = makeRng(329 + variety * 3)
   boughs(size, variety, (x, y, z, r, i) => {
     const hue = new THREE.Color(color).offsetHSL((i % 3 - 1) * 0.017, -0.04, 0)
-    for (const [view, tint, scale] of [[b, 0.47, 1], [middle, 0.51, 1.03], [far, 0.69, 1.11], [last, 0.84, 1.16]] as const) {
+    for (const [view, tint, scale] of [[core[0], 0.47, 1], [core[1], 0.51, 1.03], [core[2], 0.69, 1.11], [core[3], 0.84, 1.16]] as const) {
       view.put(SHADE, hue.clone().multiplyScalar(tint), LOOK.matte, x, y, z, { s: r * scale, ry: i })
     }
     // Two tiers of overlapping fans and a light, upward-growing tip.
@@ -77,10 +111,9 @@ export function canopy(color: number, size: number, variety: number): THREE.Mesh
       }
     }
   })
-  const crown = b.bake()
-  silhouettes.set(crown, [middle.bake(), far.bake(), last.bake()])
+  const crown = { sprays: layers(b, middle, far, last), core: layers(...core) }
   grown.set(key, crown)
-  return solid(crown)
+  return foliageMesh(crown)
 }
 
 export function snowcaps(b: Batch, size: number, snow: number, variety: number): void {
