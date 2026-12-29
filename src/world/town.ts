@@ -324,9 +324,9 @@ export class Town {
     for (const car of this.vehicles) {
       const a = car.spec.axles
       if (!a) continue
-      const lit = a.hazards.visible
+      const lit = a.signals.lit
       a.settle(h, this.life.lights.calm)
-      if (a.occupied && lit !== a.hazards.visible) this.site.sound.play('tick', { at: where(car), k: lit ? .32 : .42 })
+      if (a.occupied && lit !== a.signals.lit) this.site.sound.play('tick', { at: where(car), k: lit ? .32 : .42 })
     }
     this.tower.step(this.site, h)
     if (this.tower.board.step(this.tower.blocks[2], h)) {

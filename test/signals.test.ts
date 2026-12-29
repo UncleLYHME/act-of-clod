@@ -12,7 +12,7 @@ for (const van of [false, true]) {
     a.illuminate(true)
     a.distress()
     a.settle(1 / 60)
-    assert.ok(a.hazards.visible)
+    assert.ok(a.signals.bulbs.every(b => b.visible))
     a.root.updateMatrixWorld(true)
     const surfaces: THREE.Object3D[] = []
     a.root.traverseVisible(o => { if (o instanceof THREE.Mesh) surfaces.push(o) })
@@ -24,8 +24,8 @@ for (const van of [false, true]) {
         assert.ok(hits[0]?.object === lens, 'obscured bulb on ' + [side, x, y])
         assert.ok(hits.find(h => h.object !== lens)?.object === a.chassis, 'no lens behind bulb')
       }
-      through(van ? .733 : .637, van ? .104 : -.116, 1, a.hazards)
-      through(van ? .837 : .672, van ? .037 : .009, -1, a.hazards)
+      through(van ? .733 : .637, van ? .104 : -.116, 1, a.signals.bulb(side))
+      through(van ? .837 : .672, van ? .037 : .009, -1, a.signals.bulb(side))
       through(van ? .737 : .572, van ? .037 : .009, -1, a.reverse)
     }
   })
@@ -40,14 +40,14 @@ test('ten warning flashes at every frame rate, independent of ignition, lamps, a
     for (let i = 0; i < 7 * rate; i++) {
       if (i === rate) a.switchLights()
       if (i === 2 * rate) a.input(null)
-      const on = a.hazards.visible
+      const on = a.signals.bulbs.every(b => b.visible)
       a.settle(1 / rate)
-      if (on !== a.hazards.visible) edges.push(i / rate)
+      if (on !== a.signals.bulbs.every(b => b.visible)) edges.push(i / rate)
       assert.ok(!a.braking && !a.backing)
     }
     assert.equal(edges.length, 20)
     edges.forEach((at, i) => assert.ok(Math.abs(at - .32 * i) <= 1 / rate + .00001))
-    assert.ok(!a.hazards.visible)
+    assert.ok(a.signals.bulbs.every(b => !b.visible))
     a.reset()
   }
 })
@@ -58,13 +58,13 @@ test('Calm keeps a steady warning until timeout, reset or repair', () => {
     a.distress()
     for (let i = 0; i < 380; i++) {
       a.settle(1 / 60, true)
-      assert.ok(a.hazards.visible)
+      assert.ok(a.signals.bulbs.every(b => b.visible))
     }
     if (end === 'repair') a.clearWarning()
     if (end === 'reset') a.reset()
     a.settle(.1, true)
-    assert.ok(!a.hazards.visible)
+    assert.ok(a.signals.bulbs.every(b => !b.visible))
     a.settle(.1)
-    assert.ok(!a.hazards.visible)
+    assert.ok(a.signals.bulbs.every(b => !b.visible))
   }
 })

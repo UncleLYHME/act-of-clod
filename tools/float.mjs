@@ -26,8 +26,8 @@ try {
     const rack = chassis.children.find(o => o.name === 'Unstrapped pints')
     const roof = chassis.children.find(o => o.name === 'Dairy canopy')
     const parts = new Set([chassis, rack, roof, ...cargo])
-    const { lamps, hazards, bumpers } = truck.spec.axles
-    const nose = [chassis, hazards, bumpers[0].mesh, ...lamps.flatMap(l => [l.frame.children[0], l.lit])]
+    const { lamps, signals, bumpers } = truck.spec.axles
+    const nose = [chassis, ...signals.bulbs, bumpers[0].mesh, ...lamps.flatMap(l => [l.frame.children[0], l.lit])]
     const views = new Map()
     // Raycast the same index ranges the browser uses down the road.
     for (const { all, members } of g.pool.tubs) for (const m of members) if (nose.includes(m.mesh)) {
@@ -68,14 +68,14 @@ try {
         need(axle.warn(), 'parked alarm would not start')
         advance()
         chassis.updateWorldMatrix(true, true)
-        need(axle.hazards.visible, 'alarm did not flash')
+        need(signals.bulbs.every(o => o.visible), 'alarm did not flash')
         for (const e of [-1, 1]) {
           const from = chassis.localToWorld(new T.Vector3(.795 * e, .167, 2.5))
           const d = new T.Vector3(0, 0, -1).transformDirection(chassis.matrixWorld)
           const ray = new T.Raycaster(from, d, 0, 1)
           ray.layers.enableAll() // pooled lamps and the cab use separate layers
-          const hits = ray.intersectObjects([chassis, axle.hazards], false)
-          need(hits.length && hits[0].object === axle.hazards, 'front hazard obscured on side ' + e)
+          const hits = ray.intersectObjects([chassis, ...signals.bulbs], false)
+          need(hits.length && hits[0].object === signals.bulb(e), 'front hazard obscured on side ' + e)
         }
         for (let level = 0; level < 4; level++) {
           const shapes = nose.map(part => {
@@ -84,7 +84,7 @@ try {
             return view
           })
           for (const lamp of lamps) {
-            for (const [p, target] of [[lamp.frontSignal, hazards], [lamp.frame.position, lamp.lit]]) {
+            for (const [p, target] of [[lamp.frontSignal, signals.bulb(lamp.side)], [lamp.frame.position, lamp.lit]]) {
               const start = chassis.localToWorld(p.clone().setZ(2.5))
               const ray = new T.Raycaster(start, new T.Vector3(0, 0, -1).transformDirection(chassis.matrixWorld), 0, 1)
               need(ray.intersectObjects(shapes, false)[0]?.object === views.get(target)[level], 'light covered at level ' + level)
@@ -92,7 +92,7 @@ try {
           }
         }
         advance(18)
-        need(!axle.hazards.visible, 'hazard stayed lit')
+        need(signals.bulbs.every(o => !o.visible), 'hazard stayed lit')
       }
       const side = rate === 60 ? 1 : -1
       const at = new T.Vector3(side * 1.68, 0, .72).applyQuaternion(q).add(p)

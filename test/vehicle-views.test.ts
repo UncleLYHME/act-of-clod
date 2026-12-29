@@ -69,8 +69,8 @@ for (const truck of [false, true]) {
         }
       }
       for (const lamp of a.lamps) {
-        for (const [p, lens] of [[lamp.frame.position, lamp.lit], [lamp.frontSignal, a.hazards],
-          [lamp.rearSignal, a.hazards], [lamp.tail, a.stop]] as const) {
+        for (const [p, lens] of [[lamp.frame.position, lamp.lit], [lamp.frontSignal, a.signals.bulb(lamp.side)],
+          [lamp.rearSignal, a.signals.bulb(lamp.side)], [lamp.tail, a.stop]] as const) {
           visible(p.clone().setZ(3 * Math.sign(p.z)), p, lens, 'light at ' + p.toArray())
         }
       }

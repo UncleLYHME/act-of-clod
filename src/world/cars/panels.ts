@@ -92,7 +92,7 @@ export class Panels {
       this.press(a, a.reverse, true)
       this.press(a, a.tail, true)
     }
-    if (a.wear.rear.crease || a.wear.front.crease) this.press(a, a.hazards, true)
+    if (a.wear.rear.crease || a.wear.front.crease) for (const side of a.signals.bulbs) this.press(a, side, true)
     for (const bar of a.bumpers) {
       if ((bar.front ? a.wear.front : a.wear.rear).bumper >= .69) this.press(a, bar.exposed)
     }
@@ -156,7 +156,7 @@ export class Panels {
   straighten(a: Axles, progress: number): void {
     if (!this.strokes.length) for (const [mesh, base] of this.original) {
       const bent = mesh.geometry
-      const lights = mesh === a.hazards || mesh === a.stop || mesh === a.reverse || mesh === a.tail
+      const lights = a.signals.bulbs.includes(mesh) || mesh === a.stop || mesh === a.reverse || mesh === a.tail
       const p = bent.getAttribute('position'), src = base.getAttribute('position')
       // The collapsed triangles of a smashed lens stay hidden while
       // the other lamp travels with its wing.

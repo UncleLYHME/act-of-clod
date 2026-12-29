@@ -108,7 +108,7 @@ export class Glints {
       const running = axles.occupied || (t.spec.nature === 'moved' && t.state === 'home')
       axles.automatic(running, dim)
       if (axles.occupied && axles.headlights) this.beams.cast(t, night ? 1.04 : dim ? .66 : .22)
-      const warning = axles.hazards.visible
+      const warning = axles.signals.lit
       if (!(rain || night) || !(running || warning) || object.position.distanceToSquared(eye) > 58 ** 2) continue
       const { position: p, quaternion: q } = object
       if (p.y < 0.3 || p.y > 1.6 || AXIS.set(0, 1, 0).applyQuaternion(q).y < 0.83) continue
@@ -128,7 +128,7 @@ export class Glints {
           POINT.applyQuaternion(axles.chassis.quaternion).applyQuaternion(q).add(p)
           this.reflect(eye, POINT, c, k * (front ? 1.04 : axles.braking ? 1.67 : .59), .39)
         }
-        if (warning) {
+        if (axles.signals.bulb(lamp.side).visible) {
           POINT.copy(front ? lamp.frontSignal : lamp.rearSignal)
           POINT.applyQuaternion(axles.chassis.quaternion).applyQuaternion(q).add(p)
           this.reflect(eye, POINT, AMBER, k * 1.21, .32)

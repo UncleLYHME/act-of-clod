@@ -97,6 +97,7 @@ export class Car implements Vehicle {
   drive(want: number, h: number, careful = true): void {
     const { road, thing } = this
     if (!road || !this.driving) return
+    thing.spec.axles?.signals.approach(road.signal(this.s))
     if (careful && (this.look -= h) < 0) {
       this.look = 0.09
       this.peer(4 + this.v * this.v / 12 + this.v * 0.4)

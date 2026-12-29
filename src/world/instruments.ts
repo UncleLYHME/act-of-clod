@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
+import type { Signals } from './cars/signals.ts'
 import { letter } from './plates.ts'
 
 const BLACK = 0x252538, INK = 0x112836, IVORY = 0xfff0c5, CHROME = 0xc5cfce, TRIM = 0x4d5159
@@ -106,33 +107,42 @@ export class Instruments {
     b.box(.008, .016, .002, .004, 0, 0, green, LOOK.glow, .001)
     for (const i of [-1, 0, 1]) b.box(.011, .0024, .002, -.009, i * .006 - .002, 0, green, LOOK.glow, 0, { rz: .29 })
   })
-  private readonly arrows = prototype('hazard telltales', b => {
-    const green = 0x65ff9d
-    for (const e of [-1, 1]) {
+  // The fascia faces back into the cab. Mirror the local direction
+  // so the left arrow appears on the driver's left.
+  private readonly arrows = [-1, 1].map(side => {
+    const green = 0x65ff9d, e = -side
+    return prototype('direction arrow:' + side, b => {
       b.box(.022, .006, .002, .041 * e, 0, 0, green, LOOK.glow, 0)
       for (const d of [-1, 1]) {
         b.box(.015, .005, .002, .047 * e, .0043 * d, 0, green, LOOK.glow, 0, { rz: -.75 * d * e })
       }
-    }
+    })
   })
   constructor(van: boolean) {
     this.group.position.set(0, van ? .664 : .339, van ? 1.478 : .592)
     this.speed.position.x += cluster(van)
     this.revs.position.x += cluster(van)
     this.dipped.position.set(REV.x + cluster(van), -.035, .038)
-    this.arrows.position.copy(this.dipped.position)
-    this.arrows.visible = this.dipped.visible = false
+    this.dipped.visible = false
+    for (const arrow of this.arrows) {
+      arrow.position.copy(this.dipped.position)
+      arrow.visible = false
+    }
     this.group.rotation.set(-.24, Math.PI, 0, 'YXZ')
     const board = prototype('fascia:' + van, b => fascia(b, van))
-    for (const m of [board, this.speed, this.revs, this.dipped, this.arrows]) {
+    for (const m of [board, this.speed, this.revs, this.dipped, ...this.arrows]) {
       m.castShadow = false
       this.group.add(m)
     }
   }
-  draw(near: boolean, kph: number, rpm: number, headlights: boolean, hazards: boolean): boolean {
-    const changed = this.group.visible !== near || this.dipped.visible !== headlights || this.arrows.visible !== hazards
+  draw(near: boolean, kph: number, rpm: number, headlights: boolean, signals: Signals): boolean {
+    let changed = this.group.visible !== near || this.dipped.visible !== headlights
     this.dipped.visible = headlights
-    this.arrows.visible = hazards
+    for (let i = 0; i < this.arrows.length; i++) {
+      const arrow = this.arrows[i]!, on = signals.bulbs[i]!.visible
+      if (arrow.visible !== on) changed = true
+      arrow.visible = on
+    }
     this.group.visible = near
     if (!near) return changed
     const speed = angle(kph / SPEED.top), revs = angle(rpm / REV.top)

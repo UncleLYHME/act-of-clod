@@ -89,11 +89,11 @@ try {
     start(-2.41, -21.65, -Math.PI / 2)
     sms(14)
     const car = hits[0]
-    need(heard.includes('alarm') && car?.spec.axles?.hazards.visible && !car.spec.burning(), 'No alarm')
+    need(heard.includes('alarm') && car?.spec.axles?.signals.both && !car.spec.burning(), 'No alarm')
     const flashes = []
     for (let i = 0; i < 90; ++i) {
       wait()
-      const v = car.spec.axles.hazards.visible
+      const v = car.spec.axles.signals.both
       if (flashes.at(-1) !== v) flashes.push(v)
     }
     need(flashes.length === 6 && !flashes.at(-1) && !car.spec.axles.braking, 'Stop lights or stuck flashers ' + flashes)

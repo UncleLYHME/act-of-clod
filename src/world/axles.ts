@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { flasher, reversing } from './cars/signals.ts'
+import { reversing, Signals } from './cars/signals.ts'
 import { CarDoor } from './car-door.ts'
 import { Bumper, hub } from './cars/parts.ts'
 import { Headlamp } from './cars/lenses.ts'
@@ -9,8 +9,6 @@ import { carPart } from './cars/views.ts'
 import { roadWheel } from './cars/wheel.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Shape, ThingSpec } from '../physics/thing.ts'
-
-const INTERVAL = .64
 
 export { roadWheel }
 
@@ -50,15 +48,13 @@ export class Axles {
   private rollRate = 0
   private previous = 0
   private lit = 0
-  private alarm = 0
-  private emergency = 0
   /** Time before the windscreen dries after a soaking. */
   wet = 0
   /** Driver's instruments, read alongside the wheel angle. */
   kph = 0
   revs = 0
   horn = 0
-  readonly hazards: THREE.Mesh
+  readonly signals: Signals
   private angle = 0
   private driver: number | null = null
 
@@ -104,14 +100,9 @@ export class Axles {
     this.reverse = carPart(`reverse${truck}`, b => {
       for (const e of [-1, 1]) reversing(b, e, truck, true)
     })
-    this.hazards = carPart(`hazards${truck}:${round}`, b => {
-      for (const e of [-1, 1]) {
-        flasher(b, e, true, truck, round, true)
-        flasher(b, e, false, truck, round, true)
-      }
-    })
-    this.stop.castShadow = this.reverse.castShadow = this.hazards.castShadow = false
-    chassis.add(this.hazards)
+    this.signals = new Signals(truck, round)
+    this.stop.castShadow = this.reverse.castShadow = false
+    chassis.add(...this.signals.bulbs)
     chassis.add(this.stop, this.reverse, this.tail)
     this.root.add(chassis)
     this.reset()
@@ -170,21 +161,10 @@ export class Axles {
   }
 
   /** A short alarm. Flashers are independent of the actual brake lights. */
-  warn(): boolean {
-    if (this.alarm > 0 || this.occupied) return false
-    this.alarm = 1.26
-    return true
-  }
-
-  /** Ten flashes, even after getting out. A second blow extends the
-   * warning without making the lamps blink faster. */
-  distress(): void {
-    this.emergency = 10 * INTERVAL + this.emergency % INTERVAL
-  }
-
+  warn(): boolean { return !this.occupied && this.signals.warn() }
+  distress(): void { this.signals.distress() }
   clearWarning(): void {
-    this.alarm = this.emergency = 0
-    this.hazards.visible = false
+    this.signals.reset()
     this.root.userData.stir++
   }
 
@@ -193,16 +173,7 @@ export class Axles {
   settle(h: number, calm = false): void {
     this.wear.step(h)
     if (this.wet > 0) this.wet = Math.max(0, this.wet - h)
-    if (this.alarm > 0 || this.emergency > 0) {
-      this.alarm = this.occupied ? 0 : Math.max(0, this.alarm - h)
-      this.emergency = Math.max(0, this.emergency - h)
-      const on = calm ? this.emergency + this.alarm > 0 : this.emergency > 0
-        ? this.emergency % INTERVAL > INTERVAL / 2 : this.alarm % .42 > .218
-      if (this.hazards.visible !== on) {
-        this.hazards.visible = on
-        this.root.userData.stir++
-      }
-    }
+    if (this.signals.step(h, this.occupied, calm)) this.root.userData.stir++
     const r = this.chassis.rotation
     if (!(r.x || r.z || this.pitchRate || this.rollRate || this.nose || this.sway)) return
     const w = this.truck ? 12 : 15
@@ -218,7 +189,8 @@ export class Axles {
   }
 
   /** A parked front pair can turn before the car starts moving. */
-  input(angle: number | null, brake = false, reverse = false): void {
+  input(angle: number | null, brake = false, reverse = false, turn = 0): void {
+    this.signals.steer(angle === null || reverse ? 0 : turn)
     if (angle !== null) this.lit = 0
     else {
       this.manual = null

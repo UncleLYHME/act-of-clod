@@ -3,14 +3,18 @@ import { clamp } from '../core/math.ts'
 
 export interface Pose { x: number; z: number; yaw: number }
 type P = readonly [number, number]
+type Turn = { from: number; to: number; side: -1 | 1 }
+const ARC_STEPS = 8
 
 /** A line down the middle of a lane, with the corners taken off. */
 export class Road {
   readonly length: number
   private readonly pts: { x: number; z: number; s: number }[] = []
+  private readonly turns: Turn[] = []
 
   constructor(way: readonly P[], turn: number | ((i: number) => number) = 3) {
     const out: P[] = [], first = way[0], last = way.at(-1)
+    const corners: Turn[] = []
     if (!first || !last) throw new Error('A road to nowhere')
     out.push(first)
     for (let i = 1; i < way.length - 1; i++) {
@@ -18,21 +22,41 @@ export class Road {
       if (!a || !b || !c) continue
       const la = Math.hypot(a[0] - b[0], a[1] - b[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), r = Math.min(typeof turn === 'function' ? turn(i) : turn, la / 2, lc / 2)
       const from: P = [b[0] + ((a[0] - b[0]) / la) * r, b[1] + ((a[1] - b[1]) / la) * r], to: P = [b[0] + ((c[0] - b[0]) / lc) * r, b[1] + ((c[1] - b[1]) / lc) * r]
-      for (let k = 0; k <= 8; k++) {
-        const t = k / 8, u = 1 - t
+      // Signal at junctions, not on the sweeping bends of the ring road.
+      // Positive local X is the driver's left when looking along +Z.
+      const cross = (b[1] - a[1]) * (c[0] - b[0]) - (b[0] - a[0]) * (c[1] - b[1])
+      if (r < 7 && Math.abs(cross) > .5 * la * lc) {
+        corners.push({ from: out.length, to: out.length + ARC_STEPS, side: cross > 0 ? 1 : -1 })
+      }
+      for (let k = 0; k <= ARC_STEPS; k++) {
+        const t = k / ARC_STEPS, u = 1 - t
         out.push([from[0] * u * u + b[0] * 2 * u * t + to[0] * t * t, from[1] * u * u + b[1] * 2 * u * t + to[1] * t * t])
       }
     }
     out.push(last)
     let s = 0
-    out.forEach(([x, z], i) => {
+    const distances = out.map(([x, z], i) => {
       const p = out[i - 1]
       const d = p ? Math.hypot(x - p[0], z - p[1]) : 0
-      if (i && d < 0.01) return
+      if (i && d < 0.01) return s
       s += d
       this.pts.push({ x, z, s })
+      return s
+    })
+    for (const corner of corners) this.turns.push({
+      from: distances[corner.from]! - 12, to: distances[corner.to]! + .65, side: corner.side,
     })
     this.length = s
+  }
+
+  /** A queued car keeps indicating until it has cleared the bend.
+   * Consecutive turns in a tight U-turn naturally share one signal. */
+  signal(s: number): -1 | 0 | 1 {
+    for (const turn of this.turns) {
+      if (s < turn.from) return 0
+      if (s <= turn.to) return turn.side
+    }
+    return 0
   }
   at(s: number): Pose {
     const { pts } = this, d = clamp(s, 0, this.length)

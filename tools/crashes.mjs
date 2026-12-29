@@ -30,7 +30,7 @@ try {
       advance(10)
       need(!a.wear.damaged && !loose().length && a.chassis.geometry === shape, 'bodywork survived reset')
       need(a.tyres.every(m => m.visible) && a.hubs.every(m => !m.visible) && a.bumpers.every(b => b.mesh.visible && !b.exposed.visible), 'spare part survived reset')
-      need(a.stop.geometry === lights && a.lamps.every(l => !l.broken && !l.tailBroken) && !a.hazards.visible, 'light survived reset')
+      need(a.stop.geometry === lights && a.lamps.every(l => !l.broken && !l.tailBroken) && !a.signals.lit, 'light survived reset')
       need(car.colliders.slice(-4).every(c => Math.abs(c.radius() - a.radius) < .001), 'contact survived reset')
       tap('KeyC')
       bot.transfer(true)
@@ -56,10 +56,10 @@ try {
         let wheel, start, roll = 0, spread = 0, lowest = 10, flashes = 0, on = false
         for (let i = 0; i < hz; i++) {
           advance()
-          if (a.hazards.visible !== on) {
-            on = a.hazards.visible
+          if (a.signals.both !== on) {
+            on = a.signals.both
             const dash = town.site.cabins.rigs.get(car).dashboard.instruments
-            need(dash.group.parent.visible && on === dash.arrows.visible, 'dash and hazard relay out of sync')
+            need(dash.group.parent.visible && dash.arrows.every((arrow, i) => arrow.visible === on && a.signals.bulbs[i].visible === on), 'dash and hazard relay out of sync')
             if (on) flashes++
           }
           if (a.tyres[id].visible) continue
@@ -86,7 +86,7 @@ try {
         if (rate !== 60 || side < 0) continue
         const glints = g.climate.glints, front = new T.Vector3(0, 2, 7).applyQuaternion(car.spec.object.quaternion).add(body.translation())
         glints.draw(front, [], [car], true, true)
-        need(a.lamps.filter(l => l.lit.visible).length === 1 && glints.n === (a.hazards.visible ? 2 : 1) &&
+        need(a.lamps.filter(l => l.lit.visible).length === 1 && glints.n === (a.signals.both ? 2 : 1) &&
           glints.beams.axis.z > 0 && glints.beams.bulbs.filter(bulb => bulb.w > 0).length === 1, 'a smashed light cast a beam or a reflection')
         // The damaged vehicle pulls off line and has enough drive left to limp home.
         body.setTranslation({ x, y: .7, z: -126 }, true)
@@ -108,7 +108,7 @@ try {
           advance()
           const eye = new T.Vector3(0, 2, 7).applyQuaternion(car.spec.object.quaternion).add(body.translation())
           glints.draw(eye, [], [car], true, true)
-          need(!a.headlights && glints.n === Number(a.hazards.visible), 'reflection on a smashed or unlit corner')
+          need(!a.headlights && glints.n === Number(a.signals.both), 'reflection on a smashed or unlit corner')
           parked.add(glints.n)
         }
         need(parked.size === 2, 'hazards stopped with the ignition')
@@ -136,7 +136,7 @@ try {
         advance(101)
       }
       need(!a.wear.missing && !car.spec.burning(), 'symmetric impact')
-      if (speed === 3) need(!a.wear.damaged && !loose().length && !a.hazards.visible, 'bent or flashed on a nudge')
+      if (speed === 3) need(!a.wear.damaged && !loose().length && !a.signals.lit, 'bent or flashed on a nudge')
       if (speed === 12) need(a.wear.front.crease > 0 && a.wear.engine > 0 && !loose().length, 'no intermediate dent')
       if (speed === 22) {
         need(a.wear.engine > .89 && loose().length === 1 && a.lamps.every(l => l.broken), 'undamaged nose')

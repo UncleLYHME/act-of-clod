@@ -213,7 +213,8 @@ export class Drive {
     // Wash rollers turn the wheels directly, bypassing the steering rack.
     const lock = turn === -c.x ? this.car.spec.motor?.lock ?? 1 : 1
     this.angle = clamp(this.steer * lock * .57 / Math.sqrt(1 + (speed / 6.85) ** 2), -.57, .57)
-    this.car.spec.axles?.input(this.angle, this.brake || this.gas * forwardSpeed < -0.6, !this.brake && this.gas < 0 && forwardSpeed < 0.6)
+    this.car.spec.axles?.input(this.angle, this.brake || this.gas * forwardSpeed < -0.6,
+      !this.brake && this.gas < 0 && forwardSpeed < 0.6, held || turn !== -c.x || forwardSpeed < -.6 ? 0 : turn)
     const wear = this.car.spec.axles?.wear
     this.world.doll.head.mood = wear?.startled ? 'hurt' : this.brake && walker.vel.lengthSq() > 64 ? 'scream' : wear?.damaged ? 'calm' : 'smug'
     return true
