@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { wrap } from '../core/math.ts'
+import { wrap, type Rng } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
 import { RESIDENTS } from '../physics/physics.ts'
@@ -46,10 +46,10 @@ export class Actor {
   /** Where the body was last put. */
   private readonly was = { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0 }
 
-  constructor(site: Site, crowd: Crowd, o: { indoors: boolean; name?: string; value?: number; grip?: number; mass?: number }) {
+  constructor(site: Site, crowd: Crowd, o: { indoors: boolean; name?: string; value?: number; grip?: number; mass?: number; rng?: Rng }) {
     this.indoors = o.indoors
     this.eye = site.eye
-    this.who = somebody(site.rng)
+    this.who = somebody(o.rng ?? site.rng)
     this.fig = crowd.add(this.who.look)
     this.thing = site.add({
       name: o.name ?? 'Innocent bystander', cover: 'people', value: o.value ?? 520, nature: o.indoors ? 'bolted' : 'moved', offstage: true, grip: o.grip ?? 12, at: [0, -30, 0], mass: o.mass ?? 24, bounce: 0.35,

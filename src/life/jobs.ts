@@ -93,7 +93,7 @@ export const JOBS: Partial<Record<ItemKey, Job>> = {
   parrot: { act: 'argue', where: 'front', name: 'Somebody losing to a parrot' },
   robot: { act: 'argue', where: 'front', name: 'Somebody arguing with a robot' },
   statue: { act: 'scratch', where: 'front', name: 'Somebody who does not get it' },
-  pool: { act: 'play', where: 'front', name: 'Pool shark', prop: 'broom' },
+  pool: { act: 'play', where: 'front', name: 'Pool shark', prop: 'cue' },
   pingpong: { act: 'play', where: 'front', name: 'Table tennis champion', order: GYM },
   railway: { act: 'cheer', where: 'behind', name: 'Train driver', order: { hat: 'cap' } },
   cake: { act: 'cheer', where: 'front', name: 'Birthday guest', order: { hat: 'party' }, mood: 'candle' },

@@ -187,6 +187,7 @@ export class Town {
     this.stunts.stand.fill(s)
     this.harbour.market.staff()
     this.wheel.queue.fill(s)
+    this.districts.fill()
     this.pedestrians.push(...this.life.streets.people.map(p => p.actor), ...s.extras)
     for (const t of s.physics.things) {
       if (t.spec.axles) this.vehicles.push(t)

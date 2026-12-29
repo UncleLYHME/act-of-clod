@@ -31,9 +31,9 @@ export interface Limbs {
   legL: number; legR: number; kneeL: number; kneeR: number
   outL: number; outR: number; turn: number; nod: number
   /** Whole body: metres up, then radians forward, sideways and round. */
-  up: number; lean: number; roll: number; spin: number
+  up: number; lean: number; roll: number; spin: number; waist: number
 }
-export const still = (): Limbs => ({ armL: 0, armR: 0, elbowL: 0, elbowR: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, outL: 0.12, outR: 0.12, turn: 0, nod: 0, up: 0, lean: 0, roll: 0, spin: 0 })
+export const still = (): Limbs => ({ armL: 0, armR: 0, elbowL: 0, elbowR: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, outL: 0.12, outR: 0.12, turn: 0, nod: 0, up: 0, lean: 0, roll: 0, spin: 0, waist: 0 })
 
 /** One person's picture. */
 export class Figure {
@@ -79,9 +79,12 @@ vec2 clodSpin(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(v.x *
 bool clodWorn() { float slot = aBone.z; if (slot < .5) return true; float rail = floor(slot / 32.), n = slot - rail * 32.; vec4 w = iWorn; return abs((rail < .5 ? w.x : rail < 1.5 ? w.y : rail < 2.5 ? w.z : w.w) - n) < .5; }
 vec3 clodPose(vec3 p, bool aim) {
   float bone = aBone.x; float o = aim ? 0. : 1.;
+  // Only the torso turns with a push broom. Recover the shape
+  // and counter-turn from one field on devices with 16 attributes.
+  float belly = iMade.w < 0. ? floor(-iMade.w) / 1024. : iMade.w;
   if (bone < .5) {
     if (!aim && aBone.z != ${32 + PROPS.indexOf('paper')}.) {
-      float pie = iMade.w * smoothstep(-.59, -.105, p.y) * (1. - smoothstep(-.1, .32, p.y));
+      float pie = belly * smoothstep(-.59, -.105, p.y) * (1. - smoothstep(-.1, .32, p.y));
       // The folded hem is around the knees, not around the waist.
       if (aBone.z == ${64 + GARMENTS.indexOf('lap')}.) pie *= smoothstep(-.31, -.21, p.y);
       p.x *= 1. + pie * .195;
@@ -141,7 +144,7 @@ vec3 clodPose(vec3 p, bool aim) {
       }
       p = vec3(-.272, -.29, 0.);
     }
-    if (!aim) p.x += e * iMade.w * .045;
+    if (!aim) p.x += e * belly * .045;
     if (lower) { vec3 c = vec3(e * .27, -.04, 0.) * o; p -= c; p.yz = clodSpin(p.yz, -(right ? iArms.w : iArms.z)); p += c; }
     vec3 c = vec3(e * .215, .2, 0.) * o; p -= c; p.yz = clodSpin(p.yz, -(right ? iArms.y : iArms.x)); p.xy = clodSpin(p.xy, e * (right ? iBits.y : iBits.x)); return p + c + above;
   }
@@ -161,7 +164,9 @@ vec3 clodPose(vec3 p, bool aim) {
     p -= c; p.yz = clodSpin(p.yz, right ? iLegs.w : iLegs.z); p += c;
   }
   if (!aim) p.y -= sitting * .093 * (lower ? 1. : smoothstep(.41, .575, -p.y));
-  vec3 c = vec3(e * .105, -.39, 0.) * o; p -= c; p.yz = clodSpin(p.yz, -(right ? iLegs.y : iLegs.x)); return p + c;
+  vec3 c = vec3(e * .105, -.39, 0.) * o; p -= c; p.yz = clodSpin(p.yz, -(right ? iLegs.y : iLegs.x)); p += c;
+  if (iMade.w < 0.) p.xz = clodSpin(p.xz, 4. * (fract(-iMade.w) - .5));
+  return p;
 }
 vec3 clodInk(float c) { return pow(vec3(floor(c / 65536.), mod(floor(c / 256.), 256.), mod(c, 256.)) / 255., vec3(2.2)); }
 `
@@ -323,7 +328,7 @@ export class Crowd {
       if (far >= 64) f.obstruction = 0
       const { limbs: l, look: k } = f
       Q.copy(f.q)
-      if (l.lean || l.roll || l.spin) Q.multiply(T.setFromEuler(E.set(l.lean, l.spin, l.roll, 'YXZ')))
+      if (l.lean || l.roll || l.spin || l.waist) Q.multiply(T.setFromEuler(E.set(l.lean, l.spin + l.waist, l.roll, 'YXZ')))
       // Seated people lean at the hips. A tall person's knees still
       // clear the edge, and a short person's hips still meet the seat.
       if (f.seated) {
@@ -344,6 +349,10 @@ export class Crowd {
       ROW[34] = garment + 0.125 * (1 + f.face.brows)
       ROW[35] = hair + 0.25 * f.plant
       ROW[36] = f.shade; ROW[37] = f.glow; ROW[38] = (k.shorts ? 1 : 0) + (k.sleeveless ? 2 : 0) + k.pattern * 4 + (f.seated ? 128 : 0) + 0.25 * f.blink; ROW[39] = k.belly
+      // The angle blends with the pose, including while stepping off.
+      // The ordinary shape factor is nonnegative. During a twist the
+      // integer part stores build and the fraction stores ±2 radians.
+      if (Math.abs(l.waist) > .0001) ROW[39] = -(Math.round(k.belly * 1024) + .5 + .25 * l.waist)
       if (far < 64 && this.obstructs(f)) {
         close.set(ROW, (body.count + this.foreground!.count) * ROW.length)
         this.foreground!.push()

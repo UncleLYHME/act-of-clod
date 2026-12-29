@@ -1,3 +1,4 @@
+import { carryBroom, sweep } from './broom.ts'
 import type { Prop } from './body.ts'
 import { still, type Limbs } from './crowd.ts'
 import type { Gait } from './looks.ts'
@@ -62,7 +63,7 @@ export const ACTS = {
   jog: (l, t) => { step(l, t * 11, 0.7, 0.9, 1.4, 0.1); l.elbowL = l.elbowR = 1.5; l.lean = 0.1 },
   lift: (l, t) => { const k = 0.5 - 0.5 * cos(t * 2.4); squat(l, 0.75 * (1 - k)); l.armL = l.armR = 1.1 + k * 1.95; l.elbowL = l.elbowR = 1.6 * (1 - k); l.roll = k * sin(t * 19) * 0.025; l.nod = -0.15 * k },
   stretch: (l, t) => { const k = sin(t * 1.3); l.outL = 1.5; l.outR = 1.5; l.roll = k * 0.5; l.elbowL = l.elbowR = 0; l.nod = -0.1 },
-  sweep: (l, t) => { const s = sin(t * 3.6); l.armR = 0.75 + s * 0.35; l.elbowR = 0.6; l.armL = 0.95 + s * 0.3; l.elbowL = 0.7; l.outL = -0.35; l.spin = s * 0.3; l.lean = 0.2; l.nod = 0.15 },
+  sweep,
   cook: (l, t) => { l.armR = 0.85 + sin(t * 5) * 0.13; l.elbowR = 0.85 + cos(t * 5) * 0.16; l.outR = 0.1 + cos(t * 5) * 0.1; l.outL = 0.6; l.elbowL = 1.6; l.nod = 0.25; l.roll = sin(t * 1.2) * 0.03 },
   toss: (l, t) => { const a = now(t, 2.4, 0.35); l.armR = 0.9 + a * 0.8; l.elbowR = 0.7; l.nod = 0.15 - a * 0.5; l.elbowL = 1.6; l.outL = 0.6; l.up = a * 0.05 },
   paint: (l, t) => { l.armR = 1.35 + sin(t * 2.1) * 0.3; l.elbowR = 0.35 + sin(t * 5.3) * 0.18; l.outR = 0.1 + sin(t * 1.3) * 0.2; l.elbowL = 1.5; l.armL = 0.3; l.lean = -0.05; l.turn = sin(t * 0.5) * 0.2; l.roll = now(t, 8, 0.3) * 0.16 },
@@ -96,10 +97,12 @@ const WANT = still()
 export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate: number, dt: number, look = { turn: 0, nod: 0 }, inChair = false, brace = 0): void {
   const w = WANT
   // field by field: this runs for everybody in town, every frame, and a loop over names is five times as slow
-  w.armL = w.armR = w.elbowL = w.elbowR = w.legL = w.legR = w.kneeL = w.kneeR = w.turn = w.nod = w.up = w.lean = w.roll = w.spin = 0
+  w.armL = w.armR = w.elbowL = w.elbowR = w.legL = w.legR = w.kneeL = w.kneeR = w.turn = w.nod = w.up = w.lean = w.roll = w.spin = w.waist = 0
   w.outL = w.outR = 0.12
   ACTS[act](WANT, t, g)
-  if (BUSY_HANDS.has(act) || prop === 'umbrella' || prop === 'case' || prop === 'bags' || prop === 'balloon') hold(WANT, prop)
+  const carrying = prop === 'sack' && (act === 'lookout' || act === 'scratch' || act === 'peer')
+  if (BUSY_HANDS.has(act) || prop === 'umbrella' || prop === 'case' || prop === 'bags' || carrying || prop === 'balloon') hold(WANT, prop)
+  if (prop === 'broom' && act !== 'sweep') carryBroom(w)
   if (inChair) {
     // Reading and reacting use the same hands as when standing up.
     w.lean = Math.min(0.21, max(-0.25, w.lean))
@@ -137,6 +140,7 @@ export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate
   l.armL += (w.armL - l.armL) * k; l.armR += (w.armR - l.armR) * k; l.elbowL += (w.elbowL - l.elbowL) * k; l.elbowR += (w.elbowR - l.elbowR) * k
   l.legL += (w.legL - l.legL) * k; l.legR += (w.legR - l.legR) * k; l.kneeL += (w.kneeL - l.kneeL) * k; l.kneeR += (w.kneeR - l.kneeR) * k
   l.outL += (w.outL - l.outL) * k; l.outR += (w.outR - l.outR) * k; l.turn += (w.turn - l.turn) * k; l.nod += (w.nod - l.nod) * k
+  l.waist += (w.waist - l.waist) * k
   l.up += (w.up - l.up) * k; l.lean += (w.lean - l.lean) * k; l.roll += (w.roll - l.roll) * k; l.spin += (w.spin - l.spin) * k
 }
 /** The right hand is spoken for. */

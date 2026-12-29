@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { Batch, type Turn } from '../gfx/batch.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
+import { broom } from './broom.ts'
 import { balloon, canopy, luggage, umbrella } from './accessories.ts'
 import { curls, haircut } from './haircut.ts'
 import { fastenings, overcoat, sash, skirt, tie } from './tailoring.ts'
@@ -14,7 +15,7 @@ type Tone = keyof typeof TONES
 
 /** Everything somebody can have on or about them. 0 is always nothing. */
 export const HATS = ['none', 'bowler', 'bobble', 'hard', 'police', 'chef', 'cap', 'balaclava', 'nightcap', 'party', 'headphones', 'top', 'sun', 'glasses', 'crown'] as const
-export const PROPS = ['none', 'phone', 'mug', 'case', 'sack', 'baton', 'paper', 'umbrella', 'broom', 'pan', 'balloon', 'bags', 'brush', 'spoon', 'mallet', 'foam'] as const
+export const PROPS = ['none', 'phone', 'mug', 'case', 'sack', 'baton', 'paper', 'umbrella', 'broom', 'pan', 'balloon', 'bags', 'brush', 'spoon', 'mallet', 'foam', 'cue'] as const
 export const GARMENTS = ['none', 'coat', 'dress', 'apron', 'hivis', 'tie', 'dungarees', 'scarf', 'tunic', 'bib', 'rucksack', 'gown', 'lap'] as const
 export const HAIRS = ['bald', 'short', 'long', 'bun', 'quiff', 'afro', 'fringe', 'pigtails', 'ring'] as const
 export type Hat = (typeof HATS)[number]
@@ -208,7 +209,9 @@ export function wardrobe(plain = false): THREE.BufferGeometry {
   }, 'body')
   hold('umbrella', umbrella)
   add('foreR', 'fabric', ['prop', 'umbrella'], canopy)
-  hold('broom', (b) => b.cyl(0.02, 0.02, 1.25, X, Y - 0.05, 0.12, 0xb87a44, LOOK.wood, 5, { rx: -0.2 }).box(0.34, 0.12, 0.09, X, Y - 0.66, 0.24, 0xe0b850, LOOK.matte, 0))
+  hold('broom', broom)
+  hold('cue', b => b.cyl(.013, .022, 1.349, X, Y, .112, 0xc38c53, LOOK.wood, 7, { rx: Math.PI / 2 })
+    .cyl(.021, .023, .311, X, Y, -.417, INK, LOOK.matte, 7, { rx: Math.PI / 2 }))
   hold('pan', (b) => b.cyl(0.17, 0.14, 0.05, X, Y - 0.03, 0.36, INK, LOOK.metal, 10).box(0.04, 0.03, 0.26, X, Y - 0.03, 0.1, INK, LOOK.metal, 0).cyl(0.09, 0.09, 0.02, X, Y + 0.005, 0.36, 0xf5e8b0, LOOK.matte, 8))
   hold('balloon', balloon)
   hold('bags', (b) => luggage(b, true))
