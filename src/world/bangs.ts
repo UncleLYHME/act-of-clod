@@ -58,7 +58,7 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
   let strain = 0, lit = false, seen = false, spent = false
   return {
     ...spec,
-    collision: spec.axles && new Collision(s, spec.axles, landing),
+    collision: spec.axles && new Collision(s, spec.axles, () => { strain = 0 }, landing),
     burning: () => lit && !spent,
     onSmack: (t, { at }) => {
       if (!lit && t.spec.axles?.warn()) s.sound.play('alarm', { at })

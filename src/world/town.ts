@@ -11,6 +11,7 @@ import { Railway } from './rail/train.ts'
 import { Carts } from './franks.ts'
 import { milkFloat } from './dairy/float.ts'
 import { Wash, courtesyCar } from './wash/wash.ts'
+import { Lift } from './garage/lift.ts'
 import { stuntCar, Stunts } from './stunts.ts'
 import { Footprints } from './footprints.ts'
 import { Tracks } from './tracks.ts'
@@ -82,6 +83,7 @@ export class Town {
   meadow!: Meadow
   readonly carts = new Carts()
   wash!: Wash
+  lift!: Lift
   spout!: Spout
   tower!: Tower
   /** Everybody who lives here. */
@@ -156,6 +158,7 @@ export class Town {
     flies(s)
     parkway(s)
     this.districts = new Districts(s)
+    this.lift = new Lift(s, this.districts.yards)
     await breathe()
     this.meadow = new Meadow(s.scene, s.trees.roots(), this.districts.yards)
     this.gardens.onLawn()
@@ -257,6 +260,7 @@ export class Town {
     // The four rounded contacts roll freely while the driver supplies the tyre forces.
     // Handbrake back on before abandoning a car, even when a reset interrupts a drive.
     if (this.driven) this.wash.leave(this.driven)
+    this.lift.reset()
     this.driven?.spec.axles?.input(null)
     this.handbrake(true)
     this.driven = car
@@ -403,6 +407,7 @@ export class Town {
     this.wheel.draw(dt)
     this.striker.draw()
     this.wash.draw()
+    this.lift.draw()
     this.railway.draw(dt)
     this.meadow.draw(this.site, this.driven, this.life.wipers, this.life.lights.calm, this.herd.graze(this.meadow, dt))
     this.stunts.stand.draw(this.site, this.driven)
@@ -458,6 +463,7 @@ export class Town {
     this.striker.reset()
     this.tins.reset()
     this.wash.reset()
+    this.lift.reset()
     this.railway.reset()
     this.meadow.reset()
     this.playground.reset()

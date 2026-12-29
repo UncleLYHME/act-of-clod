@@ -108,20 +108,27 @@ export class Cabins {
     }
   }
 
-  /** New windows, and somebody new behind the wheel. */
-  board(thing: Thing, driving = true): void {
-    const rig = this.rigs.get(thing), { rng } = this.site
+  /** Replace the glass in place without recasting the passengers. */
+  glaze(thing: Thing): void {
+    const rig = this.rigs.get(thing)
     if (!rig) return
-    const { size, crew } = rig.cabin, odds = crew?.odds ?? (driving ? DRIVING : PARKED)
     rig.stale = true
-    rig.dashboard?.reset()
-    if (thing.spec.nature === 'moved') thing.spec.collision?.repair(thing)
-    thing.spec.axles?.reset()
     for (const w of rig.windows) {
       w.broken = 0
       this.hits.setXYZW(w.slot, 0, 0, 0, 0)
     }
     this.hits.needsUpdate = true
+  }
+
+  /** New windows, and somebody new behind the wheel. */
+  board(thing: Thing, driving = true): void {
+    const rig = this.rigs.get(thing), { rng } = this.site
+    if (!rig) return
+    const { size, crew } = rig.cabin, odds = crew?.odds ?? (driving ? DRIVING : PARKED)
+    this.glaze(thing)
+    rig.dashboard?.reset()
+    if (thing.spec.nature === 'moved') thing.spec.collision?.repair(thing)
+    thing.spec.axles?.reset()
     rig.riders.forEach((r, i) => {
       r.fright = r.turn = 0
       r.t = rng.range(0, 9)

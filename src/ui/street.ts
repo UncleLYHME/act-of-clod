@@ -124,6 +124,8 @@ export class Street {
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
     if (drive.blocked) return drive.car ? 'No room to get out' : 'Door blocked · Try the other side'
+    const repair = g.town.lift.hint(g.at, !!drive.car)
+    if (repair) return repair
     const warning = drive.car?.spec.axles?.wear.notice
     if (warning) return warning
     if (!drive.car && g.town.doors.jammed(g.at)) return 'Door blocked'

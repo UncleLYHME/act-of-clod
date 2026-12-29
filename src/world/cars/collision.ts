@@ -14,24 +14,36 @@ export class Collision {
   private readonly a: Axles
   private readonly s: Site
   private readonly landing?: Landing
+  private readonly relieve: () => void
   private readonly touched = new Map<Thing, number>()
   private readonly panels = new Panels()
 
-  constructor(s: Site, axles: Axles, landing?: Landing) {
+  constructor(s: Site, axles: Axles, relieve: () => void, landing?: Landing) {
     this.s = s
     this.a = axles
     this.landing = landing
+    this.relieve = relieve
   }
 
   repair(t: Thing): void {
+    this.s.parts.clear(t)
+    this.a.illuminate(false)
+    this.refit(t)
+  }
+
+  /** Workshop repairs keep the lights, ignition and debris at the crash
+   * site intact. Only a fresh town or a new traffic car clears the lot. */
+  refit(t: Thing): void {
     const a = this.a
     if (a.wear.missing && a.parked) this.sag(t, -1)
-    this.s.parts.clear(t)
+    this.relieve()
     this.touched.clear()
     this.panels.reset()
     a.wear.reset()
-    a.illuminate(false)
-    for (const lamp of a.lamps) lamp.fit(a.wear)
+    for (const lamp of a.lamps) {
+      lamp.fit(a.wear)
+      lamp.light(a.headlights)
+    }
     for (const bar of a.bumpers) bar.fit(bar.front ? a.wear.front : a.wear.rear)
     a.tyres.forEach((mesh, i) => {
       if (!mesh.visible) {

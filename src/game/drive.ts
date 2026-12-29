@@ -120,7 +120,7 @@ export class Drive {
       this.leaving = true
     }
     if (this.leaving) this.honk.release()
-    if (this.leaving && !this.honk.reach && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
+    if (this.leaving && !town.lift.busy && !this.honk.reach && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
       this.leaving = false
       const { body } = this.car
       q.copy(body.rotation() as THREE.Quaternion)
@@ -150,8 +150,8 @@ export class Drive {
       town.life.streets.scare(walker.pos, 8)
     }
     // A sideways drag rarely follows a perfectly horizontal line.
-    this.gas = this.leaving || Math.abs(c.y) <= 0.08 ? 0 : c.y
-    this.brake = this.leaving || c.pull || c.flop
+    this.gas = this.leaving || town.lift.busy || Math.abs(c.y) <= 0.08 ? 0 : c.y
+    this.brake = this.leaving || town.lift.busy || c.pull || c.flop
     const speed = walker.vel.length()
     const yaw = walker.yaw, forwardSpeed = walker.vel.x * Math.sin(yaw) + walker.vel.z * Math.cos(yaw)
     const turn = this.brake ? -c.x : guide(walker.pos, yaw, forwardSpeed, -c.x)
@@ -235,6 +235,11 @@ export class Drive {
     q.copy(body.rotation() as THREE.Quaternion)
     if (car.state !== 'home' || forward.set(0, 1, 0).applyQuaternion(q).y < 0.45) {
       this.exit()
+      return
+    }
+    if (this.world.town.lift.guide(car, h, this.brake, this.leaving)) {
+      this.grounded = false
+      car.spec.axles?.load(0, 0)
       return
     }
     this.grounded = this.wheelsDown(car)
