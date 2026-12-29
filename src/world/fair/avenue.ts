@@ -16,6 +16,7 @@ function avenue(s: Site): void {
   const tile = (x: number, z: number, w: number, d: number, color: number) =>
     b.box(w, .049, d, x, -.023, z - 130, color, color === BORDER ? LOOK.setts : LOOK.paving, 0)
   const path = (x: number, z: number, w: number, d: number, cross = false) => {
+    s.yards.paving(x, z, w, d)
     const side = cross ? d : w
     if (cross) tile(x, z, w, d - 1, WALK)
     else tile(x, z, w - 1, d, WALK)
@@ -29,12 +30,16 @@ function avenue(s: Site): void {
       strip(.4375, .125, TRIM)
     }
   }
+  const crossing = (x: number, w: number) => {
+    tile(x, 130, w, 5.24, WALK)
+    s.yards.paving(x, 130, w, 5.24)
+  }
   path(0, 120.75, 8, 13.26)
   path(0, 140.76, 8, 16.28)
-  tile(0, 130, 8, 5.24, WALK)
+  crossing(0, 8)
   for (const e of [-1, 1]) {
     path(e * 13, 130, 18, 5.24, true)
-    tile(e * 24.3, 130, 4.6, 5.24, WALK)
+    crossing(e * 24.3, 4.6)
     path(e * 24.3, 138.86, 4.6, 12.48)
     path(e * 24.3, 124.48, 4.6, 5.8)
     path(e * 30.3, 130, 7.4, 5.24, true)

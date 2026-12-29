@@ -2,10 +2,11 @@
 // and drive off. The same handbrake is used on desktop, pad and touch.
 import assert from 'node:assert/strict'
 import { open } from './browser.mjs'
+import { TREAD } from '../src/audio/tread.ts'
 
 const { page, browser, errors } = await open('?manual&q=low&blank', { width: 864, height: 486 })
 try {
-  const rows = await page.evaluate(() => {
+  const rows = await page.evaluate(tread => {
     const { game: g, input, step, THREE: T } = clod
     const { town, physics } = g, { lift } = town
     const wall = town.site.add({ name: 'Barrier', nature: 'fixed', cover: 'street', at: [78.88, 1, -98],
@@ -65,6 +66,51 @@ try {
       need(wall.body.isEnabled() && a.wear.missing === 1 && a.wear.engine > .6 && broken(), 'expected a wreck')
       need(a.glovebox > 0, 'glovebox stayed shut after a crash')
       need(a.wear.airbag > 0, 'no deployment before garage')
+    }
+    function limpHome() {
+      for (const [x, z] of [[0, 122], [24.3, 130], [-61.42, 85], [-55.3, 86.6]])
+        need(town.districts.yards.paved(x, z, true), 'unmarked paving at ' + x + ',' + z)
+      const cue = g.sound.play, burst = g.particles.burst, seen = [], bits = []
+      g.sound.play = (name, opt) => {
+        if (name === 'scrape' || name === 'step') seen.push([name, opt.at.y, opt.step])
+        cue(name, opt)
+      }
+      g.particles.burst = function (bit, pos, opt) {
+        if (bit === 'star' || bit === 'crumb') bits.push(bit)
+        burst.call(this, bit, pos, opt)
+      }
+      try {
+        for (const [x, z, surface] of [
+          [78.88, -121, null], [68, -121, tread.grass], [94.57, -121, tread.gravel], [0, 122, null],
+        ]) {
+          put(x, z)
+          const q = new T.Quaternion().copy(body.rotation())
+          for (const [i, tyre] of a.tyres.entries()) {
+            const item = tyre.visible ? tyre : a.hubs[i]
+            const radius = tyre.visible ? a.radius : a.truck ? .173 : .146
+            const bottom = item.position.clone().applyQuaternion(q).add(body.translation()).y - radius
+            need(Math.abs(bottom) < .008, 'corner ' + i + ' off the road by ' + bottom)
+          }
+          seen.length = bits.length = 0
+          drive.grinding = 0
+          body.setLinvel({ x: 0, y: 0, z: 6 }, true)
+          tick()
+          need(seen.length > 0 && seen[0][1] > .02 && seen[0][1] < .07, 'grinding above or below ground')
+          if (surface === null) need(seen[0][0] === 'scrape' && bits.includes('star'), 'no sparks on hard ground')
+          else need(seen[0][2] === surface && bits.includes('crumb') && !bits.includes('star'), 'wrong debris on soft ground')
+        }
+        // Pitch the nose up, leaving the sound rear axle in contact.
+        put(78.88, -121)
+        body.setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -.24), true)
+        body.setLinvel({ x: 0, y: 0, z: 6 }, true)
+        seen.length = bits.length = 0
+        drive.grinding = 0
+        tick()
+        need(drive.grounded && !seen.length && !bits.includes('star'), 'sparks from a raised hub')
+      } finally {
+        g.sound.play = cue
+        g.particles.burst = burst
+      }
     }
     const rows = []
     // The body uses a private copy during the repair, then
@@ -250,6 +296,14 @@ try {
     need(lift.busy, 'second visit')
     seat()
     need(!lift.raised, 'reset lift')
+    // Driving off road dirties the paint. Use fresh vehicles to keep
+    // the service checks above independent of the car wash.
+    hz = 60
+    for (const name of ['Family hatchback', 'Air Mail van']) {
+      seat(name)
+      wreck()
+      limpHome()
+    }
     seat('Milk float')
     need(drive.car.name === 'Milk float', 'wrong vehicle for float service')
     put()
@@ -267,7 +321,7 @@ try {
     seat()
     need(!feeds().length && staff.every(f => f.up && Math.abs(f.at.x + 30) > 3), 'crew reset')
     return rows
-  })
+  }, TREAD)
   assert.deepEqual(errors, [])
   console.table(rows)
 } finally { await browser.close() }

@@ -32,6 +32,7 @@ export class Recovery {
   }
 
   reset(): void {
+    this.load?.spec.collision?.springLoad(1)
     this.load?.sync()
     this.back?.()
     this.back = undefined
@@ -59,6 +60,7 @@ export class Recovery {
       rig.forget()
       foot.smack.stop()
       foot.doorway.stop()
+      car.spec.collision?.springLoad(0)
       game.doll.root.visible = false
       truck.root.visible = true
     }

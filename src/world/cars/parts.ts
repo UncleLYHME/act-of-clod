@@ -5,10 +5,11 @@ import { registration } from '../plates.ts'
 import { carPart, distance } from './views.ts'
 import type { End } from './wear.ts'
 import { bend, moulding } from './bumper.ts'
+import { hubRadius } from './suspension.ts'
 
 /** Brake disc, studs, caliper, hub cap and the end of the half shaft. */
 export function hub(side: number, van: boolean): THREE.Mesh {
-  const r = van ? .173 : .146, flat = { rz: Math.PI / 2 }
+  const r = hubRadius(van), flat = { rz: Math.PI / 2 }
   return prototype('bare-hub:' + side + van, b => {
     b.cyl(.059, .058, .215, -.11 * side, 0, 0, 0x42404a, LOOK.metal, 12, flat)
     b.cyl(r, r, .032, -.019 * side, 0, 0, 0xb6ac9d, LOOK.metal, 24, flat)

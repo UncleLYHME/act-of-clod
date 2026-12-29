@@ -19,7 +19,7 @@ import { Taxi } from '../taxi/service.ts'
 import { ranks } from '../taxi/ranks.ts'
 import { Rounds } from './rounds.ts'
 import { avenues, millHands } from './errands.ts'
-import { Yards } from './yards.ts'
+import type { Yards } from './yards.ts'
 import { Grist } from '../mill/grist.ts'
 import { GRAIN, millYard } from '../mill/yard.ts'
 import { Sails } from '../mill/sails.ts'
@@ -40,7 +40,7 @@ export class Districts {
   constructor(s: Site, park: (spec: ThingSpec) => Thing, water: Water) {
     this.s = s
     const van = park(postalVan())
-    const y = this.yards = new Yards(s.scenery)
+    const y = this.yards = s.yards
     y.terraces()
     millYard(s, y)
     smock(s)

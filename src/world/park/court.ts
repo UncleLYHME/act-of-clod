@@ -11,6 +11,7 @@ const { PI, cos, sin } = Math
  * the red seat, in line with the duck and the head of the key. */
 export function court(s: Site): void {
   const { x, z } = COURT, b = s.scenery, clay = 0xc65d3d, teal = 0x328185
+  s.yards.paving(x, z - .633, 10.574, 16.878)
   const arc = (r: number, thick: number, y: number, d: number, tint: number, a = 0, span = 2 * PI) =>
     b.put(new THREE.RingGeometry(r - thick / 2, r + thick / 2, 44, 1, a, span), tint, LOOK.matte, 0, y, d, flat)
   b.at(x, 0, z, 0, () => {

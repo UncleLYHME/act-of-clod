@@ -17,6 +17,7 @@ import type { FlingWorld } from './fling.ts'
 import { Transfer } from './transfer.ts'
 import type { Encounters, Footfall } from './walker.ts'
 import { clear } from './overlook.ts'
+import { scrape } from './scrape.ts'
 
 const p = new THREE.Vector3(), q = new THREE.Quaternion(), forward = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0)
 
@@ -398,16 +399,8 @@ export class Drive {
       }
       return
     }
-    if (axles?.wear.missing && (this.grinding -= dt) <= 0) {
-      this.grinding = .291
-      for (const hub of axles.hubs) if (hub.visible) {
-        p.copy(hub.position).applyQuaternion(q).add(walker.pos)
-        p.y -= axles.truck ? .189 : .177
-        sound.play('scrape', { at: p, k: clamp(speed / 9, .34, 1) })
-        particles.burst('star', p, { n: 4, speed: 1.4, size: .041, life: .231, color: [0xffae42, 0xffeea0],
-          push: { x: -walker.vel.x * .19, y: 1.2, z: -walker.vel.z * .19 } })
-      }
-    }
+    if (this.car && axles?.wear.missing && (this.grinding -= dt) <= 0)
+      this.grinding = scrape(this.world, this.car, q, speed) ? .291 : .05
     const snow = walker.grip < 0.2, wet = !snow && (walker.grip < 0.8 || !!axles?.wet), sliding = this.slip > 2.6
     if (sliding && this.skid <= 0) {
       this.skid = 1.05

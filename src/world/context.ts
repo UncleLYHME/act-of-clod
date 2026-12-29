@@ -15,6 +15,7 @@ import { Breakaway } from './cars/breakaway.ts'
 import { Cabins } from './cabins.ts'
 import { Rubble } from './rubble.ts'
 import { Trees } from './trees.ts'
+import { Yards } from './streets/yards.ts'
 import type { Insured } from '../rules/claim.ts'
 import type { Actor } from '../life/actor.ts'
 import { Crowd } from '../life/crowd.ts'
@@ -71,6 +72,7 @@ export class Site {
   readonly rng: Rng
   /** Scenery that never moves, merged into one mesh at the end. */
   readonly scenery = new Batch()
+  readonly yards = new Yards(this.scenery)
   /** Pieces of buildings, which may fall off. */
   readonly masonry = new Kit(true)
   readonly lighting = new RoomLights()

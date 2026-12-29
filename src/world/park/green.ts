@@ -42,6 +42,7 @@ function gate(s: Site, z: number, front: boolean) {
   g.add(crest, b.mesh())
   // A small, flat contact surface keeps the outside foot planted during
   // the return step. The collider for the grass spans the whole town.
+  s.yards.paving(LANE, z, 2.024, 3.55)
   s.add({ name: 'Gate paving', nature: 'fixed', value: 0, cover: 'building', at: [LANE, 0, z],
     shapes: [{ kind: 'box', half: [1.012, .054, 1.775], at: [0, -.042, 0] }],
     object: prototype('gateTiles', b => {
@@ -136,6 +137,7 @@ function pavement(s: Site) {
   const path = (x0: number, x1: number, z0: number, z1: number) => {
     const x = (x0 + x1) / 2, z = (z0 + z1) / 2
     const cross = x1 - x0 > z1 - z0
+    s.yards.paving(x, z, x1 - x0, z1 - z0)
     b.box(x1 - x0, .05, z1 - z0, x, -.0265, z, 0xd1ad77, LOOK.asphalt, 0)
     for (const e of [-1, 1]) {
       if (cross) b.box(x1 - x0, .051, .077, x, -.021, z + p * e, 0xa67b58, LOOK.matte, 0)

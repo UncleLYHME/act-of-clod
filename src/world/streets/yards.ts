@@ -61,6 +61,11 @@ export class Yards {
 
   flags(x: number, z: number, w: number, d: number, color = 0xc8b39a, look: Look = LOOK.paving, y = .016): void {
     this.b.box(w, .046, d, x, y - .023, z, color, look, 0)
+    this.paving(x, z, w, d)
+  }
+
+  /** Level with the grass, including paving laid by the fair and the park. */
+  paving(x: number, z: number, w: number, d: number): void {
     this.clear(x, z, w, d, true)
   }
 

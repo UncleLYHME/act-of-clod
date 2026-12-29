@@ -4,6 +4,7 @@ import type { Strike, Thing } from '../../physics/thing.ts'
 import type { Axles } from '../axles.ts'
 import type { Site } from '../context.ts'
 import { Panels } from './panels.ts'
+import { hubRadius, suspension } from './suspension.ts'
 import { severity, SHOCK_WINDOW } from './wear.ts'
 
 type Landing = (car: Thing, floor: Thing, speed: number) => boolean
@@ -37,7 +38,7 @@ export class Collision {
    * site intact. Only a fresh town or a new traffic car clears the lot. */
   refit(t: Thing): void {
     const a = this.a
-    if (a.wear.missing && a.parked) this.sag(t, -1)
+    if (a.wear.missing && a.parked) this.sag(t, true)
     this.relieve()
     this.touched.clear()
     this.straight = 0
@@ -68,6 +69,7 @@ export class Collision {
     if (this.straight === progress || !a.wear.damaged) return
     this.straight = progress
     const damage = 1 - progress
+    if (a.wear.missing) this.springLoad(damage)
     for (const lamp of a.lamps) lamp.fit(a.wear, damage)
     this.panels.straighten(a, progress)
     for (const bar of a.bumpers) bar.fit(bar.front ? a.wear.front : a.wear.rear, damage)
@@ -120,20 +122,37 @@ export class Collision {
     return shock
   }
 
-  /** Keep three tyres planted as the unsupported corner drops.
-   * The neighbouring springs carry more of the engine's weight. */
-  private sag(t: Thing, lost: number): void {
+  private readonly offsets = [0, 0, 0, 0]
+
+  /** Dollies and the workshop jigs support every corner at normal
+   * height. Leave the live physics contacts alone during the winch. */
+  springLoad(weight: number): void {
+    const a = this.a
+    if (!a.parked || !a.wear.missing) return
+    a.tyres.forEach((wheel, i) => {
+      const point = a.contacts[i]!
+      if (point.kind !== 'ball' || !point.at) return
+      wheel.position.y = a.hubs[i]!.position.y = point.at[1] + weight * this.offsets[i]!
+    })
+    a.root.userData.stir++
+  }
+
+  private sag(t: Thing, reset = false): void {
     const a = this.a
     a.tyres.forEach((wheel, i) => {
       const contact = t.colliders.at(i - 4)!, point = a.contacts[i]!
       if (point.kind !== 'ball' || !point.at) return
-      const y = point.at[1] + (lost >= 0 && (lost ^ i) !== 3 && i !== lost ? .059 : 0)
-      wheel.position.y = y
-      contact.setTranslationWrtParent({ x: point.at[0], y, z: point.at[2] })
+      const [x, y, z] = point.at
+      const rest = reset ? { contact: 0, wheel: 0 }
+        : suspension(a.wear.wheels, i, a.truck, a.radius, Math.abs(x), Math.abs(wheel.position.x))
+      this.offsets[i] = rest.wheel
+      contact.setTranslationWrtParent({ x, y: y + rest.contact, z })
     })
+    this.springLoad(1)
   }
 
   private update(t: Thing, speed: number): void {
+    if (this.straight) this.springLoad(1)
     this.straight = 0
     const a = this.a
     let warning = speed >= 10.5
@@ -158,11 +177,9 @@ export class Collision {
       if (!mesh.visible || a.wear.wheels[i] !== 1) return
       // Parked cars have four ball contacts after the body shapes.
       // Scripted traffic rides directly on its hull.
-      if (a.parked) {
-        t.colliders.at(i - 4)!.setRadius(a.truck ? .173 : .146)
-        this.sag(t, a.wear.missing === 1 ? i : -1)
-      }
+      if (a.parked) t.colliders.at(i - 4)!.setRadius(hubRadius(a.truck))
       this.s.parts.wheel(t, a, mesh)
+      if (a.parked) this.sag(t)
       warning = true
       mesh.visible = false
       a.hubs[i]!.visible = true

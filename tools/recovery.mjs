@@ -118,6 +118,12 @@ try {
       input.press('Space')
       wait(.77)
       input.release('Space')
+      const rest = new T.Quaternion().copy(body.rotation())
+      for (const [i, tyre] of a.tyres.entries()) {
+        const part = tyre.visible ? tyre : a.hubs[i]
+        const y = part.position.clone().applyQuaternion(rest).add(body.translation()).y
+        need(Math.abs(y - (tyre.visible ? a.radius : .146)) < .009, 'two-wheel wreck off the road at ' + i)
+      }
       if (roll) {
         park(body, 78.88, -113, true)
         const near = g.walker.pos.clone()
@@ -148,6 +154,7 @@ try {
         need(g.state.fling.time === t && start.distanceTo(body.translation()) < .0001 &&
           a.wear.missing === 2 && !lift.busy, 'moved the solver or granted repairs while unloading')
         need(recovery.truck.skates.filter(o => o.visible).length === 2, 'skates missing')
+        need(a.hubs.every((hub, i) => hub.position.y === a.contacts[i].at[1]), 'hub sank through its skate')
         if (g.rig.calm) need(progress().slice(1).every((n, i) => n === view[i]), 'calm camera moved')
       }
       need(!recovery.active && !recovery.truck.root.visible && a.wear.missing === 2 && !recovery.offer, 'delivery state')
