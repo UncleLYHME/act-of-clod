@@ -27,12 +27,29 @@ const keyPoints: Record<Symbol, [number, number]> = {
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
   ferry: [9, -165], fish: [7, -214],
+  mill: [-69, -131], press: [-98, -78], post: [92, -96],
 }
 
 // Lawn patrol follows the nearest working machine. Keep its lead on
 // the same side of the playground as the actual handle.
 function keyPoint(a: Landmark, g: Guide): [number, number] {
   const point = keyPoints[a.symbol]
+  if (a.symbol === 'post') {
+    const { x, z } = g.door(a)
+    // The service follows a moving van or its next box. Pull the
+    // symbol clear of other destinations before drawing the leader.
+    const free = (u: number, v: number) => g.stops.every(stop => {
+      if (stop === a) return true
+      const [cx, cz] = keyPoint(stop, g)
+      return Math.hypot(cx - u, cz - v) > 29
+    })
+    for (const r of [0, 31, 51, 76]) for (let i = 0; i < 12; i++) {
+      const u = Math.max(-127, Math.min(127, x + r * Math.cos(i * Math.PI / 6)))
+      const v = Math.max(-230, Math.min(190, z + r * Math.sin(i * Math.PI / 6)))
+      if (free(u, v)) return [u, v]
+      if (!r) break
+    }
+  }
   if (a.symbol === 'mower') {
     const { x, z } = g.door(a)
     if (Math.hypot(x, z - 94) < Math.hypot(x - point[0], z - point[1])) return [0, 94]

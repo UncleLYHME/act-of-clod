@@ -204,6 +204,7 @@ export class Drive {
     if (tap) this.horn = .55
     if (this.honk.step(dt, tap, recovering)) {
       sound.play('horn', { at: walker.pos })
+      town.districts.post.horn(this.car)
       town.life.streets.scare(walker.pos, 8)
     }
     // A sideways drag rarely follows a perfectly horizontal line.

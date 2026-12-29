@@ -3,6 +3,9 @@ import { svg } from './dom.ts'
 
 /** One set of printing plates for the fold-out and its key. */
 const paths: Record<Symbol, string> = {
+  post: 'M2 5h20v14H2V5Zm0 1 10 8L22 6M3 18l6-6m6 0 6 6',
+  mill: 'M8 22l2-9h4l2 9H8Zm4-12L6 2 3 5l9 5 8-6-3-3-5 9 8 5 2-3-10-2-8 5-2-3 10-2Z',
+  press: 'M4 21h16M6 20V6h12v14M3 6h18M12 2v9M9 2h6M8 11h8M8 15h8l-1 6H9l-1-6Z',
   repairs: 'M20 3a6 6 0 0 0-8 7l-9 8a2.6 2.6 0 0 0 3.6 3.6l8-9A6 6 0 0 0 22 5l-4 4-3-3 4-4Z',
   mower: 'M2 4h4l5 10m-3 3v-3h13v3M12 14v-4h6v4M8 21a2.5 2.5 0 1 1 0-5 2.5 2.5 0 1 1 0 5M19 21a2.5 2.5 0 1 1 0-5 2.5 2.5 0 1 1 0 5M10.5 18h6',
   duck: 'M2 10q4 3 10 1a5 5 0 1 1 8-5l2 2-3 2q-.4 9-8 9-9 0-9-9ZM7 14q3 2 6 0M16 6h.1M5 22h12',
@@ -27,7 +30,8 @@ const relief = new Map<Symbol, Path2D>()
 export const ink = (symbol: Symbol): string => {
   switch (symbol) {
     case 'fish': case 'light': case 'ferry': return '#116380'
-    case 'garden': case 'apple': case 'ball': case 'mower': return '#176449'
+    case 'garden': case 'apple': case 'ball': case 'mower': case 'mill': case 'press': return '#176449'
+    case 'post': return '#b22b24'
     case 'duck': case 'spin': case 'train': case 'hammer': case 'tins': case 'wheel': return '#a93739'
     default: return '#383e7e'
   }

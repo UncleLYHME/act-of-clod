@@ -11,6 +11,9 @@ import { RAIL, WEST } from '../world/rail/line.ts'
 import { COURT } from '../world/park/balance.ts'
 import { DISC } from '../world/park/spin.ts'
 import { CASTLE } from '../world/inflatables.ts'
+import { MILL } from '../world/mill/smock.ts'
+import { PRESS } from '../world/market/press.ts'
+import { DEPOT } from '../world/post/van.ts'
 
 export type Symbol = Outing | 'repairs'
 
@@ -30,6 +33,7 @@ const stop = (symbol: Symbol, name: string, tip: string, x: number, z: number, f
  * a wall. Each end of the crossing has its own call button. */
 export function attractions() {
   const clock = stop('clock', 'Clock tower', 'Climb six flights and ring the bell', TOWER_X, TOWER_Z + WIDE / 2, .66)
+  const post = stop('post', 'Air Mail', 'Drive the red van and honk at five postboxes', DEPOT.x + 1.52, DEPOT.z - 1.16)
   const ferry = stop('ferry', 'Harbour ferry', 'Smack the call button and ride across', 2.39, SOUTH + 1.25, DECK)
   ferry.other = new Vector3(-2.39, DECK + .88, NORTH - 1.25)
   const places = [
@@ -51,8 +55,11 @@ export function attractions() {
     ferry,
     stop('light', 'Breakwater Light', 'Climb up and sound the foghorn', LIGHT.x, LIGHT.z + 4, DECK),
     stop('fish', 'Fish market', 'Smack a fish into a crate', 0, -208.6, DECK),
+    stop('mill', 'The Daily Grind', 'Go inside and smack MILL to grind the wheat', MILL.x, MILL.z - 1.96),
+    stop('press', 'Windfall market', 'Smack PRESS to juice the apples', PRESS.x - 1.76, PRESS.z - .72),
+    post,
   ]
   // A service, separate from the shop visit and the outing stamp book.
   const garage = stop('repairs', 'Repair bay', 'Hold the brake between the blue posts', REPAIRS.x, REPAIRS.z)
-  return { clock, places, garage }
+  return { clock, places, garage, post }
 }

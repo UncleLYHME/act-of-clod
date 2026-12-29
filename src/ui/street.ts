@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { isPlayStation } from '../core/input.ts'
 import { CASTLE } from '../world/inflatables.ts'
 import { TRAMPOLINE } from '../world/layout.ts'
 import type { Drive } from '../game/drive.ts'
@@ -123,7 +124,8 @@ export class Street {
         if (this.marker.firstChild !== this.wrench) this.marker.replaceChildren(this.wrench)
       } else label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
       this.pointer.style.transform = `rotate(${bearing(g)}deg)`
-      label(this.stop, g.target.name)
+      const box = !g.target.building && g.target.symbol === 'post' && g.driveUp
+      label(this.stop, box ? g.town.districts.post.current?.name ?? g.target.name : g.target.name)
       label(this.distance, `${trail ? '' : '≈'}${remaining} m`)
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
@@ -139,6 +141,14 @@ export class Street {
     if (repair) return repair
     const warning = drive.car?.spec.axles?.wear.notice
     if (warning) return warning
+    const post = g.town.districts.post
+    const onRound = !g.target || !g.target.building && g.target.symbol === 'post'
+    if (drive.car === post.van || !drive.car && !drive.nearby) {
+      const device = document.documentElement.dataset.device
+      const shortcut = !drive.car || device === 'touch' ? '' : device === 'pad' ? (isPlayStation() ? 'R1 · ' : 'RB · ') : 'F · '
+      const mail = post.hint(g.at, drive.car, onRound, shortcut)
+      if (mail) return mail
+    }
     if (!drive.car && g.town.doors.jammed(g.at)) return 'Door blocked'
     if (tower) {
       if (tower.deck) {
@@ -195,6 +205,7 @@ export class Street {
     }
     if (drive.car) {
       if (!g.trial && g.target !== g.garage && drive.car.spec.axles?.wear.damaged) return 'Find repairs on the map'
+      if (drive.car === post.van && onRound && post.current) return 'Air Mail · ' + post.progress + ' collected'
       return drive.car.name
     }
     if (drive.nearby) {

@@ -95,7 +95,7 @@ try {
   const places = page.getByRole('button', { name: 'Places', exact: true })
   if (await places.count()) await places.click()
   assert.equal(await page.locator('.directory .checked').count(), 6)
-  assert.equal(await page.locator('.atlas header b').innerText(), '6 / 18 places')
+  assert.equal(await page.locator('.atlas header b').innerText(), '6 / 21 places')
   assert.match(await page.locator('.byline').innerText(), /5,000.*12/)
   assert.deepEqual(errors, [])
   console.log('Town tour', after)

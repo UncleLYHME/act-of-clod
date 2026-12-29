@@ -4,6 +4,7 @@ export const OUTINGS = {
   clock: 'peal', castle: 'castle', ball: 'goal', apple: 'orchard', garden: 'glasshouse', trampoline: 'trampoline',
   mower: 'mown', ramp: 'stunt', wash: 'wash', train: 'shortline', duck: 'duckshot', spin: 'whirl',
   wheel: 'skywheel', hammer: 'striker', tins: 'tins', ferry: 'ferry', light: 'foghorn', fish: 'packed',
+  mill: 'grist', press: 'pressed', post: 'airmail',
 } as const
 
 export type Outing = keyof typeof OUTINGS
