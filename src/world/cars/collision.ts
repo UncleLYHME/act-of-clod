@@ -97,6 +97,9 @@ export class Collision {
     const shock = first && localSpeed >= 4.1 ? { ...hit, speed: localSpeed, v } : undefined
     const x = local.x / (a.truck ? .97 : .87), z = local.z / (a.truck ? 1.95 : 1.75)
     if (!a.wear.strike(s.time, speed, x, z)) return shock
+    if (a.parked && a.occupied && a.wear.deploy(speed, z, velocity.copy(n).applyQuaternion(q).z)) {
+      s.sound.play('airbag', { at: body.translation() })
+    }
 
     // Crush absorbs the rebound normal to a wall. Keep the tangential
     // velocity and angular impulse that send a clipped corner spinning.

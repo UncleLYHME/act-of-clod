@@ -64,6 +64,7 @@ try {
       wait(1)
       need(wall.body.isEnabled() && a.wear.missing === 1 && a.wear.engine > .6 && broken(), 'expected a wreck')
       need(a.glovebox > 0, 'glovebox stayed shut after a crash')
+      need(a.wear.airbag > 0, 'no deployment before garage')
     }
     const rows = []
     // The body uses a private copy during the repair, then
@@ -132,6 +133,7 @@ try {
       need(sounds.includes('wrench') && sounds.includes('hydraulics') && Math.abs(a.steer) < .001, 'steering interlock or workshop sounds')
       need(!a.wear.damaged && a.wear.power === 1 && a.tyres.every(m => m.visible) && a.hubs.every(m => !m.visible), 'wheels')
       need(a.glovebox < 0, 'glovebox stayed open after repair')
+      need(a.wear.airbag < 0 && !rig.dashboard.cushion?.bag.visible, 'spent airbag after repair')
       need(t.colliders.slice(-4).every(c => Math.abs(c.radius() - a.radius) < .001), 'physical tyres')
       need(paint === a.chassis.geometry && a.bumpers.every(b => b.mesh.visible && !b.exposed.visible), 'bodywork')
       checkPaint(true)

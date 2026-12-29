@@ -14,7 +14,7 @@ export const steering = (angle: number): number => -angle * 1.83
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3()
 const WAIST = POSES.sit.waist[0], UPPER = 0.28, LOWER = 0.16 + HAND_DROP
-interface Impact { nod: number; lean: number; flinch: number }
+interface Impact { nod: number; lean: number; flinch: number; cushion: number }
 
 /** Meet the rim at nine and three. Aim the elbow plane at each hand
  * before solving the two bone lengths within that plane. */
@@ -41,12 +41,14 @@ function reach(turn: number, side: number, up: number, ahead: number, waist: Pos
 export function driving(angle: number, seat: readonly [number, number, number], van: boolean, horn?: HornPress,
   impact?: Impact, release = horn?.gripping ? 0 : impact?.flinch): Pose {
   const [, y, z] = column(van), up = y - seat[1] + SEAT_DROP, ahead = z - seat[2], turn = steering(angle)
-  const nod = (impact?.nod ?? 0) * (van ? .30 : .5), lean = (impact?.lean ?? 0) * .42
+  const pressure = impact?.cushion ?? 0
+  const nod = (impact?.nod ?? 0) * (van ? .30 : .5) * (1 - .74 * pressure), lean = (impact?.lean ?? 0) * .42
   // The belt catches the torso. Undo this rotation in the arm solve
   // so the steering hand stays on the spoke as the shoulders travel.
-  const waist = [WAIST + clamp(.51 * nod, -.056, .176), 0, .36 * lean] as const
+  const brace = pressure * (van ? .145 : .078)
+  const waist = [WAIST + clamp(.51 * nod, -.056, .176) - brace, 0, .36 * lean] as const
   return {
-    ...POSES.sit, waist, neck: [-.1 + nod, angle * .47, -angle * .085 + lean],
+    ...POSES.sit, waist, neck: [-.1 + nod - .31 * brace, angle * .47, -angle * .085 + lean],
     thigh: [-1.64, 0, 0.13], knee: 0.83,
     ...reach(turn, 1, up, ahead, waist, release), right: reach(turn, -1, up, ahead, waist, 0, horn),
   }

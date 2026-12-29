@@ -41,6 +41,22 @@ test('an interrupted reach returns from the current position without a late horn
   }
 })
 
+test('inflation sweeps a reaching palm aside and saves only an unplayed horn', () => {
+  for (const hz of [30, 60, 120]) for (const delay of [.08, .29]) {
+    const horn = new HornPress()
+    let cues = 0
+    for (let i = 0; i < hz * delay; i++) if (horn.step(1 / hz, !i)) cues++
+    assert.ok(horn.reach > .1)
+    for (let i = 0; i < hz * .46; i++) {
+      assert.equal(horn.step(1 / hz, false, true, i / hz < .353), false)
+      if (i / hz > .055) assert.equal(horn.reach + horn.down, 0)
+    }
+    for (let i = 0; i < hz; i++) if (horn.step(1 / hz, false)) cues++
+    assert.equal(cues, 1)
+    assert.equal(horn.reach + horn.down, 0)
+  }
+})
+
 for (const van of [false, true]) {
   const spec = van ? vanSpec([0, 0, 0], 0, { name: 'Test van', color: 0xf7e3ea, band: 0, value: 0 }) : carSpec([0, 0, 0], 0, 0x7a5f8f)
   const seat = spec.cabin!.seats[0]!.at
@@ -88,9 +104,10 @@ for (const van of [false, true]) {
 
   test(`${spec.name} braces at full lock and catches the rim after a second blow`, () => {
     const { wear } = spec.axles!
-    for (const side of [-1, 1]) for (const angle of [-.57, 0, .57]) {
+    for (const bag of [false, true]) for (const side of [-1, 1]) for (const angle of [-.57, 0, .57]) {
       wear.reset()
       wear.strike(0, 22, side, 1)
+      if (bag) wear.deploy(22, 1, .94)
       let last: THREE.Vector3 | undefined, gap = 0
       for (let frame = 0; frame < 60; frame++) {
         if (frame === 11) {
@@ -107,7 +124,8 @@ for (const van of [false, true]) {
           const hand = new THREE.Vector3(0, -HAND_DROP, 0).applyQuaternion(q).add(p).multiplyScalar(DRIVER_SIZE).add(base)
           const grip = new THREE.Vector3(RIM * sign, 0, 0).applyEuler(new THREE.Euler(TILT, 0, steering(angle))).add(new THREE.Vector3(...column(van)))
           assert.ok(head.distanceTo(hand) > .24 && head.distanceTo(grip) > .24)
-          if (sign === -1 || !wear.flinch) assert.ok(hand.distanceTo(grip) < 1e-6)
+          if (sign === -1 || !wear.flinch) assert.ok(hand.distanceTo(grip) < 1e-6,
+            `grip error ${hand.distanceTo(grip)} m at ${angle}, frame ${frame}, bag ${bag}`)
           if (sign > 0) {
             gap = Math.max(gap, hand.distanceTo(grip))
             if (last) assert.ok(last.distanceTo(hand) < .03)

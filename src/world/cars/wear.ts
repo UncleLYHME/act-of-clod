@@ -38,6 +38,8 @@ export class Wear {
   drag = 0
   /** Let the impact turn the car before tyre forces take hold again. */
   recoil = 0
+  /** Seconds from ignition of the inflator. Only a refit packs a new bag. */
+  airbag = -1
   private age = 10
   private x = 0
   private z = 0
@@ -65,10 +67,12 @@ export class Wear {
     this.last = -1
     this.peak = this.recoil = this.engine = this.missing = this.pull = this.drag = 0
     this.lift = this.flinch = 0
+    this.airbag = -1
     this.start = this.elapsed = this.pitch = this.roll = 0
   }
 
   step(h: number): void {
+    if (this.airbag >= 0 && this.airbag < 1) this.airbag = Math.min(1, this.airbag + h)
     if (this.age < 10) this.age += h
     if (this.recoil) this.recoil = Math.max(0, this.recoil - h)
     if (this.lift) {
@@ -78,6 +82,23 @@ export class Wear {
       this.flinch = (this.start + (this.lift - this.start) * t * t * (3 - 2 * t)) * (1 - fall * fall * (3 - 2 * fall))
       if (fall === 1) this.lift = 0
     }
+  }
+
+  /** A front corner can take a sideways swipe. Only the change of
+   * speed along the car counts towards a frontal deployment. */
+  deploy(speed: number, z: number, normalZ: number): boolean {
+    if (this.airbag >= 0 || z < .51 || Math.abs(normalZ) < .62 || speed * Math.abs(normalZ) < 11.5) return false
+    this.airbag = 0
+    return true
+  }
+
+  /** The belt and cushion take the load before the first forward nod
+   * peaks. Pressure falls as the vents open and the driver sits up. */
+  get cushion(): number {
+    if (this.airbag < 0 || this.airbag >= .353) return 0
+    const fill = clamp(this.airbag / .051)
+    const vent = clamp((this.airbag - .111) / .242)
+    return fill * (2 - fill) * (1 - vent * vent * (3 - 2 * vent))
   }
 
   /** Brief lurch against the seat, then the smaller rebound. */
@@ -91,7 +112,7 @@ export class Wear {
   get nod(): number { return clamp(this.reaction * this.z * .56 + this.pitch * this.carry(), -.36, .36) }
   get lean(): number { return clamp(-this.reaction * this.x * .32 + this.roll * this.carry(), -.21, .21) }
   get impactSide(): number { return this.x > 0 ? 1 : -1 }
-  get recovering(): boolean { return this.lift > 0 }
+  get recovering(): boolean { return this.lift > 0 || this.airbag >= 0 && this.airbag < .46 }
   get startled(): boolean { return this.age < .91 && this.peak > 7 }
   get notice(): string | undefined {
     if (this.age > 3.8) return

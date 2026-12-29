@@ -5,6 +5,7 @@ import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { BLADE } from './windscreen.ts'
 import { Instruments } from './instruments.ts'
+import { Airbag } from './cars/airbag.ts'
 import type { Axles } from './axles.ts'
 import type { Pane } from './cabins.ts'
 
@@ -17,6 +18,7 @@ export class Dashboard {
   private readonly spokes: THREE.Mesh
   private readonly button: THREE.Mesh
   private readonly instruments?: Instruments
+  private cushion?: Airbag
   private readonly blades: { glass: Window; arm: THREE.Mesh; rear: boolean }[] = []
   /** Keep the first pair of strokes distinct from later pairs so
    * unswept glass stays wet until the blade reaches it. */
@@ -70,13 +72,23 @@ export class Dashboard {
     axles.chassis.add(this.parts)
   }
 
-  reset(): void { this.phase = 0; this.parked = 1; this.button.position.z = 0 }
+  reset(): void {
+    this.phase = 0
+    this.parked = 1
+    this.button.position.z = 0
+    this.cushion?.reset()
+  }
 
   draw(axles: Axles, distanceSq: number, rate: number, dt: number): void {
     const show = distanceSq < (this.parts.visible ? 26 : 23) ** 2
     let changed = this.parts.visible !== show
     this.parts.visible = show
     if (show) {
+      if (axles.wear.airbag >= 0 && !this.cushion) {
+        this.cushion = new Airbag(axles.truck)
+        this.parts.add(this.cushion.bag)
+      }
+      if (this.cushion?.draw(axles.wear)) changed = true
       const driving = axles.occupied
       if (this.instruments?.draw(driving || distanceSq < 64, driving ? axles.kph : 0,
         driving ? .84 + 6.24 * axles.revs : 0, axles.headlights, axles.signals, axles.glovebox)) changed = true

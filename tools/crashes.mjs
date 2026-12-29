@@ -13,6 +13,7 @@ try {
     const [car, twin] = town.parked.filter(c => c.name === 'Family hatchback')
     const { axles: a } = car.spec, shape = a.chassis.geometry, body = car.body
     const factory = a.bumpers[0].mesh.geometry
+    const bag = () => town.site.cabins.rigs.get(car).dashboard.cushion?.bag
     const bodies = physics.world.bodies.len(), lights = a.stop.geometry
     const heard = [], play = g.sound.play.bind(g.sound)
     g.sound.play = (event, cue) => { heard.push(event); play(event, cue) }
@@ -31,6 +32,7 @@ try {
       advance(10)
       need(!a.wear.damaged && !loose().length && a.chassis.geometry === shape, 'bodywork survived reset')
       need(a.glovebox < 0, 'glovebox stayed open in a fresh car')
+      need(a.wear.airbag < 0 && !bag()?.visible, 'spent airbag in a fresh car')
       need(a.bumpers[0].mesh.geometry === factory && !a.bumpers[0].mesh.rotation.z, 'bent replacement')
       need(a.tyres.every(m => m.visible) && a.hubs.every(m => !m.visible) && a.bumpers.every(b => b.mesh.visible && !b.exposed.visible), 'spare part survived reset')
       need(a.stop.geometry === lights && a.lamps.every(l => !l.broken && !l.tailBroken) && !a.signals.lit, 'light survived reset')
@@ -56,9 +58,16 @@ try {
         need(g.rig.driverView.active, 'no view from the driver seat')
         const id = side < 0 ? 1 : 3
         body.setLinvel({ x: 0, y: 0, z: 22 }, true)
-        let wheel, start, roll = 0, spread = 0, lowest = 10, flashes = 0, on = false
+        let wheel, start, roll = 0, spread = 0, lowest = 10, flashes = 0, on = false, full = false
         for (let i = 0; i < hz; i++) {
           advance()
+          if (a.wear.cushion === 1) {
+            const cloth = bag()
+            need(cloth?.visible && cloth.parent.visible, 'invisible cushion')
+            const size = new T.Box3().setFromBufferAttribute(cloth.geometry.attributes.position)
+            need(size.max.y > .22 && size.min.x < -.16 && size.min.z < -.14, 'cushion never filled')
+            full = true
+          }
           if (a.signals.both !== on) {
             on = a.signals.both
             const dash = town.site.cabins.rigs.get(car).dashboard.instruments
@@ -75,6 +84,9 @@ try {
           lowest = Math.min(lowest, p.y)
         }
         need(wheel && roll > 10 && spread > .68 && lowest > .04, 'no rolling contact')
+        need(full && heard.filter(e => e === 'airbag').length === 1 && !a.wear.cushion &&
+          bag().visible && new T.Box3().setFromBufferAttribute(bag().geometry.attributes.position).max.y < .01,
+          'failed to vent or played twice')
         const { lid, forms } = town.site.cabins.rigs.get(car).dashboard.instruments.glovebox
         need(lid.rotation.x > 1.7 && forms.visible && heard.includes('latch') && heard.includes('paper'), 'missing policy papers')
         need(a.wear.missing === 1 && a.wear.wheels[id] === 1 && a.hubs[id].visible, 'wrong corner')
@@ -105,7 +117,7 @@ try {
         need(body.translation().x > x + .33 && body.translation().z > -121 && heard.includes('scrape'), 'no pull or scrape')
         tap('KeyC')
         bot.transfer(false)
-        need(!g.state.fling.foot.drive.car && a.wear.missing === 1, 'stuck in wreck or exit repaired it')
+        need(!g.state.fling.foot.drive.car && a.wear.missing === 1 && bag().visible, 'stuck in wreck or exit repaired it')
         // The parked wreck should still flash on a wet road with its
         // headlights off. Only the surviving corner has a reflection.
         const parked = new Set()
@@ -141,6 +153,7 @@ try {
         advance(101)
       }
       need(!a.wear.missing && !car.spec.burning(), 'symmetric impact')
+      if (speed === 3 || speed >= 16) need(heard.includes('airbag') === (speed >= 16), 'inflator threshold')
       need((a.glovebox >= 0) === (speed >= 16), 'glovebox threshold')
       if (speed === 3) need(!a.wear.damaged && !loose().length && !a.signals.lit, 'bent or flashed on a nudge')
       if (speed === 12) need(a.wear.front.crease > 0 && a.wear.engine > 0 && !loose().length, 'no intermediate dent')
@@ -154,6 +167,7 @@ try {
         body.setLinvel({ x: 0, y: 0, z: 14 }, true)
         advance(59)
         need(a.glovebox === 1 && !heard.includes('latch'), 'glovebox opened twice')
+        need(!heard.includes('airbag'), 'inflator fired twice')
         const part = loose().find(t => t.name === 'Front bumper')
         need(!bar.mesh.visible && bar.mesh.geometry === factory && part?.spec.object.geometry === bent, 'lost the crease when the last clip tore')
         const extent = new T.Box3().setFromBufferAttribute(bent.getAttribute('position'))
@@ -179,6 +193,7 @@ try {
     body.setLinvel({ x: 0, y: 0, z: 21 }, true)
     advance(67)
     need(!a.wear.engine && !a.wear.front.crease && loose()[0]?.name === 'Rear bumper', 'rear hit damaged the engine')
+    need(a.wear.airbag < 0 && !heard.includes('airbag'), 'rear hit fired a front airbag')
     need(a.lamps.every(l => l.tailBroken) && a.stop.geometry !== lights, 'brake lights floating behind crushed boot')
     const vertices = a.stop.geometry.getAttribute('position')
     for (let i = 0; i < vertices.count; i++) need(Math.abs(vertices.getX(i)) <= .26, 'destroyed rear lamp still lit')
@@ -188,7 +203,7 @@ try {
       at: [x, .42, -99], shapes: [{ kind: 'box', half: [.37, .42, .37] }] })
     body.setLinvel({ x: 0, y: 0, z: 22 }, true)
     advance(25)
-    need(box.body.translation().z > -98 && !a.wear.damaged, 'empty box acted like a wall')
+    need(box.body.translation().z > -98 && !a.wear.damaged && a.wear.airbag < 0, 'empty box acted like a wall')
     box.remove()
     for (const [name, mass, grip] of [['Bin', 16, 30], ['Corner flag', 3, 8]]) {
       prepare(0)
@@ -216,6 +231,14 @@ try {
     const other = twin.spec.axles.wear
     need(a.wear.front.crease > .25 && other.rear.crease > .25 && !other.front.crease && !a.wear.rear.crease, 'one-sided car crash')
     need(!a.wear.missing && !other.missing && !loose().length, 'cars did not share the impact')
+    prepare(0)
+    wall.body.setEnabled(false)
+    twin.body.setTranslation({ x, y: .68, z: -97 }, true)
+    twin.body.setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI), true)
+    twin.body.setLinvel({ x: 0, y: 0, z: -15 }, true)
+    body.setLinvel({ x: 0, y: 0, z: 15 }, true)
+    advance(28)
+    need(a.wear.airbag > 0 && other.front.crease > .4 && other.airbag < 0, 'wrong driver in head-on collision')
     prepare(0, Math.PI / 2, true)
     body.setLinvel({ x: 22, y: 0, z: 0 }, true)
     advance(78)

@@ -1,6 +1,15 @@
 import { any, scatter, type Sfx } from './synth.ts'
 
 export const COACHWORK = {
+  // A dry pop through the boss, nylon snapping taut and the slower
+  // hiss of gas through the vents while the driver rocks back.
+  airbag: (s, k) => {
+    s.noise({ hz: [3780, 1420, 390], q: .62, dur: .061, vol: 1.12 * k })
+      .tone({ hz: [238, 119, 64], dur: .095, vol: .64 * k, at: .01 })
+      .noise({ hz: [1300, 446], q: .89, dur: .103, vol: .94 * k, at: .034 })
+      .noise({ hz: [4960, 2850, 1470], q: .71, dur: .414, attack: .023, hold: .29, vol: .52 * k, at: .102 })
+      .noise({ hz: [1610, 580], q: 1.26, dur: .264, vol: .23 * k, at: .281 })
+  },
   // An electric pump takes the load and stops at the upper limit.
   hydraulics: (s, k) => {
     const r = any(.98, 1.04)

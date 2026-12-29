@@ -31,6 +31,29 @@ test('a brush is harmless, a second real impact counts and multiple colliders gi
   assert.deepEqual(w, new Wear())
 })
 
+test('a severe frontal stop fires the inflator once until the workshop repacks it', () => {
+  const wear = new Wear()
+  for (const [speed, z, axis] of [[10, 1, 1], [22, -1, 1], [22, .41, -1], [22, 1, .58], [14, 1, -.75]] as const) {
+    assert.equal(wear.deploy(speed, z, axis), false)
+    assert.equal(wear.airbag, -1)
+  }
+  assert.ok(wear.deploy(17, .84, -.79))
+  assert.ok(wear.recovering && !wear.cushion)
+  wear.step(.027)
+  assert.ok(wear.cushion > .7 && wear.cushion < 1)
+  wear.step(.033)
+  assert.equal(wear.cushion, 1)
+  wear.step(.19)
+  assert.ok(wear.cushion > 0 && wear.cushion < .5)
+  wear.step(.14)
+  assert.ok(!wear.cushion && wear.recovering)
+  wear.step(2)
+  assert.ok(!wear.recovering && !wear.deploy(22, 1, 1))
+  wear.reset()
+  assert.equal(wear.airbag, -1)
+  assert.ok(wear.deploy(22, 1, 1))
+})
+
 test('a loose wheel and the pull belong to the struck corner', () => {
   for (const [x, z, wheel] of [[-1, -.79, 0], [-1, .8, 1], [1, -.67, 2], [1, 1, 3]] as const) {
     const w = new Wear()

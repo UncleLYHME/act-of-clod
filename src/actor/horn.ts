@@ -36,13 +36,19 @@ export class HornPress {
    * priority. A later tap waits until the other hand catches the rim. */
   get gripping(): boolean { return this.braced || this.time < RETURN + DROP }
 
-  step(dt: number, tap: boolean, recovering = false): boolean {
+  step(dt: number, tap: boolean, recovering = false, covered = false): boolean {
     this.braced = recovering && this.gripping
-    if (recovering && !this.braced) {
+    if (covered) {
+      // The cushion knocks the palm off the boss. Keep an unplayed tap
+      // for the return and leave the other hand on the rim throughout.
+      const later = tap || this.queued || this.pending
+      this.release()
+      this.queued = later
+      dt *= 3.4
+    } else if (recovering && !this.braced) {
       this.queued ||= tap
       return false
-    }
-    if (tap || this.queued) {
+    } else if (tap || !recovering && this.queued) {
       this.queued = false
       const returned = THREE.MathUtils.clamp((this.time - RETURN) / DROP, 0, 1)
       this.time = this.reach === 1 ? 0 : -.016 - (LIFT - .016) * returned

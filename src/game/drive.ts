@@ -176,7 +176,7 @@ export class Drive {
       this.leaving = true
     }
     if (this.leaving) this.honk.release()
-    const recovering = this.car.spec.axles?.wear.recovering
+    const wear = this.car.spec.axles?.wear, recovering = wear?.recovering
     if (this.leaving && !town.lift.busy && !this.honk.reach && !recovering && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
       this.leaving = false
       const { body } = this.car
@@ -202,7 +202,7 @@ export class Drive {
     this.horn -= dt
     const tap = !this.leaving && c.tantrum && this.horn <= 0
     if (tap) this.horn = .55
-    if (this.honk.step(dt, tap, recovering) && !town.districts.ices.horn(this.car)) {
+    if (this.honk.step(dt, tap, recovering, !!wear?.cushion) && !town.districts.ices.horn(this.car)) {
       sound.play('horn', { at: walker.pos })
       town.districts.post.horn(this.car)
       town.life.streets.scare(walker.pos, 8)
@@ -220,7 +220,6 @@ export class Drive {
     this.angle = clamp(this.steer * lock * .57 / Math.sqrt(1 + (speed / 6.85) ** 2), -.57, .57)
     this.car.spec.axles?.input(this.angle, this.brake || this.gas * forwardSpeed < -0.6,
       !this.brake && this.gas < 0 && forwardSpeed < 0.6, held || turn !== -c.x || forwardSpeed < -.6 ? 0 : turn)
-    const wear = this.car.spec.axles?.wear
     this.world.doll.head.mood = wear?.startled ? 'hurt' : this.brake && walker.vel.lengthSq() > 64 ? 'scream' : wear?.damaged ? 'calm' : 'smug'
     return true
   }
