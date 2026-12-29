@@ -82,8 +82,13 @@ export default [
       try { for (let n = 0; n < 6; n++) {
         clod.step(30, 1 / 60, false)
         clod.step(1, 1 / 60, true)
-        for (const { all, members } of pool.tubs) for (const m of members) {
+        for (const { all, members, material } of pool.tubs) for (const m of members) {
           let shown = !m.mesh.layers.isEnabled(1)
+          if (m.mesh.geometry !== m.geometry || m.mesh.material !== material) {
+            if (m.mesh.layers.isEnabled(0) !== shown || m.mesh.layers.isEnabled(2) || all.getVisibleAt(m.id) || m.seen) throw new Error('private copy still in pool')
+            continue
+          }
+          if (!m.mesh.layers.isEnabled(2) || m.mesh.layers.isEnabled(0)) throw new Error('original outside pool')
           for (let o = m.mesh; o; o = o.parent) { shown &&= o.visible; if (!o.parent) shown &&= o === scene }
           if (m.seen !== shown) throw new Error('scene visibility disagrees with pool')
           // Tiny details like the buttons on Fizzo vanish down the road.

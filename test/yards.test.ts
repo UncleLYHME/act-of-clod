@@ -17,6 +17,7 @@ test('paving clips the original grass only within a plot, leaving the mower rout
   const town = new Meadow(new THREE.Scene(), [], yards)
   assert.ok(!town.brushing(tuft.x, tuft.z))
   assert.ok(yards.paved(tuft.x + 1.4, tuft.z + 4))
+  assert.ok(yards.paved(tuft.x + 1.4, tuft.z + 4, true))
   assert.ok(!yards.paved(tuft.x + 1.8, tuft.z + 4))
   let cut = 0
   for (const start of LAWNS) for (let j = 0; j < 48; ++j) {
@@ -34,6 +35,9 @@ test('wheat replaces the meadow, can be cut once and returns on reset', () => {
   const meadow = new Meadow(new THREE.Scene(), [], yard)
   const wheat = yard.crop
   assert.ok(wheat.length > 100 && wheat.every(t => t.bloom === 3 && yard.paved(t.x, t.z)))
+  assert.ok(wheat.every(t => !yard.paved(t.x, t.z, true)))
+  yard.walk(true, -121.93, -71, -62)
+  assert.ok(yard.paved(-66.57, -121.93, true), 'a paved crossing takes precedence over the soil below')
   function harvest() {
     let n = 0
     for (const t of wheat) n += meadow.mow(t.x, t.z, 0)

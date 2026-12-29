@@ -65,10 +65,26 @@ try {
       need(wall.body.isEnabled() && a.wear.missing === 1 && a.wear.engine > .6 && broken(), 'expected a wreck')
     }
     const rows = []
+    // The body uses a private copy during the repair, then
+    // returns to its original draw and distance silhouettes.
+    const tub = g.pool.tubs.find(t => t.members.some(m => m.mesh === hatch.spec.axles.chassis))
+    const bodywork = tub.members.find(m => m.mesh === hatch.spec.axles.chassis)
+    const checkPaint = pooled => {
+      clod.post.render(0)
+      need(a.chassis.layers.isEnabled(2) === pooled && a.chassis.layers.isEnabled(0) !== pooled, 'wrong bodywork layer')
+      need(tub.all.getVisibleAt(bodywork.id) === pooled, 'duplicate or missing paint')
+      if (pooled) {
+        const actual = new T.Matrix4()
+        tub.all.getMatrixAt(bodywork.id, actual)
+        need(actual.elements.every((v, i) => Math.abs(v - a.chassis.matrixWorld.elements[i]) < .001), 'paint left at crash site')
+      }
+    }
     for (const fps of [30, 60, 120]) {
       hz = fps
       seat()
+      checkPaint(true)
       wreck()
+      checkPaint(false)
       tap('KeyH')
       put(-29.51, 77.51, .21)
       const riders = rig.riders.map(r => r.who)
@@ -116,6 +132,7 @@ try {
       need(!a.wear.damaged && a.wear.power === 1 && a.tyres.every(m => m.visible) && a.hubs.every(m => !m.visible), 'wheels')
       need(t.colliders.slice(-4).every(c => Math.abs(c.radius() - a.radius) < .001), 'physical tyres')
       need(paint === a.chassis.geometry && a.bumpers.every(b => b.mesh.visible && !b.exposed.visible), 'bodywork')
+      checkPaint(true)
       need(a.headlights && a.lamps.every(l => !l.broken && l.lit.visible), 'headlight switch')
       need(!a.hazards.visible, 'hazards still on after repair')
       town.life.lights.calm = false

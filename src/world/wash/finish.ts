@@ -5,11 +5,12 @@ import { onRoad } from '../../life/pavement.ts'
 import type { Thing } from '../../physics/thing.ts'
 import { paved } from '../ground.ts'
 import { WASH } from '../layout.ts'
+import type { Yards } from '../streets/yards.ts'
 import { SIDE, type Visitor } from './cycle.ts'
 
 /** Dirt belongs to the panel, so a spray mark straddling a door seam
  * splits with the door. Reuse the paint shader's noise texture. */
-function coat(car: Thing): THREE.Vector3 {
+function coat(car: Thing) {
   const state = new THREE.Vector3()
   const paint = variant(), standard = paint.onBeforeCompile
   paint.customProgramCacheKey = () => 'clod-road-film'
@@ -39,20 +40,27 @@ function coat(car: Thing): THREE.Vector3 {
         #include <roughnessmap_fragment>
       `)
   }
-  car.spec.axles!.chassis.traverse(part => {
-    if (part instanceof THREE.Mesh && part.material === surface()) part.material = paint
+  const axles = car.spec.axles!, parts: THREE.Mesh[] = []
+  axles.chassis.traverse(part => {
+    if (part instanceof THREE.Mesh && part.material === surface() && !axles.cargo.includes(part)) parts.push(part)
   })
-  return state
+  return { state, apply(active: boolean) {
+    for (const part of parts) part.material = active ? paint : surface()
+    axles.root.userData.stir++
+  } }
 }
 
 /** Dirt, water, soap. Dirt lasts until the next wash. Water dries
  * more slowly than foam and keeps drying after the driver gets out. */
 export class Finish {
   private readonly finishes = new Map<Thing, THREE.Vector3>()
+  private readonly films = new WeakMap<Thing, ReturnType<typeof coat>>()
   private readonly first: Thing
-  private readonly drying = new Set<THREE.Vector3>()
+  private readonly yards: Yards
+  private readonly drying = new Set<Thing>()
 
-  constructor(courtesy: Thing) {
+  constructor(courtesy: Thing, yards: Yards) {
+    this.yards = yards
     this.first = courtesy
     this.film(courtesy)
     this.reset()
@@ -61,28 +69,44 @@ export class Finish {
   /** Leave the shared, distance-graded paint on clean cars. Pool.sync
    * releases the body and doors on the first speck of dirt or spray. */
   private film(car: Thing): THREE.Vector3 {
-    let state = this.finishes.get(car)
-    if (!state) {
-      state = coat(car)
-      this.finishes.set(car, state)
-      car.spec.axles!.root.userData.stir++
+    const state = this.finishes.get(car)
+    if (state) return state
+    let film = this.films.get(car)
+    if (!film) {
+      film = coat(car)
+      this.films.set(car, film)
     }
-    return state
+    film.apply(true)
+    this.finishes.set(car, film.state)
+    return film.state
+  }
+  private clean(car: Thing): void {
+    // The courtesy car already wore its own finish when Pool collected it.
+    if (car === this.first) return
+    this.films.get(car)!.apply(false)
+    this.finishes.delete(car)
   }
   reset(): void {
-    for (const [car, state] of this.finishes) state.set(car === this.first ? 1 : 0, 0, 0)
+    for (const [car, state] of this.finishes) {
+      state.set(car === this.first ? 1 : 0, 0, 0)
+      this.clean(car)
+    }
     this.drying.clear()
   }
   step(dt: number, car: Thing | null, v: Visitor | null, pump: number): void {
-    for (const state of this.drying) {
+    for (const wet of this.drying) {
+      const state = this.finishes.get(wet)!
       state.y = Math.max(0, state.y - dt * .071)
       state.z = Math.max(0, state.z - dt * .17)
-      if (!state.y && !state.z) this.drying.delete(state)
+      if (!state.y && !state.z) {
+        this.drying.delete(wet)
+        if (!state.x) this.clean(wet)
+      }
     }
     if (!car?.spec.axles || car.state !== 'home') return
     if (!v) {
       const p = car.body.translation()
-      if (p.y < .59 || p.y > .91 || this.finishes.get(car)?.x === 1 || onRoad(p.x, p.z) || paved(p.x, p.z)) return
+      if (p.y < .59 || p.y > .91 || this.finishes.get(car)?.x === 1 || onRoad(p.x, p.z) || paved(p.x, p.z) || this.yards.paved(p.x, p.z, true)) return
       const speed = car.body.linvel()
       const dirt = dt * Math.max(0, Math.hypot(speed.x, speed.z) - 1.9) * .0068
       if (dirt <= 0) return
@@ -100,7 +124,7 @@ export class Finish {
     const state = this.film(car)
     state.x = Math.max(0, state.x - dt * pump * (scrub ? 1.58 : .3))
     state.y = 1
-    this.drying.add(state)
+    this.drying.add(car)
     if (spray) {
       car.spec.axles!.wet = 2.47
       state.z = Math.max(0, state.z - dt * 1.75)

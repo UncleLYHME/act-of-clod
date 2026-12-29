@@ -166,7 +166,7 @@ export class Town {
     this.park(stuntCar())
     this.stunts = new Stunts(s, road)
     const courtesy = this.park(courtesyCar())
-    this.wash = new Wash(s, courtesy)
+    this.wash = new Wash(s, courtesy, this.districts.yards)
     this.park(milkFloat(s))
     await breathe()
     this.railway = new Railway(s, this.vehicles)

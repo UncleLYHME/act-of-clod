@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
+import type { Yards } from '../streets/yards.ts'
 import { WASH } from '../layout.ts'
 import { carSpec } from '../vehicles.ts'
 import { bay } from './bay.ts'
@@ -38,8 +39,8 @@ export class Wash {
   private readonly soundAt = new THREE.Vector3(x, 1, z)
   readonly cycle = new Cycle()
 
-  constructor(s: Site, courtesy: Thing) {
-    this.finish = new Finish(courtesy)
+  constructor(s: Site, courtesy: Thing, yards: Yards) {
+    this.finish = new Finish(courtesy, yards)
     this.s = s
     this.bay = bay(s)
     this.pump = pump(s, this.cycle)

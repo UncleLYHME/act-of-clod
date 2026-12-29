@@ -22,7 +22,19 @@ const SHADOW = 90
 export const silhouettes = new WeakMap<THREE.BufferGeometry, readonly [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry]>()
 
 /** `shapes`: whole, out of reach, down the road, across town. Null is too small to see from there. */
-interface Member { mesh: THREE.Mesh; geometry: THREE.BufferGeometry; id: number; seen: boolean; shapes: readonly (number | null)[]; r: number; level: number; /** What it hangs from, if that hardly ever moves, and the last thing heard from there. */ rest: Rest | null; news: number }
+interface Member {
+  mesh: THREE.Mesh
+  geometry: THREE.BufferGeometry
+  id: number
+  seen: boolean
+  separate: boolean
+  shapes: readonly (number | null)[]
+  r: number
+  level: number
+  /** What it hangs from, if that hardly ever moves, and the last thing heard from there. */
+  rest: Rest | null
+  news: number
+}
 interface Tub { material: THREE.Material; all: Roll; members: Member[] }
 
 const V = new THREE.Vector3()
@@ -100,7 +112,7 @@ export class Pool {
       all.setMatrixAt(id, mesh.matrixWorld)
       mesh.layers.enable(LAYER.pooled)
       mesh.layers.disable(LAYER.shown)
-      return { mesh, geometry: mesh.geometry, id, seen: true, shapes, r: (mesh.geometry.boundingSphere?.radius ?? 1) * mesh.matrixWorld.getMaxScaleOnAxis(), level: -1, rest: rests.get(top(mesh)) ?? null, news: -1 }
+      return { mesh, geometry: mesh.geometry, id, seen: true, separate: false, shapes, r: (mesh.geometry.boundingSphere?.radius ?? 1) * mesh.matrixWorld.getMaxScaleOnAxis(), level: -1, rest: rests.get(top(mesh)) ?? null, news: -1 }
     })
     all.castShadow = all.receiveShadow = true
     this.tubs.push({ material: first.material, all, members })
@@ -117,13 +129,21 @@ export class Pool {
       if (!cut && m.rest && m.rest.news === m.news && (frame + i) % 6) continue
       if (m.rest) m.news = m.rest.news
       const { mesh } = m
-      // somebody was given a new face: from now on they are drawn by themselves
+      // A dented panel is drawn separately. Keep its place in the
+      // batch for the original pressing when the garage refits it.
       if (mesh.geometry !== m.geometry || mesh.material !== material) {
-        all.deleteInstance(m.id)
-        members.splice(i, 1)
+        if (m.separate) continue
+        m.separate = true
+        m.seen = false
+        all.seen(m.id, false, false)
         mesh.layers.disable(LAYER.pooled)
         if (!mesh.layers.isEnabled(LAYER.away)) mesh.layers.enable(LAYER.shown)
         continue
+      }
+      if (m.separate) {
+        m.separate = false
+        mesh.layers.enable(LAYER.pooled)
+        mesh.layers.disable(LAYER.shown)
       }
       m.seen = !mesh.layers.isEnabled(LAYER.away) && this.shows(mesh)
       if (!m.seen) {

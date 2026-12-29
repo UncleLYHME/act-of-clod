@@ -40,6 +40,7 @@ try {
       for (const d of traffic.drivers) d.car.leave()
       heard.length = paid.length = 0
       need(!cycle.extra && !cycle.power && !cycle.spray && !cycle.air && !pump.key.position.z, 'dirty reset')
+      need(finish.finishes.size === 1 && finish.finishes.get(finish.first)?.x === 1, 'stale road dirt on reset')
     }
     function drive(van, rate) {
       reset()
@@ -52,6 +53,7 @@ try {
       const driver = g.state.fling.foot.drive, car = driver.car
       need(car && (van ? car.spec.axles.truck : car === finish.first), 'missed the door')
       const axles = car.spec.axles, coat = () => finish.finishes.get(car)
+      const paint = axles.chassis.material
       if (van) {
         need(!coat(), 'clean paint no longer pooled')
         // Aim across the rails, a full vehicle length clear of the
@@ -91,6 +93,11 @@ try {
       input.stick.x = 0
       need(peak === 1 && rake < 4 && foam > .8 && distance < 32 && wipers > hz, 'bad cycle ' + [peak, rake, foam, distance, wipers])
       need(coat().x < .01 && coat().z < .01 && coat().y > .75, 'wash failed ' + coat().toArray())
+      const wet = axles.chassis.material
+      if (van) {
+        clod.post.render(0)
+        need(wet !== paint && axles.chassis.layers.isEnabled(0) && !axles.chassis.layers.isEnabled(2), 'missing wet paint')
+      }
       need(height < (van ? 2.88 : 2.46) && height > (van ? 2.6 : 2.17), 'roller clearance ' + height)
       lights.calm = false
       need(van ? sweep < .09 : sweep > 1.55, 'bad wipers ' + sweep)
@@ -131,6 +138,21 @@ try {
       need(!axles.wet && !rinse() && !cycle.power && !car.spec.burning(), 'still washing')
       need(wash.bay.signals[0].visible && blades[0].arm.rotation.z < .09, 'light or wipers stuck')
       const report = { van, hz, height, foam, distance, sweep, linedUp, worst, end: p.toArray() }
+      if (van) {
+        for (let i = 0; i < hz * 15; i++) finish.step(1 / hz, null, null, 0)
+        clod.post.render(0)
+        need(!coat() && axles.chassis.material === paint && axles.chassis.layers.isEnabled(2), 'dry van stayed separate')
+        // Even a cleared field of wheat throws up mud. Reuse the van's own finish.
+        car.body.setTranslation(new T.Vector3(-66.57, .85, -121.93), true)
+        car.body.setRotation(new T.Quaternion(), true)
+        car.body.setAngvel(new T.Vector3(), true)
+        car.body.setLinvel(new T.Vector3(0, 0, 6), true)
+        input.press('KeyW')
+        wait(Math.round(hz / 3))
+        input.release('KeyW')
+        clod.post.render(0)
+        need(p.z > -120.5 && coat()?.x > .003 && !coat().y && axles.chassis.material === wet && !axles.chassis.layers.isEnabled(2), 'no dirt from wheat')
+      }
       g.toMenu()
       return report
     }

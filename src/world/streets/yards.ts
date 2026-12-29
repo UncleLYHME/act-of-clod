@@ -3,7 +3,7 @@ import type { Tuft } from '../verge.ts'
 import type { Batch } from '../../gfx/batch.ts'
 import { LOOK, type Look } from '../../gfx/surface.ts'
 
-interface Patch { x: number; z: number; halfX: number; halfZ: number }
+interface Patch { x: number; z: number; halfX: number; halfZ: number; hard: boolean }
 
 /** The plots have the same level as the surrounding park. Record the
  * finished edges so the gardener can trim right up to each threshold. */
@@ -13,12 +13,14 @@ export class Yards {
   private readonly b: Batch
   constructor(b: Batch) { this.b = b }
 
-  clear(x: number, z: number, w: number, d: number): void {
-    this.plots.push({ x, z, halfX: w / 2 + .11, halfZ: d / 2 + .11 })
+  private clear(x: number, z: number, w: number, d: number, hard: boolean): void {
+    this.plots.push({ x, z, halfX: w / 2 + .11, halfZ: d / 2 + .11, hard })
   }
 
-  paved = (x: number, z: number): boolean => {
+  /** The meadow skips all cleared ground. Tyres still turn up soil in planted rows. */
+  paved = (x: number, z: number, hardOnly = false): boolean => {
     for (const p of this.plots) {
+      if (hardOnly && !p.hard) continue
       if (Math.abs(p.x - x) < p.halfX && Math.abs(p.z - z) < p.halfZ) return true
     }
     return false
@@ -26,14 +28,14 @@ export class Yards {
 
   flags(x: number, z: number, w: number, d: number, color = 0xc8b39a, look: Look = LOOK.paving, y = .016): void {
     this.b.box(w, .046, d, x, y - .023, z, color, look, 0)
-    this.clear(x, z, w, d)
+    this.clear(x, z, w, d, true)
   }
 
   /** Drill wheat in rows. These are the same bending, mowable stems
    * as the seed heads in the meadow, with more room to grow. */
   wheat(x: number, z: number, rows: number, d: number): void {
     const r = makeRng(2141 + this.crop.length), w = rows * .298
-    this.clear(x, z, w + .3, d + .5)
+    this.clear(x, z, w + .3, d + .5, false)
     this.b.box(w + .216, .024, d + .27, x, -.004, z, 0x7a5636, LOOK.grass, 0)
     for (let i = 0; i < rows; i++) {
       const u = x + (i + .5 - rows * .5) * .298
