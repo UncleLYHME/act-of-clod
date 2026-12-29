@@ -173,12 +173,14 @@ export class Physics {
     for (const t of was) if (!this.live.has(t)) {
       t.before.set(0, 0, 0)
       t.spin = 0
+      t.turning?.set(0, 0, 0)
       t.sync()
     }
     this.slept = was
     for (const t of this.live) {
       t.before.copy(t.body.linvel() as THREE.Vector3)
       t.spin = R.copy(t.body.angvel() as THREE.Vector3).length()
+      t.turning?.copy(R)
       t.calm = this.tidy && t.before.lengthSq() < 0.25 ? t.calm + this.world.timestep : 0
       if (t.calm < 0.4) continue
       t.calm = 0
@@ -303,16 +305,21 @@ export class Physics {
     const all = R.length()
     let along = -1
     const car = a.kind === 'thing' && b.kind === 'thing' && (a.thing.spec.axles || b.thing.spec.axles)
-    let contact: Contact | undefined
     const c1 = this.world.getCollider(h1), c2 = this.world.getCollider(h2)
+    let contact: Contact | undefined
     if (c1 && c2 && !c1.isSensor() && !c2.isSensor()) {
-      this.world.contactPair(c1, c2, (m) => {
+      const paired = all >= 2.5 && a.kind === 'thing' && b.kind === 'thing' &&
+        (a.thing.spec.axles && a.thing.body.isDynamic() && b.thing.body.isKinematic() ||
+          b.thing.spec.axles && b.thing.body.isDynamic() && a.thing.body.isKinematic())
+      const total = paired ? new THREE.Vector3() : null
+      const read = (m: RAPIER.TempContactManifold) => {
         const n = m.normal()
         const speed = Math.abs(R.dot(N.set(n.x, n.y, n.z)))
         along = Math.max(along, speed)
-        if (!car || speed <= 4 || !m.numSolverContacts()) return
+        if (!car || speed < 2.5 || !m.numSolverContacts()) return
         let impulse = 0
         for (let i = 0; i < m.numContacts(); i++) impulse += m.contactImpulse(i)
+        total?.addScaledVector(N, R.dot(N) < 0 ? -impulse : impulse)
         if (contact && impulse <= contact.impulse) return
         // A flat wall gives four points. Taking just one makes an
         // ordinary head-on crash rip off an arbitrary corner.
@@ -327,7 +334,15 @@ export class Physics {
             : c2.parent()?.isFixed() && b.kind === 'thing' ? b.thing : undefined
           contact = { at: at.divideScalar(count), normal: N.clone(), impulse, anchored }
         }
-      })
+      }
+      if (paired) {
+        // A van's upper and lower panels can both meet the bumper in
+        // the same step. The first event may be the unloaded panel.
+        for (const l of a.thing.colliders) this.world.contactPairsWith(l, r => {
+          if (r.parent() === b.thing.body) this.world.contactPair(l, r, read)
+        })
+      } else this.world.contactPair(c1, c2, read)
+      if (contact && total) contact.impulse = Math.abs(total.dot(contact.normal))
     }
     hit(a, b, along < 0 ? all * 0.6 : along, contact)
   }

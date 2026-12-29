@@ -155,6 +155,8 @@ export class Thing implements Insured {
   readonly colliders: Collider[]
   readonly home: { p: THREE.Vector3; q: THREE.Quaternion }
   readonly before = new THREE.Vector3()
+  /** Angular velocity of the car just before impact. */
+  readonly turning?: THREE.Vector3
   /** How fast it was turning by then, in radians a second. */
   spin = 0
   readonly mass: number
@@ -174,6 +176,7 @@ export class Thing implements Insured {
   constructor(physics: Physics, spec: ThingSpec) {
     this.physics = physics
     this.spec = spec
+    if (spec.axles) this.turning = new THREE.Vector3()
     this.name = spec.name
     this.cover = spec.cover
     this.value = spec.value

@@ -9,6 +9,7 @@ import type { Controls } from '../core/input.ts'
 import { clamp, damp, steer } from '../core/math.ts'
 import type { Particles } from '../gfx/particles.ts'
 import { GRAVITY, type Contact, type Limb, type Owner, type Physics } from '../physics/physics.ts'
+import { dislodge } from '../physics/handoff.ts'
 import { Lit } from './lit.ts'
 import { smack } from './smack.ts'
 import { OnFoot } from './onfoot.ts'
@@ -592,8 +593,7 @@ export class Fling implements Shaken {
     else {
       if (t.state === 'home' && (t.spec.nature === 'bolted' || t.spec.nature === 'moved')) {
         if (speed * by.mass < (t.spec.grip ?? 40)) return
-        t.loosen()
-        t.body.setLinvel(W.copy(by.before).multiplyScalar(clamp(by.mass / (by.mass + t.mass), 0.1, 0.8)), true)
+        dislodge(t, by, contact)
       }
       if (!t.knocked) this.debris(t, at, 0.7)
       this.first(t, speed)
