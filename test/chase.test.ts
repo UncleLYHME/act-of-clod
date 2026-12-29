@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
+import { surfaceUniforms } from '../src/gfx/surface.ts'
 import { Rig } from '../src/game/camera.ts'
 import { Physics, RAPIER } from '../src/physics/physics.ts'
+import { Thing } from '../src/physics/thing.ts'
 
 await RAPIER.init()
 
@@ -166,6 +168,29 @@ test('the actual boom still fits under a close overhang when the driver looks st
       const ray = new RAPIER.Ray(target, camera.position.clone().sub(target))
       assert.equal(physics.world.castRay(ray, 1, true), null)
     }
+    physics.world.free()
+  }
+})
+
+test('the chase camera stays behind the taxi as a passenger approaches, but clears a passing vehicle', () => {
+  for (const rear of [false, true]) for (const cover of ['people', 'motor'] as const) {
+    const { physics, rig, target, camera } = street(7)
+    target.y = .81
+    const still = new THREE.Vector3()
+    const follow = () => rig.follow(target, still, { x: 0, y: 0, wash: .58, rear }, 1 / 60, null, 0)
+    for (let n = 0; n < 90; n++) follow()
+    const before = camera.position.clone()
+    const walker = new Thing(physics, { name: cover, cover, nature: 'moved', value: 0, mass: 24,
+      at: [1.85, 1.18, target.z + (rear ? 1.65 : -1.65)], shapes: [{ kind: 'post', r: .27, h: 1.45 }] })
+    for (let n = 0; n < 60; n++) {
+      walker.body.setNextKinematicTranslation({ ...walker.body.translation(), x: Math.max(0, 1.85 - n / 14) })
+      physics.world.step()
+      follow()
+      if (cover === 'people') assert.equal(surfaceUniforms.uPeep.value.z, 0, 'passer-by cut a hole in the taxi')
+    }
+    const drift = camera.position.distanceTo(before)
+    if (cover === 'people') assert.ok(drift < .01, 'camera dodged a passenger by ' + drift)
+    else assert.ok(drift > .5, 'camera ignored a vehicle')
     physics.world.free()
   }
 })

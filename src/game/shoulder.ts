@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { clamp, damp, wrap } from '../core/math.ts'
 import { FEET, RAPIER, type Physics } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
-import { GROUPS } from './overlook.ts'
+import { besideCar, GROUPS } from './overlook.ts'
 import { leanToGlass, type Lookout } from './cabin-view.ts'
 import { LatchView } from './latch-view.ts'
 
@@ -74,8 +74,8 @@ const ARCS = [[2.36, 1.07], [2.16, 1.07], [1.97, 1.07], [1.97, 1.4], [1.68, 1], 
   [2.27, 1.77], [1.24, .75], [2.45, 2.1], [.93, .51]] as const
 
 /** How far the camera can back off before a wall touches the edge of the lens. */
-export function room(physics: Physics, from: THREE.Vector3, dir: THREE.Vector3, want: number): number {
-  const hit = physics.world.castShape(from, STILL, dir, LENS, 0, want, false, SOLID, GROUPS)
+export function room(physics: Physics, from: THREE.Vector3, dir: THREE.Vector3, want: number, accept?: (c: Collider) => boolean): number {
+  const hit = physics.world.castShape(from, STILL, dir, LENS, 0, want, false, SOLID, GROUPS, undefined, undefined, accept)
   return hit ? Math.max(.7, hit.time_of_impact - .05) : want
 }
 
@@ -84,10 +84,7 @@ export function room(physics: Physics, from: THREE.Vector3, dir: THREE.Vector3, 
  * keep switching the shoulder we look over. */
 export function frameDoor(physics: Physics, start: THREE.Vector3, end: THREE.Vector3, yaw: number, side: number): readonly [number, number] {
   let best: readonly [number, number] = ARCS[0], score = -Infinity
-  const scenery = (c: Collider) => {
-    const o = physics.ownerOf(c)
-    return o?.kind !== 'thing' || o.thing.cover !== 'people'
-  }
+  const scenery = besideCar(physics)
   for (const pair of ARCS) {
     let free = 3.42
     for (let j = 0; j <= 6; j++) {

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { clamp, damp } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
-import { clear, GROUPS } from './overlook.ts'
+import { besideCar, clear, GROUPS } from './overlook.ts'
 import { room } from './shoulder.ts'
 
 const SOLID = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.ONLY_FIXED
@@ -20,12 +20,14 @@ export function behind(out: THREE.Vector3, yaw: number, pitch: number): void {
 /** Keep the camera on the set and find room for the boom. */
 export class CameraBounds {
   private readonly physics: Physics
+  readonly scenery
   private readonly position: THREE.Vector3
   cramped = 0
   dip = 0
 
   constructor(physics: Physics, position: THREE.Vector3) {
     this.physics = physics
+    this.scenery = besideCar(physics)
     this.position = position
   }
 
@@ -67,11 +69,11 @@ export class CameraBounds {
     // corners of its near plane, including the wider portrait view.
     const dip = Math.max(0, dir.y - (height - .53) / want)
     this.dip = cut ? dip : damp(this.dip, dip, dip > this.dip ? 12 : 4, dt)
-    if (this.dip < .001 && dir.y <= limit || dir.y < -.06) return room(this.physics, focus, dir, want)
+    if (this.dip < .001 && dir.y <= limit || dir.y < -.06) return room(this.physics, focus, dir, want, this.scenery)
     const y = Math.max(-.06, Math.min(limit, dir.y - this.dip))
     dir.setY(0).setLength(Math.sqrt(1 - y * y)).y = y
     back.copy(focus).y -= .28
-    return room(this.physics, back, dir, want)
+    return room(this.physics, back, dir, want, this.scenery)
   }
 
   private clearance(focus: THREE.Vector3, lead: number, trail: number): number {

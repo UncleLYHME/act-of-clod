@@ -165,8 +165,8 @@ export class Rig {
   }
 
   /** Open the walls between the camera and somebody, if there are any. Comes last: it has to know which way the camera looks. */
-  private peek(target: THREE.Vector3, dt: number): void {
-    const shut = clear(this.physics, target, this.cam.position) < 0.97
+  private peek(target: THREE.Vector3, dt: number, driving = false): void {
+    const shut = clear(this.physics, target, this.cam.position, driving ? this.bounds.scenery : undefined) < 0.97
     this.peep = damp(this.peep, shut ? 1 : 0, shut ? 9 : 5, dt)
     this.hole(target, this.peep)
   }
@@ -394,7 +394,7 @@ export class Rig {
     // On foot the shoulder sweep already stops short of walls. Someone
     // walking past must not punch a temporary hole through a door or arm.
     if (walk) { this.peep = 0; this.hole(null, 0) }
-    else this.peek(target, dt)
+    else this.peek(target, dt, driver !== null)
   }
 
   /** Retract to a steady eye point and keep looking along the street. */

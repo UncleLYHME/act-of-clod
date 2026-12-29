@@ -1,3 +1,4 @@
+import type { Collider } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { wrap } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
@@ -7,12 +8,18 @@ import { reach } from '../world/edge.ts'
 export const GROUPS = (0x0001 << 16) | 0x0001
 const D = new THREE.Vector3(), P = new THREE.Vector3()
 
+/** Follow the vehicle through a crowd without cutting away its bodywork. */
+export const besideCar = (physics: Physics) => (c: Collider) => {
+  const o = physics.ownerOf(c)
+  return o?.kind !== 'thing' || o.thing.cover !== 'people'
+}
+
 /** Share of the way from `from` to `to` that nothing solid is in. */
-export function clear(physics: Physics, from: THREE.Vector3, to: THREE.Vector3): number {
+export function clear(physics: Physics, from: THREE.Vector3, to: THREE.Vector3, accept?: (c: Collider) => boolean): number {
   D.copy(to).sub(from)
   const d = D.length()
   if (d < 0.1) return 1
-  const hit = physics.world.castRay(new RAPIER.Ray(from, D.divideScalar(d)), d, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, GROUPS)
+  const hit = physics.world.castRay(new RAPIER.Ray(from, D.divideScalar(d)), d, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, GROUPS, undefined, undefined, accept)
   return hit ? hit.timeOfImpact / d : 1
 }
 
