@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { roundIndicator } from './bodywork.ts'
 import { CarDoor } from './car-door.ts'
+import { Bumper, hub } from './cars/parts.ts'
+import { Headlamp } from './cars/lenses.ts'
+import { Wear } from './cars/wear.ts'
 import { damp, clamp } from '../core/math.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
@@ -43,9 +46,16 @@ export class Axles {
   readonly base: number
   readonly truck: boolean
   readonly radius: number
+  readonly wear = new Wear()
+  readonly bumpers: readonly Bumper[]
+  stripes?: THREE.Mesh
+  readonly lamps: readonly Headlamp[]
+  readonly hubs: THREE.Mesh[] = []
   private readonly wheels: THREE.Mesh[] = []
-  private readonly stop: THREE.Mesh
-  private readonly reverse: THREE.Mesh
+  readonly stop: THREE.Mesh
+  readonly tail: THREE.Mesh
+  readonly reverse: THREE.Mesh
+  private lights = false
   private nose = 0
   private sway = 0
   private pitchRate = 0
@@ -59,27 +69,45 @@ export class Axles {
   kph = 0
   revs = 0
   horn = 0
-  private readonly hazards: THREE.Mesh
+  readonly hazards: THREE.Mesh
   private angle = 0
   private driver: number | null = null
 
-  constructor(chassis: THREE.Object3D, truck: boolean, round = false) {
+  constructor(chassis: THREE.Object3D, truck: boolean, round = false, tag = 'L8', paint?: number) {
     this.chassis = chassis
     this.truck = truck
     this.roof = truck ? 1.39 : 1.08
     this.root.userData.stir = 0
     this.radius = truck ? 0.38 : 0.34
     this.base = truck ? 2.5 : 2.2
+    this.lamps = [-1, 1].map(e => new Headlamp(e, truck, round))
+    for (const lamp of this.lamps) {
+      lamp.fit(this.wear)
+      chassis.add(lamp.frame)
+    }
+    this.bumpers = [new Bumper(true, truck, tag, round ? paint : undefined), new Bumper(false, truck, tag)]
+    for (const bumper of this.bumpers) chassis.add(bumper.mesh, bumper.exposed)
     const y = truck ? -0.45 : -0.34
     for (const e of [-1, 1]) for (const z of truck ? [-1.25, 1.25] : [-1.08, 1.12]) {
       const tyre = prototype(`tyre${this.radius}`, b => rim(b, this.radius))
       tyre.position.set(e * (truck ? 0.902 : 0.812), y, z)
       this.root.add(tyre)
       this.wheels.push(tyre)
+      const disc = hub(e, truck)
+      disc.position.copy(tyre.position)
+      disc.visible = false
+      this.hubs.push(disc)
+      this.root.add(disc)
       // Rounded contacts inset from the sides keep the bumper clear of kerbs.
       this.contacts.push({ kind: 'ball', r: this.radius, at: [e * (truck ? 0.68 : 0.62), y, z] })
     }
     const back = truck ? -1.92 : -1.74
+    this.tail = prototype('rear running lights:' + truck, b => {
+      for (const e of [-1, 1]) {
+        b.box(.187, truck ? .269 : .102, .016, e * (truck ? .795 : .63), truck ? .218 : .107, back - .056, 0xc11723, LOOK.glow, .007)
+      }
+    })
+    this.tail.visible = this.tail.castShadow = false
     this.stop = prototype(`brake${truck}`, b => {
       for (const e of [-1, 1]) b.box(0.184, truck ? 0.25 : 0.097, 0.027, e * (truck ? 0.795 : 0.63), truck ? 0.218 : 0.107, back - 0.062, 0xff3626, LOOK.lamp, 0.01)
       b.box(0.505, 0.033, 0.027, 0, truck ? 1.286 : 0.945, truck ? -1.932 : -1.124, 0xff4639, LOOK.lamp, 0.01)
@@ -96,7 +124,7 @@ export class Axles {
     })
     this.stop.castShadow = this.reverse.castShadow = this.hazards.castShadow = false
     chassis.add(this.hazards)
-    chassis.add(this.stop, this.reverse)
+    chassis.add(this.stop, this.reverse, this.tail)
     this.root.add(chassis)
     this.reset()
   }
@@ -107,7 +135,16 @@ export class Axles {
   get steer(): number { return this.driver ?? this.angle }
   get tyres(): readonly THREE.Mesh[] { return this.wheels }
 
+  illuminate(on: boolean): void {
+    if (this.lights === on) return
+    this.lights = on
+    this.tail.visible = on
+    for (const lamp of this.lamps) lamp.light(on)
+    this.root.userData.stir++
+  }
+
   reset(): void {
+    this.illuminate(false)
     for (const door of this.doors) door.pose(0)
     this.wet = this.alarm = this.kph = this.revs = this.horn = 0
     this.hazards.visible = false
@@ -140,6 +177,7 @@ export class Axles {
   /** Damped springs, at the physics rate. No fresh load (e.g. mid-air,
    * parked or just abandoned) lets the suspension return to rest. */
   settle(h: number): void {
+    this.wear.step(h)
     if (this.wet > 0) this.wet = Math.max(0, this.wet - h)
     if (this.alarm > 0) {
       this.alarm = this.occupied ? 0 : Math.max(0, this.alarm - h)
@@ -192,17 +230,20 @@ export class Axles {
     } else this.angle = this.driver
     if (!distance && !turn && Math.abs(this.angle) < 0.0001 && this.wheels[1]?.rotation.y === 0) return
     const tangent = Math.tan(this.angle)
-    for (const wheel of this.wheels) {
+    for (const [i, wheel] of this.wheels.entries()) {
       const x = wheel.position.x
       const angle = wheel.position.z > 0 ? Math.atan(tangent / (1 - x * tangent / this.base)) : 0
       const roll = (distance - x * turn) / (this.radius * Math.cos(angle))
-      wheel.rotation.set((wheel.rotation.x + roll) % (Math.PI * 2), Math.abs(angle) < 0.0001 ? 0 : angle, 0, 'YXZ')
+      const bent = this.wear.wheels[i] ?? 0
+      const spin = (wheel.rotation.x + roll) % (Math.PI * 2)
+      wheel.rotation.set(spin, Math.abs(angle) < .0001 ? 0 : angle, bent * (.135 * Math.sign(x) + .062 * Math.sin(spin)), 'YZX')
+      if (bent === 1) this.hubs[i]!.rotation.set(0, angle, .135 * Math.sign(x), 'YXZ')
     }
     this.root.userData.stir++
   }
 }
 
-export function rolling(chassis: THREE.Object3D, truck: boolean, paint: number, trim: { cap?: number; taxi?: boolean; round?: boolean } = {}): Pick<ThingSpec, 'object' | 'axles'> {
-  const axles = new Axles(chassis, truck, trim.round).fit(paint, trim.cap, trim.taxi)
+export function rolling(chassis: THREE.Object3D, truck: boolean, paint: number, trim: { cap?: number; taxi?: boolean; round?: boolean; tag?: string } = {}): Pick<ThingSpec, 'object' | 'axles'> {
+  const axles = new Axles(chassis, truck, trim.round, trim.tag, paint).fit(paint, trim.cap, trim.taxi)
   return { object: axles.root, axles }
 }

@@ -571,8 +571,8 @@ export class Game {
       this.climate.step(h)
       if (fling) fling.step(h)
       else if (this.state.kind === 'claim') this.ragdoll.flex(h)
-    }, (a, b, speed) => {
-      if (fling && !fling.done) fling.hit(a, b, speed)
+    }, (a, b, speed, contact) => {
+      if (fling && !fling.done) fling.hit(a, b, speed, contact)
       // the town does not stop bumping into things because nobody is in the air
       else if (a.kind === 'thing' && b.kind === 'thing') this.blame.touch(a.thing, b.thing, true)
     })

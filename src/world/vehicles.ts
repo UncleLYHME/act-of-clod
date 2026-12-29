@@ -73,12 +73,12 @@ const tags: Record<number, string> = {
 }
 
 /** A two-tone city car, nose towards +z. */
+const plate = (color: number, taxi: boolean) => taxi ? 'T4XI' : tags[color] ?? 'L8'
 const roofPaint = (color: number) => color === 0x3f7f9f || color === 0xd9583f || color === 0x159a9b ? 0xf6e7c9 : color
 function hatch(b: Batch, color: number, taxi: boolean): void {
-  const tag = taxi ? 'T4XI' : tags[color] ?? 'L8'
   wings(b, color, false)
-  nose(b, false, tag)
-  tail(b, false, tag)
+  nose(b, false)
+  tail(b, false, plate(color, taxi))
   const roof = roofPaint(color)
   b.box(1.54, 0.14, 1.54, 0, 1.018, -0.33, roof, LOOK.gloss, 0.07)
   b.box(1.5, 0.057, 0.175, 0, 0.989, -1.112, roof, LOOK.gloss, 0.026)
@@ -147,8 +147,8 @@ const HATCH: Cabin = {
  * directly over the wheel arches, below the van's usual belt line. */
 export function vanCab(b: Batch, color: number, tag: string, open = false): void {
   wings(b, color, true, open)
-  nose(b, true, tag, open ? color : undefined)
-  tail(b, true, tag)
+  nose(b, true, open ? color : undefined)
+  tail(b, true, tag, open)
   b.box(1.86, 0.133, 0.958, 0, 1.314, 1.007, color, LOOK.gloss, 0.065)
   inside(b, { floor: 0.645, from: 0.78, to: 1.76, w: 1.66, wheel: column(true), seats: [[0.42, 0.88, 0.52], [-0.42, 0.88, 0.52]] })
   b.box(1.76, 0.054, 0.095, 0, 0.629, 1.783, TRIM, LOOK.rubber, 0.012)
@@ -200,7 +200,7 @@ const MODELS: Record<number, readonly [string, Motor]> = {
 
 export function carSpec(at: readonly [number, number, number], ry: number, color: number, taxi = false): ThingSpec {
   const [name, motor] = MODELS[color] ?? ['Family hatchback', MOTORS.family]
-  const car = rolling(prototype(`car${color}${taxi}`, b => hatch(b, color, taxi)), false, color, { cap: roofPaint(color), taxi })
+  const car = rolling(prototype(`car${color}${taxi}`, b => hatch(b, color, taxi)), false, color, { cap: roofPaint(color), taxi, tag: plate(color, taxi) })
   if (taxi || color === MOVING) car.axles!.roof = taxi ? 1.27 : 1.66
   else if (motor === MOTORS.touring) car.axles!.roof = 1.172
   return {
@@ -221,7 +221,7 @@ export function delivery(at: readonly [number, number, number], ry: number, o: V
   return {
     name: o.name, motor: o.motor ?? MOTORS.panel, cover: 'motor', value: o.value, nature: 'loose', at: [at[0], at[1] + 0.83, at[2]], ry, mass: 520, bounce: 0.25, friction: 0.5,
     shapes: [...rear, { kind: 'box', half: [0.94, 0.6, 0.7], at: [0, 0.1, 1.25] }, { kind: 'box', half: [0.9, 0.34, 0.42], at: [0, 1.02, 1.16] }], cabin: CAB,
-    debris: { bit: 'crumb', color: [o.color, o.band, 0xd0ccc0], n: 14 }, ...rolling(body, true, o.color, { round: o.round }),
+    debris: { bit: 'crumb', color: [o.color, o.band, 0xd0ccc0], n: 14 }, ...rolling(body, true, o.color, { round: o.round, tag: o.round ? 'D41' : tags[o.color] }),
   }
 }
 
@@ -239,7 +239,7 @@ export function fireworksVan(s: Site, at: readonly [number, number, number], ry:
     for (const e of [-1, 1]) for (let i = 0; i < 3; i++) b.put(new THREE.TetrahedronGeometry(0.2), 0xe8b23c, LOOK.glow, e * 0.99, 0.82, -1.4 + i * 0.75, { s: [0.15, 1, 1] })
   })
   s.add({
-    ...vanSpec(at, ry, { name: 'Fireworks van', color: 0x3f3a7a, band: 0xe8b23c, value: 2600 }), ...rolling(object, true, 0x3f3a7a), cover: 'hazard', nature: 'bolted', grip: 60, touchy: 7,
+    ...vanSpec(at, ry, { name: 'Fireworks van', color: 0x3f3a7a, band: 0xe8b23c, value: 2600 }), ...rolling(object, true, 0x3f3a7a, { tag: tags[0x3f3a7a] }), cover: 'hazard', nature: 'bolted', grip: 60, touchy: 7,
     onKnock: (t) => {
       s.events.mark('fireworks')
       s.events.explode(where(t), 1)

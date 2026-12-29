@@ -11,6 +11,7 @@ import { glass, pane } from '../gfx/surface.ts'
 import type { Particles } from '../gfx/particles.ts'
 import type { Physics } from '../physics/physics.ts'
 import { Thing, type ThingSpec } from '../physics/thing.ts'
+import { Breakaway } from './cars/breakaway.ts'
 import { Cabins } from './cabins.ts'
 import { Rubble } from './rubble.ts'
 import { Trees } from './trees.ts'
@@ -87,6 +88,7 @@ export class Site {
   /** Boards that come down with a building they are fixed to. */
   readonly signs: { building: string; things: Thing[] }[] = []
   readonly rubble: Rubble
+  readonly parts = new Breakaway(this)
   readonly cabins: Cabins
   readonly trees: Trees
   /** Signs that can be rewritten, by name. Signs with the same name always say the same. */
@@ -144,8 +146,13 @@ export class Site {
   }
 
   add(spec: ThingSpec): Thing {
-    const { cabin, onStrike } = spec
-    if (cabin) spec = { ...spec, onStrike: (me, s) => { this.cabins.strike(me, s); return onStrike?.(me, s) ?? 0 } }
+    const { cabin, collision, onStrike } = spec
+    if (cabin) spec = { ...spec, onStrike: (me, s) => {
+      const blow = collision ? collision.hit(me, s) : s
+      if (!blow) return 0
+      this.cabins.strike(me, blow)
+      return onStrike?.(me, blow) ?? 0
+    } }
     const t = new Thing(this.physics, spec)
     if (cabin) this.cabins.join(t, cabin)
     this.physics.add(t)

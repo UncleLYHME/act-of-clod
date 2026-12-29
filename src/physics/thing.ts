@@ -1,3 +1,4 @@
+import type { Collision } from '../world/cars/collision.ts'
 import type { Motor } from '../world/cars/motors.ts'
 import type { Axles } from '../world/axles.ts'
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat'
@@ -6,7 +7,7 @@ import type { Insured } from '../rules/claim.ts'
 import type { Cabin } from '../world/cabins.ts'
 import type { Bit } from '../gfx/particles.ts'
 import type { Cover } from '../rules/cover.ts'
-import { RAPIER, type Physics } from './physics.ts'
+import { RAPIER, type Contact, type Physics } from './physics.ts'
 
 /** The walk controller rides a continuous surface. Where there are
  * steps, the renderer needs the nosings above that same surface. */
@@ -33,6 +34,7 @@ export interface Skin {
 }
 export interface Strike {
   at: THREE.Vector3
+  contact?: Contact
   /** Velocity of whatever hit it. */
   v: THREE.Vector3
   speed: number
@@ -100,6 +102,7 @@ export interface ThingSpec {
   cabin?: Cabin
   axles?: Axles
   motor?: Motor
+  collision?: Collision
   /** A fixed width and depth, or round contact patches that travel with
    * the model. Each centre sits `rest` above the ground when supported. */
   footprint?: readonly [number, number] | { patches: readonly {

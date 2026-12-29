@@ -96,19 +96,27 @@ export class Glints {
       POINT.copy(t.home.p).y += 2.4
       this.reflect(eye, POINT, WARM, wet * 0.87, 0.72)
     }
-    if (rain || night) for (const t of cars) {
+    for (const t of cars) {
       const { axles, object } = t.spec
-      if (t.state !== 'home' || !axles || !object?.visible || object.position.distanceToSquared(eye) > 58 ** 2) continue
-      const { position: p, quaternion: q } = object, van = axles.truck
+      if (!axles || !object?.visible) continue
+      const running = axles.occupied || (t.spec.nature === 'moved' && t.state === 'home')
+      axles.illuminate(running && (night || rain))
+      if (!(rain || night) || !running || object.position.distanceToSquared(eye) > 58 ** 2) continue
+      const { position: p, quaternion: q } = object
       if (p.y < 0.3 || p.y > 1.6 || AXIS.set(0, 1, 0).applyQuaternion(q).y < 0.83) continue
       AXIS.set(0, 0, 1).applyQuaternion(q).setY(0).normalize()
       const dot = ((eye.x - p.x) * AXIS.x + (eye.z - p.z) * AXIS.z) / Math.max(0.1, Math.hypot(eye.x - p.x, eye.z - p.z))
-      if (night) this.patch(p.x + AXIS.x * 5.1, p.z + AXIS.z * 5.1, AXIS.x, AXIS.z, 2.5, 3.95, HEAD, 0.071)
+      for (const lamp of axles.lamps) if (night && lamp.lit.visible) {
+        const dx = AXIS.x, dz = AXIS.z, side = lamp.side * .69
+        this.patch(p.x + dx * 5.1 + dz * side, p.z + dz * 5.1 - dx * side, dx, dz, 2.1, 3.95, HEAD, .054, true)
+      }
       if (!rain) continue
       const front = dot > 0, c = front || axles.backing ? HEAD : TAIL
       const k = clamp(Math.abs(dot) * 1.8) * wet * (front ? 1.04 : axles.braking ? 1.67 : 0.59)
-      for (let e = -1; e <= 1; e += 2) {
-        POINT.set(e * (van ? 0.74 : 0.61), van ? 0.2 : 0.06, (front ? 1 : -1) * (van ? 1.99 : 1.8)).applyQuaternion(axles.chassis.quaternion).applyQuaternion(q).add(p)
+      for (const lamp of axles.lamps) {
+        if (front ? !lamp.lit.visible : lamp.tailBroken) continue
+        POINT.copy(front ? lamp.frame.position : lamp.tail)
+        POINT.applyQuaternion(axles.chassis.quaternion).applyQuaternion(q).add(p)
         this.reflect(eye, POINT, c, k, 0.39)
       }
     }

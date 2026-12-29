@@ -52,6 +52,7 @@ export class Drive {
   private slip = 0
   private skid = 0
   private spray = 0
+  private grinding = 0
   private wash = 0
   private afloat = false
   private horn = 0
@@ -133,7 +134,7 @@ export class Drive {
         this.car.spec.axles?.input(this.angle, true)
         return true
       }
-      if ((tipped || !this.wheelsDown(this.car)) && this.exit()) return true
+      if ((tipped || this.car.spec.axles?.wear.missing || !this.wheelsDown(this.car)) && this.exit()) return true
       sound.play('denied')
       this.warning = 1.6
     }
@@ -155,7 +156,8 @@ export class Drive {
     const lock = turn === -c.x ? this.car.spec.motor?.lock ?? 1 : 1
     this.angle = clamp(this.steer * lock * .57 / Math.sqrt(1 + (speed / 6.85) ** 2), -.57, .57)
     this.car.spec.axles?.input(this.angle, this.brake || this.gas * forwardSpeed < -0.6, !this.brake && this.gas < 0 && forwardSpeed < 0.6)
-    this.world.doll.head.mood = this.brake && walker.vel.lengthSq() > 64 ? 'scream' : 'smug'
+    const wear = this.car.spec.axles?.wear
+    this.world.doll.head.mood = wear?.startled ? 'hurt' : this.brake && walker.vel.lengthSq() > 64 ? 'scream' : wear?.damaged ? 'calm' : 'smug'
     return true
   }
 
@@ -204,7 +206,7 @@ export class Drive {
         this.horn = 0
         this.car = change.car
         this.steer = clamp(this.angle / (.57 * (change.car.spec.motor?.lock ?? 1)), -1, 1)
-        this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = 0
+        this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = this.grinding = 0
         this.brake = this.grounded = this.afloat = false
         town.takeWheel(this.car)
         this.car.spec.axles?.input(this.angle)
@@ -241,17 +243,20 @@ export class Drive {
     const belt = onBelt(pos)
     const grip = Math.sqrt(this.world.walker.grip), stop = this.brake || speed * this.gas < 0
     const pedal = this.brake ? 1 : Math.abs(this.gas)
-    const next = power(motor, h, speed, this.gas, this.brake, grip, belt, fording)
-    const yaw = next * Math.tan(this.angle) / base
+    const wear = car.spec.axles!.wear
+    const bite = (1 - .41 * wear.drag) * (1 - .89 * clamp(wear.recoil * 4))
+    const throttle = wear.missing >= 2 ? 0 : this.gas * wear.power
+    const next = power(motor, h, speed, throttle, this.brake, grip * bite, belt, fording)
+    const yaw = next * Math.tan(this.angle + wear.pull) / base
     // Turn about the rear axle at parking speeds. The tyres can only pull the
     // velocity into line so quickly, especially on ice.
     const lateral = v.x * forward.z - v.z * forward.x
-    const slide = damp(lateral, yaw * base * 0.5, 2.5 + 15.5 * this.world.walker.grip, h)
+    const slide = damp(lateral, yaw * base * 0.5, (2.5 + 15.5 * this.world.walker.grip) * bite, h)
     car.spec.axles?.load((next - speed) / h, (slide - lateral) / h)
     this.slip = Math.max(Math.abs(lateral - yaw * base * 0.5), stop ? Math.abs(speed) * 0.32 * pedal : 0)
     body.setLinvel({ x: forward.x * next + forward.z * slide, y: v.y, z: forward.z * next - forward.x * slide }, true)
     const spin = body.angvel()
-    body.setAngvel({ x: spin.x, y: damp(spin.y, yaw, 18 + grip * 10, h), z: spin.z }, true)
+    body.setAngvel({ x: spin.x, y: damp(spin.y, yaw, (18 + grip * 10) * bite, h), z: spin.z }, true)
   }
 
   /** Test below both axles. A single ray through the centre lets a car
@@ -260,6 +265,15 @@ export class Drive {
     const { body, spec: { axles } } = car
     const centre = body.translation() as THREE.Vector3
     q.copy(body.rotation() as THREE.Quaternion)
+    if (axles?.wear.missing && axles.wear.missing < 4) {
+      for (const tyre of axles.tyres) {
+        if (!tyre.visible) continue
+        p.copy(tyre.position).applyQuaternion(q).add(centre)
+        const floor = this.world.physics.world.castRayAndGetNormal(this.ray, axles.radius + .109, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, body)
+        if (floor && floor.normal.y > .4) return true
+      }
+      return false
+    }
     for (let i = 0; i < 2; i++) {
       p.set(0, 0, (i - .5) * (axles?.base ?? 2.2)).applyQuaternion(q).add(centre)
       const floor = this.world.physics.world.castRayAndGetNormal(this.ray, axles?.truck ? .94 : .8, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, body)
@@ -278,7 +292,7 @@ export class Drive {
     this.last = speed
     if (lost > 2.4 && this.quiet <= 0) {
       this.quiet = 0.26
-      sound.play('crunch', { at: walker.pos, k: clamp(lost / 12, 0.3, 1) })
+      if (!this.car?.spec.axles?.wear.recoil) sound.play('crunch', { at: walker.pos, k: clamp(lost / 12, 0.3, 1) })
       rig.kick(clamp(lost / 20, 0.12, 0.72))
     }
     const motor = this.car?.spec.motor ?? MOTORS.family
@@ -309,6 +323,16 @@ export class Drive {
       }
       return
     }
+    if (axles?.wear.missing && (this.grinding -= dt) <= 0) {
+      this.grinding = .291
+      for (const hub of axles.hubs) if (hub.visible) {
+        p.copy(hub.position).applyQuaternion(q).add(walker.pos)
+        p.y -= axles.truck ? .189 : .177
+        sound.play('scrape', { at: p, k: clamp(speed / 9, .34, 1) })
+        particles.burst('star', p, { n: 4, speed: 1.4, size: .041, life: .231, color: [0xffae42, 0xffeea0],
+          push: { x: -walker.vel.x * .19, y: 1.2, z: -walker.vel.z * .19 } })
+      }
+    }
     const snow = walker.grip < 0.2, wet = !snow && (walker.grip < 0.8 || !!axles?.wet), sliding = this.slip > 2.6
     if (sliding && this.skid <= 0) {
       this.skid = 1.05
@@ -318,6 +342,7 @@ export class Drive {
     this.spray = 0.046
     const van = this.car?.spec.axles?.truck
     for (let side = -1; side <= 1; side += 2) {
+      if (axles?.tyres[side < 0 ? 0 : 2]?.visible === false) continue
       p.set(side * (van ? 0.9 : 0.81), van ? -0.72 : -0.6, van ? -1.33 : -1.17).applyQuaternion(q).add(walker.pos)
       particles.burst('puff', p, { n: sliding ? 2 : 1, speed: 0.82, life: wet ? 0.24 : 0.4, size: 0.082 + clamp(speed / 20) * 0.08,
         color: wet ? 0xb4cbe2 : snow ? 0xf1f7ff : 0x817f83, push: { x: walker.vel.x * 0.17, y: wet ? 1.36 : 0.8, z: walker.vel.z * 0.17 } })
@@ -347,6 +372,11 @@ export class Drive {
       car.spec.axles.horn = this.honk.down
       q.multiply(car.spec.axles.chassis.quaternion)
     }
-    if (seat) ragdoll.place(p.set(...seat.at).addScaledVector(down, SEAT_DROP).applyQuaternion(q).add(walker.pos), q, driving(this.angle, seat.at, !!car.spec.axles?.truck, this.honk))
+    if (seat) {
+      const pose = driving(this.angle, seat.at, !!car.spec.axles?.truck, this.honk)
+      const wear = car.spec.axles?.wear
+      if (wear?.startled) pose.neck = [pose.neck[0] + wear.nod, pose.neck[1], pose.neck[2] + wear.lean]
+      ragdoll.place(p.set(...seat.at).addScaledVector(down, SEAT_DROP).applyQuaternion(q).add(walker.pos), q, pose)
+    }
   }
 }

@@ -17,7 +17,7 @@ export function stuntCar() {
   const spec = carSpec([x - 1.62, 0, start], Math.PI, 0x3a82af)
   spec.name = 'Stunt double'
   const axles = spec.axles!, cream = 0xfff4ce, ink = 0x1c2b42
-  axles.chassis.add(prototype('rally-stripes', b => {
+  axles.stripes = prototype('rally-stripes', b => {
     for (const e of [-1, 1]) {
       const color = e < 0 ? cream : 0xffac31
       b.box(.208, .01, 1.404, e * .141, 1.091, -.33, color, LOOK.gloss, 0)
@@ -27,7 +27,8 @@ export function stuntCar() {
     }
     b.box(1.46, .057, .236, 0, 1.198, -1.068, ink, LOOK.gloss, .029, { rx: .14 })
     b.box(1.35, .021, .023, 0, 1.207, -1.183, cream, LOOK.paint, .005)
-  }))
+  })
+  axles.chassis.add(axles.stripes)
   for (const { side, leaf } of axles.doors) {
     const badge = prototype('rally-badge' + side, b => {
       b.box(.883, .118, .01, side * .041, -.061, 0, 0xf5a52c, LOOK.paint, 0)
@@ -96,6 +97,7 @@ export class Stunts {
   private touch(car: Thing, surface: Thing): boolean {
     const { world } = this.s.physics
     for (let i = car.colliders.length - 4; i < car.colliders.length; i++) {
+      if (car.spec.axles?.tyres[i - car.colliders.length + 4]?.visible === false) continue
       let found = false
       world.contactPair(car.colliders[i]!, surface.colliders[0]!, m => {
         if (m.numSolverContacts() === 0) return

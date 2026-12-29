@@ -1,0 +1,133 @@
+import * as THREE from 'three'
+import { clamp } from '../../core/math.ts'
+import type { Strike, Thing } from '../../physics/thing.ts'
+import type { Axles } from '../axles.ts'
+import type { Site } from '../context.ts'
+import { Panels } from './panels.ts'
+import { severity } from './wear.ts'
+
+type Landing = (car: Thing, floor: Thing, speed: number) => boolean
+const q = new THREE.Quaternion(), local = new THREE.Vector3(), velocity = new THREE.Vector3()
+
+/** Apply one measured blow to the running gear, panels and passengers. */
+export class Collision {
+  private readonly a: Axles
+  private readonly s: Site
+  private readonly landing?: Landing
+  private readonly touched = new Map<Thing, number>()
+  private readonly panels = new Panels()
+
+  constructor(s: Site, axles: Axles, landing?: Landing) {
+    this.s = s
+    this.a = axles
+    this.landing = landing
+  }
+
+  repair(t: Thing): void {
+    const a = this.a
+    if (a.wear.missing && a.parked) this.sag(t, -1)
+    this.s.parts.clear(t)
+    this.touched.clear()
+    this.panels.reset()
+    a.wear.reset()
+    a.illuminate(false)
+    for (const lamp of a.lamps) lamp.fit(a.wear)
+    for (const bar of a.bumpers) bar.fit(bar.front ? a.wear.front : a.wear.rear)
+    a.tyres.forEach((mesh, i) => {
+      if (!mesh.visible) {
+        if (a.parked) t.colliders.at(i - 4)!.setRadius(a.radius)
+        mesh.visible = true
+      }
+      mesh.rotation.z = 0
+      a.hubs[i]!.visible = false
+    })
+    a.root.userData.stir++
+  }
+
+  /** Return the shock transmitted into the cabin. A sensor, a second
+   * collider on the same wall and a clean ramp landing don't crack glass. */
+  hit(t: Thing, hit: Strike): Strike | undefined {
+    const { by, contact } = hit, { a, s } = this
+    if (!by) return hit
+    if (!contact || by.spec.cushion || by.brittle || this.landing?.(t, by, hit.speed)) return
+    const fixed = by.spec.nature === 'fixed'
+    const grip = by.spec.nature === 'bolted' && contact.anchored === by ? by.spec.grip ?? 40 : 0
+    const v = hit.v.clone().sub(t.before)
+    const n = contact.normal, closing = Math.abs(v.dot(n))
+    const speed = severity(closing, contact.impulse, t.mass, fixed ? Infinity : by.mass, grip)
+    if (closing < 4.1 || contact.impulse <= 0) return
+    const body = t.body
+    q.copy(body.rotation() as THREE.Quaternion).invert()
+    local.copy(hit.at).sub(body.translation() as THREE.Vector3).applyQuaternion(q)
+    if (Math.abs(contact.normal.y) > .8 && local.y < -.41 && speed < 11) return
+    const first = s.time - (this.touched.get(by) ?? -1) >= .155
+    if (first) this.touched.set(by, s.time)
+    // The solver met a fixed obstacle. Return the momentum a light
+    // prop cannot absorb once its fasteners give way.
+    if (first && grip && speed < closing && body.isDynamic()) {
+      const after = velocity.copy(body.linvel() as THREE.Vector3)
+      const approach = t.before.dot(n)
+      const change = approach - Math.sign(approach) * speed - after.dot(n)
+      if (approach * change > 0) body.setLinvel(after.addScaledVector(n, change), true)
+    }
+    // A fast object can hit the glass hard without moving the whole car.
+    // Keep an empty box down by the bumper from breaking the windscreen.
+    const localSpeed = Math.max(speed, Math.min(closing, Math.abs(hit.v.dot(n))) * clamp(by.mass / 5))
+    const shock = first && localSpeed >= 4.1 ? { ...hit, speed: localSpeed, v } : undefined
+    const x = local.x / (a.truck ? .97 : .87), z = local.z / (a.truck ? 1.95 : 1.75)
+    if (!a.wear.strike(s.time, speed, x, z)) return shock
+
+    // Crush absorbs the rebound normal to a wall. Keep the tangential
+    // velocity and angular impulse that send a clipped corner spinning.
+    if (fixed) {
+      const v = velocity.copy(body.linvel() as THREE.Vector3), rebound = v.dot(n)
+      if (t.before.dot(n) * rebound < 0 && Math.abs(rebound) > speed * .09) {
+        v.addScaledVector(n, Math.sign(rebound) * speed * .09 - rebound)
+        body.setLinvel(v, true)
+      }
+    }
+    this.update(t)
+    const k = clamp(speed / 22)
+    s.sound.play(speed < 8 ? 'thud' : 'crumple', { at: hit.at, k: .35 + .82 * k })
+    if (speed >= 7) s.particles.burst('shard', hit.at, { n: Math.round(3 + k * 9), speed: 1.6 + 4 * k,
+      color: [0x41404b, 0x89807b, 0xccd3db], life: 1.2, size: .069, push: { x: 0, y: 1.9, z: 0 } })
+    return shock
+  }
+
+  /** Keep three tyres planted as the unsupported corner drops.
+   * The neighbouring springs carry more of the engine's weight. */
+  private sag(t: Thing, lost: number): void {
+    const a = this.a
+    a.tyres.forEach((wheel, i) => {
+      const contact = t.colliders.at(i - 4)!, point = a.contacts[i]!
+      if (point.kind !== 'ball' || !point.at) return
+      const y = point.at[1] + (lost >= 0 && (lost ^ i) !== 3 && i !== lost ? .059 : 0)
+      wheel.position.y = y
+      contact.setTranslationWrtParent({ x: point.at[0], y, z: point.at[2] })
+    })
+  }
+
+  private update(t: Thing): void {
+    const a = this.a
+    for (const lamp of a.lamps) lamp.fit(a.wear)
+    if (a.wear.damaged) this.panels.fold(a)
+    for (const bar of a.bumpers) {
+      const end = bar.front ? a.wear.front : a.wear.rear
+      if (bar.mesh.visible && end.bumper === 1) this.s.parts.bumper(t, bar, end.bias)
+      bar.fit(end)
+    }
+    a.tyres.forEach((mesh, i) => {
+      if (!mesh.visible || a.wear.wheels[i] !== 1) return
+      // Parked cars have four ball contacts after the body shapes.
+      // Scripted traffic rides directly on its hull.
+      if (a.parked) {
+        t.colliders.at(i - 4)!.setRadius(a.truck ? .173 : .146)
+        this.sag(t, a.wear.missing === 1 ? i : -1)
+      }
+      this.s.parts.wheel(t, a, mesh)
+      mesh.visible = false
+      a.hubs[i]!.visible = true
+    })
+    a.root.userData.stir++
+  }
+}

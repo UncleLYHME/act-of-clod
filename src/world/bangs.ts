@@ -4,6 +4,7 @@ import { sign } from '../gfx/signs.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing, ThingSpec } from '../physics/thing.ts'
 import type { Site } from './context.ts'
+import { Collision } from './cars/collision.ts'
 import { RedCable } from './red-cable.ts'
 import { KERB } from './ground.ts'
 
@@ -51,12 +52,13 @@ export function barrel(s: Site, [x, z]: Point, y = KERB): Thing {
   })
 }
 
-/** Cars put up with one good knock. Not two. */
+/** Cars can still catch a blast. Road impacts damage the bodywork instead. */
 export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => void,
   landing?: (car: Thing, floor: Thing, speed: number) => boolean): ThingSpec {
   let strain = 0, lit = false, seen = false, spent = false
   return {
     ...spec,
+    collision: spec.axles && new Collision(s, spec.axles, landing),
     burning: () => lit && !spent,
     onSmack: (t, { at }) => {
       if (!lit && t.spec.axles?.warn()) s.sound.play('alarm', { at })
@@ -66,8 +68,8 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
         seen = true
         provoked(t)
       }
-      if (hit.by && (hit.by.spec.cushion || landing?.(t, hit.by, hit.speed))) return 0
       spec.onStrike?.(t, hit)
+      if (hit.by && (spec.axles || hit.by.spec.cushion)) return 0
       // a cone is not a lorry
       strain += (Math.max(0, hit.speed - 7) / 13) * (hit.by ? Math.min(1, hit.by.mass / 120) : 1)
       if (strain < 1 || lit) return 0
@@ -91,6 +93,7 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
     onReset: (t) => {
       strain = 0
       lit = seen = spent = false
+      t.spec.collision?.repair(t)
       spec.onReset?.(t)
     },
   }

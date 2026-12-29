@@ -115,6 +115,8 @@ export class Street {
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
     if (drive.blocked) return drive.car ? 'No room to get out' : 'Door blocked · Try the other side'
+    const warning = drive.car?.spec.axles?.wear.notice
+    if (warning) return warning
     if (!drive.car && g.town.doors.jammed(g.at)) return 'Door blocked'
     if (tower) {
       if (tower.deck) {
@@ -171,7 +173,8 @@ export class Street {
     }
     if (drive.car) return drive.car.name
     if (drive.nearby) {
-      const { name, spec: { motor } } = drive.nearby
+      const { name, spec: { motor, axles } } = drive.nearby
+      if (axles?.wear.damaged) return `Get in · ${name} · Damaged`
       return motor ? `Get in · ${name} · ${Math.round(motor.top * 3.6)}\u00a0km/h` : `Get in · ${name}`
     }
     if (Math.hypot(g.at.x - CASTLE.x, g.at.z - CASTLE.z) < 7.8) return 'Bouncy castle · Hold jump to keep bouncing'

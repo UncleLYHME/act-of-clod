@@ -51,7 +51,7 @@ function panel(b: Batch, s: number, van: boolean, paint: number, cap: number, ta
     [inner, low], [w - .039, low], [w, low + .058], [w, high - .12], [w - .022, high - .057],
     [w - .072, high - .012], [inner, high],
   ].map(([x, y]) => new THREE.Vector2(s * x!, y)))
-  const pressing = new THREE.ExtrudeGeometry(skin, { depth: length - .039, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 })
+  const pressing = new THREE.ExtrudeGeometry(skin, { depth: length - .039, steps: 6, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 })
   b.put(pressing, paint, LOOK.gloss, 0, 0, back + .0195)
   b.box(.043, height - .038, length - .075, s * inner, mid, z, LINER, LOOK.matte, .017)
   b.box(.022, height * .42, length - .103, s * (inner - .022), mid - .011, z, 0x666781, LOOK.paint, .011)
@@ -101,6 +101,7 @@ export class CarDoor {
   readonly step?: THREE.Mesh
   readonly outer = new THREE.Vector3()
   readonly inner = new THREE.Vector3()
+  readonly panel: THREE.Mesh
   private readonly root: THREE.Object3D
   angle = 0
   pull = 0
@@ -136,6 +137,7 @@ export class CarDoor {
     this.lever = prototype('inside lever', b => b.box(.036, .032, .169, 0, 0, 0, SILVER, LOOK.metal, .013))
     this.lever.position.copy(this.inner)
     distantBar(this.lever, .169, SILVER, LOOK.metal)
+    this.panel = body
     this.leaf.add(body, this.handle, this.lever)
     if (van) {
       // A raised loop to take the driver's weight on the cab step.

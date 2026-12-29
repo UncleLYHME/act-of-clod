@@ -115,6 +115,7 @@ export class Cabins {
     const { size, crew } = rig.cabin, odds = crew?.odds ?? (driving ? DRIVING : PARKED)
     rig.stale = true
     rig.dashboard?.reset()
+    if (thing.spec.nature === 'moved') thing.spec.collision?.repair(thing)
     thing.spec.axles?.reset()
     for (const w of rig.windows) {
       w.broken = 0
@@ -169,7 +170,9 @@ export class Cabins {
   strike(thing: Thing, s: Strike): void {
     const rig = this.rigs.get(thing)
     if (!rig || s.speed < 3.5) return
-    const reach = 0.3 + s.speed * 0.042 + (s.by?.spec.nature === 'fixed' ? 0.4 : 0)
+    const projectile = s.contact && s.by && s.contact.anchored !== s.by && s.by.mass < 70
+    const reach = projectile ? Math.min(.24, .113 + s.speed * .008)
+      : 0.3 + s.speed * 0.042 + (s.by?.spec.nature === 'fixed' ? 0.4 : 0)
     M.compose(V.copy(thing.body.translation() as THREE.Vector3), bodyAngle(thing), ONE).invert()
     const at = V.copy(s.at).applyMatrix4(M).clone()
     let broke = false

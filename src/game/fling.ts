@@ -8,7 +8,7 @@ import type { Sound } from '../audio/sound.ts'
 import type { Controls } from '../core/input.ts'
 import { clamp, damp, steer } from '../core/math.ts'
 import type { Particles } from '../gfx/particles.ts'
-import { GRAVITY, type Limb, type Owner, type Physics } from '../physics/physics.ts'
+import { GRAVITY, type Contact, type Limb, type Owner, type Physics } from '../physics/physics.ts'
 import { Lit } from './lit.ts'
 import { smack } from './smack.ts'
 import { OnFoot } from './onfoot.ts'
@@ -473,7 +473,7 @@ export class Fling implements Shaken {
   }
 
   /** Every contact the physics engine reports ends up here. */
-  hit(a: Owner, b: Owner, speed: number): void {
+  hit(a: Owner, b: Owner, speed: number, contact?: Contact): void {
     if (this.done) return
     if (a.kind === 'zone' || b.kind === 'zone') {
       const zone = a.kind === 'zone' ? a.zone : b.kind === 'zone' ? b.zone : null
@@ -486,8 +486,8 @@ export class Fling implements Shaken {
       // settled before either of them reacts, or it depends on who is asked first
       const mine = this.blame.touch(a.thing, b.thing)
       this.blame.during(mine, () => {
-        this.knock(a.thing, b.thing, speed)
-        this.knock(b.thing, a.thing, speed)
+        this.knock(a.thing, b.thing, speed, contact)
+        this.knock(b.thing, a.thing, speed, contact)
       })
     }
   }
@@ -573,7 +573,7 @@ export class Fling implements Shaken {
   }
 
   /** One object hits another. Only counts if the player started it. */
-  private knock(t: Thing, by: Thing, speed: number): void {
+  private knock(t: Thing, by: Thing, speed: number, contact?: Contact): void {
     if (speed < 2.5 || t.state === 'gone') return
     // A walk can last for hours. A delivery van nudging a cart into the fuse
     // boxes mustn't bring the hotel down on somebody exploring upstairs.
@@ -581,7 +581,8 @@ export class Fling implements Shaken {
     if (this.strolling && this.blame.aside && t !== this.foot?.drive.car && by !== this.foot?.drive.car
       && (t.cover === 'hazard' || t.spec.touchy !== undefined || t.spec.burning || t.spec.nature === 'fixed' || t.spec.tally?.what === 'doors')) return
     if (t.spec.onStrike && speed > 4) {
-      const keep = t.spec.onStrike(t, { at: new THREE.Vector3().copy((by.spec.nature === 'fixed' ? t : by).body.translation() as THREE.Vector3), v: by.before.clone(), speed, by })
+      const at = contact && t.spec.axles ? contact.at.clone() : new THREE.Vector3().copy((by.spec.nature === 'fixed' ? t : by).body.translation() as THREE.Vector3)
+      const keep = t.spec.onStrike(t, { at, v: by.before.clone(), speed, by, contact })
       if (keep > 0) by.body.setLinvel(W.copy(by.before).multiplyScalar(keep), true)
     }
     if (t.spec.nature === 'fixed' || t.spec.rubble || (by.state === 'home' && !by.moving)) return

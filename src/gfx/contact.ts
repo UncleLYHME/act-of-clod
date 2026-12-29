@@ -34,7 +34,7 @@ export class Contact {
         if (max(abs(tile.x), abs(tile.y)) > 1.) discard;
         gl_FragColor = vec4(.022, .016, .045, v.z * .52 * (1. - smoothstep(.02, .5, length(v.xy))));
       }`,
-  }), 300)
+  }), 352)
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
 
   constructor(scene: THREE.Scene) {
@@ -118,12 +118,22 @@ export class Contact {
       this.put(p, floor, yaw, 3.5, length, shade)
       const over = Math.abs(p.x - STUNT.x) < STUNT.half + 3 && p.z > STUNT.lip - 3 && p.z < STUNT.lip + STUNT.run + 3
       if (over) this.put(p, floor, yaw, 3.5, length, 3)
-      if (d < 22 ** 2 && axles) for (const wheel of axles.tyres) {
+      if (d < 22 ** 2 && axles) for (let i = 0; i < axles.tyres.length; i++) {
+        const full = axles.tyres[i]!.visible
+        const wheel = full ? axles.tyres[i]! : axles.hubs[i]!
+        const radius = full ? axles.radius : axles.truck ? .173 : .146
         point.copy(wheel.position).applyQuaternion(o.quaternion).add(p)
         const road = groundAt(point.x, point.z)
         const deck = STUNT.height * (1 - (point.z - STUNT.lip) / STUNT.run)
-        if (over && Math.abs(point.y - deck - axles.radius) < .14) this.put(point, road, yaw + wheel.rotation.y, .7, 1.03, 3)
-        if (Math.abs(point.y - road - axles.radius) < 0.14) this.put(point, road, yaw + wheel.rotation.y, 0.7, 1.03)
+        const gap = point.y - radius
+        const ramp = over && Math.abs(gap - deck) < .14
+        const angle = yaw + wheel.rotation.y
+        if (ramp) this.put(point, road, angle, .7, 1.03, 3)
+        if (Math.abs(gap - road) < .14) this.put(point, road, angle, .7, 1.03)
+        // Darkest at the tread even on a pale, overcast road. Ease out
+        // as the suspension unloads, and leave a narrow mark under a hub.
+        const k = 1 - THREE.MathUtils.smoothstep(Math.abs(gap - (ramp ? deck : road)), .034, .121)
+        if (k > 0) this.put(point, road, angle, full ? .55 : .26, full ? .62 : .36, (ramp ? 2 : 0) + 1.32 * k)
       }
     }
     this.patches.instanceMatrix.needsUpdate = true

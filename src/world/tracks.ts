@@ -109,7 +109,7 @@ export class Tracks {
       if (wheel.position.z >= 0) continue
       const end = this.ends[wheel.position.x < 0 ? 0 : 1]!
       p.copy(wheel.position).applyQuaternion(q).add(at)
-      if (Math.abs(p.y - axles.radius) > 0.055 || onRails(p) || !onRoad(p.x, p.z)) {
+      if (!wheel.visible || Math.abs(p.y - axles.radius) > 0.055 || onRails(p) || !onRoad(p.x, p.z)) {
         end.live = false
         continue
       }

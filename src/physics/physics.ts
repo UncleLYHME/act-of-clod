@@ -20,8 +20,16 @@ export interface Zone {
 }
 export type Owner = { kind: 'limb'; limb: Limb } | { kind: 'thing'; thing: Thing } | { kind: 'zone'; zone: Zone }
 
+/** Centre of the touching faces and the impulse along their shared normal. */
+export interface Contact {
+  at: THREE.Vector3
+  normal: THREE.Vector3
+  impulse: number
+  /** Capture this before the first of the pair is knocked loose. */
+  anchored?: Thing
+}
 /** Two owned objects met. `speed` is how fast they closed along the contact normal, in m/s. */
-export type HitHandler = (a: Owner, b: Owner, speed: number) => void
+export type HitHandler = (a: Owner, b: Owner, speed: number, contact?: Contact) => void
 
 export const GRAVITY = 14
 export const STEP = 1 / 120
@@ -218,7 +226,7 @@ export class Physics {
       this.queue.drainCollisionEvents((h1, h2, started) => {
         if (!started) return
         const a = this.owners.get(h1), b = this.owners.get(h2)
-        if (a && b) hit(a, b, this.closing(h1, h2, a, b))
+        if (a && b) this.collision(h1, h2, a, b, hit)
       })
     }
   }
@@ -286,7 +294,7 @@ export class Physics {
     return most
   }
 
-  private closing(h1: number, h2: number, a: Owner, b: Owner): number {
+  private collision(h1: number, h2: number, a: Owner, b: Owner, hit: HitHandler): void {
     const vel = (o: Owner): THREE.Vector3 | null => (o.kind === 'limb' ? o.limb.before : o.kind === 'thing' ? o.thing.before : null)
     R.set(0, 0, 0)
     const va = vel(a), vb = vel(b)
@@ -294,14 +302,34 @@ export class Physics {
     if (vb) R.sub(vb)
     const all = R.length()
     let along = -1
+    const car = a.kind === 'thing' && b.kind === 'thing' && (a.thing.spec.axles || b.thing.spec.axles)
+    let contact: Contact | undefined
     const c1 = this.world.getCollider(h1), c2 = this.world.getCollider(h2)
     if (c1 && c2 && !c1.isSensor() && !c2.isSensor()) {
       this.world.contactPair(c1, c2, (m) => {
         const n = m.normal()
-        along = Math.max(along, Math.abs(R.dot(N.set(n.x, n.y, n.z))))
+        const speed = Math.abs(R.dot(N.set(n.x, n.y, n.z)))
+        along = Math.max(along, speed)
+        if (!car || speed <= 4 || !m.numSolverContacts()) return
+        let impulse = 0
+        for (let i = 0; i < m.numContacts(); i++) impulse += m.contactImpulse(i)
+        if (contact && impulse <= contact.impulse) return
+        // A flat wall gives four points. Taking just one makes an
+        // ordinary head-on crash rip off an arbitrary corner.
+        const at = new THREE.Vector3()
+        let count = 0
+        for (let i = 0; i < m.numSolverContacts(); i++) {
+          const point = m.solverContactPoint(i)
+          if (point) { at.add(point as THREE.Vector3); count++ }
+        }
+        if (count) {
+          const anchored = c1.parent()?.isFixed() && a.kind === 'thing' ? a.thing
+            : c2.parent()?.isFixed() && b.kind === 'thing' ? b.thing : undefined
+          contact = { at: at.divideScalar(count), normal: N.clone(), impulse, anchored }
+        }
       })
     }
-    return along < 0 ? all * 0.6 : along
+    hit(a, b, along < 0 ? all * 0.6 : along, contact)
   }
 
   sync(): void {
