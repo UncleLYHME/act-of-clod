@@ -2,11 +2,112 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { PATTERN } from '../src/gfx/surface.ts'
-import { Panels } from '../src/world/cars/panels.ts'
+import { dent, Panels } from '../src/world/cars/panels.ts'
 import { carSpec, vanSpec } from '../src/world/vehicles.ts'
+import { stuntCar } from '../src/world/stunts.ts'
 
 const hatch = () => carSpec([0, 0, 0], 0, 0x7a5f8f).axles!
 const van = () => vanSpec([0, 0, 0], 0, { name: 'Van', color: 0x4f8f9f, band: 0xe7ddbf, value: 0 }).axles!
+
+test('the stripes and vent slats stay on top of the bent bonnet', () => {
+  for (const a of [stuntCar().axles!, carSpec([0, 0, 0], 0, 0xd9583f).axles!]) {
+    const panels = new Panels(), lid = a.lid!
+    const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0))
+    const finish = lid.geometry.getAttribute('aLook')
+    const index = lid.geometry.index!
+    for (const speed of [6, 10, 17, 23]) {
+      a.wear.reset()
+      a.wear.strike(0, speed, speed === 17 ? -.65 : 0, 1)
+      panels.fold(a)
+      const p = lid.geometry.getAttribute('position')
+      let count = 0
+      for (let j = 0; j < index.count; j += 3) {
+        const id = index.getX(j)
+        if (finish.getW(id) || finish.getX(id) === 500) continue
+        const centre = ray.ray.origin.set(0, 0, 0)
+        for (let i = 0; i < 3; i++) centre.addScaledVector(new THREE.Vector3().fromBufferAttribute(p, index.getX(j + i)), 1 / 3)
+        centre.y += .1
+        assert.equal(ray.intersectObject(lid, false)[0]?.faceIndex, j / 3)
+        count++
+      }
+      assert.ok(count >= 24)
+      panels.reset()
+    }
+  }
+})
+
+test('a second scrape cannot undo the hinge crease or push through the rally badge', () => {
+  const a = stuntCar().axles!, panels = new Panels(), v = new THREE.Vector3()
+  for (const side of [-1, 1]) {
+    a.wear.reset()
+    a.wear.strike(0, 23, side, 1)
+    const before = dent(v, a.wear, false, .888 * side, -.01, .64)
+    const depth = .888 - side * v.x
+    assert.ok(before > 0 && depth > .04)
+    a.wear.strike(1, 6, side, 0)
+    dent(v, a.wear, false, .888 * side, -.01, .64)
+    assert.ok(.888 - side * v.x >= depth)
+    panels.fold(a)
+    const door = a.doors.find(d => d.side === side)!, p = door.panel.geometry.getAttribute('position')
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) < -.14 || p.getY(i) > .12 || p.getZ(i) < .05 || p.getZ(i) > .61) continue
+      assert.ok(p.getX(i) * side < .892)
+    }
+    panels.reset()
+  }
+})
+
+test('a head-on hit lifts the bonnet above the folded wings without moving the rear hinge', () => {
+  const a = hatch(), panels = new Panels(), lid = a.lid!, factory = lid.geometry
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0))
+  const src = factory.getAttribute('position'), finish = factory.getAttribute('aLook')
+  const twin = hatch()
+  a.wear.strike(0, 23, 0, 1)
+  panels.fold(a)
+  assert.equal(twin.lid!.geometry, factory)
+  assert.notEqual(lid.geometry, factory)
+  for (const progress of [0, .5, 1]) {
+    panels.straighten(a, progress)
+    const p = lid.geometry.getAttribute('position')
+    let tallest = 0, checked = 0
+    for (let i = 0; i < p.count; i++) {
+      if (finish.getW(i) !== PATTERN.enamel) continue
+      const delta = p.getY(i) - src.getY(i)
+      if (src.getZ(i) < 1) assert.ok(Math.abs(delta) < .005)
+      tallest = Math.max(tallest, delta)
+      if (i % 6 && src.getZ(i) < 1.7) continue
+      ray.ray.origin.set(p.getX(i), 1, p.getZ(i))
+      const deck = ray.intersectObject(a.chassis, false)[0]
+      assert.ok(deck && deck.point.y < p.getY(i) - .001, 'metal poked through the bonnet at ' + i)
+      checked++
+    }
+    assert.ok(checked > 30 && tallest >= .24 * (1 - progress))
+    if (progress === 1) assert.deepEqual(p.array, src.array)
+  }
+  panels.reset()
+  assert.equal(lid.geometry, factory)
+})
+
+test('a clipped wing wrinkles the door at that hinge and leaves both handles alone', () => {
+  for (const make of [hatch, van]) {
+    const a = make(), panels = new Panels()
+    const skins = a.doors.map(door => door.panel.geometry)
+    a.wear.strike(0, 23, -1, 1)
+    panels.fold(a)
+    for (const [index, door] of a.doors.entries()) {
+      const v = door.panel.geometry.getAttribute('position'), p = skins[index]!.getAttribute('position')
+      let depth = 0
+      for (let i = 0; i < p.count; i++) {
+        const movement = Math.abs(v.getX(i) - p.getX(i))
+        if (p.getZ(i) < door.outer.z + .12) assert.ok(movement < .001)
+        depth = Math.max(depth, movement)
+      }
+      assert.ok(door.side < 0 ? depth > .04 : depth < .001)
+    }
+    panels.reset()
+    a.doors.forEach((door, i) => assert.equal(door.panel.geometry, skins[i]))
+  }
+})
 
 test('a side blow creases the skin without exposing the door card or dislodging the handle', () => {
   for (const side of [-1, 1]) {

@@ -23,7 +23,7 @@ export const ENAMEL = /* glsl */ `
 export const FOLDS = (enamel: number) => /* glsl */ `
   if (abs(vLook.w - ${enamel}.) < .5) {
     vec3 flatNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-    normal = normalize(mix(normal, flatNormal, .76 * smoothstep(.23, .41, vLook.x)));
+    normal = normalize(mix(normal, flatNormal, .38 * smoothstep(.23, .47, vLook.x)));
   }
 `
 

@@ -3,9 +3,30 @@ import { clamp } from '../../core/math.ts'
 import { PATTERN } from '../../gfx/surface.ts'
 import type { Axles } from '../axles.ts'
 import type { Wear } from './wear.ts'
+import { liftLid } from './bonnet.ts'
 
 const sideCentre = (bias: number, van: boolean): number => bias * (van ? 1.95 : 1.75)
 const ridge = (offset: number, half: number) => clamp(1 - Math.abs(offset) / half)
+const rounded = (v: number) => v * v * (3 - 2 * v)
+
+/** A crushed front rail pulls the wing away from the hinge. Put the
+ * crease in the outer skin below the belt line, clear of the handle. */
+function hinge(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y: number, z: number, damage: number): number {
+  const seam = z - (van ? 1.637 : .657), span = van ? .49 : .57
+  if (wear.front.crease < .32 || Math.abs(seam) >= span || Math.abs(x) < .73) return 0
+  const above = y - (van ? .342 : .047)
+  const edge = clamp((Math.abs(x) - (van ? .82 : .73)) / .145)
+  const corner = clamp(1 - Math.abs(wear.front.bias) * Math.abs(x - wear.front.bias) * .87)
+  const force = damage * (wear.front.crease - .32) / .68 * edge * corner *
+    clamp(1 - (above / .275) ** 2) * clamp(1 - (seam / span) ** 2)
+  const crease = rounded(ridge(seam + above * .87 + .068, .192))
+  // Fold towards the backing. The rally car carries a stiff number
+  // plaque just outside the factory skin.
+  out.x -= Math.sign(x) * force * (.003 + .074 * crease)
+  out.z += force * (.035 * crease - .013)
+  out.y += force * (.048 * crease - .019)
+  return force * (.22 + .54 * crease)
+}
 
 /** The bumper folds first, then the wings concertina towards the
  * bulkhead. Leave the windscreen, door frames and final rear seat clear.
@@ -13,6 +34,7 @@ const ridge = (offset: number, half: number) => clamp(1 - Math.abs(offset) / hal
 export function dent(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y: number, z: number, damage = 1): number {
   const front = z > 0, end = front ? wear.front : wear.rear
   out.set(x, y, z)
+  const joint = front ? hinge(out, wear, van, x, y, z, damage) : 0
   const flank = wear.sides[x < 0 ? 0 : 1]
   if (flank.crease && Math.abs(x) > .692 && y < .398) {
     const middle = z - sideCentre(flank.bias, van)
@@ -27,33 +49,36 @@ export function dent(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y:
     out.x -= Math.sign(x) * force * stiff * (.072 + .042 * crease)
     // The load deck braces a delivery body's sill from above.
     out.y += force * (.056 * crease + .008) * (van ? .23 : 1)
-    if (force > 0) return force
+    if (force > 0) {
+      if (joint) out.x = Math.sign(x) * Math.max(Math.abs(out.x), Math.abs(x) - .112)
+      return Math.max(joint, force)
+    }
   }
   if (!end.crease) return 0
   const a = Math.abs(z), edge = van ? front ? 1.985 : 1.92 : front ? 1.785 : 1.74
   const reach = front ? van ? .33 : .82 : van ? .45 : .34
   const t = clamp(1 - (edge - a) / reach) * clamp(((van ? .64 : .407) - y) * 9)
-  if (!t) return 0
+  if (!t) return joint
   // The rear plate bridges two mounts. Interpolate between them to
   // keep the lettering on the plate even on a slightly off-centre hit.
   const offset = !front && Math.abs(x) < .32 && Math.abs(end.bias) < .32
     ? .32 - x * end.bias / .32 : Math.abs(x - end.bias)
   const force = damage * end.crease * clamp(1 - Math.abs(end.bias) * offset * .755, .052, 1)
-  // A diagonal ridge folds back over the rail, then a shorter one
-  // rises behind the grille. The lower edge is held down by the sill.
+  // Curl the wing in a broad arc. The bonnet has its own hinge and
+  // can lift clear of the crossmember between the headlamps.
   const centre = x - end.bias * .395
-  const seam = .36 + .127 * Math.abs(centre + .154) - .056 * x
-  const fold = ridge(t - seam, .257) + .62 * ridge(t - (.756 - .086 * Math.abs(centre - .26)), .164)
+  const seam = .48 + .065 * Math.abs(centre + .154) - .084 * x
+  const fold = rounded(ridge(t - seam, t < seam ? seam : 1 - seam))
   const buckle = ridge(centre + .048, .316) - .48 * ridge(centre - .354, .164)
   const twist = front ? end.crease * t * t * buckle : 0
   // When the tyre is still there it supports the lip of the wing.
   const wheel = (x > 0 ? 2 : 0) + (front ? 1 : 0)
   const lip = wear.wheels[wheel] === 1 ? 0 : clamp((Math.abs(x) - .68) * 6.8) * clamp((.13 - y) * 3.58)
-  out.z -= Math.sign(z) * force * reach * ((.453 - .333 * lip) * t ** 1.34 + .067 * twist)
-  out.y += force * (fold * (front && !van ? .267 : .124) - .072 * twist - t * .042) *
+  out.z -= Math.sign(z) * force * reach * ((.408 - .27 * lip) * t ** 1.21 + .047 * twist)
+  out.y += force * (fold * (front && !van ? .144 : .097) - .052 * twist - t * .033) *
     clamp((y + (van ? .263 : .21)) * 3.43)
   out.x += force * (clamp(x * 2, -1, 1) * fold * .086 - end.bias * .081 * t)
-  return force * t
+  return Math.max(joint, force * t)
 }
 
 /** Never edit the prototype. The first hit takes just this body
@@ -85,6 +110,7 @@ export class Panels {
   fold(a: Axles): void {
     this.strokes.length = 0
     if (a.chassis instanceof THREE.Mesh) this.press(a, a.chassis)
+    if (a.lid && a.wear.front.crease) this.press(a, a.lid)
     for (const crate of a.cargo) if (this.original.has(crate) || this.reached(a, crate)) this.press(a, crate, false, crate.position)
     if (a.stripes) this.press(a, a.stripes)
     if (a.wear.rear.crease) {
@@ -96,7 +122,9 @@ export class Panels {
     for (const bar of a.bumpers) {
       if ((bar.front ? a.wear.front : a.wear.rear).bumper >= .69) this.press(a, bar.exposed)
     }
-    for (const door of a.doors) if (a.wear.sides[door.side < 0 ? 0 : 1].crease) this.press(a, door.panel)
+    for (const door of a.doors) {
+      if (a.wear.sides[door.side < 0 ? 0 : 1].crease || a.wear.front.crease > .32) this.press(a, door.panel)
+    }
   }
 
   /** Secured trays are above the sill. The lowest outer edge is hit
@@ -122,7 +150,11 @@ export class Panels {
     const moved = mesh.geometry.getAttribute('position'), rubbed = mesh.geometry.getAttribute('color')
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + dx, y = p.getY(i) + dy, z = p.getZ(i) + dz
-      const k = dent(v, a.wear, a.truck, x, y, z)
+      const k = dent(v, a.wear, a.truck, x, mesh === a.lid ? .19 : y, z)
+      if (mesh === a.lid) {
+        v.y += y - .19
+        liftLid(v, a.wear.front, x, z)
+      }
       if (overlay && Math.abs(x) > .36) {
         // Collapse the whole broken lens together. The high central stop
         // lamp can still show the driver behind that we're braking.

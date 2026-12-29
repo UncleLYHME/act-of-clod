@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Batch, prototype } from '../gfx/batch.ts'
 import { silhouettes } from '../gfx/pool.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
@@ -48,22 +49,36 @@ function runningBoard(s: number): THREE.Mesh {
   })
 }
 
+const skins = new Map<number, THREE.BufferGeometry>()
+function pressing(s: number, van: boolean, far: boolean): THREE.BufferGeometry {
+  const id = s * (1 + +van + 2 * +far)
+  const saved = skins.get(id)
+  if (saved) return saved
+  const { width: w, back, front, low, high } = jamb(van)
+  const length = front - back, inner = w - .142, height = high - low
+  const skin = new THREE.Shape([
+    [inner, low], [w - .039, low], [w, low + .058],
+    ...(far ? [] : [.21, .32, .43, .54, .65, .73].map(t => [w, low + height * t])),
+    [w, high - .12], [w - .022, high - .057],
+    [w - .072, high - .012], [inner, high],
+  ].map(([x, y]) => new THREE.Vector2(s * x!, y)))
+  const panel = new THREE.ExtrudeGeometry(skin, far
+    ? { depth: length - .023, steps: 1, bevelEnabled: false }
+    : { depth: length - .039, steps: 14, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 })
+  // Share normals across each face when the steel takes a crease.
+  panel.deleteAttribute('uv')
+  const welded = mergeVertices(panel, 1e-4)
+  skins.set(id, welded)
+  return welded
+}
+
 /** A separate pressing that follows the belt line and skirt of the wing.
  * The glass is mounted by Cabins so it can still break independently. */
 function panel(b: Batch, s: number, van: boolean, paint: number, cap: number, taxi: boolean): void {
   const { width: w, back, front, low, high, glass, frame, roof, bar, hand } = jamb(van)
   const length = front - back, z = (front + back) / 2, inner = w - .142
   const height = high - low, mid = (high + low) / 2
-  const skin = new THREE.Shape([
-    [inner, low], [w - .039, low], [w, low + .058],
-    ...(distance(b) ? [] : [[w, low + height * .32], [w, low + height * .565]]),
-    [w, high - .12], [w - .022, high - .057],
-    [w - .072, high - .012], [inner, high],
-  ].map(([x, y]) => new THREE.Vector2(s * x!, y)))
-  const pressing = new THREE.ExtrudeGeometry(skin, distance(b)
-    ? { depth: length - .023, steps: 1, bevelEnabled: false }
-    : { depth: length - .039, steps: 6, bevelSize: .008, bevelThickness: .008, bevelSegments: 2 })
-  b.put(pressing, paint, LOOK.enamel, 0, 0, back + (distance(b) ? .0115 : .0195))
+  b.put(pressing(s, van, !!distance(b)), paint, LOOK.enamel, 0, 0, back + (distance(b) ? .0115 : .0195))
   b.box(.043, height - .038, length - .075, s * inner, mid, z, LINER, LOOK.matte, .017)
   b.box(.022, height * .42, length - .103, s * (inner - .022), mid - .011, z, 0x666781, LOOK.paint, .011)
   b.box(.087, .043, length * .63, s * (inner - .056), mid - .041, z, INK, LOOK.rubber, .018)
@@ -79,7 +94,9 @@ function panel(b: Batch, s: number, van: boolean, paint: number, cap: number, ta
   for (const a of [back + .05, frame - .012]) b.box(.048, h, .036, s * glass, high + h / 2, a, INK, LOOK.rubber, .011)
   b.box(.027, .085, .247, s * w, hand - .018, bar, INK, LOOK.rubber, .013)
   b.cyl(.022, .022, .024, s * (w + .003), hand - .098, bar - .067, SILVER, LOOK.metal, 10, { rz: Math.PI / 2 })
-  for (const a of [back + .01, front - .01]) b.box(.008, height - .134, .015, s * (w - .005), mid - .023, a, INK, LOOK.rubber, 0)
+  if (!distance(b)) for (const a of [back + .01, front - .01]) {
+    b.put(new THREE.BoxGeometry(.008, height - .134, .015, 1, 16, 1), INK, LOOK.rubber, s * (w - .005), mid - .023, a)
+  }
   const mirror = wingMirror(van)
   if (van) {
     b.box(.172, .3, .12, s * 1.026, .793, 1.514, INK, LOOK.rubber, .047)

@@ -21,7 +21,6 @@ export function stuntCar() {
     for (const e of [-1, 1]) {
       const color = e < 0 ? cream : 0xffac31
       b.box(.208, .01, 1.404, e * .141, 1.091, -.33, color, LOOK.gloss, 0)
-      b.box(.208, .011, .718, e * .141, .28, 1.29, color, LOOK.gloss, 0, { rx: .149, rz: -e * .034 })
       b.box(.039, .104, .24, .521 * e, 1.13, -1.01, ink, LOOK.metal, .012, { rx: .32 })
       b.box(.17, .119, .019, e * .421, .079, -1.744, color, LOOK.paint, 0)
     }

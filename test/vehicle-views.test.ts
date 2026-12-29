@@ -4,6 +4,27 @@ import * as THREE from 'three'
 import { levels } from '../src/gfx/pool.ts'
 import { jamb } from '../src/world/car-door.ts'
 import { carSpec, vanSpec } from '../src/world/vehicles.ts'
+import { stuntCar } from '../src/world/stunts.ts'
+
+test('the stunt stripes clear the rolled nose even in the distant drawing', () => {
+  const a = stuntCar().axles!, body = a.chassis
+  assert.ok(body instanceof THREE.Mesh)
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0))
+  for (const [i, g] of levels(a.lid!.geometry).entries()) {
+    assert.ok(g)
+    const color = g.getAttribute('color')
+    const lid = new THREE.Mesh(g)
+    const car: THREE.Mesh = new THREE.Mesh(levels(body.geometry)[i]!)
+    for (const x of [-.14, .14]) for (let z = 1.1; z <= 1.7; z += .02) {
+      ray.ray.origin.set(x, .7, z)
+      const stripe = ray.intersectObject(lid)[0]
+      const hull: THREE.Intersection | undefined = ray.intersectObject(car)[0]
+      assert.ok(stripe && hull && stripe.distance < hull.distance, 'stripe buried at level ' + i)
+      const j = stripe.face!.a
+      assert.ok(color.getX(j) > .98 && color.getY(j) > .35)
+    }
+  }
+})
 
 for (const truck of [false, true]) {
   const car = truck ? vanSpec([0, 0, 0], 0, { name: 'Van', color: 0x4f8f9f, band: 0xe7ddbf, value: 0 })

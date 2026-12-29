@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { reversing, Signals } from './cars/signals.ts'
 import { CarDoor } from './car-door.ts'
 import { Bumper, hub } from './cars/parts.ts'
+import { bonnet } from './cars/bonnet.ts'
 import { Headlamp } from './cars/lenses.ts'
 import { Wear } from './cars/wear.ts'
 import { damp, clamp } from '../core/math.ts'
@@ -20,9 +21,11 @@ export class Axles {
   readonly chassis: THREE.Object3D
   readonly contacts: Shape[] = []
   readonly doors: CarDoor[] = []
+  lid?: THREE.Mesh
   /** Street cars keep the front seats clear for boarding from either side. */
   parked = false
   fit(paint: number, cap = paint, taxi = false): this {
+    if (!this.truck) this.chassis.add(this.lid = bonnet(paint, taxi))
     for (const s of [-1, 1]) this.doors.push(new CarDoor(this.chassis, this.root, s, this.truck, paint, cap, taxi))
     return this
   }

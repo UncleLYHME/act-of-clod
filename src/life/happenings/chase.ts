@@ -43,7 +43,11 @@ export class Chase implements Happening {
     this.lamps = [lamp(-1), lamp(1)]
     const body = new THREE.Group()
     const livery = prototype('police', (b) => {
-      for (const e of [-1, 1]) for (let i = 0; i < 8; i++) b.box(0.02, 0.2, 0.42, e * 0.885, 0.04, -1.47 + i * 0.42, i % 2 ? 0xf2d23a : 0x2f5fbf, LOOK.paint, 0)
+      // Let the reflective squares follow the folds in the doors.
+      const patch = new THREE.BoxGeometry(.02, .2, .42, 1, 4, 7)
+      for (const e of [-1, 1]) for (let i = 0; i < 8; i++) {
+        b.put(patch, i % 2 ? 0xf2d23a : 0x2f5fbf, LOOK.paint, e * .893, .04, -1.47 + i * .42)
+      }
       b.box(1.3, 0.05, 0.4, 0, 1.09, -0.3, 0x2b2c38, LOOK.paint, 0.02)
     })
     body.add(livery, ...this.lamps)

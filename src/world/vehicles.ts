@@ -120,14 +120,10 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
     if (taxi) checks(b, e, false)
   }
   if (color === 0xd9583f && !taxi) {
-    // A short roof spoiler, two bonnet vents and dark sill extensions.
+    // A short roof spoiler and dark sill extensions.
     b.box(1.582, .064, .273, 0, 1.041, -1.161, TRIM, LOOK.gloss, .028, { rx: .124 })
     for (const e of [-1, 1]) {
       b.box(.067, .057, .934, e * .862, -.294, .028, TRIM, LOOK.rubber, .018)
-      for (let j = 0; j < 3; j++) {
-        const z = 1.149 + j * .068
-        b.box(.219, .018, .04, e * .408, .328 - (z - .93) * .15, z, TRIM, LOOK.matte, .006, { rx: .148 })
-      }
     }
   } else if (color === 0x3f7f9f && !taxi) {
     for (const e of [-1, 1]) {
