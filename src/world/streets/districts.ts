@@ -15,6 +15,7 @@ import type { Site } from '../context.ts'
 import type { Press } from '../market/press.ts'
 import { marketDay, underCanvas, windfall } from '../market/windfall.ts'
 import { MILL, smock } from '../mill/smock.ts'
+import { ranks } from '../taxi/ranks.ts'
 import { Rounds } from './rounds.ts'
 import { avenues, millHands } from './errands.ts'
 import { Yards } from './yards.ts'
@@ -51,6 +52,7 @@ export class Districts {
     const shop = new IcesVan(() => this.ices.ring())
     this.ices = new Ices(s, shop, park(shop.spec))
     stands(s, y)
+    ranks(s, y)
     this.picnic = new Picnic(s, y, this.ices)
   }
   fill(): void {
