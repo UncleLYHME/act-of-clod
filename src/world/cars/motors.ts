@@ -23,6 +23,7 @@ export const MOTORS = {
   stunt: { top: 23.15, reverse: 7.65, pull: 11.35, brake: 23.48, lock: 1.03, pitch: 1.15 },
   panel: { top: 18, reverse: 5.6, pull: 8.6, brake: 19.8, lock: .95, pitch: .82 },
   postal: { top: 17.45, reverse: 5.68, pull: 9.22, brake: 20.1, lock: 1.04, pitch: .86 },
+  ices: { top: 14.73, reverse: 4.85, pull: 7.6, brake: 18.8, lock: 1, pitch: .77 },
   broadcast: { top: 15.55, reverse: 4.9, pull: 7.52, brake: 17.6, lock: .9, pitch: .72 },
   float: { top: 12.4, reverse: 4, pull: 7.85, brake: 18.45, lock: 1.075, pitch: 1, electric: true },
 } as const satisfies Record<string, Motor>

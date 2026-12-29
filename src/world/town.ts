@@ -43,7 +43,6 @@ import { clockTower, type Tower } from './tower.ts'
 import { Meadow } from './meadow.ts'
 import { plaza } from './plaza.ts'
 import { Districts } from './streets/districts.ts'
-import { postalVan } from './post/van.ts'
 import { parkway } from './parkway.ts'
 import { banner, condemned, crane, doughnutShop, fountain, office } from './landmarks.ts'
 import type { Actor } from '../life/actor.ts'
@@ -159,7 +158,7 @@ export class Town {
     tunnels(s)
     flies(s)
     parkway(s)
-    this.districts = new Districts(s, this.park(postalVan()), this.harbour.water)
+    this.districts = new Districts(s, spec => this.park(spec), this.harbour.water)
     this.lift = new Lift(s, this.districts.yards)
     await breathe()
     this.meadow = new Meadow(s.scene, s.trees.roots(), this.districts.yards)

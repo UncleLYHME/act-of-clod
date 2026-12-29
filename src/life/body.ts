@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { Batch, type Turn } from '../gfx/batch.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
 import { broom } from './broom.ts'
-import { balloon, canopy, luggage, umbrella } from './accessories.ts'
+import { balloon, canopy, cone, luggage, umbrella } from './accessories.ts'
 import { curls, haircut } from './haircut.ts'
 import { fastenings, overcoat, sash, skirt, tie } from './tailoring.ts'
 
@@ -15,7 +15,7 @@ type Tone = keyof typeof TONES
 
 /** Everything somebody can have on or about them. 0 is always nothing. */
 export const HATS = ['none', 'bowler', 'bobble', 'hard', 'police', 'chef', 'cap', 'balaclava', 'nightcap', 'party', 'headphones', 'top', 'sun', 'glasses', 'crown'] as const
-export const PROPS = ['none', 'phone', 'mug', 'case', 'sack', 'baton', 'paper', 'umbrella', 'broom', 'pan', 'balloon', 'bags', 'brush', 'spoon', 'mallet', 'foam', 'cue', 'wrench'] as const
+export const PROPS = ['none', 'phone', 'mug', 'case', 'sack', 'baton', 'paper', 'umbrella', 'broom', 'pan', 'balloon', 'bags', 'brush', 'spoon', 'mallet', 'foam', 'cue', 'wrench', 'cornet'] as const
 export const GARMENTS = ['none', 'coat', 'dress', 'apron', 'hivis', 'tie', 'dungarees', 'scarf', 'tunic', 'bib', 'rucksack', 'gown', 'lap'] as const
 export const HAIRS = ['bald', 'short', 'long', 'bun', 'quiff', 'afro', 'fringe', 'pigtails', 'ring'] as const
 export type Hat = (typeof HATS)[number]
@@ -187,6 +187,7 @@ export function wardrobe(plain = false): THREE.BufferGeometry {
   const X = -0.272, Y = -0.33
   hold('phone', (b) => b.box(0.1, 0.03, 0.17, X, Y - 0.02, 0.05, INK, LOOK.gloss, 0).box(0.08, 0.01, 0.14, X, Y - 0.003, 0.05, 0x9fd8ff, LOOK.lamp, 0))
   hold('mug', (b) => b.cyl(0.055, 0.05, 0.12, X, Y, 0.09, RED, LOOK.gloss, 8, { rx: -1.4 }))
+  hold('cornet', cone)
   hold('case', (b) => luggage(b, false))
   hold('sack', (b) => { round(b, 0.24, X, Y - 0.2, -0.05, 0xd9c090, LOOK.matte, { s: [0.95, 1.1, 0.95] }); b.cyl(0.1, 0.05, 0.1, X, Y + 0.05, -0.05, 0xc9a870, LOOK.matte, 7).box(0.02, 0.2, 0.1, X - 0.23, Y - 0.2, -0.05, 0x3f6f3a, LOOK.matte, 0) })
   // The socket points along the forearm when held at a wheel nut.

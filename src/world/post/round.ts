@@ -13,7 +13,8 @@ const stops = [
   ['Quayside', 46.72, -153.39, 0, 3.25],
   ['Stunt strip', -86.39, -27.15, Math.PI / 2, 3.25],
   ['Fairground', -48.71, 113.39, Math.PI, 3.25],
-  ['East park', 86.39, 28.28, -Math.PI / 2, 3.25],
+  // Leave the full turn into the ice cream lay-by clear of the iron pillar.
+  ['East park', 86.39, 21.68, -Math.PI / 2, 3.25],
 ] as const
 
 function packet() {

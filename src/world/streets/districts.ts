@@ -1,5 +1,9 @@
 import type * as THREE from 'three'
-import type { Thing } from '../../physics/thing.ts'
+import type { Thing, ThingSpec } from '../../physics/thing.ts'
+import { Ices } from '../ices/service.ts'
+import { stands } from '../ices/stands.ts'
+import { IcesVan } from '../ices/van.ts'
+import { postalVan } from '../post/van.ts'
 import { Boatyard } from '../harbour/boatyard.ts'
 import type { Water } from '../harbour/water.ts'
 import type { Wash } from '../wash/wash.ts'
@@ -21,14 +25,16 @@ export class Districts {
   readonly boatyard: Boatyard
   readonly works: Roadworks
   readonly post: AirMail
+  readonly ices: Ices
   readonly press: Press
   readonly rounds = new Rounds()
   readonly yards: Yards
   readonly grist: Grist
   readonly sails: Sails
   private readonly s: Site
-  constructor(s: Site, van: Thing, water: Water) {
+  constructor(s: Site, park: (spec: ThingSpec) => Thing, water: Water) {
     this.s = s
+    const van = park(postalVan())
     const y = this.yards = new Yards(s.scenery)
     y.terraces()
     millYard(s, y)
@@ -40,6 +46,9 @@ export class Districts {
     depot(s, y)
     this.works = new Roadworks(s, y)
     this.boatyard = new Boatyard(s, water, y)
+    const shop = new IcesVan(() => this.ices.ring())
+    this.ices = new Ices(s, shop, park(shop.spec))
+    stands(s, y)
   }
   fill(): void {
     millHands(this.s, this.rounds, this.grist)
@@ -48,6 +57,7 @@ export class Districts {
     staff(this.s, this.rounds, this.post)
     this.works.staff(this.rounds)
     this.boatyard.staff(this.rounds)
+    this.ices.staff(this.rounds)
   }
 
   inside(p: THREE.Vector3): boolean {
@@ -72,6 +82,7 @@ export class Districts {
     this.rounds.step(this.s, h)
     this.press.step(h)
     this.post.step(h)
+    this.ices.step(h)
     this.works.step(h, cars, wash)
     this.boatyard.step(h)
     this.grist.step(h, this.sails.speed)
@@ -82,6 +93,7 @@ export class Districts {
     this.sails.reset()
     this.press.reset()
     this.post.reset()
+    this.ices.reset()
     this.works.reset()
     this.boatyard.reset()
     this.grist.reset()

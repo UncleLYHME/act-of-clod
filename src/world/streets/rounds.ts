@@ -21,6 +21,8 @@ export interface Round {
   working?: () => Act | undefined
   /** A worker with one post can walk out to serve a customer, then return. */
   call?: () => Stop | undefined
+  /** A queue can send another customer if one is stranded across the road. */
+  relief?: () => THREE.Vector3 | undefined
 }
 
 class Kerb extends Frontages {
@@ -56,11 +58,11 @@ class Resident {
     s.extras.push(this.actor)
   }
 
-  reset(s: Site, alert: (p: THREE.Vector3) => void): void {
+  reset(s: Site, alert: (p: THREE.Vector3) => void, entry = this.start): void {
     const [x, z, yaw, job, pause] = this.round.stops[0]
     const next = this.round.stops[1]
     const facing = yaw ?? (next ? Math.atan2(next[0] - x, next[1] - z) : 0)
-    this.actor.cast(this.character, this.start, facing, this.round.name)
+    this.actor.cast(this.character, entry, facing, this.round.name)
     this.actor.do(job ?? 'stand', s.time + this.actor.thing.id % 27)
     this.actor.onHit = () => alert(this.actor.at)
     this.walk.reset()
@@ -68,6 +70,13 @@ class Resident {
     this.from = this.round.stops.length - 1
     this.index = this.brush = this.overdue = this.visiting = this.startled = 0
     this.waiting = pause ?? 0
+  }
+
+  replace(s: Site, alert: (p: THREE.Vector3) => void): void {
+    // Include a fall that ends on a roof, in the water or off stage.
+    if (!this.lost && this.actor.shown && this.actor.down < 7) return
+    const entry = this.round.relief?.()
+    if (entry) this.reset(s, alert, entry)
   }
 
   flinch(p: THREE.Vector3): void {
@@ -200,6 +209,7 @@ export class Rounds {
   step(s: Site, h: number): void {
     const visitor = s.events.pedestrian()
     for (const p of this.people) {
+      if (p.round.relief) p.replace(s, this.alert)
       const { at, up } = p.actor
       if (up && s.eye.distanceToSquared(at) > 85 ** 2 && (!visitor || visitor.pos.distanceToSquared(at) > 66 ** 2)) continue
       p.step(s, h, visitor?.pos, visitor?.vel)

@@ -15,6 +15,7 @@ import { CASTLE } from '../world/inflatables.ts'
 import { MILL } from '../world/mill/smock.ts'
 import { PRESS } from '../world/market/press.ts'
 import { DEPOT } from '../world/post/van.ts'
+import { QUAYSIDE } from '../world/ices/bays.ts'
 
 export type Symbol = Outing | 'repairs'
 
@@ -35,6 +36,7 @@ const stop = (symbol: Symbol, name: string, tip: string, x: number, z: number, f
 export function attractions() {
   const clock = stop('clock', 'Clock tower', 'Climb six flights and ring the bell', TOWER_X, TOWER_Z + WIDE / 2, .66)
   const post = stop('post', 'Air Mail', 'Drive the red van and honk at five postboxes', DEPOT.x + 1.52, DEPOT.z - 1.16)
+  const ices = stop('ices', 'Split Second Ices', 'Drive the mint van and honk in four pink bays', QUAYSIDE.x + .74, QUAYSIDE.z + 1.74)
   const ferry = stop('ferry', 'Harbour ferry', 'Smack the call button and ride across', 2.39, SOUTH + 1.25, DECK)
   ferry.other = new Vector3(-2.39, DECK + .88, NORTH - 1.25)
   const places = [
@@ -60,8 +62,9 @@ export function attractions() {
     stop('press', 'Windfall market', 'Smack PRESS to juice the apples', PRESS.x - 1.76, PRESS.z - .72),
     post,
     stop('launch', 'Boat lift', 'Walk aboard and smack LIFT to launch the boat', BERTH.land, BERTH.z + 6.22),
+    ices,
   ]
   // A service, separate from the shop visit and the outing stamp book.
   const garage = stop('repairs', 'Repair bay', 'Hold the brake between the blue posts', REPAIRS.x, REPAIRS.z)
-  return { clock, places, garage, post }
+  return { clock, places, garage, post, ices }
 }

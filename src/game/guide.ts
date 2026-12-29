@@ -240,7 +240,8 @@ export class Guide {
 
   private byCar(a: Destination | null): boolean {
     return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a === this.garage ||
-      a === this.sights.post && this.vehicle === this.town.districts.post.van)
+      a === this.sights.post && this.vehicle === this.town.districts.post.van ||
+      a === this.sights.ices && this.vehicle === this.town.districts.ices.van)
   }
 
   get driveUp(): boolean { return this.byCar(this.target) }
@@ -261,7 +262,8 @@ export class Guide {
     // facing straight ahead by the time the bonnet reaches the posts.
     const radius = this.vehicle?.spec.axles?.truck ? 4.24 : 3.51
     const turnIn = a === this.garage ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
-    return nav.follow(this.at, this.door(a), mode, this.town.harbour.ferry.boat.state === 'home', turnIn)
+    const bay = mode === 'drive' && a === this.sights.ices ? this.town.districts.ices.current : undefined
+    return nav.follow(this.at, this.door(a), mode, this.town.harbour.ferry.boat.state === 'home', turnIn, bay)
   }
 
   get completed(): number { return this.save.outings?.length ?? 0 }
@@ -291,6 +293,7 @@ export class Guide {
     if (a.building) return !!a.building.structure.standing
     if (a === this.lookout) return this.town.tower.standing
     if (a === this.sights.post) return this.town.districts.post.van.state === 'home'
+    if (a === this.sights.ices) return this.town.districts.ices.van.state === 'home'
     if (a.symbol === 'launch') return this.town.districts.boatyard.boat.body.state === 'home'
     if (a.symbol === 'ferry') return this.town.harbour.ferry.boat.state === 'home'
     if (a.symbol === 'wheel') return this.town.wheel.inService
@@ -303,6 +306,7 @@ export class Guide {
 
   door(a: Destination): THREE.Vector3 {
     if (a === this.sights.post) return this.town.districts.post.destinationFor(this.vehicle)
+    if (a === this.sights.ices) return this.town.districts.ices.destinationFor(this.vehicle)
     if (!a.building && a.symbol === 'mower') return this.town.gardens.lawn(this.at) ?? a.front
     if (!a.building) return a.other && dist(this.at, a.other) < dist(this.at, a.front) ? a.other : a.front
     if (a === this.target && this.room?.through) return this.room.front ? a.front : a.rear
@@ -356,9 +360,11 @@ export class Guide {
     this.gear = drive?.car ? drive.gear : ''
     // Board once to start the round. Honour a different pin, a timed
     // route or a driver who clears the pin to explore independently.
-    const post = this.town.districts.post
-    if (post.current && this.vehicle === post.van && this.vehicle !== previous && !this.target && !this.trial)
-      this.pin(this.sights.post)
+    const { post, ices } = this.town.districts
+    if (this.vehicle && this.vehicle !== previous && !this.target && !this.trial) {
+      if (post.current && this.vehicle === post.van) this.pin(this.sights.post)
+      if (ices.current && this.vehicle === ices.van) this.pin(this.sights.ices)
+    }
     if (!this.trial && !fling.done && fling.foot && !fling.foot.mowing.busy && !fling.foot.doorway.busy &&
         (drive?.car || walker.grounded && !walker.recovering)) this.recovery.offer = drive?.stranded
     this.mowing = !!fling.foot?.mowing.busy
@@ -386,6 +392,10 @@ export class Guide {
     if (!fling.foot || fling.done) return null
     if (this.target === this.sights.post && this.vehicle === post.van) {
       if (!post.current) this.arrive(fling)
+      return null
+    }
+    if (this.target === this.sights.ices && this.vehicle === ices.van) {
+      if (!ices.current) this.arrive(fling)
       return null
     }
     if (drive?.car) {

@@ -60,8 +60,10 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
     ...spec,
     collision: spec.axles && new Collision(s, spec.axles, () => { strain = 0 }, landing),
     burning: () => lit && !spent,
-    onSmack: (t, { at }) => {
-      if (!lit && t.spec.axles?.warn()) s.sound.play('alarm', { at })
+    onSmack: (t, hit) => {
+      if (lit) return
+      if (spec.onSmack && spec.plunger?.(t, hit.at)) return spec.onSmack(t, hit)
+      if (t.spec.axles?.warn()) s.sound.play('alarm', { at: hit.at })
     },
     onStrike: (t, hit) => {
       if (!hit.by && hit.speed > 4.5 && !seen) {

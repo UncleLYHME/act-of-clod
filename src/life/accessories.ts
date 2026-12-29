@@ -1,8 +1,41 @@
 import * as THREE from 'three'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
+import type { Figure } from './crowd.ts'
 
 const INK = 0x222233, BRASS = 0xedbb68
+const tilt = new THREE.Euler(0, 0, 0, 'YXZ')
+
+/** Right fist of a standing customer in the same pose as clodPose.
+ * Match the two joint angles and build before passing a prop to the GPU. */
+export function grip(f: Figure, p: THREE.Vector3, q: THREE.Quaternion): void {
+  const { limbs: l, look: k } = f
+  const x = -.057 - k.belly * .045, a = l.armR, b = a + l.elbowR
+  const y = -.24 * Math.cos(a) - .25 * Math.cos(b)
+  const z = .24 * Math.sin(a) + .25 * Math.sin(b)
+  const c = Math.cos(l.outR), s = Math.sin(l.outR)
+  q.setFromEuler(tilt.set(l.lean, l.spin + l.waist, l.roll)).premultiply(f.q)
+  p.set((-.215 + x * c + y * s) * k.wide, (.2 + y * c - x * s) * k.tall, z * k.wide)
+    .applyQuaternion(q).add(f.p)
+  p.y += l.up + .85 * (k.tall - 1)
+}
+
+/** Relative to the grip, so the same wafer fits the dispenser and the hand. */
+export function wafer(b: Batch): void {
+  b.spin([[.009, -.094], [.069, .046], [.08, .052], [.08, .089], [.084, .097], [0, .097]],
+    0, 0, 0, 0xe7a040, LOOK.matte, 10)
+}
+
+export function swirl(b: Batch): void {
+  b.spin([[.077, .092], [.091, .116], [.069, .14], [.075, .16], [.046, .183], [.052, .19],
+    [.018, .208], [0, .232]], 0, 0, 0, 0xffc3b5, LOOK.matte, 10)
+  b.box(.021, .13, .019, -.065, .193, -.012, 0x783921, LOOK.matte, 0, { rz: .29 })
+}
+
+export function cone(b: Batch): void {
+  wafer(b)
+  swirl(b)
+}
 
 /** Umbrella and balloon are drawn relative to the fist. The shaft tilts
  * towards the shoulder, keeping the rim of the canopy clear of a hat. */

@@ -108,6 +108,14 @@ export const ACTS = {
     l.legL = -.134
     l.up = -.012
   },
+  collect: l => {
+    l.armR = 1.815
+    l.elbowR = .46
+    l.outR = 0
+    l.lean = .045
+    l.nod = .133
+    l.turn = -.192
+  },
   /** Hand over hand, and then lean on it. */
   haul: (l, t) => { const k = max(0, sin(t * 2.6)), s = sin(t * 5.2); l.armL = 1.75 - k * 0.7 + s * 0.35; l.armR = 1.75 - k * 0.7 - s * 0.35; l.elbowL = 0.3 + k * 0.7; l.elbowR = 0.3 + k * 0.7; l.lean = 0.08 - k * 0.42; l.legL = 0.45 + k * 0.15; l.legR = -0.3; l.kneeL = 0.35 + k * 0.4; l.kneeR = 0.15 + k * 0.2; l.nod = -0.25; l.up -= 0.05 + k * 0.05 },
   play: (l, t) => { l.legL = 0.3; l.legR = -0.25; l.kneeL = 0.3; l.armR = 0.9 + sin(t * 5) * 0.75; l.elbowR = 0.7; l.spin = sin(t * 5) * 0.3; l.roll = sin(t * 2.5) * 0.1; l.lean = 0.15; l.elbowL = 1.1; l.up = abs(sin(t * 5)) * 0.03 },
@@ -129,6 +137,14 @@ export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate
   const carrying = prop === 'sack' && (act === 'lookout' || act === 'scratch' || act === 'peer')
   if (BUSY_HANDS.has(act) || prop === 'umbrella' || prop === 'case' || prop === 'bags' || carrying || prop === 'balloon') hold(WANT, prop)
   if (prop === 'broom' && act !== 'sweep') carryBroom(w)
+  if (prop === 'cornet') {
+    const taste = act === 'stand' || act === 'chat' ? max(0, sin(t * 1.89)) ** 3 : 0
+    w.armR = .407 + .04 * sin(t) + .334 * taste
+    w.elbowR = 1.32 + .871 * taste
+    w.outR = .073 - .738 * taste
+    w.turn -= .637 * taste
+    w.nod += .17 * taste
+  }
   if (inChair) {
     // Reading and reacting use the same hands as when standing up.
     w.lean = Math.min(0.21, max(-0.25, w.lean))

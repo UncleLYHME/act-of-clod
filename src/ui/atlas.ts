@@ -27,19 +27,20 @@ const keyPoints: Record<Symbol, [number, number]> = {
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
   ferry: [9, -165], fish: [7, -214], launch: [54, -176],
-  mill: [-69, -131], press: [-98, -78], post: [92, -96],
+  mill: [-69, -131], press: [-98, -78], post: [92, -96], ices: [85, -149],
 }
 
 // Lawn patrol follows the nearest working machine. Keep its lead on
 // the same side of the playground as the actual handle.
 function keyPoint(a: Landmark, g: Guide): [number, number] {
   const point = keyPoints[a.symbol]
-  if (a.symbol === 'post') {
+  if (a.symbol === 'post' || a.symbol === 'ices') {
     const { x, z } = g.door(a)
     // The service follows a moving van or its next box. Pull the
     // symbol clear of other destinations before drawing the leader.
     const free = (u: number, v: number) => g.stops.every(stop => {
-      if (stop === a) return true
+      // Place Air Mail first, then keep the ice cream van clear of it.
+      if (stop === a || a.symbol === 'post' && stop.symbol === 'ices') return true
       const [cx, cz] = keyPoint(stop, g)
       return Math.hypot(cx - u, cz - v) > 29
     })

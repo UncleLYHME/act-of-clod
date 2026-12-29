@@ -57,7 +57,8 @@ export class Directions {
     return view
   }
 
-  follow(at: Point, to: Point, mode: Mode, ferry: boolean, turnIn = 3.5): Trail | null {
+  follow(at: Point, to: Point, mode: Mode, ferry: boolean, turnIn = 3.5,
+    bay?: { approach(start: Point): Point[] }): Trail | null {
     const changed = this.mode !== mode || this.ferry !== ferry || !this.goal || gap(this.goal, to) > .85 ||
       this.route.some(leg => leg.hall && !leg.hall.shop.open())
     if (!changed && this.last && !gap(this.last, at)) return this.trail
@@ -79,7 +80,11 @@ export class Directions {
       this.goal = copy(to)
       this.mode = mode
       this.ferry = ferry
-      this.route = this.planner.find(at, to, mode, ferry)
+      const [lane, ...entry] = bay?.approach(at) ?? []
+      this.route = bay && !lane ? [{ ...copy(at), by: 'drive' }] : this.planner.find(at, lane ?? to, mode, ferry)
+      if (bay && this.route.length) {
+        for (const p of [...entry, to]) this.route.push({ ...copy(p), by: 'drive' })
+      }
       next = this.route.length > 1 && (!drive || this.route[1]!.by === 'drive') ? 1 : 0
     }
     if (!this.route.length) return this.trail = null

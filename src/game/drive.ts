@@ -202,7 +202,7 @@ export class Drive {
     this.horn -= dt
     const tap = !this.leaving && c.tantrum && this.horn <= 0
     if (tap) this.horn = .55
-    if (this.honk.step(dt, tap, recovering)) {
+    if (this.honk.step(dt, tap, recovering) && !town.districts.ices.horn(this.car)) {
       sound.play('horn', { at: walker.pos })
       town.districts.post.horn(this.car)
       town.life.streets.scare(walker.pos, 8)

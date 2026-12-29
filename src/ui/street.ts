@@ -124,8 +124,9 @@ export class Street {
         if (this.marker.firstChild !== this.wrench) this.marker.replaceChildren(this.wrench)
       } else label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
       this.pointer.style.transform = `rotate(${bearing(g)}deg)`
-      const box = !g.target.building && g.target.symbol === 'post' && g.driveUp
-      label(this.stop, box ? g.town.districts.post.current?.name ?? g.target.name : g.target.name)
+      const stop = !g.target.building && g.driveUp ? g.target.symbol : null
+      const next = stop === 'post' || stop === 'ices' ? g.town.districts[stop].current : null
+      label(this.stop, next?.name ?? g.target.name)
       label(this.distance, `${trail ? '' : '≈'}${remaining} m`)
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
@@ -141,13 +142,17 @@ export class Street {
     if (repair) return repair
     const warning = drive.car?.spec.axles?.wear.notice
     if (warning) return warning
-    const post = g.town.districts.post
-    const onRound = !g.target || !g.target.building && g.target.symbol === 'post'
-    if (drive.car === post.van || !drive.car && !drive.nearby) {
+    const { post, ices } = g.town.districts
+    const symbol = g.target && !g.target.building ? g.target.symbol : null
+    if (!drive.car || drive.car === post.van || drive.car === ices.van) {
       const device = document.documentElement.dataset.device
       const shortcut = !drive.car || device === 'touch' ? '' : device === 'pad' ? (isPlayStation() ? 'R1 · ' : 'RB · ') : 'F · '
-      const mail = post.hint(g.at, drive.car, onRound, shortcut)
-      if (mail) return mail
+      const orders = ices.hint(g.at, drive.car, !g.target || symbol === 'ices', shortcut)
+      if (orders) return orders
+      if (drive.car || !drive.nearby) {
+        const mail = post.hint(g.at, drive.car, !g.target || symbol === 'post', shortcut)
+        if (mail) return mail
+      }
     }
     if (!drive.car && g.town.doors.jammed(g.at)) return 'Door blocked'
     if (tower) {
@@ -205,7 +210,8 @@ export class Street {
     }
     if (drive.car) {
       if (!g.trial && g.target !== g.garage && drive.car.spec.axles?.wear.damaged) return 'Find repairs on the map'
-      if (drive.car === post.van && onRound && post.current) return 'Air Mail · ' + post.progress + ' collected'
+      if (drive.car === post.van && (!g.target || symbol === 'post') && post.current) return 'Air Mail · ' + post.progress + ' collected'
+      if (drive.car === ices.van && (!g.target || symbol === 'ices') && ices.current) return 'Split Second Ices · ' + ices.progress + ' served'
       return drive.car.name
     }
     if (drive.nearby) {

@@ -130,11 +130,11 @@ vec3 clodPose(vec3 p, bool aim) {
   }
   bool arm = bone < 5.5, lower = arm ? bone > 3.5 : bone > 7.5, right = mod(bone, 2.) > .5; float e = right ? -1. : 1.;
   if (arm) {
-    // A balloon string and an umbrella stay upright when the elbow
+    // Held items with a vertical grip stay upright when the elbow
     // bends. Only their anchor follows the wrist through the two joints.
     vec3 above = vec3(0.);
     bool buoyant = aBone.z == ${32 + PROPS.indexOf('balloon')}.;
-    if (buoyant || aBone.z == ${32 + PROPS.indexOf('umbrella')}.) {
+    if (buoyant || aBone.z == ${32 + PROPS.indexOf('umbrella')}. || aBone.z == ${32 + PROPS.indexOf('cornet')}.) {
       if (aim) return p;
       above = p;
       if (buoyant) {
