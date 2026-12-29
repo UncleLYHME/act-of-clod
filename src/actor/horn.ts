@@ -13,25 +13,37 @@ const RETURN = .595, DROP = .17
 export class HornPress {
   private time = 1
   private pending = false
+  private queued = false
+  private braced = false
   reach = 0
   down = 0
 
   reset(): void {
     this.time = 1
-    this.pending = false
+    this.pending = this.queued = this.braced = false
     this.reach = this.down = 0
   }
 
   /** Finish the same arc on the way out, even if the driver changes
    * their mind before reaching the button. */
   release(): void {
-    this.pending = false
+    this.pending = this.queued = false
     if (this.time >= RETURN) return
     this.time = RETURN + DROP * THREE.MathUtils.clamp((-.016 - this.time) / (LIFT - .016), 0, 1)
   }
 
-  step(dt: number, tap: boolean): boolean {
-    if (tap) {
+  /** Keep a hand on the wheel. A press under way at impact takes
+   * priority. A later tap waits until the other hand catches the rim. */
+  get gripping(): boolean { return this.braced || this.time < RETURN + DROP }
+
+  step(dt: number, tap: boolean, recovering = false): boolean {
+    this.braced = recovering && this.gripping
+    if (recovering && !this.braced) {
+      this.queued ||= tap
+      return false
+    }
+    if (tap || this.queued) {
+      this.queued = false
       const returned = THREE.MathUtils.clamp((this.time - RETURN) / DROP, 0, 1)
       this.time = this.reach === 1 ? 0 : -.016 - (LIFT - .016) * returned
       this.pending = true

@@ -43,6 +43,14 @@ export class Wear {
   private z = 0
   private last = -1
   private peak = 0
+  /** A sharp blow can throw one hand off the rim. Let it find the
+   * wheel again over a longer interval than the first recoil. */
+  flinch = 0
+  private lift = 0
+  private start = 0
+  private elapsed = 0
+  private pitch = 0
+  private roll = 0
 
   get damaged(): boolean { return !!(this.front.crease || this.rear.crease || this.sides[0].crease || this.sides[1].crease || this.drag) }
   get power(): number { return Math.max(.17, (1 - .62 * this.engine) * (1 - .54 * this.drag)) }
@@ -56,11 +64,20 @@ export class Wear {
     this.x = this.z = 0
     this.last = -1
     this.peak = this.recoil = this.engine = this.missing = this.pull = this.drag = 0
+    this.lift = this.flinch = 0
+    this.start = this.elapsed = this.pitch = this.roll = 0
   }
 
   step(h: number): void {
     if (this.age < 10) this.age += h
     if (this.recoil) this.recoil = Math.max(0, this.recoil - h)
+    if (this.lift) {
+      this.elapsed += h
+      const t = clamp(this.elapsed / .14)
+      const fall = clamp((this.elapsed - .175) / .29)
+      this.flinch = (this.start + (this.lift - this.start) * t * t * (3 - 2 * t)) * (1 - fall * fall * (3 - 2 * fall))
+      if (fall === 1) this.lift = 0
+    }
   }
 
   /** Brief lurch against the seat, then the smaller rebound. */
@@ -68,9 +85,13 @@ export class Wear {
     if (this.age > .61) return 0
     return Math.sin(21 * this.age) * Math.exp(-7.2 * this.age) * clamp((this.peak - 4) / 14)
   }
-  get nod(): number { return this.reaction * this.z * .56 }
-  get lean(): number { return -this.reaction * this.x * .32 }
+  private carry(): number {
+    return this.age >= .61 ? 0 : Math.cos(21 * this.age) * Math.exp(-7.2 * this.age)
+  }
+  get nod(): number { return clamp(this.reaction * this.z * .56 + this.pitch * this.carry(), -.36, .36) }
+  get lean(): number { return clamp(-this.reaction * this.x * .32 + this.roll * this.carry(), -.21, .21) }
   get impactSide(): number { return this.x > 0 ? 1 : -1 }
+  get recovering(): boolean { return this.lift > 0 }
   get startled(): boolean { return this.age < .91 && this.peak > 7 }
   get notice(): string | undefined {
     if (this.age > 3.8) return
@@ -89,10 +110,18 @@ export class Wear {
     const same = time - this.last < SHOCK_WINDOW
     if (same && speed <= this.peak + 1.6) return false
     const v = same ? Math.sqrt(speed ** 2 - this.peak ** 2) : speed
+    this.pitch = this.nod
+    this.roll = this.lean
     this.x = clamp(x, -1, 1)
     this.z = clamp(z, -1, 1)
     this.age = 0
     this.peak = speed
+    const lift = clamp((speed - 11) / 8)
+    if (lift > this.flinch) {
+      this.lift = lift
+      this.start = this.flinch
+      this.elapsed = 0
+    }
     this.last = time
     this.recoil = Math.max(this.recoil, clamp((v - 5) * .023, 0, .45))
     const side = clamp(Math.abs(x)), end = z > 0 ? this.front : this.rear

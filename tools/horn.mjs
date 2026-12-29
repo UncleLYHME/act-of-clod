@@ -77,6 +77,41 @@ try {
         }
         check(heard === before + 1 && pushes === 2 && !button.position.z && !drive.honk.reach, 'lost tap or release')
       }
+      // Keep the parked car in a clear spot to isolate the two hand
+      // actions. Use the same shock as a hard stop against the barrier.
+      const wear = car.spec.axles.wear
+      const shock = () => { wear.reset(); wear.strike(0, 21, 0, 1) }
+      for (const early of [true, false]) {
+        const before = heard
+        if (early) { tap('KeyF'); advance(Math.round(hz * .58)) }
+        shock()
+        let lifted = false
+        for (let i = 0; i < 1.45 * hz; ++i) {
+          if (!early && i === Math.round(.14 * hz)) tap('KeyF')
+          advance()
+          spokes.updateWorldMatrix(true, false)
+          const left = L.getWorldPosition(hand).distanceTo(v.set(.125, 0, 0).applyMatrix4(spokes.matrixWorld))
+          const right = R.getWorldPosition(hand).distanceTo(v.set(-.125, 0, 0).applyMatrix4(spokes.matrixWorld))
+          check(Math.min(left, right) < .00005, 'both hands left the rim')
+          lifted ||= left > .1
+        }
+        check(lifted !== early && heard === before + 1, 'mistimed or dropped horn on impact')
+      }
+      shock()
+      advance(Math.ceil(hz * .14))
+      tap('KeyF')
+      advance()
+      const sounds = heard
+      tap('KeyC')
+      advance()
+      check(drive.busy && !drive.transfer && wear.flinch > 0 && drive.release === wear.flinch, 'exit jumped over the returning palm')
+      advance(Math.ceil(hz * .36))
+      check(drive.transfer?.leaving && !drive.release, 'exit input lost')
+      bot.transfer(false)
+      check(!drive.car && heard === sounds, 'deferred horn played after exit')
+      wear.reset()
+      advance(hz / 3)
+      tap('KeyC'); advance(); bot.transfer(true)
       const before = heard
       tap('KeyF')
       advance(Math.round(hz * .08))

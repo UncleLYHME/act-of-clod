@@ -14,19 +14,21 @@ export const steering = (angle: number): number => -angle * 1.83
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3()
 const WAIST = POSES.sit.waist[0], UPPER = 0.28, LOWER = 0.16 + HAND_DROP
+interface Impact { nod: number; lean: number; flinch: number }
 
 /** Meet the rim at nine and three. Aim the elbow plane at each hand
  * before solving the two bone lengths within that plane. */
-function reach(turn: number, side: number, up: number, ahead: number, horn?: HornPress): Pick<Pose, 'arm' | 'elbow'> {
+function reach(turn: number, side: number, up: number, ahead: number, waist: Pose['waist'], liftOff = 0, horn?: HornPress): Pick<Pose, 'arm' | 'elbow'> {
   const press = horn?.reach ?? 0
   const grip = RIM * side * (1 - press)
   const lift = Math.sin(turn) * grip + .04 * press
   const depth = (-.05 + STROKE * (horn?.down ?? 0)) * press - .048 * Math.sin(press * Math.PI)
-  V.set(Math.cos(turn) * grip - .025 * press, up + lift * Math.cos(TILT) - depth * Math.sin(TILT),
-    ahead + lift * Math.sin(TILT) + depth * Math.cos(TILT))
+  V.set(Math.cos(turn) * grip - .025 * press + .123 * liftOff,
+    up + lift * Math.cos(TILT) - depth * Math.sin(TILT) + .083 * liftOff,
+    ahead + lift * Math.sin(TILT) + depth * Math.cos(TILT) - .021 * liftOff)
     .divideScalar(DRIVER_SIZE)
   V.y -= 0.11
-  V.applyEuler(E.set(-WAIST, 0, 0))
+  V.applyEuler(E.set(-waist[0], 0, -waist[2], 'ZYX'))
   V.x -= 0.25 * side
   V.y -= 0.35
   const bend = Math.acos(clamp((V.lengthSq() - UPPER ** 2 - LOWER ** 2) / (2 * UPPER * LOWER), -1, 1))
@@ -36,11 +38,16 @@ function reach(turn: number, side: number, up: number, ahead: number, horn?: Hor
   return { arm: [E.x, E.y, E.z], elbow: -bend }
 }
 
-export function driving(angle: number, seat: readonly [number, number, number], van: boolean, horn?: HornPress): Pose {
+export function driving(angle: number, seat: readonly [number, number, number], van: boolean, horn?: HornPress,
+  impact?: Impact, release = horn?.gripping ? 0 : impact?.flinch): Pose {
   const [, y, z] = column(van), up = y - seat[1] + SEAT_DROP, ahead = z - seat[2], turn = steering(angle)
+  const nod = (impact?.nod ?? 0) * (van ? .30 : .5), lean = (impact?.lean ?? 0) * .42
+  // The belt catches the torso. Undo this rotation in the arm solve
+  // so the steering hand stays on the spoke as the shoulders travel.
+  const waist = [WAIST + clamp(.51 * nod, -.056, .176), 0, .36 * lean] as const
   return {
-    ...POSES.sit, neck: [-0.1, angle * 0.47, -angle * 0.085],
+    ...POSES.sit, waist, neck: [-.1 + nod, angle * .47, -angle * .085 + lean],
     thigh: [-1.64, 0, 0.13], knee: 0.83,
-    ...reach(turn, 1, up, ahead), right: reach(turn, -1, up, ahead, horn),
+    ...reach(turn, 1, up, ahead, waist, release), right: reach(turn, -1, up, ahead, waist, 0, horn),
   }
 }

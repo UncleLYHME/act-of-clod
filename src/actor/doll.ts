@@ -265,8 +265,15 @@ export class Doll {
   private caseLeft = false
   private caseTurn?: number
   private slot?: CaseSlot
-  wheel?: number
-  horn = 0
+  private wheel?: number
+  private horn = 0
+  private flinch = 0
+  steer(wheel?: number, horn = 0, flinch = 0): void {
+    this.wheel = wheel
+    this.horn = horn
+    this.flinch = flinch
+  }
+
   stow(slot: CaseSlot | undefined, left = false, turn?: number): void {
     this.caseLeft = left
     this.caseTurn = turn
@@ -305,7 +312,12 @@ export class Doll {
       // Follow the actual spokes even while the suspension is leaning.
       const column = Q.copy(r.limbs.pelvis.body.rotation() as THREE.Quaternion)
         .multiply(rim.setFromEuler(tilt.set(TILT, 0, steering(this.wheel))))
-      this.hands.L.pose(rim.copy(column).multiply(palms.L), 1, 1)
+      rim.copy(column).multiply(palms.L)
+      if (this.flinch) {
+        press.copy(r.limbs.pelvis.body.rotation() as THREE.Quaternion).multiply(flat)
+        rim.slerp(press, this.flinch * .84)
+      }
+      this.hands.L.pose(rim, 1, 1 - .94 * THREE.MathUtils.smoothstep(this.flinch, 0, .68))
       rim.copy(column).multiply(palms.R)
       if (this.horn) {
         press.copy(r.limbs.pelvis.body.rotation() as THREE.Quaternion).multiply(button)

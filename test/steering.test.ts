@@ -86,6 +86,41 @@ for (const van of [false, true]) {
     }
   })
 
+  test(`${spec.name} braces at full lock and catches the rim after a second blow`, () => {
+    const { wear } = spec.axles!
+    for (const side of [-1, 1]) for (const angle of [-.57, 0, .57]) {
+      wear.reset()
+      wear.strike(0, 22, side, 1)
+      let last: THREE.Vector3 | undefined, gap = 0
+      for (let frame = 0; frame < 60; frame++) {
+        if (frame === 11) {
+          const lifted = wear.flinch
+          assert.ok(lifted > .96)
+          wear.strike(frame / 60, 9, -side, .35)
+          assert.equal(wear.flinch, lifted)
+        }
+        const pose = driving(angle, seat, van, undefined, wear)
+        const at = stance(new THREE.Vector3(), new THREE.Quaternion(), pose)
+        const head = at.get('head')!.p.clone().multiplyScalar(DRIVER_SIZE).add(base)
+        for (const sign of [-1, 1]) {
+          const { p, q } = at.get(sign > 0 ? 'foreL' : 'foreR')!
+          const hand = new THREE.Vector3(0, -HAND_DROP, 0).applyQuaternion(q).add(p).multiplyScalar(DRIVER_SIZE).add(base)
+          const grip = new THREE.Vector3(RIM * sign, 0, 0).applyEuler(new THREE.Euler(TILT, 0, steering(angle))).add(new THREE.Vector3(...column(van)))
+          assert.ok(head.distanceTo(hand) > .24 && head.distanceTo(grip) > .24)
+          if (sign === -1 || !wear.flinch) assert.ok(hand.distanceTo(grip) < 1e-6)
+          if (sign > 0) {
+            gap = Math.max(gap, hand.distanceTo(grip))
+            if (last) assert.ok(last.distanceTo(hand) < .03)
+            last = hand
+          }
+        }
+        wear.step(1 / 60)
+      }
+      assert.ok(gap > .13 && !wear.flinch && !wear.nod && !wear.lean)
+    }
+    wear.reset()
+  })
+
   test(`${spec.name} can press the horn without losing the steering hand`, () => {
     const horn = new HornPress()
     for (let i = 0; i < 120; ++i) {

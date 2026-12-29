@@ -102,9 +102,15 @@ export class DriverView {
     const narrow = 1 - THREE.MathUtils.smoothstep(cam.aspect, .49, .89)
     cam.position.y += narrow * (truck ? .012 : .021)
     cam.position.z += narrow * (truck ? .061 : .07)
+    const nod = calm ? 0 : axles.wear.nod
+    if (!calm) {
+      cam.position.x -= .063 * axles.wear.lean
+      cam.position.z += .094 * nod
+      cam.position.y -= .036 * Math.abs(nod)
+    }
     cam.position.applyQuaternion(cam.quaternion).add(root.position)
     cam.rotateY(Math.PI - this.turn)
-    cam.rotateX(this.pitch - (truck ? .217 : .199) - .034 * narrow)
+    cam.rotateX(this.pitch - (truck ? .217 : .199) - .034 * narrow - .122 * nod)
     cam.fov = (truck ? 81 : 75) + 24 * clamp((1.32 - cam.aspect) / .8) - (truck ? 7 : 5) * narrow
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()

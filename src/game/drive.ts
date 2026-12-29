@@ -30,6 +30,9 @@ export class Drive {
   get wheel(): number | undefined {
     return (this.transfer ? this.transfer.atWheel : this.car) ? this.angle : undefined
   }
+  get release(): number {
+    return this.transfer || this.honk.gripping ? 0 : this.car?.spec.axles?.wear.flinch ?? 0
+  }
   get scale(): number { return this.transfer?.path.scale ?? (this.car ? DRIVER_SIZE : 1) }
   private readonly slot = new CaseSlot()
   get stowed(): CaseSlot | undefined {
@@ -173,7 +176,8 @@ export class Drive {
       this.leaving = true
     }
     if (this.leaving) this.honk.release()
-    if (this.leaving && !town.lift.busy && !this.honk.reach && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
+    const recovering = this.car.spec.axles?.wear.recovering
+    if (this.leaving && !town.lift.busy && !this.honk.reach && !recovering && Math.hypot(walker.vel.x, walker.vel.z) < .48) {
       this.leaving = false
       const { body } = this.car
       q.copy(body.rotation() as THREE.Quaternion)
@@ -198,7 +202,7 @@ export class Drive {
     this.horn -= dt
     const tap = !this.leaving && c.tantrum && this.horn <= 0
     if (tap) this.horn = .55
-    if (this.honk.step(dt, tap)) {
+    if (this.honk.step(dt, tap, recovering)) {
       sound.play('horn', { at: walker.pos })
       town.life.streets.scare(walker.pos, 8)
     }
@@ -431,9 +435,7 @@ export class Drive {
       q.multiply(car.spec.axles.chassis.quaternion)
     }
     if (seat) {
-      const pose = driving(this.angle, seat.at, !!car.spec.axles?.truck, this.honk)
-      const wear = car.spec.axles?.wear
-      if (wear?.startled) pose.neck = [pose.neck[0] + wear.nod, pose.neck[1], pose.neck[2] + wear.lean]
+      const pose = driving(this.angle, seat.at, !!car.spec.axles?.truck, this.honk, car.spec.axles?.wear, this.release)
       ragdoll.place(p.set(...seat.at).addScaledVector(down, SEAT_DROP).applyQuaternion(q).add(walker.pos), q, pose)
     }
   }

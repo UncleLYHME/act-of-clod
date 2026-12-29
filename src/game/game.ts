@@ -596,8 +596,7 @@ export class Game {
     // through the tumble, until impact or the next handoff.
     const left = boarding?.left ?? doorway?.pass.left ?? (!!fling && this.doll.carryingLeft)
     this.doll.stow(driver?.stowed, left, boarding?.caseTurn ?? doorway?.caseTurn)
-    this.doll.wheel = driver?.wheel
-    this.doll.horn = driver?.honk.reach ?? 0
+    this.doll.steer(driver?.wheel, driver?.honk.reach, driver?.release)
     this.doll.root.scale.setScalar(scale)
     if (scale !== 1) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)
     else this.doll.root.position.setScalar(0)
