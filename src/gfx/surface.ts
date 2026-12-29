@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp, damp, makeRng } from '../core/math.ts'
 import { ENAMEL, FOLDS, TREAD } from './vehicle-finish.ts'
+import { TERRACES } from './terraces.ts'
 import { STRAW } from './straw.ts'
 import { BEAMS, dipped, LIT_SURFACE } from './dipped.ts'
 import { HOLLOWS, RIPPLES } from './rain.ts'
@@ -202,36 +203,7 @@ const COLOUR = /* glsl */ `
       c *= 1. - line * smoothstep(.46, .63, g1.a) * .56 * min(1., .017 / fuzz) * near;
     }
   } else if (pat == ${PATTERN.towers}) {
-    // These walls carry an exact bay count rather than a world-space
-    // projection. Filter the fine bars away before they can shimmer.
-    vec2 f = fract(vLook.xy), k = floor(vLook.xy), w = .68 * fwidth(vLook.xy) + .001;
-    vec3 seed = fract(vec3(k, floor(vLook.z * 100. + .5)) * vec3(.1031,.103,.0973));
-    seed += dot(seed, seed.yzx + 33.33);
-    float id = fract((seed.x + seed.y) * seed.z);
-    float phase = uTime * (.017 + id * .017) + id * 13.413;
-    float choice = fract(floor(phase) * .38197 + id * 34.377);
-    float dusk = smoothstep(1.35, 2.65, uLit);
-    float threshold = .81 - dusk * .31;
-    float lit = mix(smoothstep(threshold - .02, threshold + .02, fract(choice - .38197)),
-      smoothstep(threshold - .02, threshold + .02, choice), smoothstep(0., .019, fract(phase)));
-    vec2 d = abs(f - vec2(.5, .49));
-    vec2 trim = 1. - smoothstep(vec2(.30,.317) - w, vec2(.30,.317) + w, d);
-    vec2 inner = 1. - smoothstep(vec2(.255,.281) - w, vec2(.255,.281) + w, d);
-    float sill = (1. - smoothstep(.35 - w.x, .35 + w.x, d.x)) * (1. - smoothstep(.036 - w.y, .036 + w.y, abs(f.y - .172)));
-    float frame = 1. - smoothstep(.023, .063, max(w.x,w.y));
-    float bars = min(smoothstep(.01 - w.x, .01 + w.x, d.x), smoothstep(.014 - w.y, .014 + w.y, abs(f.y - .594)));
-    float glass = inner.x * inner.y * mix(1., bars, frame);
-    vec3 cool = mix(vec3(.057,.072,.129),vec3(.204,.31,.41), f.y * (.66 + .34 * id));
-    vec3 warm = mix(vec3(.96,.38,.107),vec3(.98,.83,.52), fract(id * 8.1));
-    float blind = smoothstep(.43 - w.y, .43 + w.y, f.y - .67 * fract(id * 3.871));
-    vec3 windowColor = mix(cool * (1. - dusk * .66), warm * (.58 + .39 * f.y), lit);
-    windowColor = mix(windowColor, mix(c, warm, .36 * lit), blind * .74);
-    c *= 1. - .17 * smoothstep(.86,.99,f.y);
-    c = mix(c, c * .53 + vec3(.025,.024,.03), trim.x * trim.y);
-    c = mix(c, windowColor, glass * .9);
-    c += sill * vec3(.19,.155,.114);
-    finish = vec3(.78 - glass * .29, 0., 0.);
-    localGlow += glass * lit * (.20 + .24 * dusk) * (1. - .72 * blind);
+    ${TERRACES}
   } else if (pat == ${PATTERN.wood}) {
     vec2 b = an.y > .6 ? q.yx : q; float fibre = texture2D(uGrain, vec2(b.x * 1.1, b.y * .09)).r; c *= .78 + fibre * .45;
   } else if (pat == ${PATTERN.grass}) {

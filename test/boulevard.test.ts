@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Batch } from '../src/gfx/batch.ts'
 import { mural } from '../src/world/skyline.ts'
-import { BORDER, fromLoop, LOOP, newRoad, reach, STUDIO } from '../src/world/layout.ts'
+import { BORDER, fromLoop, LOOP, newRoad, oval, reach, STUDIO } from '../src/world/layout.ts'
 import { ROAD_IDS, ROADS } from '../src/life/roads.ts'
 
 test('three times the original floor area, with room for both verges at every bend', () => {
@@ -54,5 +54,19 @@ test('no shafts behind the mural for a falling player to slip into', () => {
       const bz: number = z - Math.sin(a) * u - Math.cos(a) * shape.half[2]
       assert.ok(reach(bx, bz) >= 1, 'gap at ' + [bx, bz])
     }
+  }
+})
+
+test('the lower terraces overlap all the way round the set, even with the plywood knocked down', () => {
+  const bands = mural(new Batch()).flatMap(s => {
+    if (s.kind !== 'box' || !s.at || s.at[1] !== s.half[1]) return []
+    const [x, , z] = s.at, [w, , d] = s.half, a = s.ry ?? 0
+    return [{ x, z, w: w - .04, d, c: Math.cos(a), s: Math.sin(a) }]
+  })
+  for (let i = 0; i < 11000; ++i) {
+    const p = oval(2 * Math.PI * i / 11000, .998)
+    assert.ok(bands.some(({ x, z, w, d, c, s }) =>
+      Math.abs((p.x - x) * c - (p.z - z) * s) <= w && Math.abs((p.z - z) * c + (p.x - x) * s) <= d),
+    'daylight behind the arcade at ' + [p.x, p.z])
   }
 })

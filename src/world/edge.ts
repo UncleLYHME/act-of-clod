@@ -126,10 +126,14 @@ export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => b
   const r = makeRng(31)
   for (let i = 0; i < 78; i++) {
     // Leave a delivery lane behind the market.
-    const t = (i / 78) * Math.PI * 2, p = oval(t, Math.abs(i - 39) <= 3 ? .981 : .952), w = r.range(9, 12), h = r.range(13, 25)
+    const t = (i / 78) * Math.PI * 2, p = oval(t, Math.abs(i - 39) <= 3 ? .981 : .952)
+    // Flats are closest together at the ends of the ellipse. Leave
+    // clearance for the returns of neighbouring bays and canopies.
+    const tangent = Math.hypot(STUDIO.rx * Math.cos(t), STUDIO.rz * Math.sin(t))
+    const w = Math.min(r.range(9, 12), tangent * .952 * Math.PI * 2 / 78 - .39), h = r.range(13, 25)
     if (Math.abs(p.z + 8) < 9 || busy(p.x, p.z, 5)) continue
     const shapes: Shape[] = []
-    const id = s.goods.of(`flat${i}`, k => shapes.push(...paintedStreet(k, r, w, h)), [p.x, 0, p.z], p.ry)
+    const id = s.goods.of(`flat${i}`, k => shapes.push(...paintedStreet(k, r, w, h, i)), [p.x, 0, p.z], p.ry)
     // the mesh is built from the ground up, the body has its origin in the middle
     const pivot = new THREE.Vector3()
     s.add({

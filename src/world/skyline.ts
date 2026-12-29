@@ -3,10 +3,11 @@ import { makeRng, type Rng } from '../core/math.ts'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK, looks, PATTERN } from '../gfx/surface.ts'
 import { oval, STUDIO } from './layout.ts'
+import { arcade, frontage, SHOP_HEIGHT } from './shopfronts.ts'
 import type { Shape } from '../physics/thing.ts'
 
 const COPING = 0xead2b0, SLATE = 0x525369, OXIDE = 0x477978, IRON = 0x424455, BRICK = 0x965543
-const CITY = [0xc3917e, 0xbbacac, 0xa791a1, 0x988eac, 0xd3b390, 0x9d9fb1, 0xd0ad9d, 0xb48c80] as const
+const CITY = [0xa78883, 0xaca2a6, 0x998795, 0x89859c, 0xb6a193, 0x8c90a1, 0xb39d97, 0x9d807b] as const
 
 /** The face knows its exact number of storeys. The window coordinates are
  * baked before the wall turns to follow the oval, and move with falling flats.
@@ -25,7 +26,7 @@ function wall(b: Batch, w: number, h: number, depth: number, x: number, y: numbe
 }
 
 /** A saw-cut silhouette on the destructible set, complete with a timber back. */
-export function paintedStreet(b: Batch, r: Rng, w: number, h: number): Shape[] {
+export function paintedStreet(b: Batch, r: Rng, w: number, h: number, block: number): Shape[] {
   const shapes: Shape[] = []
   const panel = (x: number, y: number, width: number, height: number): void => {
     shapes.push({ kind: 'box', half: [width / 2, height / 2, 0.104], at: [x, y - h / 2, 0] })
@@ -36,11 +37,13 @@ export function paintedStreet(b: Batch, r: Rng, w: number, h: number): Shape[] {
     const bw = i === n - 1 ? w / 2 - x : (w / n) * r.range(0.8, 1.2), bh = h * r.range(0.72, 1), c = r.pick(tones)
     const cx = x + bw / 2, seed = (bh * 2.34) % 60
     panel(cx, bh / 2 + 0.05, bw, bh)
-    wall(b, bw, bh, 0.12, cx, bh / 2, 0.06, c, seed, 1.95)
+    const upper = bh - SHOP_HEIGHT, storey = upper / Math.round(upper / 3.12)
+    wall(b, bw, upper, 0.12, cx, bh - upper / 2, 0.06, c, seed, 1.95)
+    frontage(b, block, i, cx, bw, storey, c)
     const cap = i % 2 ? SLATE : COPING
     b.box(bw + 0.08, 0.34, 0.22, cx, bh - 0.14, 0, cap, LOOK.matte, 0)
     b.box(bw + 0.17, 0.135, 0.31, cx, bh + 0.045, 0.01, cap, LOOK.matte, 0)
-    b.box(bw, 0.15, 0.155, cx, bh * (1 - 1 / Math.round(bh / 3.12)), 0, COPING, LOOK.matte, 0)
+    b.box(bw, 0.15, 0.212, cx, bh - storey, 0, COPING, LOOK.matte, 0)
     if (r.chance(0.5)) {
       const px = cx + bw * 0.26
       panel(px, bh + 0.94, 0.7, 1.76)
@@ -57,9 +60,14 @@ export function paintedStreet(b: Batch, r: Rng, w: number, h: number): Shape[] {
     }
     x += bw
   }
+  // Allow for the shop windows and stoops when the player approaches a
+  // standing flat and when the whole assembly tumbles into the street.
+  shapes.push({ kind: 'box', half: [w / 2 - .081, 1.52, .154], at: [0, 1.561 - h / 2, .258] })
   for (const y of [1, h * 0.35, h * 0.66]) b.box(w, 0.14, 0.1, 0, y, -0.12, 0xc79a62, LOOK.wood, 0)
   for (const e of [-1, 0, 1]) b.box(0.14, h * 0.7, 0.1, e * w * 0.42, h * 0.35, -0.12, 0xc79a62, LOOK.wood, 0)
-  for (const e of [-1, 1]) b.box(0.12, h * 0.55, 0.12, e * w * 0.3, h * 0.24, -h * 0.1, 0xc79a62, LOOK.wood, 0, { rx: 0.4 })
+  const brace = h * .275
+  for (const e of [-1, 1]) b.box(.12, brace * 2, .12, e * w * .3,
+    brace * Math.cos(.4), -.082 - brace * Math.sin(.4), 0xc79a62, LOOK.wood, 0, { rx: .4 })
   return shapes
 }
 
@@ -79,11 +87,17 @@ function tank(b: Batch, x: number, y: number): void {
 export function mural(b: Batch): Shape[] {
   const r = makeRng(47), detail = makeRng(438), shapes: Shape[] = []
   for (let i = 0; i < 110; i++) {
-    const t = (i / 110) * Math.PI * 2 + 0.03, setback = detail.range(0.979, 0.989), p = oval(t, setback)
+    const t = (i / 110) * Math.PI * 2 + 0.03, offset = detail.range(0.979, 0.989)
+    // Behind the fish counters the delivery lane brings the wooden
+    // flats almost to the wall. Keep the arcade behind the shopfronts.
+    const setback = Math.cos(t) < -.936 ? .994 : offset, p = oval(t, setback)
     // The normal distance to the tangent cannot exceed the radial
     // inset along the long axis. Take the backing past that tangent.
     const depth = Math.max(3.2, STUDIO.rz * (1 - setback) + .4)
-    const w = r.range(8, 13), base = r.range(17, 32), c = r.pick(CITY), style = detail.int(0, 6)
+    // The spacing along the straight sides is wider than at the ends.
+    // Overlap at the back so no strip of sky reaches the pavement.
+    const spacing = Math.hypot(STUDIO.rx * Math.cos(t), STUDIO.rz * Math.sin(t)) * Math.PI * 2 / 110
+    const w = Math.max(r.range(8, 13), spacing + .53), base = r.range(17, 32), c = r.pick(CITY), style = detail.int(0, 6)
     // Above 34 m the painted sky turns inward. Keep even the tip of a
     // steeple in front of the first sloping panel.
     const h = Math.min(base, style === 0 ? 24.6 : style === 1 ? 28.9 : style === 2 ? 30 : 31.6)
@@ -100,6 +114,7 @@ export function mural(b: Batch): Shape[] {
     }
     b.at(p.x, 0, p.z, p.ry, () => {
       block(0, 0, w, h, 0.05, c)
+      arcade(b, w, i)
       const tall = style <= 1, cap = tall ? COPING : SLATE
       if (tall || style === 5) {
         for (const e of [-1, 1]) b.box(0.29, h - 0.37, 0.23, e * (w / 2 - 0.16), (h - 0.37) / 2, 0.07, cap, LOOK.matte, 0)

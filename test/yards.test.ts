@@ -7,6 +7,18 @@ import { Meadow } from '../src/world/meadow.ts'
 import { Yards } from '../src/world/streets/yards.ts'
 import { verges } from '../src/world/verge.ts'
 
+test('pedestrian links reach the outer shops and leave the take-off and the wash alone', () => {
+  const yard = new Yards(new Batch())
+  yard.terraces()
+  for (const side of [-1, 1]) {
+    for (let x = 96.18; x <= 121; x += .57) assert.ok(yard.paved(side * x, 12.4, true))
+    for (let z = -155.6; z >= -199; z -= .39) assert.ok(yard.paved(side * 53, z, true))
+    for (let z = 115.6; z <= 157; z += .43) assert.ok(yard.paved(side > 0 ? 57 : -61.42, z, true))
+    assert.ok(!yard.paved(side * 104.7, -57))
+    assert.ok(!yard.paved(side * 105.4, -40.6))
+  }
+})
+
 test('paving clips the original grass only within a plot, leaving the mower route intact', () => {
   const yards = new Yards(new Batch())
   const tuft = verges([]).find(p => p.size > .32 && Math.abs(p.z + 137) < 3 && Math.abs(p.x + 51) < 6)!

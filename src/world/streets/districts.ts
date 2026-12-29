@@ -20,6 +20,7 @@ export class Districts {
   constructor(s: Site) {
     this.s = s
     const y = this.yards = new Yards(s.scenery)
+    y.terraces()
     millYard(s, y)
     smock(s)
     this.sails = new Sails(s)
