@@ -7,6 +7,7 @@ import { behind, CameraBounds } from './camera-bounds.ts'
 import { clear, overlook } from './overlook.ts'
 import { DriverView } from './driver-view.ts'
 import { AirView, followTurn, lineUp } from './air-view.ts'
+import type { ClaimView } from './claim-view.ts'
 import { cabinView } from './cabin-view.ts'
 import { Shoulder, crossing, room, tumbleFade, type FootView } from './shoulder.ts'
 
@@ -165,9 +166,9 @@ export class Rig {
   }
 
   /** Open the walls between the camera and somebody, if there are any. Comes last: it has to know which way the camera looks. */
-  private peek(target: THREE.Vector3, dt: number, driving = false): void {
-    const shut = clear(this.physics, target, this.cam.position, driving ? this.bounds.scenery : undefined) < 0.97
-    this.peep = damp(this.peep, shut ? 1 : 0, shut ? 9 : 5, dt)
+  private peek(target: THREE.Vector3, dt: number, scenery = false, cut = false): void {
+    const shut = clear(this.physics, target, this.cam.position, scenery ? this.bounds.scenery : undefined) < 0.97
+    this.peep = cut ? Number(shut) : damp(this.peep, shut ? 1 : 0, shut ? 9 : 5, dt)
     this.hole(target, this.peep)
   }
   private hole(target: THREE.Vector3 | null, open: number): void {
@@ -350,7 +351,7 @@ export class Rig {
     // from outside the wall, as far back as the building across the way allows
     let free = walk ? this.shoulder.distance(walk.at, D, want, this.dist, this.yaw + this.shoulder.offset - was, dt, walk)
       : driver !== null ? this.bounds.drive(this.focus, D, vel, want, dt, flip, look.bumper)
-      : peek ? inside.depth + 0.6 + room(this.physics, T.copy(this.focus).addScaledVector(D, inside.depth + 0.6), D, 4.6) : room(this.physics, this.focus, D, want)
+      : peek ? inside.depth + 0.6 + room(this.physics, T.copy(this.focus).addScaledVector(D, inside.depth + 0.6), D, 4.6, this.bounds.scenery) : room(this.physics, this.focus, D, want)
     if (lean >= .1 && free < 3.5) free = this.bounds.impact(this.focus, D, free, want)
     // A bin or a parked van behind the player should lift the lens, not fill it with a shirt.
     if (this.walking && !walk && !inside && free < 2.6) {
@@ -394,7 +395,7 @@ export class Rig {
     // On foot the shoulder sweep already stops short of walls. Someone
     // walking past must not punch a temporary hole through a door or arm.
     if (walk) { this.peep = 0; this.hole(null, 0) }
-    else this.peek(target, dt, driver !== null)
+    else this.peek(target, dt, driver !== null || !!peek, across && !!peek)
   }
 
   /** Retract to a steady eye point and keep looking along the street. */
@@ -447,7 +448,19 @@ export class Rig {
     this.finish(this.calm ? 58 : clamp(48 + (3.34 - this.dist) * 16, 48, 74), dt, close ? this.backOut(walker) : 0)
   }
 
-  /** Slow circle round a point: menus and paperwork. */
+  portrait(view: ClaimView, at: THREE.Vector3, dt: number): void {
+    // Keep the last driving frame intact and let indoor shots finish
+    // their own transition. Only reset when we actually cut outside.
+    const cut = !view.placed
+    if (cut) this.forget()
+    view.frame(at, this.cam.position, dt, this.calm)
+    this.cut(view.eye, view.focus)
+    this.bounds.dodge(view.eye, view.focus)
+    this.finish(46, dt)
+    this.peek(at, dt, true, cut)
+  }
+
+  /** Slow circle round a point for the menu or a pause. */
   orbit(centre: THREE.Vector3, radius: number, height: number, angle: number, dt: number, stiff = 2.5, fov = 52): void {
     P.set(Math.sin(angle) * radius, height, Math.cos(angle) * radius)
     const want = P.length()

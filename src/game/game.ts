@@ -42,6 +42,7 @@ import { Climate } from '../world/climate.ts'
 import { STREET_START } from '../world/ground.ts'
 import { Town } from '../world/town.ts'
 import { Rig } from './camera.ts'
+import { ClaimView } from './claim-view.ts'
 import { Blame } from './blame.ts'
 import { goodNews, settleFling, settleWalk, type Extras } from './books.ts'
 import { Fling, type Start } from './fling.ts'
@@ -51,7 +52,7 @@ import { drench, weatherOnClothes } from './drench.ts'
 import type { Drive } from './drive.ts'
 import { clear } from './overlook.ts'
 
-type State = { kind: 'menu' } | { kind: 'aim' } | { kind: 'flight'; fling: Fling } | { kind: 'claim'; next: () => void; driver?: Drive }
+type State = { kind: 'menu' } | { kind: 'aim' } | { kind: 'flight'; fling: Fling } | { kind: 'claim'; next: () => void; driver?: Drive; view: ClaimView }
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion()
 /** Slower than this, in metres a second, nobody will notice if physics takes bigger steps. */
@@ -529,8 +530,8 @@ export class Game {
     const { payout, was, again } = o, rank = rankOf(this.save.lifetime), verdict = fling.claim.verdict(payout)
     this.perks = perksAt(rank)
     const news = goodNews(this.save, payout, was)
-    this.state = { kind: 'claim', next: again, driver: fling.foot?.drive.car ? fling.foot.drive : undefined }
-    this.rig.aside(0.21)
+    const driver = fling.foot?.drive.car ? fling.foot.drive : undefined
+    this.state = { kind: 'claim', next: again, driver, view: new ClaimView(this.physics, driver?.car ?? undefined) }
     this.hud.show(false)
     this.replay.finish()
     this.menus.form({
@@ -691,10 +692,13 @@ export class Game {
         followFlight(this, fling, this.camera, c, at, vel, dt)
         break
       }
-      case 'claim':
-        if (this.town.outlook(at)) this.rig.follow(at, W.set(0, 0, 0), { x: 0, y: 0 }, dt, this.town.outlook(at))
-        else this.rig.orbit(at, 5.4, 2.4, this.t * 0.16, dt, 2, 46)
+      case 'claim': {
+        const { view } = this.state, room = this.town.outlook(at)
+        view.layout(this.rig, this.menus.root)
+        if (room) this.rig.follow(at, W.set(0, 0, 0), { x: 0, y: 0 }, dt, room)
+        else this.rig.portrait(view, at, dt)
         break
+      }
       default: { const never: never = this.state; throw new Error(String(never)) }
     }
   }

@@ -128,6 +128,90 @@ try {
     assert.deepEqual(await amount(), [expected.payout, expected.payout])
     assert.equal(await page.evaluate(() => clod.save.lifetime), lifetime, 'looking changed the wallet')
   }
+  // Face the street with the shop door at Gary's back. Filing from
+  // eye level used to leave only a shirt beside the form.
+  await page.setViewportSize({ width: 896, height: 504 })
+  const shot = await page.evaluate(() => {
+    const { game, step, camera, THREE: T } = clod
+    bot.clean()
+    game.play('roam')
+    step(10, 1 / 60, false)
+    const door = game.town.buildings[4].shell.doors.find(d => d.outside).thing
+    const out = new T.Vector3(0, 0, 1).applyQuaternion(door.home.q)
+    const at = door.home.p.clone().setY(.76).addScaledVector(out, .94)
+    game.stroll(at, Math.atan2(out.x, -out.z), false, () => {})
+    step(49, 1 / 60, false)
+    game.state.fling.claim.feat('Office mishap', 1567)
+    game.state.fling.finish()
+    step(1, 1 / 60, false)
+    let nearest = Infinity
+    for (let i = 0; i < 160; i++) {
+      step(1, 1 / 60, false)
+      nearest = Math.min(nearest, camera.position.distanceTo(game.ragdoll.position(at)))
+    }
+    step(1, 1 / 60, true)
+    const x = (game.ragdoll.position(at).project(camera).x + 1) * innerWidth / 2
+    return { state: game.state.kind, nearest, x }
+  })
+  await settle()
+  await picture('street')
+  assert.equal(shot.state, 'claim')
+  assert.ok(shot.nearest > 3, 'camera inside the claimant at the door ' + JSON.stringify(shot))
+  const edge = (await page.locator('.form').boundingBox()).x
+  assert.ok(Math.abs(shot.x - edge * .5) < 12, 'claimant behind the form ' + JSON.stringify({ edge, shot }))
+  // Finish in the cab. The last driving frame must keep its mirrors,
+  // then cut directly to the wide shot without a flash of chase view.
+  const cab = await page.evaluate(() => {
+    const { game, input, step, camera, THREE: T } = clod
+    const tap = key => { input.press(key); input.release(key); step(1, 1 / 60, false) }
+    bot.clean()
+    game.play('roam')
+    step(10, 1 / 60, false)
+    tap('KeyC')
+    bot.transfer(true)
+    tap('KeyV')
+    step(24, 1 / 60, false)
+    const dist = () => camera.position.distanceTo(game.ragdoll.position(new T.Vector3()))
+    const before = dist()
+    game.state.fling.claim.feat('Fare', 150)
+    tap('Enter')
+    const filed = dist(), mirrors = game.rig.driverView.active
+    step(1, 1 / 60, true)
+    return { before, filed, mirrors, after: dist(), active: game.rig.driverView.active, state: game.state.kind }
+  })
+  assert.ok(cab.state === 'claim' && cab.mirrors && !cab.active, JSON.stringify(cab))
+  assert.ok(cab.before < 1 && cab.filed < 1 && cab.after > 5, JSON.stringify(cab))
+  await settle()
+  await picture('driver')
+  // Indoors the follow camera already knows how to cut from eye level
+  // to the street in Calm. A walker passing the shop mustn't move it.
+  const office = await page.evaluate(() => {
+    const { game, step, camera, THREE: T } = clod
+    bot.clean()
+    game.play('roam')
+    game.rig.calm = true
+    step(10, 1 / 60, false)
+    const door = game.town.buildings[4].shell.doors.find(d => d.outside).thing
+    const out = new T.Vector3(0, 0, 1).applyQuaternion(door.home.q)
+    const at = door.home.p.clone().setY(.76).addScaledVector(out, -2.34)
+    game.stroll(at, Math.atan2(-out.x, out.z) + .5, false, () => {})
+    step(90, 1 / 60, false)
+    const inside = game.rig.indoors
+    game.state.fling.claim.feat('Office mishap', 1567)
+    game.state.fling.finish()
+    step(2, 1 / 60, false)
+    const start = camera.position.clone()
+    let drift = 0
+    for (let i = 0; i < 120; i++) {
+      step(1, 1 / 60, false)
+      drift = Math.max(drift, start.distanceTo(camera.position))
+    }
+    step(1, 1 / 60, true)
+    return { inside, state: game.state.kind, distance: start.distanceTo(at), drift }
+  })
+  assert.ok(office.inside && office.state === 'claim' && office.distance > 3 && office.drift < .1, JSON.stringify(office))
+  await settle()
+  await picture('indoors')
   assert.deepEqual(errors, [])
   console.log('PASS replay, pad, keys and taps, hidden entries', expected.count)
 } finally {
