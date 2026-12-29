@@ -6,7 +6,7 @@ import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { ThingSpec } from '../../physics/thing.ts'
 import { delivery, vanCab } from '../vehicles.ts'
-import { bottled, DAIRY_BLUE, FOIL, MILK, pint, rack } from './cases.ts'
+import { crate, DAIRY_BLUE, FOIL, MILK, rack, unsecured } from './cases.ts'
 
 const YELLOW = 0xe7a123, COAL = 0x293242
 export const BAY = { x: -65.73, z: -61, yaw: -Math.PI / 2 }
@@ -53,12 +53,7 @@ function coachwork(b: Batch): void {
       b.box(.049, .391, .046, e * .907, .391, z, DAIRY_BLUE, LOOK.gloss, .005)
     }
     for (const z of [-.327, .162]) b.box(.022, .184, .423, e * .986, -.156, z, 0xbb7827, LOOK.gloss, .008)
-    for (const [k, v] of [-1.457, -.717, .025].entries()) {
-      const u = e * .456
-      bottled(b, u, .212, v, k === 1 ? DAIRY_BLUE : FOIL)
-      if (k === 1) rack(b, u, .588, v)
-      if (k === 2) bottled(b, u, .588, v, DAIRY_BLUE)
-    }
+    rack(b, e * .456, .588, -.717)
   }
 }
 
@@ -70,9 +65,7 @@ export function milkFloat(s: Site): ThingSpec {
     board.rotation.y = e * Math.PI / 2
     body.add(board)
   }
-  const top = prototype('top-pints', b => {
-    for (const e of [-1, 1]) for (const k of [-1, 0, 1]) pint(b, e * .744, .634, -.717 + k * .205)
-  })
+  const top = unsecured()
   top.name = 'Unstrapped pints'
   body.add(top)
   const float = delivery([BAY.x, .016, BAY.z], BAY.yaw, { name: 'Milk float', color: YELLOW, band: DAIRY_BLUE, value: 1800, motor: MOTORS.float, round: true }, body, [
@@ -85,6 +78,14 @@ export function milkFloat(s: Site): ThingSpec {
     ...[-1, 1].map(e => ({ kind: 'box' as const, half: [.038, .558, .04] as const, at: [e * .942, .728, -1.865] as const, massless: true })),
   ])
   float.axles!.roof = 1.636
+  for (const e of [-1, 1]) {
+    for (const [y, z, foil] of [[.212, -1.457, FOIL], [.212, -.717, DAIRY_BLUE], [.212, .025, FOIL], [.588, .025, DAIRY_BLUE]] as const) {
+      const tray = crate(foil)
+      tray.position.set(e * .456, y, z)
+      body.add(tray)
+      float.axles!.cargo.push(tray)
+    }
+  }
   const window = { at: [0, .946, .581] as const, w: 1.46, h: .502, ry: Math.PI }
   const cab = float.cabin!
   const bottles = spill(s)

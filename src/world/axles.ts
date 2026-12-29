@@ -54,6 +54,8 @@ export class Axles {
   readonly radius: number
   readonly wear = new Wear()
   readonly bumpers: readonly Bumper[]
+  /** Secured loads, in their own frames on the chassis. */
+  readonly cargo: THREE.Mesh[] = []
   stripes?: THREE.Mesh
   readonly lamps: readonly Headlamp[]
   readonly hubs: THREE.Mesh[] = []

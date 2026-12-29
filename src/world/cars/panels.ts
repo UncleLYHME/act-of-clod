@@ -3,6 +3,8 @@ import { clamp } from '../../core/math.ts'
 import type { Axles } from '../axles.ts'
 import type { Wear } from './wear.ts'
 
+const sideCentre = (bias: number, van: boolean): number => bias * (van ? 1.95 : 1.75)
+
 /** The bumper folds first, then the wings concertina towards the
  * bulkhead. Leave the windscreen, door frames and final rear seat clear.
  * The same displacement is used for lamps fitted to the body. */
@@ -11,7 +13,7 @@ export function dent(out: THREE.Vector3, wear: Wear, van: boolean, x: number, y:
   out.set(x, y, z)
   const flank = wear.sides[x < 0 ? 0 : 1]
   if (flank.crease && Math.abs(x) > .692 && y < .398) {
-    const middle = z - flank.bias * (van ? 1.95 : 1.75)
+    const middle = z - sideCentre(flank.bias, van)
     const force = damage * flank.crease * clamp((Math.abs(x) - .692) * 5.2) * clamp(1 - (middle / .802) ** 2) *
       clamp(1 - ((y + .016) / .341) ** 2)
     const crease = Math.sin(23 * z + 11 * y)
@@ -62,6 +64,7 @@ export class Panels {
   fold(a: Axles): void {
     this.strokes.length = 0
     if (a.chassis instanceof THREE.Mesh) this.press(a, a.chassis)
+    for (const crate of a.cargo) if (this.original.has(crate) || this.reached(a, crate)) this.press(a, crate, false, crate.position)
     if (a.stripes) this.press(a, a.stripes)
     if (a.wear.rear.crease) {
       this.press(a, a.stop, true)
@@ -75,13 +78,29 @@ export class Panels {
     for (const door of a.doors) if (a.wear.sides[door.side < 0 ? 0 : 1].crease) this.press(a, door.panel)
   }
 
-  private press(a: Axles, mesh: THREE.Mesh, overlay = false): void {
+  /** Secured trays are above the sill. The lowest outer edge is hit
+   * first, at the rear lip or at the closest point to a side dent.
+   * Recalculate a previously bent tray even if the next blow moves
+   * that dent away from it. */
+  private reached(a: Axles, crate: THREE.Mesh): boolean {
+    const { x, y, z } = crate.position, { geometry } = crate
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    const { min, max } = geometry.boundingBox!
+    const side = a.wear.sides[x < 0 ? 0 : 1]
+    const outer = x + (x < 0 ? min.x : max.x), bottom = y + min.y
+    const near = clamp(sideCentre(side.bias, a.truck), z + min.z, z + max.z)
+    return dent(this.v, a.wear, a.truck, outer, bottom, z + min.z) > 0 ||
+      dent(this.v, a.wear, a.truck, outer, bottom, near) > 0
+  }
+
+  private press(a: Axles, mesh: THREE.Mesh, overlay = false, offset?: THREE.Vector3): void {
     const v = this.v
+    const dx = offset?.x ?? 0, dy = offset?.y ?? 0, dz = offset?.z ?? 0
     const src = this.copy(mesh), p = src.getAttribute('position'), color = src.getAttribute('color')
     const normal = mesh.geometry.getAttribute('normal')
     const moved = mesh.geometry.getAttribute('position'), rubbed = mesh.geometry.getAttribute('color')
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+      const x = p.getX(i) + dx, y = p.getY(i) + dy, z = p.getZ(i) + dz
       const k = dent(v, a.wear, a.truck, x, y, z)
       if (overlay && Math.abs(x) > .36) {
         // Collapse the whole broken lens together. The high central stop
@@ -89,7 +108,7 @@ export class Panels {
         const lamp = a.lamps[x < 0 ? 0 : 1]!
         if (z > 0 ? lamp.broken : lamp.tailBroken) v.set(0, 0, 0)
       }
-      moved.setXYZ(i, v.x, v.y, v.z)
+      moved.setXYZ(i, v.x - dx, v.y - dy, v.z - dz)
       const raw = Math.cos(61 * v.y + 24 * x + 13 * z)
       const dark = 1 - k * (.528 + .24 * raw)
       const scuff = raw > .74 ? k * .15 : 0

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import type { Batch } from '../../gfx/batch.ts'
+import { Batch, prototype } from '../../gfx/batch.ts'
+import { silhouettes } from '../../gfx/pool.ts'
 import { LOOK } from '../../gfx/surface.ts'
 
 export const DAIRY_BLUE = 0x205599, MILK = 0xfff6dd, FOIL = 0xdf4330
@@ -35,9 +36,49 @@ export function rack(b: Batch, x: number, y: number, z: number): void {
   }
 }
 
-export function bottled(b: Batch, x: number, y: number, z: number, foil = FOIL): void {
-  rack(b, x, y, z)
-  for (const i of [-1.5, -.5, .5, 1.5]) {
-    for (const k of [-1, 0, 1]) pint(b, x + i * .19, y + .046, z + k * .206, foil)
+function distantPint(b: Batch, x: number, y: number, z: number, foil: number): void {
+  b.spin([[.074, 0], [.074, .204], [.04, .273], [.037, .314]], x, y, z, MILK, LOOK.gloss, 6)
+  b.cyl(.04, .046, .024, x, y + .32, z, foil, LOOK.metal, 6)
+}
+
+/** These six come free on impact. Their crate stays behind. */
+export function unsecured(): THREE.Mesh {
+  const row = (b: Batch, shape: typeof distantPint) => {
+    for (const e of [-1, 1]) for (const k of [-1, 0, 1]) shape(b, e * .744, .634, -.717 + k * .205, FOIL)
   }
+  const load = prototype('top-pints', b => row(b, pint))
+  if (!silhouettes.has(load.geometry)) {
+    const b = new Batch()
+    row(b, distantPint)
+    const draft = b.bake()
+    silhouettes.set(load.geometry, [draft, draft, draft])
+  }
+  return load
+}
+
+/** All eight secured trays share two shapes. Preserve the rows of
+ * pale shoulders and coloured tops as the handholds disappear. */
+export function crate(foil: number): THREE.Mesh {
+  const fill = (put: (x: number, z: number) => void) => {
+    for (const i of [-1.5, -.5, .5, 1.5]) for (const k of [-1, 0, 1]) put(i * .19, k * .206)
+  }
+  const tray = prototype('milk-tray:' + foil, b => {
+    rack(b, 0, 0, 0)
+    fill((x, z) => pint(b, x, .046, z, foil))
+  })
+  if (!silhouettes.has(tray.geometry)) {
+    const mid = new Batch(), far = new Batch()
+    mid.box(.846, .189, .709, 0, .101, 0, SLAT, LOOK.gloss, 0)
+    for (const y of [.046, .183]) mid.box(.852, .048, .715, 0, y, 0, DAIRY_BLUE, LOOK.gloss, 0)
+    fill((x, z) => distantPint(mid, x, .046, z, foil))
+    far.box(.846, .205, .709, 0, .104, 0, DAIRY_BLUE, LOOK.gloss, 0)
+    far.box(.72, .069, .564, 0, .236, 0, MILK, LOOK.gloss, 0)
+    fill((x, z) => {
+      far.spin([[.075, .26], [.042, .355]], x, 0, z, MILK, LOOK.gloss, 5)
+      far.box(.079, .028, .079, x, .364, z, foil, LOOK.metal, 0)
+    })
+    const distant = far.bake()
+    silhouettes.set(tray.geometry, [mid.bake(), distant, distant])
+  }
+  return tray
 }
