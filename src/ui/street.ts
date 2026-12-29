@@ -157,6 +157,8 @@ export class Street {
     if (ferry) return ferry
     const market = !drive.car && g.town.harbour.market.hint(g.at)
     if (market) return market
+    const district = !drive.car && g.town.districts.hint(g.at)
+    if (district) return district
     if (g.target) {
       const trail = g.trail
       if (trail?.park) return 'Park and get out'

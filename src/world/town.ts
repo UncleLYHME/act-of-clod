@@ -5,7 +5,6 @@ import { RAPIER } from '../physics/physics.ts'
 import type { Thing, ThingSpec } from '../physics/thing.ts'
 import { cracks, LOOK } from '../gfx/surface.ts'
 import type { Tier } from '../gfx/tier.ts'
-import { piggy } from './piggy.ts'
 import { Doors } from './doors.ts'
 import { Panels } from './panels.ts'
 import { Railway } from './rail/train.ts'
@@ -30,7 +29,6 @@ import { BASIN_Z } from './basin.ts'
 import { barrel, combustible, crate, Fuses, gasMain, where } from './bangs.ts'
 import { Grudges } from './grudges.ts'
 import { gnomes, loo, phones } from './hidden.ts'
-import { board } from './signage.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
 import { Park } from './park/park.ts'
@@ -39,17 +37,17 @@ import type { Gardens } from './gardens.ts'
 import { Herd } from './dairy/herd.ts'
 import { outskirts } from './outskirts.ts'
 import { clockTower, type Tower } from './tower.ts'
-import { bouncyCastle } from './inflatables.ts'
 import { Meadow } from './meadow.ts'
+import { plaza } from './plaza.ts'
+import { Districts } from './streets/districts.ts'
 import { parkway } from './parkway.ts'
 import { banner, condemned, crane, doughnutShop, fountain, office } from './landmarks.ts'
 import type { Actor } from '../life/actor.ts'
 import { Life } from '../life/life.ts'
 import { Movers } from './movers.ts'
-import { picket } from './people.ts'
-import { bench, bin, cafeSet, cone, fruitStall, melon, postbox, sodaMachine, tree } from './props.ts'
+import { bench, bin, cone, postbox, sodaMachine, tree } from './props.ts'
 import { lamp, Streetlight } from './streetlight.ts'
-import { CAR_COLORS, carSpec, fireworksVan, vanSpec } from './vehicles.ts'
+import { CAR_COLORS, carSpec, vanSpec } from './vehicles.ts'
 
 const E = Math.PI / 2, W = -Math.PI / 2
 
@@ -76,6 +74,7 @@ export class Town {
   readonly herd = new Herd()
   gardens!: Gardens
   pitch!: Pitch
+  districts!: Districts
   playground!: Park
   stunts!: Stunts
   railway!: Railway
@@ -133,7 +132,7 @@ export class Town {
     crane(s)
     await report(0.55, 'Parking the cars badly')
     await gradually(this.street())
-    this.skittles = await gradually(this.plaza())
+    this.skittles = await gradually(plaza(s, this.carts, t => this.park(t)))
     this.movers = new Movers(s)
     await report(0.565, 'Storing the gas next to the fireworks')
     this.explosives()
@@ -155,7 +154,9 @@ export class Town {
     tunnels(s)
     flies(s)
     parkway(s)
-    this.meadow = new Meadow(s.scene, s.trees.roots())
+    this.districts = new Districts(s)
+    await breathe()
+    this.meadow = new Meadow(s.scene, s.trees.roots(), this.districts.yards)
     this.gardens.onLawn()
     await breathe()
     this.park(stuntCar())
@@ -269,36 +270,6 @@ export class Town {
     return parked
   }
 
-  private *plaza(): Generator<void, Thing[]> {
-    const s = this.site
-    piggy(s)
-    fireworksVan(s, [11.5, KERB, -48.5], -0.7)
-    yield
-    for (const [x, z, c] of [[-29, -46, 0], [-29.5, -51, 1], [-25.6, -48.4, 0], [-29, -56.5, 1]] as const) cafeSet(s, [x, z, x * 0.7 + z], c ? [0xd9583f, 0xf5ead2] : [0x3f8f8a, 0xf5ead2])
-    for (const [x, z] of [[28.5, -47], [27.8, -52.5]] as const) cafeSet(s, [x, z, z], [0xe8b23c, 0xf5ead2])
-    fruitStall(s, [19, -60, W], 0xcf3a2f, 'Apple a Day')
-    fruitStall(s, [19, -65, W], 0xe0a03c, 'Low-Hanging Fruit')
-    fruitStall(s, [19, -70, W], 0x8f5fa5, 'Sour Grapes')
-    for (let i = 0; i < 9; i++) melon(s, [15.4 + (i % 3) * 0.52, -73.2 + Math.floor(i / 3) * 0.52], KERB + 0.26)
-    for (let i = 0; i < 4; i++) melon(s, [15.66 + (i % 2) * 0.52, -72.94 + Math.floor(i / 2) * 0.52], KERB + 0.64)
-    yield
-    this.carts.add(s, [-12, -46, 0.4])
-    bouncyCastle(s)
-    for (const [x, z] of [[-15, -71], [10, -74], [-13, -88], [12, -89], [-32, -64.5], [32, -65], [-26, -92], [32, -92]] as const) tree(s, [x, z], 1.15)
-    yield
-    for (const [x, z] of [[-8, -50], [8, -53], [-13.4, -77], [8.5, -78], [-22, -80], [27, -74]] as const) lamp(s, [x, z])
-    for (const [x, z, ry] of [[-7.6, -58, E], [7.6, -58, W], [7.6, -66, W], [0, -70.5, Math.PI]] as const) bench(s, [x, z, ry])
-    for (const [x, z] of [[-9, -54], [9.4, -69], [-24, -61], [24, -57]] as const) bin(s, [x, z])
-    sodaMachine(s, [-33.6, -64, E])
-    sodaMachine(s, [33.6, -65, W])
-    postbox(s, [-6, -43])
-    this.park(vanSpec([-14, KERB, -80], 1.1, { name: 'Outside broadcast van', color: 0xe8e0d0, band: 0xcf3a2f, value: 1900 }))
-    this.park(carSpec([7, KERB, -85], 2, 0xe8b23c, true))
-    const skittles = picket(s, -8, -75)
-    board(s, { name: 'Strike notice', lines: ['ON STRIKE', 'WE WANT BETTER ODDS'], w: 4.4, h: 1.2, bg: '#f2c23a', ink: '#24345c', at: [-8, 2.1, -81.4], legs: 1.2 })
-    return skittles
-  }
-
   /** Whoever was in the car would like a word. */
   private upset(t: Thing): void {
     const p = where(t), side = p.x > 0 ? 2.7 : -2.7
@@ -359,6 +330,7 @@ export class Town {
     this.railway.step(h)
     this.playground.step(h)
     this.wash.step(h, this.driven)
+    this.districts.step(h)
     this.tins.step(h)
     this.spout.step(h)
   }
@@ -382,11 +354,11 @@ export class Town {
     this.site.later(seconds, act)
   }
   atCounter(p: THREE.Vector3): boolean {
-    return this.tins.atCounter(p) || this.harbour.market.atCounter(p)
+    return this.districts.inside(p) || this.tins.atCounter(p) || this.harbour.market.atCounter(p)
   }
 
   sheltered(p: THREE.Vector3): boolean {
-    return this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
+    return this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
       this.harbour.market.underRoof(p) || this.gardens.inside(p) || inLight(p)
   }
 
@@ -485,6 +457,7 @@ export class Town {
     this.railway.reset()
     this.meadow.reset()
     this.playground.reset()
+    this.districts.reset()
     yield
     yield* this.site.physics.hush()
     yield* this.life.deal()

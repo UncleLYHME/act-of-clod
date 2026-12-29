@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { surfaceUniforms, variant } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
+import type { Yards } from './streets/yards.ts'
 import type { Site } from './context.ts'
 import { verges, type Tuft } from './verge.ts'
 import { turf, type Stripes } from './turf.ts'
@@ -161,9 +162,10 @@ export class Meadow {
   range = 46
   clippings = 0
 
-  constructor(scene: THREE.Scene, roots: readonly THREE.Vector3[]) {
+  constructor(scene: THREE.Scene, roots: readonly THREE.Vector3[], yards?: Yards) {
     const all = new Map<string, Plot>(), totals = [0, 0, 0, 0]
-    const plants = verges(roots)
+    const lawn = verges(roots)
+    const plants = yards ? lawn.filter(t => !yards.paved(t.x, t.z)).concat(yards.crop) : lawn
     this.stripes = turf(scene, plants)
     for (const t of plants) {
       const x = TILE * Math.round(t.x / TILE), z = TILE * Math.round(t.z / TILE), key = x + ',' + z
