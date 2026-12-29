@@ -123,10 +123,8 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   drawMap(canvas, g, area)
   const switcher = button(wide ? 'Addresses' : 'Places', () => change(wide ? 'street' : 'places'), { class: 'places-button' })
   const repairs = wreck ? button(blocked ? 'Bay busy' : 'Call tow', () => {
-    if (g.trial || !g.town.lift.accepts(wreck)) return
-    g.recovery.call(wreck)
-    resume()
-  }, { class: 'repairs-button' }) :
+    if (g.requestTow(wreck)) resume()
+  }, { class: 'repairs-button dispatch' }) :
     g.showGarage && g.target !== g.garage ? button('Repairs', () => set(g.garage), { class: 'repairs-button' }) : null
   if (repairs) {
     repairs.disabled = blocked

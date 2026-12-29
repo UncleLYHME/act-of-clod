@@ -5,6 +5,8 @@ import { h, replay, within } from './dom.ts'
 import type { Hint } from './hints.ts'
 import { icon } from './icons.ts'
 import { Street } from './street.ts'
+import { key } from './pictograms.ts'
+import { isPlayStation } from '../core/input.ts'
 import type { Drive } from '../game/drive.ts'
 import type { Guide } from '../game/guide.ts'
 import type { Stamp } from '../game/inspections.ts'
@@ -43,6 +45,8 @@ export class Hud {
   private readonly note = h('div', { class: 'note' })
   private readonly grab = h('div', { class: 'grab', hidden: true }, 'Click to take hold of the mouse')
   private readonly tally = h('div', { class: 'tally' })
+  private readonly towKey = h('kbd')
+  private readonly tow = h('div', { class: 'tow', role: 'status', hidden: true }, key('repairs'), 'Call a tow', this.towKey)
   private readonly pops: Pop[] = []
   private readonly list = h('ul', { class: 'dares' })
   private readonly told = new Set<string>()
@@ -66,7 +70,7 @@ export class Hud {
     // The multiplier and news share the space below the directions on a phone.
     new ResizeObserver(() => this.root.style.setProperty('--under', `${jobs.offsetTop + jobs.offsetHeight + 8}px`)).observe(jobs)
     this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox, this.directory.node)), jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
-    this.root.prepend(this.directory.marker)
+    this.root.prepend(this.directory.marker, this.tow)
     parent.append(this.root)
   }
 
@@ -107,6 +111,7 @@ export class Hud {
   }
   begin(tally: string): void {
     this.directory.reset()
+    this.tow.hidden = true
     this.root.classList.remove('flying', 'roaming', 'glance', 'printed')
     this.paper = 0
     this.slip.replaceChildren()
@@ -136,6 +141,11 @@ export class Hud {
 
   street(dt: number, guide: Guide, drive?: Drive, highDive = false, tip?: string): void {
     this.driving = !!drive?.car
+    this.tow.hidden = !drive || !guide.canTow
+    if (!this.tow.hidden) {
+      const shortcut = document.documentElement.dataset.device === 'pad' ? (isPlayStation() ? 'Share · Map' : 'View · Map') : 'T'
+      if (this.towKey.textContent !== shortcut) this.towKey.textContent = shortcut
+    }
     this.nerveBox.hidden = !!drive
     if (!drive) this.directory.node.hidden = true
     const place = drive ? this.directory.show(dt, guide, drive) : highDive ? 'High dive · Aim for the spray' : 'Free fall · Quarter pay'

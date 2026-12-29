@@ -13,6 +13,24 @@ try {
   const key = async k => { await page.keyboard.press(k); await wait() }
   const button = name => page.getByRole('button', { name, exact: typeof name === 'string' })
   const call = async () => { await key('m'); await button('Call tow').tap(); await wait() }
+  const checkPrompt = async (touch) => {
+    for (const [width, height] of [[390, 844], [844, 390], [1024, 768], [320, 568]]) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(touch => {
+        clod.game.hud.news('Getaway van takes wrong turn')
+        rig.tick(2)
+        const get = selector => document.querySelector(selector).getBoundingClientRect()
+        const tow = get(touch ? '.thumb.tow' : '.hud .tow')
+        rig.need(tow.width > 0 && tow.left >= 0 && tow.right <= innerWidth && tow.top >= 0 && tow.bottom <= innerHeight, 'unreachable tow')
+        rig.need(get('.chain').height < 85, 'stretched multiplier')
+        for (const selector of ['.live.on', '.chain.on', '.dials:not([hidden])']) {
+          if (!document.querySelector(selector)) continue
+          const r = get(selector)
+          rig.need(r.top >= tow.bottom || r.bottom <= tow.top || r.left >= tow.right || r.right <= tow.left, 'tow covered by ' + selector)
+        }
+      }, touch)
+    }
+  }
   const setup = (hz = 60, roll = false) => page.evaluate(args => rig.crash(...args), [hz, roll])
   await page.evaluate(bay => {
     const { game: g, input, step, camera, THREE: T } = clod
@@ -142,6 +160,8 @@ try {
     if (hz === 30) {
       for (const z of [0, 10.5]) {
         await page.evaluate(z => rig.block(z), z)
+        await key('t')
+        assert.ok(await page.locator('.hud .tow').isHidden())
         await key('m')
         assert.equal(await button('Bay busy').isDisabled(), true)
         assert.equal(await button('Call tow').count(), 0)
@@ -149,6 +169,7 @@ try {
         assert.equal(await page.evaluate(() => !rig.recovery.active && rig.body.translation().z < -90 && rig.a.wear.missing === 2), true)
       }
       await page.evaluate(() => { rig.clear(); rig.guide.start(rig.guide.courses[0]); rig.tick() })
+      await key('t')
       await key('m')
       assert.equal(await button('Call tow').count(), 0)
       await button('End route').tap()
@@ -165,8 +186,18 @@ try {
           JSON.stringify({ action, b, width, height }))
       }
     }
-    if (roll) await page.setViewportSize({ width: 320, height: 568 })
-    await button('Call tow').tap()
+    if (roll) {
+      await page.setViewportSize({ width: 320, height: 568 })
+      await button('Back').tap()
+      await wait()
+      await checkPrompt(true)
+      await page.locator('.thumb.tow').tap()
+    } else if (hz === 60) {
+      await key('m')
+      await checkPrompt(false)
+      await page.setViewportSize({ width: 920, height: 540 })
+      await key('t')
+    } else await button('Call tow').tap()
     await wait(Math.round(hz * .41))
     if (hz === 60) {
       await key('m')

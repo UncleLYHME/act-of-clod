@@ -29,6 +29,7 @@ export interface Controls {
   file: boolean
   cancel: boolean
   pause: boolean
+  tow: boolean
   map: boolean
   /** Index of the stunt pose being held, or -1. */
   stunt: number
@@ -219,7 +220,7 @@ export class Input {
       headlights: driving && hit('KeyH'),
       flop: hit('Space'), jumpHeld: held('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter', 'KeyE'), cancel: hit('RightMouse', 'KeyC'), pause: hit('Escape', 'KeyP'),
       stunt: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex((d) => k.has(d)),
-      map: hit('KeyM'),
+      tow: hit('KeyT'), map: hit('KeyM'),
     }
     this.tapped.clear()
     this.dx = this.dy = 0

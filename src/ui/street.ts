@@ -128,7 +128,11 @@ export class Street {
     }
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
     if (drive.securing) return 'Securing the car'
-    if (g.recovery.offer) return 'Call a tow on the map'
+    if (g.recovery.offer) {
+      if (!g.canTow) return 'Repair bay blocked'
+      const lost = g.recovery.offer.spec.axles?.wear.missing ?? 0
+      return lost > 1 ? 'Axle down · Car disabled' : lost ? 'Wheel lost · Reduced speed' : 'Car stranded'
+    }
     if (drive.blocked) return drive.car ? 'No room to get out' : 'Door blocked · Try the other side'
     if (drive.car && g.target === g.garage && g.speed > 24 && g.metres(g.garage) < 22) return 'Slow down for the repair bay'
     const repair = g.town.lift.hint(g.at, !!drive.car)

@@ -3,6 +3,7 @@ import { clamp } from '../core/math.ts'
 import { h, svg, within } from './dom.ts'
 import type { Moment } from './hints.ts'
 import { icon } from './icons.ts'
+import { key } from './pictograms.ts'
 
 /** How far a thumb has to go for full steering, in pixels. */
 const THROW = 52
@@ -24,7 +25,7 @@ export class TouchPad {
   private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
-  private readonly buttons: Record<'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'pose' | 'rage' | 'done' | 'pause' | 'lights', HTMLButtonElement>
+  private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'pose' | 'rage' | 'done' | 'pause' | 'lights', HTMLButtonElement>
   private pose = 0
   private posing = false
   private driving = false
@@ -47,6 +48,7 @@ export class TouchPad {
     const tap = (code: string) => (): void => { input.press(code); input.release(code) }, hold = (code: string): [() => void, () => void] => [() => input.press(code), () => input.release(code)]
     this.buttons = {
       // one thumb does it all: hold to pull, slide to aim, let go to fling
+      tow: make('tow', 'Call a tow', tap('KeyT')),
       car: make('board', 'Get in', tap('KeyC')),
       lights: make('lights', 'Lights', tap('KeyH')),
       pull: make('pull', 'Pull', ...hold('Pull'), true), cancel: make('cancel', 'Think again', tap('KeyC')),
@@ -59,6 +61,7 @@ export class TouchPad {
       }, () => input.release(this.posing ? `Digit${this.pose + 1}` : 'Grab')),
     }
     this.buttons.pause.setAttribute('aria-label', 'Pause')
+    this.buttons.tow.prepend(key('repairs'))
     this.buttons.lights.prepend(icon('headlights'))
     this.buttons.lights.setAttribute('aria-label', 'Headlights')
     this.root.append(left, right, this.ring, this.rest, ...Object.values(this.buttons))
@@ -134,7 +137,8 @@ export class TouchPad {
   }
 
   /** Only what can be used right now. */
-  show(m: Moment | null): void {
+  show(m: Moment | null, tow = false): void {
+    this.buttons.tow.hidden = !tow || m?.kind !== 'foot'
     const moment = m?.kind ?? null, tantrum = m !== null && 'tantrum' in m && m.tantrum, off = m?.kind === 'aim' && m.off, walking = moment === 'foot', car = m?.kind === 'foot' ? m.car : null, driving = car === 'Exit'
     const ride = m?.kind === 'foot' ? m.ride : undefined
     const lit = m?.kind === 'foot' && !!m.headlights

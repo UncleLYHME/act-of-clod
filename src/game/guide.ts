@@ -77,6 +77,14 @@ export class Guide {
   readonly places = this.sights.places
   readonly garage = this.sights.garage
   readonly recovery = new Recovery()
+  canTow = false
+
+  /** The key, touch button and paused map all send the same truck. */
+  requestTow(car = this.recovery.offer): boolean {
+    if (!car || this.trial || this.recovery.active || car !== this.recovery.offer || !this.town.lift.accepts(car)) return false
+    this.recovery.call(car)
+    return true
+  }
   private readonly roadStops = [...this.places, this.garage]
   get showGarage(): boolean { return !!this.gear && !this.trial || this.target === this.garage }
   get stops(): readonly Landmark[] { return this.showGarage ? this.roadStops : this.places }
@@ -318,6 +326,7 @@ export class Guide {
     this.cue = null
     this.recovery.offer = undefined
     const visit = fling.foot ? this.walk(fling, walker) : null
+    this.canTow = !!this.recovery.offer && this.town.lift.accepts(this.recovery.offer)
     return !fling.done && fling.strolling ? this.outings(fling) ?? visit : visit
   }
 

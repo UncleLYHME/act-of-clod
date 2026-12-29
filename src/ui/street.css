@@ -104,6 +104,62 @@
 .roaming .keys div { transition: opacity .22s; }
 .roaming .keys .keep { order: 1; }
 .glance .keys div:not(.keep) { opacity: 0; }
+.hud .tow, .touch .thumb.tow {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: clamp(18px, 5cqh, 50px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 7px 13px;
+  width: max-content;
+  height: auto;
+  min-height: 46px;
+  white-space: nowrap;
+  background: var(--marker);
+  color: var(--ink);
+  font: clamp(14px, 2.3cqh, 19px)/1 var(--shout);
+  box-shadow: 0 4px 0 var(--ink);
+}
+[data-device='touch'] .hud .tow { display: none; }
+@media (min-width: 831px) {
+  :root:not([data-device='touch']) .hud .tow:not([hidden]) ~ .chain {
+    bottom: calc(clamp(18px, 5cqh, 50px) + 62px);
+  }
+  :root:not([data-device='touch']) .hud .tow:not([hidden]) ~ .live {
+    top: 18px; bottom: auto; left: 50%; max-width: 34cqw;
+  }
+}
+.touch .thumb.tow { bottom: auto; top: 14px; }
+.touch .thumb.tow.on { box-shadow: 0 1px 0 var(--ink); }
+@media (max-width: 830px) {
+  .hud .tow { bottom: auto; top: 25%; }
+}
+@media (max-width: 660px) and (orientation: portrait) {
+  .touch .thumb.tow { top: max(180px, 25cqh); }
+}
+@media (max-width: 830px) and (orientation: landscape) {
+  .hud .tow, .touch .thumb.tow { top: 12px; left: 43%; }
+  .hud:has(.tow:not([hidden])) .claim-slip { width: fit-content; max-width: 26cqw; }
+  .hud:has(.tow:not([hidden])) .slip { display: none; }
+  .hud:has(.tow:not([hidden])) .pin { display: none; }
+  .hud .tow { font-size: 13px; gap: 5px; padding: 5px 9px; }
+  .hud .tow svg { display: none; }
+}
+/* Share the centre column with news while a tow can be called. */
+[data-device='touch'] .hud .tow:not([hidden]) ~ .live {
+  top: 82px !important; bottom: auto; left: 50% !important; right: auto;
+  width: max-content; max-width: 34cqw; transform: translateX(-50%);
+}
+@media (max-width: 830px) and (orientation: landscape) {
+  .hud.roaming .tow:not([hidden]) ~ .live {
+    top: 78px !important; left: 45% !important; right: auto;
+    width: max-content; max-width: 32cqw; transform: translateX(-50%);
+  }
+}
 .door-pin {
   position: absolute;
   left: 0;
@@ -145,6 +201,17 @@
     top: max(230px, calc(var(--under, 0px) + 56px)) !important;
   }
   .hud.roaming .slip { display: none; }
+  /* With a claim and map in the opposite corner, temporarily swap
+     the short damage report for the bulletin. Leave the timer below. */
+  .hud.roaming .tow:not([hidden]) ~ .live {
+    left: 38cqw !important; right: var(--edge); top: 68px !important;
+    max-width: none; width: auto; transform: none; font-size: 12px; transition: none;
+    span { padding: 4px 7px; }
+    b { display: none; }
+  }
+  .hud.roaming:has(.tow:not([hidden])) .right:not(.zone) { transition: none; }
+  .hud.roaming:has(.tow:not([hidden])):has(.live.on) .right:not(.zone) { opacity: 0; }
+  .hud.roaming .tow:not([hidden]) { top: max(174px, 25cqh); }
 }
 @media (max-height: 450px) {
   .roaming .keys div:not(.keep) { display: none; }
@@ -284,6 +351,8 @@
 .directory button[aria-disabled]:not([aria-pressed='true']) { color: var(--carbon); font-weight: 600; }
 .atlas .places-button { background: var(--marker); }
 .atlas .repairs-button { display: inline-flex; align-items: center; gap: 6px; }
+.atlas .dispatch:enabled { background: var(--marker); }
+.atlas .dispatch:enabled + .places-button { background: var(--paper); }
 .routes .stops { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .routes .choice { gap: 9px; grid-template-rows: auto 1fr auto; padding: 16px; }
 .routes .choice b { color: var(--ok); font-variant-numeric: tabular-nums; }
