@@ -27,7 +27,8 @@ const padSheet = (ps: boolean): Sheet => {
 const TOUCH: Sheet = {
   sling: [['Aim', 'Drag anywhere', ['Drag'], 'move'], ['Pull back, let go to fling', 'Hold Pull', ['Pull'], 'act'], ['Change your mind', 'Think again', ['Cancel'], 'menu'], ['Get off and walk', 'Get off', ['Finish'], 'menu']],
   air: [['Steer', 'Left thumb', ['Stick'], 'move'], ['Look round', 'Right thumb', ['Look'], 'move'], ['Flop', 'Flop', ['Flop'], 'act'], ['Grab and hang on', 'Hold Grab', ['Grab'], 'act'], ['Strike a pose', 'Pose', ['Pose'], 'act'], ['Tantrum', 'Tantrum', ['Rage'], 'bang'], ['Finish now', 'Finish', ['Finish'], 'menu']],
-  foot: [['Use doors or cars', 'Open / Get in', ['Grab'], 'act'], ['Smack or switch view', 'Smack / View', ['Smack'], 'bang'], ['Walk. Push further to run', 'Left thumb', ['Stick'], 'move'], ['Look round', 'Right thumb', ['Look'], 'move'], ['Jump or brake', 'Jump / Brake', ['Flop'], 'act'], ['Pose or look back', 'Pose / Rear', ['Pose'], 'act'], ['Dive or sound horn', 'Dive / Horn', ['Rage'], 'bang'], ['Headlights', 'Lights', ['Lights'], 'act'], ['Street or floor map', 'Tap the map', ['Map'], 'menu'], ['Back to the sling', 'Sling', ['Finish'], 'menu']],
+  foot: [['Use doors or cars', 'Open / Get in', ['Grab', 'Exit'], 'act'], ['Smack or switch view', 'Smack / View', ['Smack'], 'bang'], ['Walk. Push further to run', 'Left thumb', ['Stick'], 'move'],
+    ['Steer or reverse', 'Drag sideways or down', ['Steer'], 'move'], ['Accelerate', 'Hold Gas', ['Gas'], 'act'], ['Look round', 'Right thumb', ['Look'], 'move'], ['Jump or brake', 'Jump / Brake', ['Flop', 'Brake'], 'act'], ['Pose or look back', 'Pose / Rear', ['Pose'], 'act'], ['Dive or sound horn', 'Dive / Horn', ['Rage'], 'bang'], ['Headlights', 'Lights', ['Lights'], 'act'], ['Recover a wreck', 'Call a tow', ['Tow'], 'menu'], ['Street or floor map', 'Tap the map', ['Map'], 'menu'], ['Back to the sling', 'Sling', ['Finish'], 'menu']],
   always: [['Pause, or start again', 'II', ['Pause'], 'menu']],
 }
 const DEVICES: readonly (readonly [Device, string])[] = [['keys', 'Keyboard and mouse'], ['pad', 'Controller'], ['touch', 'Touch']]
@@ -120,8 +121,9 @@ export function controlsPage(device: Device, back: HTMLButtonElement, pick: () =
     quiet = 1.2
   })
   show(device)
+  const header = h('header', {}, back, h('h2', {}, 'Controls'), h('div', { class: 'device-tabs', role: 'group', 'aria-label': 'Show the controls for' }, ...tabs))
   return {
-    node: h('div', { class: 'controls' }, h('header', {}, back, h('h2', {}, 'Controls'), h('div', { class: 'device-tabs', role: 'group', 'aria-label': 'Show the controls for' }, ...tabs)), stage, says, lists),
+    node: h('div', { class: 'controls' }, h('div', { class: 'manual-pages' }, header, stage, lists), says),
     tick(dt, input) {
       // picked up something else: show that instead
       const ps = isPlayStation()

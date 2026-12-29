@@ -25,7 +25,8 @@ export class TouchPad {
   private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
-  private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'pose' | 'rage' | 'done' | 'pause' | 'lights', HTMLButtonElement>
+  private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
+  private steeringOnly = false
   private pose = 0
   private posing = false
   private driving = false
@@ -41,12 +42,28 @@ export class TouchPad {
     const make = (name: string, text: string, down: () => void, up: () => void = () => {}, look = false): HTMLButtonElement => {
       const b = h('button', { type: 'button', class: `thumb ${name}`, tabindex: -1 }, text)
       if (look) this.drag(b)
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); down() })
-      for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(kind, () => { b.classList.remove('on'); up() })
+      const fingers = new Set<number>()
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault()
+        b.setPointerCapture(e.pointerId)
+        fingers.add(e.pointerId)
+        if (fingers.size === 1) { b.classList.add('on'); down() }
+      })
+      for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(kind, e => {
+        if (!fingers.delete(e.pointerId) || fingers.size) return
+        b.classList.remove('on')
+        up()
+      })
       return b
     }
     const tap = (code: string) => (): void => { input.press(code); input.release(code) }, hold = (code: string): [() => void, () => void] => [() => input.press(code), () => input.release(code)]
     this.buttons = {
+      gas: make('gas', 'Gas', () => {
+        this.steeringOnly = true
+        input.stick.y = 0
+        this.knob.style.translate = `${input.stick.x * THROW}px 0`
+        input.press('Gas')
+      }, () => input.release('Gas')),
       // one thumb does it all: hold to pull, slide to aim, let go to fling
       tow: make('tow', 'Call a tow', tap('KeyT')),
       car: make('board', 'Get in', tap('KeyC')),
@@ -81,6 +98,7 @@ export class TouchPad {
       if (id === -1 || this.mapTap?.id === e.pointerId) zone.setPointerCapture(e.pointerId)
       if (id !== -1) return
       id = e.pointerId
+      this.steeringOnly = this.driving && this.buttons.gas.classList.contains('on')
       x0 = x
       y0 = y
       this.ring.hidden = this.mapTap?.id === id
@@ -97,7 +115,14 @@ export class TouchPad {
         if (e.pointerId === id) this.ring.hidden = false
       }
       if (e.pointerId !== id) return
-      const dx = e.clientX - x0, dy = e.clientY - y0, reach = Math.hypot(dx, dy)
+      const dx = e.clientX - x0
+      let dy = e.clientY - y0
+      if (this.driving) {
+        // Once the other thumb works the pedal, steer until this finger
+        // lifts. A small diagonal drift must not reverse a coasting car.
+        if (this.steeringOnly || Math.abs(dy) < .4 * Math.abs(dx)) dy = 0
+      }
+      const reach = Math.hypot(dx, dy)
       const k = Math.min(1, THROW / Math.max(1, reach))
       stick.x = (dx * k) / THROW
       stick.y = (-dy * k) / THROW
@@ -153,6 +178,12 @@ export class TouchPad {
     b.cancel.hidden = moment !== 'pulling'
     b.car.hidden = !car
     b.lights.hidden = !driving
+    b.gas.hidden = !driving
+    if (!driving && this.driving) {
+      this.input.release('Gas')
+      b.gas.classList.remove('on')
+      this.steeringOnly = false
+    }
     b.lights.setAttribute('aria-pressed', String(lit))
     b.car.textContent = car ?? ''
     if (car === 'Get in') b.car.prepend(icon('motor'))
@@ -165,7 +196,7 @@ export class TouchPad {
     this.rest.hidden = !walking
     this.action.textContent = driving || mowing ? 'Steer' : ride?.exit ? 'Exit' : 'Move'
     const out = ride?.exit === 'W' ? 'Up to exit' : ride?.exit === 'S' ? 'Down to exit' : 'Swipe to look'
-    this.tip.textContent = driving ? 'Up for gas' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
+    this.tip.textContent = driving ? '↓ Reverse' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
     this.tip.hidden = !ride && !mowing && this.learned.has(driving ? 'drive' : 'walk')
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
     b.pose.hidden = !flying || mowing || !!ride?.cabin

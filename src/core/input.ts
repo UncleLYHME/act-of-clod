@@ -222,6 +222,7 @@ export class Input {
       stunt: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex((d) => k.has(d)),
       tow: hit('KeyT'), map: hit('KeyM'),
     }
+    if (driving && held('Gas')) c.y = 1
     this.tapped.clear()
     this.dx = this.dy = 0
     this.gamepad(c, dt, driving, walking)

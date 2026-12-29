@@ -66,15 +66,21 @@ export function drawPad(tones: Tones, ps: boolean): SVGElement {
     part(tones, 'Pad8', box(238, 112, 40, 20, 10)), part(tones, 'Pad9', box(312, 108, ps ? 76 : 62, 26, 13), label(ps ? 350 : 343, 126, cap.start, 14)))
 }
 
-/** Two phones: before letting go, and after. */
+/** The same positions as the touch controls with the phone on its side. */
 export function drawPhones(tones: Tones): HTMLElement {
   const thumb = (id: string, x: number, y: number, r: number, text: string, size = 14): SVGElement => part(tones, id, svg('circle', { cx: x, cy: y, r }), ...text.split('|').map((t, i, all) => label(x, y + size * 0.36 + (i - (all.length - 1) / 2) * size, t, size)))
   const phone = (title: string, ...inside: SVGElement[]): SVGElement =>
     svg('svg', { viewBox: '0 0 392 240', class: 'device', role: 'img', 'aria-label': title + ' touch controls' },
       label(196, 18, title, 17), svg('rect', { class: 'case', x: 4, y: 28, width: 384, height: 208, rx: 24 }), svg('rect', { class: 'screen', x: 22, y: 40, width: 348, height: 184, rx: 10 }), ...inside)
   const swipe = (id: string, x: number, y: number, text: string): SVGElement => part(tones, id, svg('path', { class: 'swipe', d: `M${x - 34} ${y}h68M${x - 24} ${y - 10}l-12 10 12 10M${x + 24} ${y - 10}l12 10-12 10` }), label(x, y + 30, text, 14))
+  const button = (id: string, text: string, x: number, y: number, w: number, height = 31): SVGElement =>
+    part(tones, id, box(x, y, w, height), label(x + w / 2, y + height / 2 + 4, text, 12))
   return h('div', { class: 'phones' },
     phone('On the sling', swipe('Drag', 110, 120, 'Drag to aim'), thumb('Pull', 312, 168, 42, 'Pull', 21), thumb('Cancel', 234, 182, 26, 'Think|again', 12), thumb('Pause', 346, 64, 15, 'II', 12)),
     phone('On foot', part(tones, 'Map', box(38, 52, 56, 44, 9), label(66, 79, 'Map', 15)),
-      thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 195, 89, 'Drag to look'), thumb('Flop', 322, 178, 34, 'Jump', 16), thumb('Grab', 254, 192, 24, 'Open', 12), thumb('Pose', 202, 192, 22, 'Pose', 12), thumb('Lights', 213, 140, 21, 'Lights', 11), thumb('Rage', 266, 140, 22, 'Dive', 12), thumb('Smack', 334, 112, 25, 'Smack', 11), thumb('Pause', 346, 64, 15, 'II', 12), svg('g', {}, part(tones, 'Finish', box(258, 50, 66, 28, 9), label(291, 69, 'Sling', 14)))))
+      thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 195, 89, 'Drag to look'), thumb('Flop', 322, 178, 34, 'Jump', 16), thumb('Grab', 254, 192, 24, 'Open', 12), thumb('Pose', 202, 192, 22, 'Pose', 12), thumb('Rage', 266, 140, 22, 'Dive', 12), thumb('Smack', 334, 112, 25, 'Smack', 11), thumb('Pause', 346, 64, 15, 'II', 12), svg('g', {}, part(tones, 'Finish', box(258, 50, 66, 28, 9), label(291, 69, 'Sling', 14)))),
+    phone('At the wheel', thumb('Steer', 84, 160, 36, 'Steer'), button('Tow', 'Call a tow', 119, 51, 78),
+      button('Pose', 'Rear', 207, 51, 40), button('Smack', 'View', 252, 51, 40), button('Finish', 'Sling', 297, 51, 39),
+      button('Pause', 'II', 341, 51, 21), button('Exit', 'Exit', 218, 181, 44), button('Lights', 'Lights', 218, 134, 44),
+      button('Rage', 'Horn', 268, 134, 44), button('Brake', 'Brake', 268, 171, 44, 41), button('Gas', 'Gas', 318, 148, 38, 64)))
 }

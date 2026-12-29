@@ -28,7 +28,8 @@
   .corner > * { position: static; }
   .claim-slip { width: 100%; }
   .meter div { width: 100%; }
-  .right:not(.zone) { right: var(--edge); top: 70px; }
+  .hud { --tally-top: 70px; }
+  .right:not(.zone) { right: var(--edge); }
   .grab { display: none; }
   .touch .zone { inset-block: -40px; }
   .touch .left { left: -70px; width: calc(50% + 70px); }
@@ -145,7 +146,8 @@
   .icons .choice { padding-inline: 2px; }
   .icons .choice strong { font-size: clamp(12px, 2.1cqw, 15px); }
   [data-device='touch'] {
-    .right:not(.zone) { top: 66px; gap: 5px; }
+    .hud { --tally-top: 66px; }
+    .right:not(.zone) { gap: 5px; }
     .dares { width: clamp(180px, 34cqw, 240px); padding: 5px 9px; font-size: 12.5px; }
     .dares li { padding: 1px 0; }
     .tally { padding: 3px 9px; font-size: 13px; }
@@ -204,29 +206,6 @@
   .choice { padding-block: 4px; }
   .hint { font-size: 13.5px; margin-top: 3px; }
   .setup-page footer { margin-top: 7px; padding-block: 7px 9px; }
-}
-
-/* Keep the horn on the wheel visible from the driver's seat. On a
-   narrow upright screen the light switch fits above the steering thumb. */
-@media (orientation: portrait) and (max-width: 660px) {
-  .touch.driving .thumb.lights { left: 5cqw; right: auto; bottom: calc(max(30cqh, 43cqw) + 6px); }
-}
-@media (orientation: landscape) and (max-width: 680px) {
-  [data-device='touch'] .touch.driving {
-    --key: clamp(48px, 11.5cqw, 70px);
-    --brake: calc(var(--key) * 1.27);
-    --space: clamp(6px, 1.55cqw, 10px);
-    --inset: 2.2cqw;
-    --mid: calc(var(--inset) + var(--brake) + var(--space));
-    .thumb.flop { right: var(--inset); bottom: 14px; width: var(--brake); height: var(--brake); font-size: calc(.28 * var(--key)); }
-    .thumb:is(.smack, .board, .pose, .rage, .lights) { width: var(--key); height: var(--key); font-size: calc(.211 * var(--key)); }
-    .thumb.board, .thumb.rage { right: var(--mid); }
-    .thumb.lights, .thumb.pose { right: calc(var(--mid) + var(--key) + var(--space)); }
-    .thumb.board, .thumb.pose { bottom: 14px; }
-    .thumb.rage, .thumb.lights { bottom: calc(14px + var(--key) + var(--space)); }
-    .thumb.lights { font-size: calc(.175 * var(--key)); }
-    .thumb.smack { right: calc(var(--inset) + (var(--brake) - var(--key)) / 2); bottom: calc(14px + var(--brake) + var(--space)); }
-  }
 }
 
 /* tablets, and phones that unfold: thumbs are at the edges, half way down */

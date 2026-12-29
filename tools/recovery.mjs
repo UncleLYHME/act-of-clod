@@ -13,22 +13,38 @@ try {
   const key = async k => { await page.keyboard.press(k); await wait() }
   const button = name => page.getByRole('button', { name, exact: typeof name === 'string' })
   const call = async () => { await key('m'); await button('Call tow').tap(); await wait() }
+  const phone = await page.context().newCDPSession(page)
   const checkPrompt = async (touch) => {
-    for (const [width, height] of [[390, 844], [844, 390], [1024, 768], [320, 568]]) {
+    for (const [width, height, notch] of [[390, 844], [844, 390], [844, 390, 62], [932, 430, 59], [1024, 768], [640, 820], [675, 1012], [760, 900], [360, 640], [568, 320], [320, 480], [320, 568]]) {
+      if (notch && !touch) continue
+      await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: notch ? 21 : 0, left: notch ?? 0, right: notch ?? 0 } })
       await page.setViewportSize({ width, height })
-      await page.evaluate(touch => {
-        clod.game.hud.news('Getaway van takes wrong turn')
+      await page.evaluate(async ([touch, notch]) => {
+        clod.input.use(touch ? 'touch' : 'keys')
+        const guide = clod.game.guide
+        guide.pin(notch || innerHeight === 480 ? guide.addresses.reduce((a, b) => a.name.length >= b.name.length ? a : b) : guide.garage)
+        clod.game.hud.news("Police in pursuit of a van full of other people's money")
         rig.tick(2)
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         const get = selector => document.querySelector(selector).getBoundingClientRect()
         const tow = get(touch ? '.thumb.tow' : '.hud .tow')
         rig.need(tow.width > 0 && tow.left >= 0 && tow.right <= innerWidth && tow.top >= 0 && tow.bottom <= innerHeight, 'unreachable tow')
         rig.need(get('.chain').height < 85, 'stretched multiplier')
-        for (const selector of ['.live.on', '.chain.on', '.dials:not([hidden])']) {
-          if (!document.querySelector(selector)) continue
-          const r = get(selector)
-          rig.need(r.top >= tow.bottom || r.bottom <= tow.top || r.left >= tow.right || r.right <= tow.left, 'tow covered by ' + selector)
+        const news = get('.live.on')
+        const clear = (a, b) => a.top >= b.bottom || a.bottom <= b.top || a.left >= b.right || a.right <= b.left
+        rig.need(document.querySelector('.tally').checkVisibility({ opacityProperty: true }), 'hidden damage warning')
+        rig.need(clear(news, tow), 'tow covered by headline at ' + innerWidth)
+        if (touch && get('.pin').width) {
+          rig.need(get('.pin').height < 83 && clear(get('.pin'), get('.stick.rest')), 'collapsed destination at ' + innerWidth)
         }
-      }, touch)
+        const items = '.chain.on, .dials, .pin, .tally, .claim-slip, .thumb:not(.tow), .stick.rest'
+        for (const item of document.querySelectorAll(items)) {
+          if (!item.checkVisibility({ opacityProperty: true })) continue
+          const r = item.getBoundingClientRect()
+          rig.need(clear(r, tow), 'tow covered by ' + item.className + ' at ' + innerWidth)
+          if (touch) rig.need(clear(r, news), 'headline covered by ' + item.className + ' at ' + innerWidth)
+        }
+      }, [touch, notch])
     }
   }
   const setup = (hz = 60, roll = false) => page.evaluate(args => rig.crash(...args), [hz, roll])
@@ -194,12 +210,25 @@ try {
       await page.locator('.thumb.tow').tap()
     } else if (hz === 60) {
       await key('m')
+      await checkPrompt(true)
       await checkPrompt(false)
       await page.setViewportSize({ width: 920, height: 540 })
       await key('t')
     } else await button('Call tow').tap()
     await wait(Math.round(hz * .41))
     if (hz === 60) {
+      const denied = await page.evaluate(() => {
+        const { sound } = clod.game, play = sound.play
+        let denied = 0
+        sound.play = function (cue, data) { if (cue === 'denied') denied++; return play.call(this, cue, data) }
+        try {
+          clod.input.press('KeyT')
+          clod.input.release('KeyT')
+          rig.tick()
+        } finally { sound.play = play }
+        return denied
+      })
+      assert.equal(denied, 0, 'T during the flatbed cutaway should be ignored')
       await key('m')
       assert.equal(await page.locator('.map, .phone').count(), 0)
       const before = await page.evaluate(() => rig.progress())
@@ -250,6 +279,11 @@ try {
     car.spec.onStrike(car, { at: new clod.THREE.Vector3().copy(car.body.translation()), v: new clod.THREE.Vector3(0, 0, 21), speed: 21, by: null })
     tick(2)
     need(car.spec.burning() && !recovery.offer, 'tow extinguished a fire')
+    clod.input.use('touch')
+    clod.game.hud.news('Getaway van takes wrong turn')
+    tick()
+    const warning = document.querySelector('.tally')
+    need(warning.textContent.includes('on fire') && warning.checkVisibility({ opacityProperty: true }), 'missing fire warning')
   })
   await page.evaluate(() => rig.perch())
   await key('c')

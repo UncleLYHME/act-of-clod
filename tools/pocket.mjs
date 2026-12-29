@@ -72,23 +72,33 @@ try {
     await step()
     await p.evaluate(() => bot.transfer(true))
     await step(15)
-    assert.ok(await p.evaluate(() => !!clod.game.state.fling.foot.drive.car))
+    assert.ok(await p.evaluate(() => !!clod.game.state.fling.foot.drive.car && !clod.game.rig.driverView.active))
     await p.locator('.thumb.smack').tap()
     await step(15)
     const clearance = await p.evaluate(() => {
       const { game: g, camera, THREE, step } = clod
       if (!g.rig.driverView.active) throw Error('no view of the wheel')
       step(1)
+      // Make room for a large payout alongside the four top-row keys.
+      const total = g.hud.total
+      const before = total.textContent
+      total.classList.add('large')
+      total.textContent = '$124,888'
+      if (total.scrollWidth > total.clientWidth + 1) throw Error('clipped payout')
+      total.textContent = before
+      total.classList.remove('large')
       const { car } = g.state.fling.foot.drive
-      const { button } = g.town.site.cabins.rigs.get(car).dashboard
-      const point = button.getWorldPosition(new THREE.Vector3()).project(camera)
-      const x = (.5 + point.x * .5) * innerWidth, y = (.5 - point.y * .5) * innerHeight
-      return Math.min(x, innerWidth - x, y, innerHeight - y, ...[...document.querySelectorAll('.thumb:not([hidden])')].map(b => {
-        const r = b.getBoundingClientRect()
-        return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) - Math.max(r.width, r.height) / 2
+      const { button, instruments } = g.town.site.cabins.rigs.get(car).dashboard
+      return Math.min(...[button, instruments.speed].map(part => {
+        const point = part.getWorldPosition(new THREE.Vector3()).project(camera)
+        const x = (.5 + point.x * .5) * innerWidth, y = (.5 - point.y * .5) * innerHeight
+        return Math.min(x, innerWidth - x, y, innerHeight - y, ...[...document.querySelectorAll('.thumb:not([hidden]), .stick.rest')].map(b => {
+          const r = b.getBoundingClientRect()
+          return Math.hypot(Math.max(0, r.left - x, x - r.right), Math.max(0, r.top - y, y - r.bottom))
+        }))
       }))
     })
-    assert.ok(clearance > 24, 'a thumb button covers the centre of the wheel')
+    assert.ok(clearance > 24, 'a thumb button covers the wheel or speedometer')
     // A second finger can open the map without releasing the wheel first.
     const steering = { id: 1, x: width * .21, y: height * .74 }
     await send('touchStart', steering)
@@ -106,6 +116,50 @@ try {
     assert.equal(await atlas.locator('[aria-pressed="true"] span').innerText(), 'Bouncy castle')
     await back()
 
+    // A separate pedal lets the steering thumb wander downwards without
+    // reversing as soon as the driver coasts. A fresh drag can still reverse.
+    const pedal = await p.locator('.thumb.gas').boundingBox()
+    const gas = { id: 3, x: pedal.x + pedal.width / 2, y: pedal.y + pedal.height / 2 }
+    const turn = { id: 4, x: width * .2, y: height * .61 }
+    await send('touchStart', gas)
+    const stray = { ...gas, id: 5, x: gas.x + 8 }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas, stray] })
+    await send('touchEnd', stray)
+    await step()
+    assert.equal(await p.evaluate(() => clod.game.state.fling.foot.drive.gas), 1, 'second finger released the first')
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas, turn] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [gas, { ...turn, x: turn.x + 54, y: turn.y + 30 }] })
+    await p.waitForFunction(() => clod.input.stick.x > .97)
+    await step(25)
+    assert.ok(await p.evaluate(() => clod.game.guide.speed > 4 && clod.game.state.fling.foot.drive.gas === 1))
+    await send('touchEnd', gas)
+    await send('touchMove', { ...turn, x: turn.x + 50, y: turn.y + 46 })
+    await step(2)
+    assert.ok(await p.evaluate(() => clod.input.stick.x > .9 && clod.game.state.fling.foot.drive.gas === 0))
+    await send('touchEnd')
+    await send('touchStart', turn)
+    await send('touchMove', { ...turn, y: turn.y + 57 })
+    await p.waitForFunction(() => clod.input.stick.y < -.97)
+    await step(40)
+    assert.equal(await p.evaluate(() => clod.game.guide.gear), 'R')
+    await send('touchEnd')
+    await send('touchStart', gas)
+    await send('touchCancel')
+    await step()
+    assert.equal(await p.evaluate(() => clod.game.state.fling.foot.drive.gas), 0)
+
+    await p.evaluate(async () => {
+      const { guide, hud } = clod.game
+      guide.start(guide.courses[0])
+      hud.news("Police in pursuit of a van full of other people's money")
+      clod.step(3, 1 / 60, false)
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    assert.ok(await p.evaluate(() => {
+      const clock = document.querySelector('.tally')
+      return clock.textContent.includes(clod.game.guide.progress) && clock.checkVisibility({ opacityProperty: true }) &&
+        clock.getBoundingClientRect().bottom <= document.querySelector('.live.on').getBoundingClientRect().top
+    }), 'headline covered the trial clock')
     await p.evaluate(() => {
       const { game: g, step, THREE } = clod
       g.play('roam')
@@ -120,6 +174,11 @@ try {
     await p.locator('.thumb.stop').tap()
     await step()
     await p.locator('[data-digit="3"]').tap()
+    const diagram = p.locator('.phones [data-in=Gas]')
+    const rect = await diagram.boundingBox()
+    assert.ok(rect.width >= 24 && rect.height >= 40, 'driving help is too small to tap')
+    await diagram.tap()
+    assert.match(await p.locator('.says').innerText(), /accelerate/i)
     await p.locator('.phones [data-in=Map]').tap()
     assert.match(await p.locator('.says').innerText(), /street or floor map/i)
     if (process.env.OUT) await p.screenshot({ path: process.env.OUT + '/help-' + width + '.png' })

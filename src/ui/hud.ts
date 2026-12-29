@@ -68,7 +68,9 @@ export class Hud {
     this.chain.append(this.chainCount, this.chainName, h('div', {}, this.chainBar))
     const jobs = h('div', { class: 'right' }, this.tally, this.list)
     // The multiplier and news share the space below the directions on a phone.
-    new ResizeObserver(() => this.root.style.setProperty('--under', `${jobs.offsetTop + jobs.offsetHeight + 8}px`)).observe(jobs)
+    // A change of device can move the panel without resizing it. CSS owns its top.
+    new ResizeObserver(() => this.root.style.setProperty('--jobs', `${jobs.offsetHeight}px`)).observe(jobs)
+    new ResizeObserver(() => this.root.style.setProperty('--headline', `${this.live.offsetHeight}px`)).observe(this.live)
     this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox, this.directory.node)), jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
     this.root.prepend(this.directory.marker, this.tow)
     parent.append(this.root)
@@ -151,6 +153,7 @@ export class Hud {
     const place = drive ? this.directory.show(dt, guide, drive) : highDive ? 'High dive · Aim for the spray' : 'Free fall · Quarter pay'
     const where = tip ?? place
     const progress = drive ? guide.progress : ''
+    this.root.classList.toggle('car-name', !!drive?.car && !progress && !guide.trial && where === drive.car.name)
     this.setTally(progress ? (guide.trial ? `${progress}\n${where}` : progress) : where)
     this.root.classList.toggle('roaming', !!drive)
     this.root.classList.toggle('glance', !!drive && this.directory.glance)
