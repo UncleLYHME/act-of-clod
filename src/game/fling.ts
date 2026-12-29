@@ -503,7 +503,8 @@ export class Fling implements Shaken {
     if (t.brittle) {
       if (speed < 2) return 1
       this.shatter(t, limb.before)
-      ragdoll.scale(0.94)
+      if (t.spec.solidGlass) ragdoll.carryOn(0.94)
+      else ragdoll.scale(0.94)
       this.write(this.claim.impact(limb.part, t, Math.max(speed, 9)), at, speed)
       return 0.94
     }

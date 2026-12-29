@@ -285,6 +285,11 @@ export class Walker {
       const c = legs.computedCollision(i), o = c?.collider ? this.physics.ownerOf(c.collider) : undefined
       if (!c || o?.kind !== 'thing') continue
       if (Math.abs(c.normal1.y) > 0.6) {
+        if (o.thing.spec.solidGlass) {
+          this.bump(o.thing, Math.abs(vel.dot(c.normal1)), meet)
+          if (!this.on) return
+          if (o.thing.state === 'gone') continue
+        }
         if (c.normal1.y > 0) {
           this.floor = o.thing
           this.normal.set(c.normal1.x, c.normal1.y, c.normal1.z)
@@ -461,7 +466,7 @@ export class Walker {
     }
     for (const z of inside) if (!here.has(z)) inside.delete(z)
     for (const t of touching) {
-      if (t.brittle) this.bump(t, Math.hypot(this.vel.x, this.vel.z), meet)
+      if (t.brittle && !t.spec.solidGlass) this.bump(t, Math.hypot(this.vel.x, this.vel.z), meet)
       if (!this.on) return
     }
   }

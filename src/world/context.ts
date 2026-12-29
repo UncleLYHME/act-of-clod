@@ -166,11 +166,14 @@ export class Site {
   }
 
   /** A window pane that breaks. Panes share one instanced mesh, so a whole street of them is a single draw call. */
-  pane(o: { name: string; value: number; w: number; h: number; at: readonly [number, number, number]; ry: number; rx?: number; depth?: number; dressing?: Dressing }): Thing {
+  pane(o: { name: string; value: number; w: number; h: number; at: readonly [number, number, number]; ry: number; rx?: number; depth?: number; solid?: boolean; dressing?: Dressing }): Thing {
     const slot = this.glass.add(o.w, o.h, o.at, o.ry, o.rx), stock = o.dressing
     return this.add({
-      name: o.name, cover: 'glass', value: o.value, nature: 'glass', at: o.at, ry: o.ry,
+      name: o.name, cover: 'glass', value: o.value, nature: 'glass', at: o.at, ry: o.ry, solidGlass: o.solid,
       shapes: [{ kind: 'box', half: [o.w / 2, o.h / 2, o.depth ?? 0.16], rx: o.rx ?? 0 }],
+      // A clean, fast strike carries the projectile through the broken
+      // light. The surrounding bars still catch anything too wide.
+      onStrike: o.solid ? (_, { by, speed }) => by?.moving && !by.spec.axles ? Math.min(.81, 1 - 3 / speed) : 0 : undefined,
       debris: { bit: 'shard', color: [0xbfe3ea, 0x8fc6d8, 0xe3f2f0], n: Math.round(8 + o.w * o.h * 3) },
       skin: { place: () => undefined, show: (on) => {
         this.glass.show(slot, on)

@@ -4,6 +4,7 @@ import { LOOK } from '../gfx/surface.ts'
 import type { Shape, Thing } from '../physics/thing.ts'
 import { place, type Site } from './context.ts'
 import { doorLeaf } from './joinery.ts'
+import { sash } from './glazing.ts'
 import { workshop, wateringCan } from './pegboard.ts'
 import { Mower } from './mower.ts'
 import { CLIPPINGS, LAWNS } from './layout.ts'
@@ -78,7 +79,10 @@ export class Gardens {
       if (Math.abs(local.x) > h.w || Math.abs(local.z) > D) continue
       // A prone claimant on a low eave is still out in the rain.
       if (p.y >= H + h.rise * (1 - Math.abs(local.x) / h.w)) return false
-      return h.cover[local.x > 0 ? h.cover.length - 1 : 0]?.state === 'home'
+      if (h.cover.length === 1) return h.cover[0]!.state === 'home'
+      const row = h.cover.length / 2
+      const bay = Math.min(row - 1, Math.floor((local.z + D) * row / (2 * D)))
+      return h.cover[(local.x > 0 ? row : 0) + bay]?.state === 'home'
     }
     return false
   }
@@ -208,18 +212,34 @@ export class Gardens {
     const w = 2.5, rise = .91, pitch = Math.atan2(rise, w), slope = Math.hypot(w, rise)
     const s = this.s, at = place(x, z, ry), cover: Thing[] = []
     this.door(x, z, ry, w, rise, true, cover)
-    const shapes: Shape[] = [{ kind: 'box', half: [w, .065, .067], at: [0, H - .04, D] }]
+    const shapes: Shape[] = [
+      { kind: 'box', half: [.755, .069, .069], at: [0, H - .042, D] },
+      { kind: 'box', half: [.065, .061, D + .073], at: [0, H + rise, 0] },
+      { kind: 'box', half: [.034, H / 2, .051], at: [0, H / 2, -D] },
+    ]
     for (const e of [-1, 1]) {
-      const side = w - HALF - .32
-      s.pane({ name: 'Greenhouse', value: 240, w: side, h: H - .19, at: at(e * (HALF + .284 + side / 2), H / 2, D), depth: .036, ry })
-      s.pane({ name: 'Greenhouse', value: 240, w: w - .078, h: H - .19, at: at(e * w / 2, H / 2, -D), depth: .036, ry })
-      s.pane({ name: 'Greenhouse', value: 260, w: D * 2 - .08, h: H - .19, at: at(e * w, H / 2, 0), depth: .036, ry: ry + Math.PI / 2 })
-      cover.push(s.pane({ name: 'Greenhouse roof', value: 380, w: 2 * D, h: slope, depth: .035,
-        at: at(e * w / 2, H + rise / 2, 0), ry: ry + e * Math.PI / 2, rx: pitch - Math.PI / 2 }))
+      const edge = w - .063, jamb = HALF + .288
+      sash(s, at(e * (edge + jamb) / 2, 0, D), ry, edge - jamb, 2, 60)
+      sash(s, at(e * (edge + .034) / 2, 0, -D), ry, edge - .034, 3, 40)
+      sash(s, at(e * w, 0, 0), ry + Math.PI / 2, 2 * (D - .064), 4, 33)
+      const angle = e * Math.PI / 2, rx = pitch - Math.PI / 2
+      for (let i = -2; i <= 2; i++) {
+        shapes.push({ kind: 'box', half: [Math.abs(i) === 2 ? .0445 : .027, (slope + .15) / 2, .04],
+          at: [e * w / 2, H + rise / 2, i * D / 2], ry: angle, rx })
+        if (i < 2) cover.push(s.pane({
+          name: 'Greenhouse roof', value: 95, w: D / 2 - .05, h: slope, depth: .016, solid: true,
+          at: at(e * w / 2, H + rise / 2, (i + .5) * D / 2), ry: ry + angle, rx,
+        }))
+      }
+      for (const y of [.081, H - .052]) shapes.push(
+        { kind: 'box', half: [(w - HALF) / 2, .0635, .0435], at: [e * (w + HALF) / 2, y, D] },
+        { kind: 'box', half: [w / 2, .0635, .0435], at: [e * w / 2, y, -D] },
+        { kind: 'box', half: [.0435, .0635, D], at: [e * w, y, 0] },
+      )
       shapes.push(end(w, rise, e * D),
         { kind: 'box', half: [.126, H / 2, .059], at: [e * (HALF + .155), H / 2, D] },
         { kind: 'box', half: [.48, .224, 1.44], at: [e * 1.743, .224, 0] })
-      for (const f of [-1, 1]) shapes.push({ kind: 'box', half: [.052, H / 2, .052], at: [e * w, H / 2, f * D] })
+      for (const f of [-1, 1]) shapes.push({ kind: 'box', half: [.0625, H / 2, .064], at: [e * w, H / 2, f * D] })
       for (const f of [-1, 1]) marrow(s, at(e * 1.66, .719, f * .678), ry + Math.PI / 2 + f * .144)
     }
     s.add({
@@ -233,11 +253,10 @@ export class Gardens {
           rail(.258, H, .136, e * (HALF + .159), H / 2, D)
           b.box(.143, H - .18, .15, e * (HALF + .16), H / 2, D, TEAL, LOOK.paint, .01)
           for (const f of [-1, 1]) rail(.125, H, .128, w * e, H / 2, D * f)
-          for (const y of [.081, 1.06, H - .052]) {
-            const h = y === 1.06 ? .054 : .127
-            rail(w - HALF, h, .087, e * (w + HALF) / 2, y, D)
-            rail(w, h, .087, e * w / 2, y, -D)
-            rail(.087, h, D * 2, e * w, y, 0)
+          for (const y of [.081, H - .052]) {
+            rail(w - HALF, .127, .087, e * (w + HALF) / 2, y, D)
+            rail(w, .127, .087, e * w / 2, y, -D)
+            rail(.087, .127, D * 2, e * w, y, 0)
           }
           b.put(triangle, TEAL, LOOK.wood, 0, H, e * D)
           for (let i = -2; i <= 2; i++) {
@@ -247,12 +266,10 @@ export class Gardens {
           for (let i = -2; i <= 2; i++) {
             const pz = i * D / 2, width = Math.abs(i) === 2 ? .089 : .054
             b.box(slope + .15, .08, width, e * w / 2, H + rise / 2, pz, CREAM, LOOK.paint, 0, { rz: -e * pitch })
-            if (Math.abs(i) < 2) rail(.068, H, .048, e * w, H / 2, pz)
           }
-          rail(.045, H, .077, e * (HALF + w) / 2, H / 2, D)
-          for (let i = 0; i < 3; i++) rail(.045, H, .077, e * w * i / 3, H / 2, -D)
           b.at(e * 1.743, 0, 0, e * Math.PI / 2, () => planting(b))
         }
+        rail(.068, H, .102, 0, H / 2, -D)
         rail(1.51, .138, .137, 0, H - .042, D)
         rail(.13, .122, 2 * D + .146, 0, H + rise, 0)
       }),

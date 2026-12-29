@@ -90,6 +90,8 @@ export interface ThingSpec {
   friction?: number
   /** Breaks and lets you through even though it is not a fixed window. */
   shatters?: boolean
+  /** This pane can bear weight or stop a slow prop before it breaks. */
+  solidGlass?: boolean
   /** Rapier collision groups, for things that may stand inside each other. */
   groups?: number
   /** A yielding crash barrier slows a car without rupturing the fuel tank. */
@@ -193,7 +195,7 @@ export class Thing implements Insured {
       c.setMass(s.kind === 'box' && s.massless ? 0 : this.mass / parts).setFriction(spec.friction ?? 0.6).setRestitution(spec.bounce ?? 0.25)
       if (spec.bounce !== undefined) c.setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max)
       c.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
-      if (this.brittle) c.setSensor(true)
+      if (this.brittle && !spec.solidGlass) c.setSensor(true)
       if (spec.groups !== undefined) c.setCollisionGroups(spec.groups)
       const made = physics.world.createCollider(c, this.body)
       physics.own(made, { kind: 'thing', thing: this })

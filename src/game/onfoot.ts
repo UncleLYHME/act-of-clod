@@ -220,7 +220,7 @@ export class OnFoot implements Encounters {
       }
       return 1
     }
-    if (t.brittle) return this.hit(t, Math.max(into, 3), 0.85)
+    if (t.brittle) return t.spec.solidGlass && into < DOOR ? null : this.hit(t, Math.max(into, 3), 0.85)
     if (nature === 'fixed') return into > WALL && !spring ? this.splat(t, into) : 1
     if (t.state === 'loose' || nature === 'loose') {
       if (into > CLUTTER && !t.knocked) return this.hit(t, into, 0.9)

@@ -84,13 +84,19 @@ try {
     wait(27)
     need(events.includes('splash') && t.some(o => o.name === 'Watering can' && o.knocked), 'No spill')
 
-    const below = new T.Vector3(36.75, 1.62, 33)
+    // Aim between rafters. The old test point sat on the centre truss.
+    const below = new T.Vector3(36.75, 1.62, 33.4125)
     const roof = () => g.physics.world.castRay({ origin: below, dir: up, pointAt: () => below }, 2.5, true)
     const hit = roof(), glass = t.find(o => o.body.handle === hit?.collider.parent()?.handle)
-    need(glass?.name === 'Greenhouse roof' && Math.abs(hit.timeOfImpact - 1.178) < .022 && gardens.inside(below), 'Missing roof')
+    need(glass?.name === 'Greenhouse roof' && Math.abs(hit.timeOfImpact - 1.198) < .022 && gardens.inside(below), 'Missing roof')
     g.state.fling.shatter(glass, down)
     wait(3)
     need(!roof() && !gardens.inside(below) && gardens.inside(below.clone().setX(39.27)), 'Shelter did not follow broken glass')
+    below.z = 33
+    need(g.physics.ownerOf(roof().collider).thing.name === 'Greenhouse frame', 'Missing centre truss')
+    below.z = 32.5875
+    need(roof() && gardens.inside(below), 'Lost neighbouring light')
+    below.z = 33.4125
     g.town.reset()
     wait(4)
     need(roof() && gardens.inside(below) && !starter.rotation.y && !wheels[0].rotation.x && !mower.displaced, 'Reset')
