@@ -31,7 +31,7 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
     railPitch: rail?.pitch, workingHand: doorway.workingHand, gate: town.doors.entranceAt(pos, 5.5),
     counterTurn: counter?.turn,
     slope: counter?.slope ?? town.wheel.incline(pos, yaw) ?? town.harbour.ferry.incline(pos, yaw) ?? town.districts.incline(pos, yaw) ??
-      (doorway.drawingShut || town.gardens.inside(pos) || town.atCounter(pos) ? 0 :
+      town.counterSlope(pos, yaw) ?? (doorway.drawingShut || town.gardens.inside(pos) ? 0 :
         guide.inside || guide.tower ? guide.slope(yaw) : incline(pos, yaw)),
   }
 }

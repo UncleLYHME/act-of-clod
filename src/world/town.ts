@@ -373,8 +373,8 @@ export class Town {
   later(seconds: number, act: () => void): void {
     this.site.later(seconds, act)
   }
-  atCounter(p: THREE.Vector3): boolean {
-    return this.districts.inside(p) || this.tins.atCounter(p) || this.harbour.market.atCounter(p)
+  counterSlope(p: THREE.Vector3, yaw: number): number | null {
+    return this.districts.inside(p) || this.tins.atCounter(p) ? 0 : this.harbour.market.incline(p, yaw)
   }
 
   sheltered(p: THREE.Vector3): boolean {

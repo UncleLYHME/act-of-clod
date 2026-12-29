@@ -147,8 +147,16 @@ export class Market {
     return p.y < 4.17 && p.z > -219.86 && p.z < -209.53 && Math.abs(p.x) < 16.58
   }
 
-  atCounter(p: THREE.Vector3): boolean {
-    return this.underRoof(p) && Math.abs(p.x) > 3 && p.z > COUNTER - .64
+  /** Look just far enough down to see what the palm can reach. Lift
+   * back towards the crates when the fish leaves the ice. */
+  incline(p: THREE.Vector3, heading: number): number | null {
+    if (!this.underRoof(p) || Math.abs(p.x) <= 3 || p.z <= COUNTER - .64) return null
+    const st = this.stalls.find(st => Math.abs(st.x - p.x) <= 2.16)
+    if (!st || st.packed) return 0
+    const ease = THREE.MathUtils.smoothstep, z = p.z - COUNTER
+    const close = ease(z, .38, .86) * (1 - ease(z, .97, 1.78))
+    const across = 1 - ease(Math.abs(p.x - st.x), 1.18, 2.16)
+    return -.492 * close * across * ease(Math.cos(heading), .65, .94) * (1 - ease(st.surprise, 0, .39))
   }
 
   hint(p: THREE.Vector3): string | undefined {

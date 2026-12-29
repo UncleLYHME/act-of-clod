@@ -72,6 +72,21 @@ try {
       input.release('KeyW')
       wait(42)
       need(m.hint(w.pos).includes('Smack') && g.rig.eyes, 'Cannot aim')
+      // The price tickets used to line up exactly with the seller's face
+      // from the throwing spot. Check the outer edge, not just the stake.
+      const counter = g.physics.things.find(t => t.name === 'Catch of the day' && t.home.p.x === stall.x)
+      const tags = counter.spec.object.children.filter(c => c.isMesh && c.position.y > 1.1)
+      need(tags.length === 2, 'Missing prices')
+      const side = Math.sign(stall.x)
+      const cheek = stall.seller.at.clone().add(new T.Vector3(-side * .19, .61, 0)).project(clod.camera)
+      const belly = lot.t.home.p.clone().add(new T.Vector3(0, -.09, 0)).project(clod.camera)
+      need(belly.y > -.9 && belly.y < -.2, 'Cannot see which fish is in reach at lot ' + (i + 1))
+      need(m.incline(w.pos, Math.PI) === 0, 'Looking down when facing away from the counter')
+      for (const t of tags) {
+        const edge = new T.Vector3(side * t.geometry.parameters.width / 2, 0, 0)
+          .applyQuaternion(t.quaternion).add(t.position).add(counter.home.p).project(clod.camera)
+        need((cheek.x - edge.x) * side > .02, 'Price hides the fishmonger at lot ' + (i + 1))
+      }
       sounds.length = 0
       tap()
       wait(14)

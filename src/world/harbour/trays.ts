@@ -12,6 +12,20 @@ const OAK = 0xa46032, LIGHT = 0xd39658, WHITE = 0xfff4db, POT = 0x244952
 export const ICE = [0xeaf9fc, 0xa9ccdd, 0x98cccc, 0xc7e5ec]
 const chalk = { bg: '#133944', ink: '#fff4c7', border: '#da992f', res: 176 }
 const TICKET = [['LOIN', '$6.50'], ['CUTLETS', '$4.25'], ['SMOKED', '$5.95']] as const
+// Tip the tickets up towards the customer. Keep them either side of
+// the target lot, inside the space between the seller and the bell.
+const PRICE = { x: .507, y: 1.307, z: -.374, rx: -.28 }
+
+function lemon(b: Batch, x: number, h: number): void {
+  const rx = .39, y = h + .093
+  b.cyl(.084, .084, .037, x, y, -.01, 0xf8ac19, LOOK.gloss, 12, { rx })
+  const layer = (lift: number): [number, number] => [y + lift * Math.cos(rx), -.01 + lift * Math.sin(rx)]
+  b.cyl(.077, .077, .006, x, ...layer(.02), 0xfff4b2, LOOK.matte, 12, { rx })
+  b.cyl(.069, .069, .005, x, ...layer(.024), 0xffd136, LOOK.gloss, 12, { rx })
+  for (let i = 0; i < 4; i++) {
+    b.box(.005, .003, .141, x, ...layer(.027), 0xfff9c4, LOOK.matte, 0, { rx, ry: i * Math.PI / 4 })
+  }
+}
 
 /** Split lemons and steaks cut across the grain, bedded into ice.
  * Leave the front row clear for the three loose fish. */
@@ -30,10 +44,7 @@ function produce(b: Batch, i: number): void {
       b.gem(.147, 1, 0, .031, 0, kind.flesh, LOOK.gloss, { s: [.778, .318, 1.863] })
       for (const e of [-1, 1]) b.box(.125, .009, .019, 0, .075, e * .074, WHITE, LOOK.gloss, 0)
     })
-    if (j % 2) {
-      b.cyl(.084, .084, .046, x, h + .09, -.011, 0xf8ac19, LOOK.gloss, 10, { rx: .31 })
-      b.cyl(.068, .068, .046, x, h + .095, -.011, 0xffeb59, LOOK.gloss, 10, { rx: .31 })
-    }
+    if (j % 2) lemon(b, x, h)
   }
   for (const e of [-1, 1]) for (let i = 0; i < 9; i++) {
     b.gem(.074 + r() * .039, 0, e * (1.576 + r() * .11), 1.102, i * .099 - .38, i % 3 ? 0x4c9136 : 0x78a93e, LOOK.matte)
@@ -49,8 +60,8 @@ export function counter(s: Site, x: number, i: number): void {
       b.box(.105, 1.036, 1.093, e * 1.73, .518, 0, OAK, LOOK.wood, 0)
       b.box(3.52, .092, .074, 0, .517 + .397 * e, .556, POT, LOOK.paint, 0)
       b.box(3.566, .112, .059, 0, .988, e * .526, kind.bar, LOOK.gloss, 0)
-      b.box(.028, .408, .024, .917 * e, 1.262, -.279, LIGHT, LOOK.wood, 0)
-      b.box(.521, .291, .041, .917 * e, 1.418, -.279, WHITE, LOOK.matte, .008)
+      b.box(.021, .266, .019, PRICE.x * e, 1.169, PRICE.z, LIGHT, LOOK.wood, 0)
+      b.box(.356, .205, .018, PRICE.x * e, PRICE.y, PRICE.z, WHITE, LOOK.matte, .005, { rx: PRICE.rx })
     }
     b.box(1.812, .545, .065, 0, .517, .578, kind.bar, LOOK.paint, .023)
     b.box(1.612, .44, .078, 0, .517, .581, WHITE, LOOK.paint, .031)
@@ -59,9 +70,10 @@ export function counter(s: Site, x: number, i: number): void {
   name.position.set(0, .517, .627)
   object.add(name)
   for (const e of [-1, 1]) {
-    const tag = sign(e < 0 ? TICKET[i]! : ['WHOLE', ['$12.50', '$8.75', '$10.25'][i]!], .49, .261,
-      { font: 'form', bg: '#fff0cb', ink: '#842020', res: 256 })
-    tag.position.set(.917 * e, 1.418, -.252)
+    const tag = sign(e < 0 ? TICKET[i]! : ['WHOLE', ['$12.50', '$8.75', '$10.25'][i]!], .343, .192,
+      { font: 'form', bg: '#fff3d7', ink: '#721718', border: '#bd3832', res: 424 })
+    tag.rotation.x = PRICE.rx
+    tag.position.set(PRICE.x * e, PRICE.y - .013 * Math.sin(PRICE.rx), PRICE.z + .013 * Math.cos(PRICE.rx))
     object.add(tag)
   }
   s.add({ name: 'Catch of the day', nature: 'fixed', cover: 'contents', value: 185, at: [x, 0, COUNTER], object,
