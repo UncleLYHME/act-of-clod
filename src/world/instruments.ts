@@ -9,9 +9,9 @@ import { letter } from './plates.ts'
 const BLACK = 0x252538, INK = 0x112836, IVORY = 0xfff0c5, CHROME = 0xc5cfce, TRIM = 0x4d5159
 const FACE: Look = [.52, 0, .23, 0]
 const FLAT = { rx: Math.PI / 2 }
-const SPEED = { x: -.056, y: .035, r: .085, top: 100, steps: 5 }
-const REV = { x: -.209, y: .034, r: .046, top: 8, steps: 4 }
-const cluster = (van: boolean) => van ? .123 : 0
+const SPEED = { x: -.064, y: .035, r: .075, top: 100, steps: 5 }
+const REV = { x: -.215, y: .034, r: .046, top: 8, steps: 4 }
+const cluster = (van: boolean) => van ? .174 : .079
 const angle = (reading: number) => 2.29 - 4.58 * clamp(reading)
 
 function print(b: Batch, text: string, x: number, y: number, z: number, height: number, color: number): void {
@@ -58,7 +58,7 @@ function fascia(b: Batch, van: boolean): void {
   b.box(.256, .123, .009, lockerX(van), .026, .016, BLACK, LOOK.rubber, .006)
   for (const x of [-.08, .08]) b.box(.03, .045, .053, lockerX(van) + x, -.122, .02, TRIM, LOOK.metal, .007)
   b.box(.206, .031, .037, lockerX(van), -.122, .05, BLACK, LOOK.rubber, .013)
-  for (const x of [-width / 2 + .076, .135 + cluster(van), width / 2 - .076]) vent(b, x)
+  for (const x of [-width / 2 + .076, cluster(van) + .121, width / 2 - .076]) vent(b, x)
   b.at(cluster(van), 0, 0, 0, () => {
     b.box(.35, .194, .044, -.11, .029, .014, BLACK, LOOK.rubber, .02)
     dial(b, SPEED)

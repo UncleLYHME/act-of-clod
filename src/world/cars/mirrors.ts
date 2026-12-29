@@ -84,7 +84,7 @@ export class Mirrors {
     })
   }
 
-  aim(axles: Axles, cam: THREE.PerspectiveCamera): void {
+  aim(axles: Axles, cam: THREE.PerspectiveCamera, centre: number, lean: number): void {
     const { group, housing, rear } = this, { truck, chassis, root } = axles
     group.visible = true
     group.position.copy(root.position)
@@ -100,6 +100,8 @@ export class Mirrors {
     housing.scale.setScalar(.709 - .219 * narrow - .079 * pocket)
     housing.position.set((truck ? -.389 : -.36) + (.196 + wide * .113 - .058 * short) * (1 - narrow) - .011 * tall + .03 * pocket,
       (truck ? 1.173 : .867) + .017 * narrow, truck ? 1.356 : .309)
+    housing.position.x += centre
+    housing.position.y -= .023 * lean
     housing.rotation.y = .21 * (1 - narrow)
     housing.rotation.z = -.048 * (1 - narrow)
     if (truck !== this.truck) this.mount(truck)

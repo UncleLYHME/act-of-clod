@@ -124,10 +124,26 @@ try {
   await step(8)
   assert.ok(!await active(), 'restart should leave the cab')
 
-  await page.setViewportSize({ width: 390, height: 844 })
-  await board(true, true)
-  await page.evaluate(() => clod.step(2))
-  assert.ok((await pose())[2] > 90, 'portrait must give the driver room')
+  for (const truck of [false, true]) {
+    await board(truck, true)
+    for (const [width, height] of [[360, 872], [320, 568], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+      const [dial, hub, mirror] = await page.evaluate(() => {
+        const { game: g, step, THREE: T, camera } = clod
+        step(2)
+        const { car } = g.state.fling.foot.drive
+        const { dashboard } = g.town.site.cabins.rigs.get(car)
+        return [dashboard.instruments.speed, dashboard.button, g.rig.driverView.mirrors.housing].map(part => {
+          const p = part.getWorldPosition(new T.Vector3()).project(camera)
+          return [(p.x + 1) * innerWidth / 2, (1 - p.y) * innerHeight / 2]
+        })
+      })
+      assert.ok((await pose())[2] > 90 && dial[0] > 35 && dial[0] < hub[0] && hub[0] < width - 30,
+        'lost the speedometer or steering wheel ' + JSON.stringify({ width, truck, dial, hub }))
+      assert.ok(mirror[1] < height * .29 && dial[1] > height * .6, 'no road between the mirror and dash')
+    }
+  }
   await page.evaluate(() => {
     const { game: g, THREE: T, step } = clod, car = g.state.fling.foot.drive.car
     car.body.setTranslation(car.home.p.clone().add(new T.Vector3(0, .6, 0)), true)

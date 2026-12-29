@@ -97,11 +97,13 @@ export class DriverView {
     cam.quaternion.copy(root.quaternion).multiply(chassis.quaternion)
     if (truck) cam.position.set(-.389, 1.049, 1.004)
     else cam.position.set(-.36, .73, -.095)
-    // Sit a little higher and closer to the glass on a narrow phone.
-    // Keep the header behind the map, leaving a taller view of the road.
+    // Lean towards the dials in portrait without losing the road over the rim.
     const narrow = 1 - THREE.MathUtils.smoothstep(cam.aspect, .49, .89)
-    cam.position.y += narrow * (truck ? .012 : .021)
-    cam.position.z += narrow * (truck ? .061 : .07)
+    const tall = 1 - THREE.MathUtils.smoothstep(cam.aspect, .39, .47)
+    const centre = narrow * .095 + .022 * tall
+    cam.position.x += centre
+    cam.position.y -= narrow * .024
+    cam.position.z += narrow * (truck ? .012 : .023)
     const nod = calm ? 0 : axles.wear.nod
     if (!calm) {
       cam.position.x -= .063 * axles.wear.lean
@@ -110,10 +112,10 @@ export class DriverView {
     }
     cam.position.applyQuaternion(cam.quaternion).add(root.position)
     cam.rotateY(Math.PI - this.turn)
-    cam.rotateX(this.pitch - (truck ? .217 : .199) - .034 * narrow - .122 * nod)
-    cam.fov = (truck ? 81 : 75) + 24 * clamp((1.32 - cam.aspect) / .8) - (truck ? 7 : 5) * narrow
+    cam.rotateX(this.pitch - (truck ? .217 : .199) + .039 * narrow - .122 * nod)
+    cam.fov = (truck ? 81 : 75) + 24 * clamp((1.32 - cam.aspect) / .8) - 3 * narrow + 5 * tall
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
-    this.mirrors?.aim(axles, cam)
+    this.mirrors?.aim(axles, cam, centre, narrow)
   }
 }
