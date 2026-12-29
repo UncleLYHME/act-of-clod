@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 import { clamp } from '../../core/math.ts'
 import { surface, variant } from '../../gfx/surface.ts'
-import { onRoad } from '../../life/pavement.ts'
 import type { Thing } from '../../physics/thing.ts'
-import { paved } from '../ground.ts'
+import { roadbed } from '../cars/roadbed.ts'
 import { WASH } from '../layout.ts'
 import type { Yards } from '../streets/yards.ts'
 import { SIDE, type Visitor } from './cycle.ts'
@@ -106,10 +105,12 @@ export class Finish {
     if (!car?.spec.axles || car.state !== 'home') return
     if (!v) {
       const p = car.body.translation()
-      if (p.y < .59 || p.y > .91 || this.finishes.get(car)?.x === 1 || onRoad(p.x, p.z) || paved(p.x, p.z) || this.yards.paved(p.x, p.z, true)) return
+      if (p.y < .59 || p.y > .91 || this.finishes.get(car)?.x === 1) return
       const speed = car.body.linvel()
       const dirt = dt * Math.max(0, Math.hypot(speed.x, speed.z) - 1.9) * .0068
       if (dirt <= 0) return
+      const surface = roadbed(this.yards, p.x, p.z)
+      if (surface !== 'grass' && surface !== 'gravel') return
       const state = this.film(car)
       state.x = clamp(state.x + dirt)
       return

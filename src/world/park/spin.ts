@@ -2,7 +2,7 @@ import { clamp } from '../../core/math.ts'
 
 export const DISC = {
   x: -67.69, z: 86.4, radius: 2.265, deck: .235, lip: .187, boss: .835,
-  line: 3.41, speed: 4.55,
+  line: 3.41, speed: 4.55, pad: 5.43,
 } as const
 const { abs, max, sign } = Math
 const { speed } = DISC

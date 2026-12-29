@@ -2,6 +2,7 @@ import type { Batch } from '../gfx/batch.ts'
 import { makeRng } from '../core/math.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Bay } from './facade.ts'
+import type { Site } from './context.ts'
 
 const IRON = 0x445162, COLLAR = 0x677179
 
@@ -29,9 +30,11 @@ export function porch(b: Batch): void {
 
 /** The narrow service lanes end at the gardens. The setts sit flush with
  * the grass, with iron drains on the low side and grass breaking up the kerb. */
-export function lanes(b: Batch): void {
-  const r = makeRng(9983)
+export function lanes(s: Site): void {
+  const r = makeRng(9983), b = s.scenery
   const path = (x: number, z: number, yaw: number, length: number): void => {
+    const across = Math.abs(yaw) === Math.PI / 2
+    s.yards.paving(x, z, across ? length : 2.24, across ? 2.24 : length)
     b.at(x, 0, z, yaw, () => {
       b.box(2.24, 0.05, length, 0, -0.023, 0, 0x968979, LOOK.setts, 0)
       b.box(0.28, 0.056, length, 1.07, -0.021, 0, 0x756f6c, LOOK.paving, 0)

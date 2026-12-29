@@ -68,11 +68,13 @@ try {
       need(a.wear.airbag > 0, 'no deployment before garage')
     }
     function limpHome() {
-      for (const [x, z] of [[0, 122], [24.3, 130], [-61.42, 85], [-55.3, 86.6]])
+      for (const [x, z] of [[0, 122], [24.3, 130], [-61.42, 85], [-55.3, 86.6],
+        [0, 83.66], [25.1, 23.5], [-50.05, -65.5], [-19, -111.06], [0, -210], [60.8, 58.3], [60.8, 76],
+        [94.57, 36.43], [-94.57, 61.48]])
         need(town.districts.yards.paved(x, z, true), 'unmarked paving at ' + x + ',' + z)
       const cue = g.sound.play, burst = g.particles.burst, seen = [], bits = []
       g.sound.play = (name, opt) => {
-        if (name === 'scrape' || name === 'step') seen.push([name, opt.at.y, opt.step])
+        if (name === 'scrape' || name === 'step' || name === 'squeak') seen.push([name, opt.at.y, opt.step])
         cue(name, opt)
       }
       g.particles.burst = function (bit, pos, opt) {
@@ -80,10 +82,17 @@ try {
         burst.call(this, bit, pos, opt)
       }
       try {
-        for (const [x, z, surface] of [
-          [78.88, -121, null], [68, -121, tread.grass], [94.57, -121, tread.gravel], [0, 122, null],
+        const dirt = () => town.wash.finish.finishes.get(t)?.x ?? 0
+        const clean = dirt()
+        // The lane narrows behind number 3. Start in the gap between
+        // buildings so the van settles on the paving clear of the wall.
+        for (const [x, z, surface, across] of [
+          [78.88, -121, null], [0, 122, null], [25.1, 23.5, null], [5, 83.66, null, true],
+          [0, -210, null], [-64.1, 86.4, 'rubber'],
+          // The jogger stretches at -121 before setting off down the path.
+          [68, -121, tread.grass], [94.57, -125, tread.gravel],
         ]) {
-          put(x, z)
+          put(x, z, across ? Math.PI / 2 : 0)
           const q = new T.Quaternion().copy(body.rotation())
           for (const [i, tyre] of a.tyres.entries()) {
             const item = tyre.visible ? tyre : a.hubs[i]
@@ -93,12 +102,16 @@ try {
           }
           seen.length = bits.length = 0
           drive.grinding = 0
-          body.setLinvel({ x: 0, y: 0, z: 6 }, true)
+          body.setLinvel({ x: across ? 6 : 0, y: 0, z: across ? 0 : 6 }, true)
           tick()
           need(seen.length > 0 && seen[0][1] > .02 && seen[0][1] < .07, 'grinding above or below ground')
-          if (surface === null) need(seen[0][0] === 'scrape' && bits.includes('star'), 'no sparks on hard ground')
-          else need(seen[0][2] === surface && bits.includes('crumb') && !bits.includes('star'), 'wrong debris on soft ground')
+          if (surface === null || surface === 'rubber') {
+            need(dirt() === clean && !bits.includes('crumb'), 'mud on a finished surface')
+            if (surface === 'rubber') need(seen[0][0] === 'squeak' && !bits.includes('star'), 'rubber caught fire')
+            else need(seen[0][0] === 'scrape' && bits.includes('star'), 'no sparks on hard ground')
+          } else need(seen[0][2] === surface && bits.includes('crumb') && !bits.includes('star'), 'wrong debris on soft ground')
         }
+        need(dirt() > clean, 'no dirt from off-road driving')
         // Pitch the nose up, leaving the sound rear axle in contact.
         put(78.88, -121)
         body.setRotation(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -.24), true)

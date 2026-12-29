@@ -162,6 +162,7 @@ function gallery(s: Site, reflection: Reflection): THREE.Mesh {
 
 export function arcade(s: Site, reflection: Reflection): (time: number) => void {
   const b = new Batch()
+  s.yards.paving(0, -214.481, 51.47, 16.562)
   b.box(51.47, .04, 16.562, 0, -.012, -214.481, 0x968579, LOOK.setts, 0)
   b.box(5.68, .04, 16.49, 0, .001, -214.467, 0xbd9c7b, LOOK.paving, 0)
   for (const e of [-1, 1]) {

@@ -13,6 +13,7 @@ const INNER = .926
  * finished edges so the gardener can trim right up to each threshold. */
 export class Yards {
   private readonly plots: Patch[] = []
+  private readonly circles: { x: number; z: number; radius: number }[] = []
   readonly crop: Tuft[] = []
   private readonly b: Batch
   private promenade = false
@@ -25,6 +26,7 @@ export class Yards {
   /** The meadow skips all cleared ground. Tyres still turn up soil in planted rows. */
   paved = (x: number, z: number, hardOnly = false): boolean => {
     if (this.promenade && reach(x, z) >= INNER - .0008) return true
+    for (const p of this.circles) if ((x - p.x) ** 2 + (z - p.z) ** 2 <= p.radius ** 2) return true
     for (const p of this.plots) {
       if (hardOnly && !p.hard) continue
       if (Math.abs(p.x - x) < p.halfX && Math.abs(p.z - z) < p.halfZ) return true
@@ -67,6 +69,11 @@ export class Yards {
   /** Level with the grass, including paving laid by the fair and the park. */
   paving(x: number, z: number, w: number, d: number): void {
     this.clear(x, z, w, d, true)
+  }
+
+  /** Leave the lawn intact between a circular walk and the railway. */
+  circle(x: number, z: number, radius: number): void {
+    this.circles.push({ x, z, radius })
   }
 
   /** Drill wheat in rows. These are the same bending, mowable stems

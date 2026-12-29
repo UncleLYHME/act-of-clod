@@ -24,11 +24,14 @@ const SLABS: readonly Slab[] = [
 /** Paving, or the kerb round it. The rest is road and grass. */
 export const paved = (x: number, z: number): boolean => SLABS.some(([, x0, x1, z0, z1]) => x > x0 - 0.12 && x < x1 + 0.12 && z > z0 - 0.12 && z < z1 + 0.12)
 
+/** Include the full width of the painted asphalt, up to the kerb. */
+export const asphalt = (x: number, z: number): boolean =>
+  (Math.abs(x) < 5.2 && z > -42 && z < 48) || (z > -12.2 && z < -3.8 && Math.abs(x) < BORDER.end) || newRoad(x, z)
+
 /** Height under a shoe. Let the toe climb the bevel before the whole
  * sole is over it, without moving the physical edge of the pavement. */
 export function footing(x: number, z: number): number {
-  const road = (Math.abs(x) < 5.2 && z > -42 && z < 48) || (z > -12.2 && z < -3.8 && Math.abs(x) < BORDER.end) || newRoad(x, z)
-  const base = road ? .02 : 0
+  const base = asphalt(x, z) ? .02 : 0
   if (z < -50 && x * x + (z + 62) ** 2 < 121) return .19
   let edge = -.24
   for (const [, x0, x1, z0, z1] of SLABS) {
@@ -43,7 +46,7 @@ export function footing(x: number, z: number): number {
 /** Roads, pavements, the plaza, and the rest of the world pretending to be further away. */
 export function ground(s: Site): Thing {
   const b = s.scenery
-  lanes(b)
+  lanes(s)
   boulevard(b)
   const width = STUDIO.rx + 2, depth = STUDIO.rz + 2
   b.box(10.4, 0.1, 90, 0, -0.03, 3, 0x8a8086, LOOK.asphalt, 0)

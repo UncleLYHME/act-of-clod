@@ -1,13 +1,10 @@
 import * as THREE from 'three'
 import { TREAD } from '../audio/tread.ts'
 import { clamp } from '../core/math.ts'
-import { onRoad } from '../life/pavement.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
+import { roadbed } from '../world/cars/roadbed.ts'
 import { hubRadius } from '../world/cars/suspension.ts'
-import { paved } from '../world/ground.ts'
-import { gravel } from '../world/parkway.ts'
-import { footpath } from '../world/streets/plan.ts'
 import type { FlingWorld } from './fling.ts'
 
 const p = new THREE.Vector3()
@@ -27,9 +24,14 @@ export function scrape(world: FlingWorld, car: Thing, q: THREE.Quaternion, speed
     p.y += .043 - hit.timeOfImpact
     const k = clamp(speed / 9, .34, 1)
     const push = { x: -walker.vel.x * .19, y: 1.2, z: -walker.vel.z * .19 }
-    const { x, z } = p
-    const grit = p.y < .1 && gravel(x, z)
-    if (p.y < .1 && !onRoad(x, z) && !paved(x, z) && !footpath(x, z) && !town.districts.yards.paved(x, z, true)) {
+    const surface = p.y < .1 ? roadbed(town.districts.yards, p.x, p.z) : 'hard'
+    if (surface === 'rubber') {
+      sound.play('squeak', { at: p, k: .57 * k })
+    } else if (surface === 'timber') {
+      sound.play('step', { at: p, step: TREAD.boards, k })
+      particles.burst('crumb', p, { n: 3, speed: 1.3, size: .032, life: .34, color: [0xd6aa69, 0x925232], push })
+    } else if (surface !== 'hard') {
+      const grit = surface === 'gravel'
       const snow = walker.grip < .2, wet = !snow && walker.grip < .8
       const step = snow ? TREAD.snow : wet ? TREAD.wet : grit ? TREAD.gravel : TREAD.grass
       sound.play('step', { at: p, step, k: .92 * k })

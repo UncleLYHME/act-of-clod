@@ -59,6 +59,8 @@ export class FloralClock {
   private readonly keyTop = prototype('winding-key', windingKey)
   constructor(s: Site) {
     this.s = s
+    s.yards.circle(X, Z, 7.51)
+    s.yards.paving(X, Z + 9.946, 1.802, 5.54)
     s.add({ name: 'Floral clock', at: [X, 0, Z], cover: 'street', value: 0, nature: 'fixed',
       object: clockFace(), shapes: [footing()] })
     pointer(s, true)

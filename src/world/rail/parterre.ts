@@ -139,6 +139,8 @@ function slabs(third?: number, offset = new THREE.Vector3()): Shape[] {
 
 export function parterre(s: Site): void {
   const { x, z } = CENTRE
+  s.yards.circle(x, z, 7.573)
+  s.yards.paving(x, z - 9.617, 1.802, 5.146)
   const surface = new Batch()
   fine(() => {
     surface.cyl(7.573, 7.573, .023, 0, -.003, 0, 0xb39b77, LOOK.plaster, 96)

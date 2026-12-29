@@ -19,7 +19,7 @@ export function circle(s: Site): void {
     const ring = (r: number, width: number, colour: number, a = 0, f = TAU) =>
       b.put(new THREE.RingGeometry(r - width / 2, r + width / 2, f === TAU ? 64 : 4, 1, a, f), colour, LOOK.matte, 0, .01, 0, { rx: -PI / 2 })
     fine(() => {
-      b.cyl(5.428, 5.43, .031, 0, -.027, 0, NAVY, LOOK.asphalt, 64)
+      b.cyl(DISC.pad - .002, DISC.pad, .031, 0, -.027, 0, NAVY, LOOK.asphalt, 64)
       b.cyl(5.04, 5.04, .031, 0, -.021, 0, 0x398486, LOOK.asphalt, 64)
       b.cyl(line, line, .031, 0, -.014, 0, 0xb95b3b, LOOK.asphalt, 56)
     })
