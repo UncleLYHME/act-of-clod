@@ -102,7 +102,7 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
       b.box(.04, .04, l, e * .754, .327, z, TRIM, LOOK.rubber, .01)
       b.box(.02, .02, l, e * .77, .351, z, 0xe1e0d6, LOOK.metal, 0)
     }
-    b.box(.028, .075, .29, e * .874, -.17, -.494, 0x3e4952, LOOK.rubber, .01)
+    b.box(.028, .075, .29, e * .885, -.17, -.494, 0x3e4952, LOOK.rubber, .01)
     if (taxi) checks(b, e, false)
   }
   if (color === 0xd9583f && !taxi) {

@@ -74,7 +74,9 @@ function panel(b: Batch, s: number, van: boolean, paint: number, cap: number, ta
     b.box(.12, .24, .027, s * 1.026, .8, 1.46, 0x7c93a2, LOOK.metal, .013)
     b.box(.24, .052, .05, s * .973, .702, 1.494, INK, LOOK.rubber, .01)
   } else {
-    b.box(.028, .075, length - .042, s * .874, -.17, z, 0x3e4952, LOOK.rubber, .01)
+    // The rolled lip of the door skin reaches 8 mm past the nominal
+    // width. Leave the face of the rubbing strip proud of that bevel.
+    b.box(.028, .075, length - .042, s * .885, -.17, z, 0x3e4952, LOOK.rubber, .01)
     b.box(.155, .046, .055, s * .817, .392, .553, INK, LOOK.rubber, .01)
     b.box(.212, .134, .133, s * .944, .435, .535, cap, LOOK.gloss, .062)
     b.box(.153, .082, .025, s * .95, .438, .471, 0x7d91a6, LOOK.metal, .012)
