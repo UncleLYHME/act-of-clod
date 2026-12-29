@@ -43,7 +43,7 @@ export function drench(g: Game, p: Vector3, shelter: boolean, driving: boolean) 
   if (line) town.footprints.immerse(g.ragdoll, line, g.doll.soles)
   const fountain = basin && town.spout.erupting && p.y < 7 && p.y > WATER - .28
   const arch = Math.abs(p.x - WASH.x) < 2.16 && Math.abs(Math.abs(p.z - WASH.z) - WASH.gate) < .734 && p.y < 3.93
-  const spray = driving ? 0 : fountain ? 1 : arch ? town.wash.cycle.spray : 0
+  const spray = driving ? 0 : fountain ? 1 : arch ? town.wash.cycle.spray : town.districts.works.wet(p)
   const spot = driving ? null : sprinkler.spot
   head.squint = !driving && (sprinkler.splashedFace || spray > .42)
   return { line, spray, rain, spot }

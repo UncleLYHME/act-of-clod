@@ -71,6 +71,12 @@ export class Wash {
     if (at.z > z + gate && at.z < start - 2.1) return driving ? 'Rollers ahead · Stay between the lines' : 'Splash & Dash · Walk through'
   }
 
+  /** A broken hydrant can wet the paint and start the wipers even
+   * far from the wash. It doesn't run the rollers or award the wash. */
+  douse(car: Thing, dt: number, amount: number): void {
+    if (car.state === 'home' && car.spec.axles) this.finish.douse(dt, car, amount)
+  }
+
   splash(at: THREE.Vector3, k: number): boolean {
     if (at.y > .39 || !onRails(at)) return false
     this.s.particles.burst('drop', at, { n: 6, color: [0x98d4e8, 0xc8edff], spread: .096, life: .25, size: .014 + k * .012,

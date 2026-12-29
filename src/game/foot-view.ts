@@ -24,7 +24,7 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
     striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
     valve: town.railway.valve(pos, yaw),
     sidestep: foot.mowing.side(yaw) ?? town.stunts.stand.view(pos, yaw) ?? town.wash.pump.side(pos, yaw) ?? town.carts.side(pos, yaw)
-      ?? town.railway.sprinkler.side(pos, yaw) ?? town.districts.post.side(pos, yaw),
+      ?? town.railway.sprinkler.side(pos, yaw) ?? town.districts.post.side(pos, yaw) ?? town.districts.works.side(pos, yaw),
     airborne: !walker.grounded, recovering: walker.recovering, panorama: foot.panorama, mowing: foot.mowing.busy,
     hand: doorway.focus, atLatch: doorway.atLatch,
     lookout, turnTo: foot.mowing.heading ?? doorway.heading ?? foot.stairHeading ?? (lookout ? 0 : rail?.heading),

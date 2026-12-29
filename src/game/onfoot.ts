@@ -288,7 +288,7 @@ export class OnFoot implements Encounters {
     this.me.underfoot?.spec.onTread?.(at, k)
     const step = this.me.onStairs ? TREAD.stairs : town.indoors(this.me.pos) ? TREAD.indoor
       : town.spout.wade(at, .39 + k * 1.19) || town.harbour.water.wade(at, .39 + k * 1.19) ? TREAD.pool
-      : town.wash.splash(at, k) || town.railway.sprinkler.splash(at, k) ? TREAD.wet
+      : town.wash.splash(at, k) || town.railway.sprinkler.splash(at, k) || town.districts.works.splash(at, k) ? TREAD.wet
       : this.me.grip < .2 ? TREAD.snow : this.me.grip < .8 ? TREAD.wet : TREAD.pavement
     town.footprints.strike(at, this.me.yaw, step, left, this.me.soles)
     let cue = treadOf(step, this.me.soles?.kind)

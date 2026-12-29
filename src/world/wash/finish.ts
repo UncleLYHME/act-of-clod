@@ -121,6 +121,10 @@ export class Finish {
     const spray = Math.abs(Math.abs(v.z) - WASH.gate) < v.half + .11
     const scrub = Math.abs(v.z - SIDE) < v.half + .74
     if (!spray && !scrub) return
+    const state = this.douse(dt, car, pump, scrub, spray)
+    if (scrub) state.z = Math.min(.95, state.z + dt * 1.94 * pump)
+  }
+  douse(dt: number, car: Thing, pump: number, scrub = false, spray = true): THREE.Vector3 {
     const state = this.film(car)
     state.x = Math.max(0, state.x - dt * pump * (scrub ? 1.58 : .3))
     state.y = 1
@@ -129,6 +133,6 @@ export class Finish {
       car.spec.axles!.wet = 2.47
       state.z = Math.max(0, state.z - dt * 1.75)
     }
-    if (scrub) state.z = Math.min(.95, state.z + dt * 1.94 * pump)
+    return state
   }
 }

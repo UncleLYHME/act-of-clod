@@ -351,7 +351,7 @@ export class Town {
     this.railway.step(h)
     this.playground.step(h)
     this.wash.step(h, this.driven)
-    this.districts.step(h)
+    this.districts.step(h, this.parked, this.wash)
     this.tins.step(h)
     this.spout.step(h)
   }

@@ -1,5 +1,7 @@
 import type * as THREE from 'three'
 import type { Thing } from '../../physics/thing.ts'
+import type { Wash } from '../wash/wash.ts'
+import { Roadworks } from '../waterworks/roadworks.ts'
 import { AirMail } from '../post/round.ts'
 import { depot, staff, underDepot } from '../post/depot.ts'
 import type { Site } from '../context.ts'
@@ -14,6 +16,7 @@ import { GRAIN, millYard } from '../mill/yard.ts'
 import { Sails } from '../mill/sails.ts'
 
 export class Districts {
+  readonly works: Roadworks
   readonly post: AirMail
   readonly press: Press
   readonly rounds = new Rounds()
@@ -32,12 +35,14 @@ export class Districts {
     this.press = windfall(s, y)
     this.post = new AirMail(s, van)
     depot(s, y)
+    this.works = new Roadworks(s, y)
   }
   fill(): void {
     millHands(this.s, this.rounds, this.grist)
     avenues(this.s, this.rounds)
     marketDay(this.s, this.rounds, this.press)
     staff(this.s, this.rounds, this.post)
+    this.works.staff(this.rounds)
   }
 
   inside(p: THREE.Vector3): boolean {
@@ -50,7 +55,7 @@ export class Districts {
   }
   hint(p: THREE.Vector3): string | undefined {
     if (this.inside(p)) return this.grist.hint(p)
-    return this.press.hint(p)
+    return this.press.hint(p) ?? this.works.hint(p)
   }
   watch(p: THREE.Vector3, yaw: number) {
     return this.press.watch(p, yaw)
@@ -58,10 +63,11 @@ export class Districts {
   incline(p: THREE.Vector3, yaw: number): number | null {
     return this.grist.control.incline(p, yaw) ?? this.press.control.incline(p, yaw)
   }
-  step(h: number): void {
+  step(h: number, cars: readonly Thing[], wash: Wash): void {
     this.rounds.step(this.s, h)
     this.press.step(h)
     this.post.step(h)
+    this.works.step(h, cars, wash)
     this.grist.step(h, this.sails.speed)
     this.sails.step(h, this.s.time, this.grist.load)
   }
@@ -70,6 +76,7 @@ export class Districts {
     this.sails.reset()
     this.press.reset()
     this.post.reset()
+    this.works.reset()
     this.grist.reset()
   }
 }

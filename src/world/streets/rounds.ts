@@ -187,7 +187,11 @@ export class Rounds {
   private readonly alert = (p: THREE.Vector3) => {
     for (const person of this.people) person.flinch(p)
   }
-  add(s: Site, round: Round): void { this.people.push(new Resident(s, round, this.rng)) }
+  add(s: Site, round: Round): Actor {
+    const resident = new Resident(s, round, this.rng)
+    this.people.push(resident)
+    return resident.actor
+  }
 
   reset(s: Site): void {
     for (const p of this.people) p.reset(s, this.alert)
