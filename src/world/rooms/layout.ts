@@ -21,16 +21,21 @@ const hits = (a: Box, b: Box, gap: number): boolean => Math.abs(a.x - b.x) < a.w
 
 /** Leave room for the swept quarter circle and the person pulling it.
  * Rear rooms have the hinges on the opposite side in room coordinates. */
-export function inSwing(room: Space, box: Box): boolean {
+export function inSwing(room: Space, box: Box, pull = false): boolean {
   const rear = room.door === 'front'
   const toward = (box.x - (room.centre ?? 0)) * (rear ? -1 : 1)
   const into = (half: number, depth: number): boolean => {
     const edge = depth - box.d
     if (toward + half + box.w > -.15 &&
       Math.hypot(Math.max(0, toward + half - box.w), Math.max(0, edge)) < half * 2 + .15) return true
-    // Double-ended passages have their own clear lane. At a wide door
-    // the visitor can push away if the shop display prevents a pull.
-    if (room.aisle) return false
+    // Prefer to leave both standing positions in Doors.pullToOpen
+    // clear. In a tight storeroom one side may have to push instead.
+    if (room.aisle) {
+      if (!pull) return false
+      const occupied = (x: number, z: number) =>
+        Math.hypot(Math.max(0, Math.abs(toward - x) - box.w), Math.max(0, Math.abs(depth - z) - box.d)) < .4
+      return occupied(half + .2, half + .42) || occupied(.442 - half, half * 2 + .24)
+    }
     // Step back beside the latch, come round the end of the open door,
     // then step away with the handle as it closes.
     const blocks = (x: number, z: number) =>
@@ -74,12 +79,13 @@ function place(keys: readonly ItemKey[], room: Space, r: Rng, compact: boolean):
       taken.push({ x: side * (w / 2 - 0.58), z: start + (deep - start) * k, w: 0.58, d: 0.68 })
     }
   }
-  const fits = (key: ItemKey, x: number, z: number, turn: number, star: boolean): boolean => {
+  const fits = (key: ItemKey, x: number, z: number, turn: number, star: boolean, display?: 'pull' | 'push'): boolean => {
     const [hx, , hz] = ITEMS[key].half, c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), half = { w: c * hx + s * hz, d: s * hx + c * hz }, side = w / 2 - 0.16 - half.w
     if (side < 0 || hi - half.d < lo + half.d) return false
     // slots are asked for in shares of the space that is left
     const at: Box = { x: x * side, z: lo + half.d + z * (hi - lo - half.d * 2), ...half }
-    if (taken.some((t) => hits(at, t, 0.08)) || hits(at, doorway, star ? 0.1 : 0) || inSwing(room, at)) return false
+    if (display && !out.length && at.z < 1.8) return false
+    if (taken.some((t) => hits(at, t, 0.08)) || hits(at, doorway, star ? 0.1 : 0) || inSwing(room, at, display === 'pull')) return false
     taken.push(at)
     out.push({ key, x: at.x, z: at.z, turn, lift: 0 })
     return true
@@ -99,8 +105,24 @@ function place(keys: readonly ItemKey[], room: Space, r: Rng, compact: boolean):
     const spots: [number, number, number][] = i === 0 && !room.aisle && !compact
       ? [[flip * r.range(0, 0.5), r.range(0.4, 0.62), face + jitter], [flip * -0.6, 0.5, face], [0, 0.5, face], [0, 0.5, away + Math.PI / 2]]
       : round
-    // Catch the visitor's eye as they come through the tailor's door.
-    if (room.shop && room.aisle && key === 'fitting') spots.unshift([1, .78, -.52])
+    if (room.aisle && i < 2 && seat < 0 && !compact) {
+      // Visitors walk from street to yard. Keep the feature in front of
+      // them as they enter, even in the rooms with a door at each end.
+      if (room.shop && key === 'fitting' && fits(key, 1, .78, -.52, false)) return
+      // Put the companion on the other side of the aisle, so a wardrobe
+      // can't hide the skeleton. Work towards the door in short rooms.
+      const side = out[0] ? -Math.sign(out[0].x) : -flip
+      const back = Math.min(.87 + .22 * jitter, 5.4 / deep) - i * .08
+      for (const pull of ['pull', 'push'] as const) for (const angles of [[.41 + .42 * jitter, .16, 0], [Math.PI / 2]]) {
+        for (let k = 10; k >= 2; k--) for (const angle of angles) {
+          const z = back * k / 10
+          if (fits(key, side, z, -side * angle, false, pull) || (!i && fits(key, -side, z, side * angle, false, pull))) return
+        }
+      }
+    }
+    if (room.aisle && i >= 2) {
+      for (const [x, z, turn] of round) if (fits(key, x, z, turn, false, 'pull')) return
+    }
     // Make a sightline across the room. Keep any bed or chest by the
     // window, clear of both the screen and the hall door.
     if (seat >= 0 && !compact) {

@@ -93,7 +93,11 @@ try {
     check(!pane.visible, 'mirror outlived its frame')
     site.goods.hide(piece, false)
     const heard = [], play = g.sound.play.bind(g.sound)
-    g.sound.play = (key, o) => { if (key === 'glass') heard.push(key); play(key, o) }
+    g.sound.play = (key, o) => {
+      // A window or a bottle elsewhere in town can break on the same tick.
+      if (key === 'glass' && o?.at && p.distanceToSquared(o.at) < .1 ** 2) heard.push(key)
+      play(key, o)
+    }
     const strikes = []
     for (const offset of [-.14, .14]) {
       face(.76, offset)
@@ -111,6 +115,7 @@ try {
       check(!u.broken.value, 'glass cracked during wind-up')
       wait(3)
       check(hit && thing.knocked && u.broken.value, 'a smack left the mirror intact')
+      check(heard.length === strikes.length + 1, 'expected one shatter at the mirror for each smack')
       const point = u.hit.value.clone(), { width, height } = pane.geometry.parameters
       const onGlass = new T.Vector3((point.x - .5) * width, (point.y - .5) * height + .024, .044)
       check(Math.sign(point.x - .5) === Math.sign(offset) && onGlass.distanceTo(hit) < .002, 'fracture missed the palm')

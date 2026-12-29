@@ -77,6 +77,25 @@ test('hotel piano keys face the hallway door', () => {
   assert.ok(put && Math.cos(put.turn) < -0.95)
 })
 
+test('visitors see the feature in each part of the street-to-yard route', () => {
+  let seen = 0
+  PLANS.forEach((spec, i) => {
+    if (spec.base) return
+    const { cols, floors, bays } = baysOf(spec), c = cols >> 1
+    const bay = bays[c]!, back = rearBay(wellOf(spec, cols, floors), c, bay)
+    for (const row of [0, 1]) {
+      const room = town[i]![c + row * cols]!, feature = room.put[0]!
+      const dx = (row ? bay.x - back.x : 0) - feature.x, dz = feature.z - .68
+      const distance = Math.hypot(dx, dz)
+      const facing = Math.sin(feature.turn) * dx + Math.cos(feature.turn) * dz
+      assert.ok(dz > 1 && distance < 6, room.name + ' is outside the entry view')
+      assert.ok(facing > .25 * distance, room.name + ' shows the back of ' + feature.key)
+      seen++
+    }
+  })
+  assert.equal(seen, 48)
+})
+
 test('no two rooms in town are the same', () => {
   const titles = new Map<string, number>(), looks = new Map<string, number>(), count = (m: Map<string, number>, k: string): void => void m.set(k, (m.get(k) ?? 0) + 1)
   for (const r of rooms) {
@@ -143,7 +162,7 @@ test('furniture stands inside its room and not inside other furniture', () => {
         }
         const axis = !spec.base && n < 2 * cols && n % cols === (cols >> 1) ? bay.x : room.x
         const aisle = !spec.base && n < 2 * cols && n % cols === (cols >> 1) ? .6 : 0
-        assert.ok(!inSwing({ w, deep, door: rear ? 'front' : 'back', centre: axis - room.x, aisle }, a),
+        assert.ok(!inSwing({ w, deep, door: rear ? 'front' : 'back', centre: axis - room.x, aisle }, a, deep >= ROOM),
           `${r.name}: ${a.key} blocks the swing`)
         const distance = rear ? a.z : deep - a.z
         // A shoulder-width capsule must fit beside the latch as it opens,
