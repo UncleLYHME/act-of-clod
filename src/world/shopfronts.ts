@@ -138,14 +138,12 @@ function display(b: Batch, name: string, width: number, color: number, warm: boo
   }
 }
 
-function shop(b: Batch, w: number, name: string, color: number, side: number, r: Rng): void {
-  const x = side * .547, pane = w - 1.61, door = -side * (w / 2 - .778)
-  const warm = r.chance(.55), glass = warm ? r.pick(LAMP) : 0x567680, finish = warm ? LIT : GLASS
-  b.box(w - .17, 2.953, .132, 0, 1.452, .044, color, LOOK.paint, 0)
-  for (const e of [-1, 1]) {
-    b.box(.135, 2.585, .237, e * (w / 2 - .142), 1.274, .123, color, LOOK.paint, 0)
-    b.box(.196, .189, .284, e * (w / 2 - .142), .104, .128, LEAD, LOOK.matte, 0)
-  }
+/** Work in the coordinates of the whole flat. At a hard enough impact
+ * these sections separate with their mouldings and paint still attached. */
+export type Section = (x: number, y: number, w: number, h: number, depth: number,
+  draw: (b: Batch) => void, knock?: 'latch' | 'clink') => void
+
+function shopDoor(b: Batch, door: number, color: number, glass: number, finish: Look): void {
   paint(b, door, 1.206, .121, 1.039, 2.35, NAVY)
   paint(b, door, 1.214, .137, .922, 2.199, color)
   paint(b, door, 1.449, .154, .737, 1.508, glass, finish)
@@ -154,12 +152,19 @@ function shop(b: Batch, w: number, name: string, color: number, side: number, r:
     door + .078 * (i - 2.5), 1.405 - .011 * (i - 2.5), .19, { rz: -.139, s: .0071 }))
   paint(b, door, .418, .15, .724, .356, NAVY)
   b.box(1.148, .158, .469, door, .07, .209, PORTLAND, LOOK.matte, 0)
+  paint(b, door, 1.908, .212, .984, .073, NAVY)
+}
+
+function shopWindow(b: Batch, x: number, pane: number, color: number, glass: number, finish: Look, warm: boolean, name: string): void {
   paint(b, x, 1.464, .131, pane, 1.895, NAVY)
   paint(b, x, 1.487, .144, pane - .138, 1.737, glass, finish)
   b.at(x, 0, 0, 0, () => display(b, name, pane - .132, color, warm))
   for (const e of [-1, 1]) paint(b, x + e * pane * .181, 1.48, .219, .069, 1.77, NAVY)
-  paint(b, 0, 1.908, .234, w - .393, .073, NAVY)
+  paint(b, x, 1.908, .234, pane + .088, .073, NAVY)
   b.box(pane + .134, .125, .314, x, .56, .132, GOLD, LOOK.paint, 0)
+}
+
+function fascia(b: Batch, w: number, color: number, name: string, r: Rng): void {
   b.box(w - .076, .583, .315, 0, 2.823, .144, color, LOOK.paint, 0)
   for (const y of [2.56, 3.079]) paint(b, 0, y, .317, w - .226, .035, GOLD)
   const size = Math.min(.367, (w - .664) / name.length)
@@ -183,22 +188,44 @@ function balcony(b: Batch, w: number, y: number, r: Rng): void {
   }
 }
 
-/** One shop or house, in the same mesh as its breakaway plywood wall. */
-export function frontage(b: Batch, block: number, lot: number, x: number, w: number, storey: number, brick: number): void {
+/** Return the balcony to be installed on the first upstairs panel. */
+export function frontage(section: Section, block: number, lot: number, x: number, w: number, storey: number, brick: number): (upper: Batch) => void {
   const r = makeRng(641 + block * 7 + lot), side = r.chance(.5) ? 1 : -1
   const color = ENAMEL[(block * 5 + lot + r.int(0, 1) * 3) % ENAMEL.length]!, light = r.chance(.32)
   const trade = w > 3.158 && r.chance(block % 5 < 2 ? .89 : .32)
-  b.at(x, 0, .06, 0, () => {
-    b.box(w, SHOP_HEIGHT, .164, 0, SHOP_HEIGHT / 2, -.04, trade ? LEAD : brick, LOOK.brick, 0)
-    b.box(w - .018, .146, .41, 0, 3.184, .164, trade ? LEAD : IVORY, LOOK.matte, 0)
-    if (trade) shop(b, w, NAMES[(block * 5 + lot) % NAMES.length]!, color, side, r)
-    else {
-      const hasBay = w > 3.133, opening = hasBay ? 1.051 : 1.27
-      porch(b, hasBay ? side * (w / 2 - .905) : 0, opening, color, light)
-      if (hasBay) bay(b, -side * .776, w - 2.036, light, color)
-    }
-    if (w > 2.7 && r.chance(.398)) balcony(b, w, SHOP_HEIGHT + storey * (r.chance(.739) ? .127 : 1.127), r)
+  const name = NAMES[(block * 5 + lot) % NAMES.length]!
+  const warm = trade && r.chance(.55), glass = warm ? r.pick(LAMP) : 0x567680, finish = warm ? LIT : GLASS
+  const hasBay = w > 3.133, door = trade ? 1.327 : hasBay ? 1.703 : w, h = trade ? 2.52 : 3.064
+  const doorSide = trade ? -side : side
+  function leaf(e: number, width: number, draw: (b: Batch) => void): void {
+    const u = e * (w - width) / 2
+    section(x + u, h / 2, width, h, trade ? .29 : .468, b => b.at(x, 0, .06, 0, () => {
+      b.box(width, h, .164, u, h / 2, -.04, trade ? LEAD : brick, LOOK.brick, 0)
+      if (trade) {
+        b.box(width - .085, h, .132, u - e * .0425, h / 2, .044, color, LOOK.paint, 0)
+        b.box(.135, 2.524, .237, e * (w / 2 - .142), 1.258, .123, color, LOOK.paint, 0)
+        b.box(.196, .189, .284, e * (w / 2 - .142), .104, .128, LEAD, LOOK.matte, 0)
+      }
+      draw(b)
+    }), e === doorSide ? 'latch' : 'clink')
+  }
+  leaf(doorSide, door, b => {
+    if (trade) shopDoor(b, doorSide * (w / 2 - .778), color, glass, finish)
+    else porch(b, hasBay ? doorSide * (w / 2 - .905) : 0, hasBay ? 1.051 : 1.27, color, light)
   })
+  if (w > door) leaf(-doorSide, w - door, b => {
+    if (trade) shopWindow(b, -doorSide * .547, w - 1.61, color, glass, finish, warm, name)
+    else bay(b, -doorSide * .776, w - 2.036, light, color)
+  })
+  section(x, (SHOP_HEIGHT + h) / 2, w, SHOP_HEIGHT - h, .389, b => b.at(x, 0, .06, 0, () => {
+    b.box(w, SHOP_HEIGHT - h, .164, 0, (SHOP_HEIGHT + h) / 2, -.04, trade ? LEAD : brick, LOOK.brick, 0)
+    b.box(w - .018, .146, .41, 0, 3.184, .164, trade ? LEAD : IVORY, LOOK.matte, 0)
+    if (trade) fascia(b, w, color, name, r)
+  }))
+  return b => {
+    if (w > 2.7 && r.chance(.398)) b.at(x, 0, .06, 0, () =>
+      balcony(b, w, SHOP_HEIGHT + storey * .127, r))
+  }
 }
 
 /** Set back behind the smaller houses, the big terraces have a continuous

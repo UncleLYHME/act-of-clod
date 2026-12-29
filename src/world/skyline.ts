@@ -3,7 +3,7 @@ import { makeRng, type Rng } from '../core/math.ts'
 import type { Batch } from '../gfx/batch.ts'
 import { LOOK, looks, PATTERN } from '../gfx/surface.ts'
 import { oval, STUDIO } from './layout.ts'
-import { arcade, frontage, SHOP_HEIGHT } from './shopfronts.ts'
+import { arcade, frontage, SHOP_HEIGHT, type Section } from './shopfronts.ts'
 import type { Shape } from '../physics/thing.ts'
 
 const COPING = 0xead2b0, SLATE = 0x525369, OXIDE = 0x477978, IRON = 0x424455, BRICK = 0x965543
@@ -13,12 +13,12 @@ const CITY = [0xa78883, 0xaca2a6, 0x998795, 0x89859c, 0xb6a193, 0x8c90a1, 0xb39d
  * baked before the wall turns to follow the oval, and move with falling flats.
  * Use the three finish channels for coordinates and a lighting seed on that
  * face only. The other five faces are ordinary unpainted masonry. */
-function wall(b: Batch, w: number, h: number, depth: number, x: number, y: number, front: number, color: number, seed: number, column = 2.12): void {
+function wall(b: Batch, w: number, h: number, depth: number, x: number, y: number, front: number, color: number, seed: number, column = 2.12, start = 0): void {
   const box = new THREE.BoxGeometry(), uv = box.getAttribute('uv'), normal = box.getAttribute('normal')
   const columns = Math.max(1, Math.round(w / column)), rows = Math.max(1, Math.round(h / 3.12))
   const finish = new Float32Array(normal.count * 4)
   for (let i = 0; i < normal.count; i++) {
-    if (normal.getZ(i) > 0) finish.set([columns * uv.getX(i), rows * uv.getY(i), Math.round(seed * 100) / 100, PATTERN.towers], i * 4)
+    if (normal.getZ(i) > 0) finish.set([columns * uv.getX(i), start + rows * uv.getY(i), Math.round(seed * 100) / 100, PATTERN.towers], i * 4)
     else finish.set(depth < 0.3 ? LOOK.wood : LOOK.plaster, i * 4)
   }
   box.setAttribute('aLook', looks(finish))
@@ -26,7 +26,7 @@ function wall(b: Batch, w: number, h: number, depth: number, x: number, y: numbe
 }
 
 /** A saw-cut silhouette on the destructible set, complete with a timber back. */
-export function paintedStreet(b: Batch, r: Rng, w: number, h: number, block: number): Shape[] {
+export function paintedStreet(b: Batch, r: Rng, w: number, h: number, block: number, section: Section): Shape[] {
   const shapes: Shape[] = []
   const panel = (x: number, y: number, width: number, height: number): void => {
     shapes.push({ kind: 'box', half: [width / 2, height / 2, 0.104], at: [x, y - h / 2, 0] })
@@ -37,26 +37,39 @@ export function paintedStreet(b: Batch, r: Rng, w: number, h: number, block: num
     const bw = i === n - 1 ? w / 2 - x : (w / n) * r.range(0.8, 1.2), bh = h * r.range(0.72, 1), c = r.pick(tones)
     const cx = x + bw / 2, seed = (bh * 2.34) % 60
     panel(cx, bh / 2 + 0.05, bw, bh)
-    const upper = bh - SHOP_HEIGHT, storey = upper / Math.round(upper / 3.12)
-    wall(b, bw, upper, 0.12, cx, bh - upper / 2, 0.06, c, seed, 1.95)
-    frontage(b, block, i, cx, bw, storey, c)
-    const cap = i % 2 ? SLATE : COPING
-    b.box(bw + 0.08, 0.34, 0.22, cx, bh - 0.14, 0, cap, LOOK.matte, 0)
-    b.box(bw + 0.17, 0.135, 0.31, cx, bh + 0.045, 0.01, cap, LOOK.matte, 0)
-    b.box(bw, 0.15, 0.212, cx, bh - storey, 0, COPING, LOOK.matte, 0)
-    if (r.chance(0.5)) {
-      const px = cx + bw * 0.26
-      panel(px, bh + 0.94, 0.7, 1.76)
-      b.box(0.72, 1.34, 0.12, px, bh + 0.7, 0, BRICK, LOOK.brick, 0)
-      b.box(0.88, 0.16, 0.19, px, bh + 1.4, 0, COPING, LOOK.matte, 0)
-      for (const e of [-1, 1]) b.box(0.19, 0.52, 0.13, px + e * 0.19, bh + 1.69, 0, BRICK, LOOK.matte, 0)
-    } else if (bw > 4.8) {
-      const width = bw * 0.57
-      panel(cx, bh + 0.82, width, 1.55)
-      b.box(width, 1.3, 0.12, cx, bh + 0.65, 0, SLATE, LOOK.tiles, 0)
-      b.box(width - 0.54, 0.38, 0.12, cx, bh + 1.49, 0, SLATE, LOOK.matte, 0)
-      b.box(width * 0.6, 0.84, 0.04, cx, bh + 0.69, 0.07, 0x363652, LOOK.paint, 0)
-      for (const e of [-1, 1]) b.box(0.13, 1.3, 0.19, cx + e * width * 0.41, bh + 0.65, 0, COPING, LOOK.matte, 0)
+    const upper = bh - SHOP_HEIGHT, rows = Math.round(upper / 3.12), storey = upper / rows
+    const lower = frontage(section, block, i, cx, bw, storey, c)
+    for (let k = 0; k < rows; k++) {
+      const y = SHOP_HEIGHT + storey * (k + .5)
+      section(cx, y, bw, storey, .22, b => {
+        wall(b, bw, storey, .12, cx, y, .06, c, seed, 1.95, k)
+        // Dull timber battens on the bare side. Their seams and grain
+        // become visible as each storey turns over in a collapse.
+        for (const e of [-1, 1]) b.box(.116, storey - .09, .064, cx + e * (bw / 2 - .143), y, -.085, 0x906545, LOOK.wood, 0)
+        const bar = bw - .438, rise = storey - .441
+        b.box(Math.hypot(bar, rise), .147, .053, cx, y, -.084, 0xa07a50, LOOK.wood, 0,
+          { rz: (i % 2 ? 1 : -1) * Math.atan2(rise, bar) })
+        if (!k) lower(b)
+        if (k + 1 < rows) return
+        const cap = i % 2 ? SLATE : COPING
+        b.box(bw + 0.08, 0.34, 0.22, cx, bh - 0.14, 0, cap, LOOK.matte, 0)
+        b.box(bw + 0.17, 0.135, 0.31, cx, bh + 0.045, 0.01, cap, LOOK.matte, 0)
+        b.box(bw, 0.15, 0.212, cx, bh - storey, 0, COPING, LOOK.matte, 0)
+        if (r.chance(0.5)) {
+          const px = cx + bw * 0.26
+          panel(px, bh + 0.94, 0.7, 1.76)
+          b.box(0.72, 1.34, 0.12, px, bh + 0.7, 0, BRICK, LOOK.brick, 0)
+          b.box(0.88, 0.16, 0.19, px, bh + 1.4, 0, COPING, LOOK.matte, 0)
+          for (const e of [-1, 1]) b.box(0.19, 0.52, 0.13, px + e * 0.19, bh + 1.69, 0, BRICK, LOOK.matte, 0)
+        } else if (bw > 4.8) {
+          const width = bw * 0.57
+          panel(cx, bh + 0.82, width, 1.55)
+          b.box(width, 1.3, 0.12, cx, bh + 0.65, 0, SLATE, LOOK.tiles, 0)
+          b.box(width - 0.54, 0.38, 0.12, cx, bh + 1.49, 0, SLATE, LOOK.matte, 0)
+          b.box(width * 0.6, 0.84, 0.04, cx, bh + 0.69, 0.07, 0x363652, LOOK.paint, 0)
+          for (const e of [-1, 1]) b.box(0.13, 1.3, 0.19, cx + e * width * 0.41, bh + 0.65, 0, COPING, LOOK.matte, 0)
+        }
+      })
     }
     x += bw
   }

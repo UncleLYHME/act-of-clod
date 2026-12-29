@@ -7,6 +7,7 @@ import { LOOK } from '../gfx/surface.ts'
 import type { Shape, Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
 import { portal } from './portal.ts'
+import { Flat, Timber } from './flats.ts'
 import { mural, paintedStreet } from './skyline.ts'
 
 import { BORDER, oval, reach, STUDIO } from './layout.ts'
@@ -123,7 +124,7 @@ export function studio(s: Site, reflect?: (face: THREE.Mesh) => void): () => voi
 
 /** The rest of the city. Plywood. Goes over if you lean on it and through if you do not stop. */
 export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => boolean): void {
-  const r = makeRng(31)
+  const r = makeRng(31), timber = new Timber(s)
   for (let i = 0; i < 78; i++) {
     // Leave a delivery lane behind the market.
     const t = (i / 78) * Math.PI * 2, p = oval(t, Math.abs(i - 39) <= 3 ? .981 : .952)
@@ -133,22 +134,16 @@ export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => b
     const w = Math.min(r.range(9, 12), tangent * .952 * Math.PI * 2 / 78 - .39), h = r.range(13, 25)
     if (Math.abs(p.z + 8) < 9 || busy(p.x, p.z, 5)) continue
     const shapes: Shape[] = []
-    const id = s.goods.of(`flat${i}`, k => shapes.push(...paintedStreet(k, r, w, h, i)), [p.x, 0, p.z], p.ry)
-    // the mesh is built from the ground up, the body has its origin in the middle
-    const pivot = new THREE.Vector3()
+    const at = [p.x, 0, p.z] as const
+    const flat = new Flat(s, i, at, p.ry, h)
+    const braces = s.goods.of(`flat${i}`, k => shapes.push(...paintedStreet(k, r, w, h, i, flat.section)), at, p.ry)
     s.add({
       name: 'Skyline, plywood', cover: 'building', value: 520, nature: 'bolted', at: [p.x, h / 2, p.z], ry: p.ry, mass: 55, grip: 130, friction: 0.8, bounce: 0.05, shapes,
-      debris: { bit: 'crumb', color: [0xc79a62, 0xd9b48a, 0xb97a6a], n: 44 }, skin: { place: (q, rot) => s.goods.place(id, pivot.set(0, -h / 2, 0).applyQuaternion(rot).add(q), rot), show: (on) => s.goods.show(id, on) },
+      debris: { bit: 'crumb', color: [0xc79a62, 0xd9b48a, 0xb97a6a], n: 44 }, skin: flat.skin(braces),
+      onSmack: (me, hit) => flat.knock(me, hit),
+      onReset: () => flat.reset(),
       onKnock: (t) => s.sound.play('snap', { at: t.body.translation() }),
-      onStrike: (me, hit) => {
-        if (hit.speed < 13) return 0
-        s.particles.burst('crumb', hit.at, { n: 46, speed: 8, size: 0.34, life: 4, color: [0xc79a62, 0xd9b48a, 0xb97a6a, 0xa99aa8], spread: 2, push: { x: hit.v.x * 0.5, y: hit.v.y * 0.4 + 2, z: hit.v.z * 0.5 } })
-        s.particles.burst('puff', hit.at, { n: 6, speed: 4, size: 0.5, life: 1.2, color: 0xe8d9b5, spread: 1.5 })
-        s.sound.play('crunch', { at: hit.at })
-        s.sound.play('snap', { at: hit.at })
-        me.remove()
-        return 0.78
-      },
+      onStrike: (me, hit) => flat.split(timber, me, hit),
     })
   }
 }
