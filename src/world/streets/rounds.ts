@@ -19,6 +19,8 @@ export interface Round {
   speed?: number
   welcome?: Act
   working?: () => Act | undefined
+  /** A worker with one post can walk out to serve a customer, then return. */
+  call?: () => Stop | undefined
 }
 
 class Kerb extends Frontages {
@@ -106,7 +108,8 @@ class Resident {
   step(s: Site, h: number, visitor: THREE.Vector3 | undefined, velocity: THREE.Vector3 | undefined): void {
     const { round: r, actor: a, walk } = this
     if (!a.up) return this.recover()
-    const [x, z, yaw, job, pause, take] = r.stops[this.index]!
+    const call = r.call?.()
+    const [x, z, yaw, job, pause, take] = call ?? r.stops[this.index]!
     const near = visitor && a.at.distanceToSquared(visitor) < 10 && Math.abs(a.at.y - visitor.y) < 1.41
     a.eyes.turn *= .94
     a.eyes.nod *= .94
@@ -117,6 +120,10 @@ class Resident {
     }
     if (this.lost) return walk.wait('scratch', h)
     const fixed = r.stops.length === 1
+    if (fixed && r.call && Math.hypot(a.at.x - x, a.at.z - z) > .043) {
+      walk.go(x, z, r.speed ?? a.who.gait.walk, 'walk', h)
+      return
+    }
     if (!fixed && near && velocity && Math.hypot(velocity.x, velocity.z) < 5.3 &&
       walk.giveWay(visitor, velocity, h)) {
       // The visitor can be standing right on a bend in the route. Do

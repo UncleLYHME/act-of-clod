@@ -15,7 +15,7 @@ type Tone = keyof typeof TONES
 
 /** Everything somebody can have on or about them. 0 is always nothing. */
 export const HATS = ['none', 'bowler', 'bobble', 'hard', 'police', 'chef', 'cap', 'balaclava', 'nightcap', 'party', 'headphones', 'top', 'sun', 'glasses', 'crown'] as const
-export const PROPS = ['none', 'phone', 'mug', 'case', 'sack', 'baton', 'paper', 'umbrella', 'broom', 'pan', 'balloon', 'bags', 'brush', 'spoon', 'mallet', 'foam', 'cue'] as const
+export const PROPS = ['none', 'phone', 'mug', 'case', 'sack', 'baton', 'paper', 'umbrella', 'broom', 'pan', 'balloon', 'bags', 'brush', 'spoon', 'mallet', 'foam', 'cue', 'wrench'] as const
 export const GARMENTS = ['none', 'coat', 'dress', 'apron', 'hivis', 'tie', 'dungarees', 'scarf', 'tunic', 'bib', 'rucksack', 'gown', 'lap'] as const
 export const HAIRS = ['bald', 'short', 'long', 'bun', 'quiff', 'afro', 'fringe', 'pigtails', 'ring'] as const
 export type Hat = (typeof HATS)[number]
@@ -189,6 +189,14 @@ export function wardrobe(plain = false): THREE.BufferGeometry {
   hold('mug', (b) => b.cyl(0.055, 0.05, 0.12, X, Y, 0.09, RED, LOOK.gloss, 8, { rx: -1.4 }))
   hold('case', (b) => luggage(b, false))
   hold('sack', (b) => { round(b, 0.24, X, Y - 0.2, -0.05, 0xd9c090, LOOK.matte, { s: [0.95, 1.1, 0.95] }); b.cyl(0.1, 0.05, 0.1, X, Y + 0.05, -0.05, 0xc9a870, LOOK.matte, 7).box(0.02, 0.2, 0.1, X - 0.23, Y - 0.2, -0.05, 0x3f6f3a, LOOK.matte, 0) })
+  // The socket points along the forearm when held at a wheel nut.
+  hold('wrench', b => {
+    b.box(.064, .074, .211, X, -.285, .012, INK, LOOK.rubber, .01)
+    b.cyl(.062, .065, .195, X, -.297, .09, RED, LOOK.paint, 10)
+    b.cyl(.048, .043, .07, X, -.409, .09, INK, LOOK.rubber, 9)
+    b.cyl(.023, .026, .062, X, -.47, .09, STEEL, LOOK.metal, 7)
+    b.box(.098, .125, .059, X, -.276, -.103, RED, LOOK.gloss, .013)
+  })
   hold('baton', (b) => b.cyl(0.03, 0.035, 0.5, X, Y - 0.05, 0.18, INK, LOOK.gloss, 7, { rx: 1.57 }))
   hold('paper', (b) => {
     for (const e of [-1, 1]) b.at(e * 0.135, 0.14, 0.44, e * 0.22, () => {

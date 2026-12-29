@@ -92,6 +92,22 @@ export const ACTS = {
   rob: (l, t) => { step(l, t, 0.95, 0.9, 1.6, 0.13); l.armR = 2.5; l.elbowR = 1.5; l.outR = 0.25; l.elbowL = 1.5; l.lean = 0.2; l.turn = sin(t * 0.23) > 0.6 ? 1.1 : 0 },
   chase: (l, t) => { step(l, t, 1, 1.1, 1.7, 0.13); l.armR = 2.3 + sin(t * 1.7) * 0.5; l.elbowR = 0.3; l.elbowL = 1.4; l.lean = 0.28; l.nod = -0.2 },
   carry: (l, t, g) => { step(l, t, g.stride, 0, g.stride, 0.02); l.armL = l.armR = 1.35; l.elbowL = l.elbowR = 0.25; l.lean = -0.06 },
+  tighten: (l, t) => {
+    const pulse = beat(t, 3.68)
+    l.armR = 1.216 - .063 * pulse
+    l.elbowR = .424 + .047 * pulse
+    l.outR = 0
+    l.armL = 1.015
+    l.elbowL = .564
+    l.outL = -.762
+    l.lean = .06 + .012 * pulse
+    l.turn = -.303
+    l.nod = .443
+    l.legR = .294
+    l.kneeR = .258
+    l.legL = -.134
+    l.up = -.012
+  },
   /** Hand over hand, and then lean on it. */
   haul: (l, t) => { const k = max(0, sin(t * 2.6)), s = sin(t * 5.2); l.armL = 1.75 - k * 0.7 + s * 0.35; l.armR = 1.75 - k * 0.7 - s * 0.35; l.elbowL = 0.3 + k * 0.7; l.elbowR = 0.3 + k * 0.7; l.lean = 0.08 - k * 0.42; l.legL = 0.45 + k * 0.15; l.legR = -0.3; l.kneeL = 0.35 + k * 0.4; l.kneeR = 0.15 + k * 0.2; l.nod = -0.25; l.up -= 0.05 + k * 0.05 },
   play: (l, t) => { l.legL = 0.3; l.legR = -0.25; l.kneeL = 0.3; l.armR = 0.9 + sin(t * 5) * 0.75; l.elbowR = 0.7; l.spin = sin(t * 5) * 0.3; l.roll = sin(t * 2.5) * 0.1; l.lean = 0.15; l.elbowL = 1.1; l.up = abs(sin(t * 5)) * 0.03 },
@@ -156,6 +172,7 @@ export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate
 /** The right hand is spoken for. */
 function hold(l: Limbs, prop: Prop): void {
   if (prop === 'umbrella') { l.armR = 0.59; l.elbowR = 1.56; l.outR = 0.17 }
+  else if (prop === 'wrench') { l.armR = .17 + l.armR * .21; l.elbowR = .64; l.outR = .25 }
   else if (prop === 'mug') { l.armR = 0.35 + l.armR * 0.1; l.elbowR = 1.35; l.outR = 0.1 }
   else if (prop === 'phone') { l.armR = 0.75; l.elbowR = 1.35; l.outR = -0.05; l.nod += 0.3 }
   else if (prop === 'case' || prop === 'bags' || prop === 'sack') { l.armR = Math.min(0.37, l.armR * 0.25); l.elbowR = 0.05; l.outR = 0.23 }

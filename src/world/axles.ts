@@ -29,6 +29,10 @@ function rim(b: Batch, radius: number): void {
   b.cyl(r * 0.095, r * 0.095, 0.287, 0, 0, 0, 0x484e63, LOOK.metal, 12, flat)
 }
 
+export function roadWheel(radius: number): THREE.Mesh {
+  return prototype(`tyre${radius}`, b => rim(b, radius))
+}
+
 /** Positive local Z is forwards. The wheels on the inside of a corner travel less far. */
 export class Axles {
   readonly root = new THREE.Group()
@@ -90,7 +94,7 @@ export class Axles {
     for (const bumper of this.bumpers) chassis.add(bumper.mesh, bumper.exposed)
     const y = truck ? -0.45 : -0.34
     for (const e of [-1, 1]) for (const z of truck ? [-1.25, 1.25] : [-1.08, 1.12]) {
-      const tyre = prototype(`tyre${this.radius}`, b => rim(b, this.radius))
+      const tyre = roadWheel(this.radius)
       tyre.position.set(e * (truck ? 0.902 : 0.812), y, z)
       this.root.add(tyre)
       this.wheels.push(tyre)

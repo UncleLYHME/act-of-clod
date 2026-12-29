@@ -154,7 +154,7 @@ export class Drive {
     this.brake = this.leaving || town.lift.busy || c.pull || c.flop
     const speed = walker.vel.length()
     const yaw = walker.yaw, forwardSpeed = walker.vel.x * Math.sin(yaw) + walker.vel.z * Math.cos(yaw)
-    const turn = this.brake ? -c.x : guide(walker.pos, yaw, forwardSpeed, -c.x)
+    const turn = town.lift.busy ? 0 : this.brake ? -c.x : guide(walker.pos, yaw, forwardSpeed, -c.x)
     this.steer = damp(this.steer, turn, c.x ? 11 : 15, dt)
     // Wash rollers turn the wheels directly, bypassing the steering rack.
     const lock = turn === -c.x ? this.car.spec.motor?.lock ?? 1 : 1

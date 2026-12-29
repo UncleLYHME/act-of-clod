@@ -3,7 +3,10 @@ import { clamp } from '../../core/math.ts'
 import { GRAVITY } from '../../physics/physics.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
+import type { Rounds, Stop } from '../streets/rounds.ts'
 import type { Yards } from '../streets/yards.ts'
+import { Feeder } from './feeder.ts'
+import { workshop } from './equipment.ts'
 import { fittingBay } from './shop.ts'
 
 export const BAY = { x: -30, z: 78.25, span: 2.14 }
@@ -17,6 +20,7 @@ const speed = new THREE.Vector3(), turn = new THREE.Quaternion(), axis = new THR
 export class Lift {
   private readonly site: Site
   private readonly rack: ReturnType<typeof fittingBay>
+  private readonly feeder: Feeder
   private readonly centre = new THREE.Vector3(x, 1, z)
   private car?: Thing
   private time = 0
@@ -34,6 +38,36 @@ export class Lift {
   constructor(s: Site, yards: Yards) {
     this.site = s
     this.rack = fittingBay(s, yards, BAY)
+    workshop(s, yards, x, z)
+    this.feeder = new Feeder(this.rack.house)
+  }
+
+  staff(rounds: Rounds): void {
+    // Stand one forearm and one socket away from the rim. The right
+    // hand is a little to one side of the worker's centre line.
+    for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      const facing = -side * Math.PI / 2
+      const post = (truck: boolean): Stop => [
+        x + side * (truck ? 1.708 : 1.613),
+        z + end * (truck ? 1.25 : 1.101) + side * .283,
+        facing, 'tighten',
+      ]
+      const small = post(false), large = post(true)
+      rounds.add(this.site, {
+        name: 'Tyre fitter', speed: 1.912,
+        dress: { build: 0, prop: 'wrench', hat: end < 0 ? 'cap' : side < 0 ? 'glasses' : 'headphones', garment: 'dungarees',
+          legs: side < 0 ? 0x264463 : 0x26575b, coat: side === end ? 0xb44335 : 0xffc451 },
+        stops: [[x + side * 3.125, small[1], facing, 'stand']], welcome: 'wave',
+        working: () => {
+          if (!this.car || this.time > FIT - .21) return
+          const i = (side === this.direction ? 2 : 0) + (end === this.direction ? 1 : 0)
+          if (this.car.spec.axles!.wear.wheels[i] === 1) return 'stand'
+        },
+        call: () => this.car && this.time > .31 && this.time < 3.118
+          ? this.car.spec.axles!.truck ? large : small
+          : undefined,
+      })
+    }
   }
 
   get busy(): boolean { return !!this.car }
@@ -43,6 +77,7 @@ export class Lift {
     this.car = this.finished = undefined
     this.hold = this.time = this.height = this.reach = 0
     this.ready = this.stopped = this.cancelled = this.mended = false
+    this.feeder.clear()
     this.rack.move(0, 0, 0)
   }
 
@@ -86,6 +121,7 @@ export class Lift {
       this.car = t
       this.base = p.y
       this.direction = Math.sign(front)
+      this.feeder.load(t.spec.axles!, this.direction)
       this.time = this.hold = 0
       this.cancelled = this.mended = false
       this.site.sound.play('latch', { at: this.centre })
@@ -104,8 +140,12 @@ export class Lift {
     const before = this.time
     this.time += h
     const now = this.time, s = this.site
-    if (before < .43 && now >= .43) s.sound.play('roller', { at: this.centre, k: .86 })
+    this.feeder.step(t.spec.axles!, h, FIT - now, this.cancelled)
+    if (before < .43 && now >= .43) s.sound.play('hydraulics', { at: this.centre })
     if (before < HIGH && now >= HIGH) s.sound.play('clink', { at: this.centre })
+    if (before < 1.821 && now >= 1.821 || before < 2.507 && now >= 2.507) {
+      s.sound.play('wrench', { at: this.centre, k: now < FIT ? .62 : .87 })
+    }
     if (before < FIT && now >= FIT) {
       t.spec.collision?.refit(t)
       s.sound.play('clatter', { at: this.centre, k: .56 })
@@ -113,7 +153,7 @@ export class Lift {
     if (before < DOWN && now >= DOWN) {
       s.cabins.glaze(t)
       this.mended = true
-      s.sound.play('drains', { at: this.centre, k: .42 })
+      s.sound.play('steam', { at: this.centre, k: .43 })
     }
     const level = (now < HIGH ? now / HIGH : (END - now) / (END - DOWN))
     this.height = RISE * smooth(level, .36, 1)

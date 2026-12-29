@@ -1,6 +1,26 @@
 import { any, scatter, type Sfx } from './synth.ts'
 
 export const COACHWORK = {
+  // An electric pump takes the load and stops at the upper limit.
+  hydraulics: (s, k) => {
+    const r = any(.98, 1.04)
+    s.noise({ hz: [343, 858, 618], dur: 1.023, q: .83, vol: .31 * k, attack: .082, hold: .78 })
+      .tone({ hz: [63, 113, 111, 114, 108, 93], dur: 1.064, wave: 'triangle', vol: .342 * k, attack: .038, hold: .77 })
+      .tone({ hz: [219, 468 * r, 456 * r, 441 * r, 314], dur: 1.044, vol: .077 * k, attack: .089, hold: .81 })
+      .noise({ hz: [1852, 429], dur: .159, q: .95, vol: .48 * k, at: .947 })
+  },
+  // The impact gun spins up freely, then knocks as the nut tightens.
+  wrench: (s, k) => {
+    const r = any(.91, 1.104)
+    s.noise({ hz: [918, 4146, 1812], q: .6, dur: .315, attack: .03, hold: .64, vol: .356 * k })
+      .tone({ hz: [261, 706 * r, 831 * r, 413, 202], wave: 'triangle', dur: .188, vol: .164 * k, attack: .028, hold: .28 })
+    for (let i = 0; i < 7; i++) {
+      const at = .102 + .0265 * i + .00239 * i * i, size = k * (1 - i * .05)
+      s.noise({ hz: [3110, 928], q: .96, dur: .028, vol: .882 * size, at })
+        .tone({ hz: [295 * r, 121], dur: .04, vol: .632 * size, at })
+    }
+    s.noise({ hz: [2567, 438], q: .73, dur: .132, vol: .216 * k, at: .359 })
+  },
   // A thin panel buckles behind the deeper thump of the collision.
   crumple: (s, k) => {
     const r = any(.88, 1.16)

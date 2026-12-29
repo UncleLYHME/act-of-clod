@@ -12,6 +12,10 @@ try {
       value: 0, shapes: [{ kind: 'box', half: [2, 1, .43] }] })
     const hatch = town.parked.find(c => c.name === 'Family hatchback')
     const paint = hatch.spec.axles.chassis.geometry, bodies = physics.world.bodies.len()
+    const staff = town.districts.rounds.people.map(p => p.actor).filter(a => a.thing.name === 'Tyre fitter')
+    const feeds = () => lift.feeder.tables.filter(f => f.ram.visible)
+    const sounds = [], play = g.sound.play.bind(g.sound)
+    g.sound.play = (name, cue) => { sounds.push(name); play(name, cue) }
     let hz = 60, t, body, a, drive, rig
     const need = (ok, why) => {
       if (!ok) throw Error(why + ' ' + JSON.stringify({ hz, name: t.name, at: body.translation(), time: lift.time, wear: a.wear }))
@@ -29,7 +33,7 @@ try {
       body.setAngvel(new T.Vector3(), true)
       wait(.5)
     }
-    function seat(van = false) {
+    function seat(name) {
       input.release('Space')
       bot.clean()
       g.setting({ mode: 'roam', time: 'day', weather: 'clear' })
@@ -37,11 +41,11 @@ try {
       town.life.traffic.most = 0
       for (const d of town.life.traffic.drivers) d.car.leave()
       wait(.21)
-      t = van ? town.parked.find(c => c.name === "Plumber's van") : hatch
+      t = name ? town.parked.find(c => c.name === name) : hatch
       body = t.body
       a = t.spec.axles
       rig = town.site.cabins.rigs.get(t)
-      if (van) {
+      if (a.truck) {
         const { p, q } = t.home
         const hand = new T.Vector3(-1.68, 0, .72).applyQuaternion(q).add(p)
         const dir = new T.Vector3(1, 0, 0).applyQuaternion(q)
@@ -74,7 +78,10 @@ try {
       wait(.24)
       input.release('Space')
       need(lift.busy, 'missed a long brake')
+      need(feeds().length === 1 && feeds()[0].ram.position.y + 2 * a.radius < 0, 'spare poked through the floor')
       input.press('KeyW')
+      input.press('KeyA')
+      sounds.length = 0
       let rise = 0, last = body.translation().y, jump = 0
       for (let f = 0; f < hz * 2 && lift.time < 1.91 && lift.busy; f++) {
         tick()
@@ -84,10 +91,19 @@ try {
         last = y
       }
       input.release('KeyW')
+      input.release('KeyA')
       const p = body.translation()
       need(lift.busy && rise > 1.35 && jump < 1.6 && Math.abs(p.x + 30) < .016 && Math.abs(p.z - 78.25) < .016, 'lift alignment or motion')
       need(a.wear.missing === 1 && broken(), 'instant service')
-      wait(.79)
+      const table = feeds()[0]
+      need(feeds().length === 1 && table.wheel.visible && table.ram.position.x < 0 &&
+        table.ram.position.z > 0 && table.ram.position.y > .29, 'wrong corner got the spare')
+      need(staff.length === 4 && staff.every(f => f.up && Math.abs(f.at.x + 30) < 1.69), 'fitters missed the car')
+      wait(.42)
+      need(table.wheel.visible && Math.abs(table.ram.position.x + table.fork.position.x + .812) < .1, 'missed wheel studs')
+      wait(.37)
+      need(!table.wheel.visible && staff.every(f => f.act === 'tighten'), 'loose spare after fitting')
+      need(sounds.includes('wrench') && sounds.includes('hydraulics') && Math.abs(a.steer) < .001, 'steering interlock or workshop sounds')
       need(!a.wear.damaged && a.wear.power === 1 && a.tyres.every(m => m.visible) && a.hubs.every(m => !m.visible), 'wheels')
       need(t.colliders.slice(-4).every(c => Math.abs(c.radius() - a.radius) < .001), 'physical tyres')
       need(paint === a.chassis.geometry && a.bumpers.every(b => b.mesh.visible && !b.exposed.visible), 'bodywork')
@@ -97,6 +113,7 @@ try {
       need(!broken() && drive.car === t && rig.riders.every((r, i) => r.who === riders[i]), 'changed seats along with the glass')
       input.press('Space')
       wait(2)
+      need(!feeds().length && staff.every(f => f.up && f.act === 'stand' && Math.abs(f.at.x + 30) > 3), 'pit not cleared')
       need(!lift.busy && ready()?.includes('Drive on') && Math.abs(body.translation().y - .68) < .01, 'cannot leave')
       input.release('Space')
       input.press('KeyW')
@@ -108,7 +125,7 @@ try {
     }
     hz = 60
     // Both orientations. Stay off the controls until the lift is clear.
-    seat(true)
+    seat("Plumber's van")
     put(-30.09, 78.84, Math.PI)
     input.press('Space')
     wait(2.3)
@@ -131,8 +148,9 @@ try {
       const y = lift.raised
       tap('KeyC')
       need(lift.raised <= y + .03, 'jump up on cancel')
+      if (delay < 1.8) need(!feeds().length, 'cancel left a spare on standby')
       bot.transfer(false)
-      need(!lift.busy && !drive.car && body.translation().y < .71, 'stranded at height')
+      need(!feeds().length && !lift.busy && !drive.car && body.translation().y < .71, 'stranded at height')
       need(a.wear.damaged === (delay < 2.79) && broken(), 'exit granted unearned work')
     }
     seat()
@@ -161,6 +179,22 @@ try {
     need(lift.busy, 'second visit')
     seat()
     need(!lift.raised, 'reset lift')
+    seat('Milk float')
+    need(drive.car.name === 'Milk float', 'wrong vehicle for float service')
+    put()
+    input.press('Space')
+    wait(2.43)
+    need(lift.busy && body.translation().y > 1.49 && staff.every(f => f.up && f.act === 'tighten'), 'float fit')
+    need(!feeds().length && a.tyres.every(w => w.visible), 'service duplicated wheels')
+    input.release('Space')
+    // A fire interrupts the lift. No repair or reset of the fuse.
+    t.spec.onStrike(t, { at: new T.Vector3().copy(body.translation()), v: new T.Vector3(0, 0, 21), speed: 21, by: null })
+    wait(.12)
+    need(!lift.busy && t.spec.burning(), 'service put out a fire')
+    wait(1.23)
+    need(t.state !== 'home' && !drive.car, 'still driving a burning wreck')
+    seat()
+    need(!feeds().length && staff.every(f => f.up && Math.abs(f.at.x + 30) > 3), 'crew reset')
     return rows
   })
   assert.deepEqual(errors, [])
