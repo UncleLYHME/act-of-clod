@@ -45,10 +45,10 @@ function shell(sections: Station[]): THREE.BufferGeometry {
 }
 
 /** Body and wheel wells share the same arc. The gap above a tyre stays open even in profile. */
-export function wings(b: Batch, paint: number, truck: boolean): void {
+export function wings(b: Batch, paint: number, truck: boolean, flatbed = false): void {
   const width = truck ? 0.97 : 0.88, sill = truck ? -0.415 : -0.31, r = truck ? 0.445 : 0.406
   const rear = truck ? -1.25 : -1.08, front = truck ? 1.25 : 1.12
-  const top = (z: number): number => truck ? 0.63 - Math.max(0, z - 1.46) * 0.22
+  const top = (z: number): number => flatbed && z < .82 ? .132 : truck ? 0.63 - Math.max(0, z - 1.46) * 0.22
     : 0.31 - Math.max(0, z - 0.93) * 0.15 - Math.max(0, -z - 1.38) * 0.14
   const back = truck ? -1.92 : -1.74, nose = truck ? 1.985 : 1.785
   const stations: Station[] = [[back, width - 0.12, top(back) - 0.05, sill + 0.05], [back + 0.08, width - 0.03, top(back + 0.08), sill]]
@@ -94,9 +94,30 @@ const SOCKET = lamp([[0, -0.071], [0.16, -0.06], [0.16, 0.012], [0.15, 0.023], [
 const BEZEL = lamp([[0.144, 0.022], [0.145, 0.03], [0.135, 0.044], [0.12, 0.046], [0.116, 0.032]])
 const LENS = lamp([[0.122, 0.032], [0.12, 0.046], [0.1, 0.061], [0.055, 0.07], [0, 0.072]])
 
+export function roundIndicator(b: Batch, side: number, lit: boolean): void {
+  b.cyl(.049, .049, .022, side * .795, .167, lit ? 2.055 : 2.036, lit ? 0xffc441 : 0xd95612, lit ? LOOK.lamp : LOOK.gloss, 14, { rx: Math.PI / 2 })
+}
+
 /** Deep headlamp housings, a louvred grille, reflectors and a small enamel badge. */
-export function nose(b: Batch, truck: boolean, tag: string): void {
+export function nose(b: Batch, truck: boolean, tag: string, painted?: number): void {
   const z = truck ? 1.985 : 1.785, y = truck ? 0.24 : 0.015, x = truck ? 0.698 : 0.592
+  if (painted !== undefined) {
+    // Recessed round lamps and the folded edge of a painted steel bumper.
+    for (const e of [-1, 1]) {
+      const u = e * .596
+      b.box(.564, .375, .116, u, .172, z - .015, painted, LOOK.gloss, .046)
+        .put(SOCKET, TRIM, LOOK.rubber, u, .174, z + .043)
+        .put(BEZEL, SILVER, LOOK.metal, u, .174, z + .043)
+        .put(LENS, 0xffefc6, LOOK.glow, u, .174, z + .043)
+      roundIndicator(b, e, false)
+    }
+    b.box(1.947, .185, .248, 0, -.322, z - .048, painted, LOOK.gloss, .031)
+      .box(1.956, .048, .257, 0, -.207, z - .044, painted, LOOK.gloss, .009)
+      .box(1.824, .016, .031, 0, -.248, z + .073, 0xa06222, LOOK.gloss, .004)
+      .box(.569, .131, .022, 0, -.337, z + .082, 0xfff5dc, LOOK.paint, .008)
+    registration(b, tag, -.337, z + .094)
+    return
+  }
   for (const e of [-1, 1]) {
     const t = { s: [1.09, 0.725, 1] as const, rz: e * 0.16, ry: e * 0.21 }
     b.put(SOCKET, TRIM, LOOK.rubber, e * x, y, z + 0.006, t)

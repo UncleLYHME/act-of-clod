@@ -9,6 +9,7 @@ import { Doors } from './doors.ts'
 import { Panels } from './panels.ts'
 import { Railway } from './rail/train.ts'
 import { Carts } from './franks.ts'
+import { milkFloat } from './dairy/float.ts'
 import { Wash, courtesyCar } from './wash/wash.ts'
 import { stuntCar, Stunts } from './stunts.ts'
 import { Footprints } from './footprints.ts'
@@ -163,6 +164,7 @@ export class Town {
     this.stunts = new Stunts(s, road)
     const courtesy = this.park(courtesyCar())
     this.wash = new Wash(s, courtesy)
+    this.park(milkFloat(s))
     await breathe()
     this.railway = new Railway(s, this.vehicles)
     this.playground = new Park(s)

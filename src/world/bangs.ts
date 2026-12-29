@@ -67,6 +67,7 @@ export function combustible(s: Site, spec: ThingSpec, provoked: (t: Thing) => vo
         provoked(t)
       }
       if (hit.by && (hit.by.spec.cushion || landing?.(t, hit.by, hit.speed))) return 0
+      spec.onStrike?.(t, hit)
       // a cone is not a lorry
       strain += (Math.max(0, hit.speed - 7) / 13) * (hit.by ? Math.min(1, hit.by.mass / 120) : 1)
       if (strain < 1 || lit) return 0

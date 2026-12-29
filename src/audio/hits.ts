@@ -98,6 +98,15 @@ export const HITS = {
     scatter(6, 0, 0.13, (at) => s.noise({ hz: any(1400, 3600), q: 5, dur: 0.022, vol: 1.3 * k, at }))
     scatter(7, 0.12, 0.6, (at) => s.noise({ hz: any(700, 2600), q: 3, dur: 0.05, vol: 0.34 * k * (1 - at), at }))
   },
+  // Two full bottles kiss, then the necks touch on the way back.
+  clink: (s, k) => {
+    const pitch = any(.94, 1.06)
+    for (const [at, hz, strength] of [[0, 997, 1], [.021, 1151, .79], [.102, 989, .47]] as const) {
+      s.chime({ hz: hz * pitch, partials: [1, 2.72, 4.45], dur: .142, vol: strength * .147 * k, at })
+        .noise({ hz: 2810, q: 1.3, dur: .015, vol: strength * .48 * k, at })
+    }
+    s.tone({ hz: [242, 179], dur: .071, vol: .22 * k, wave: 'triangle' })
+  },
   glass: (s, k) => {
     s.chime({ hz: any(840, 1120), partials: [1, 2.32, 3.8], dur: 0.27, vol: 0.13 * k })
     s.noise({ hz: 6200, q: 0.8, dur: 0.16, vol: 1 * k }).noise({ hz: 3100, q: 2, dur: 0.05, vol: 0.8 * k }).tone({ hz: [310, 120], dur: 0.07, vol: 0.3 * k })

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { roundIndicator } from './bodywork.ts'
 import { CarDoor } from './car-door.ts'
 import { damp, clamp } from '../core/math.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
@@ -62,7 +63,7 @@ export class Axles {
   private angle = 0
   private driver: number | null = null
 
-  constructor(chassis: THREE.Object3D, truck: boolean) {
+  constructor(chassis: THREE.Object3D, truck: boolean, round = false) {
     this.chassis = chassis
     this.truck = truck
     this.roof = truck ? 1.39 : 1.08
@@ -86,10 +87,11 @@ export class Axles {
     this.reverse = prototype(`reverse${truck}`, b => {
       for (const e of [-1, 1]) b.box(0.176, 0.04, 0.021, e * (truck ? 0.795 : 0.63), truck ? 0.037 : 0.011, back - 0.061, 0xfffbdf, LOOK.lamp, 0.007)
     })
-    this.hazards = prototype(`hazards${truck}`, b => {
+    this.hazards = prototype(`hazards${truck}:${round}`, b => {
       for (const e of [-1, 1]) {
         b.box(.161, .07, .033, e * (truck ? .795 : .63), truck ? .399 : .197, back - .062, 0xffac24, LOOK.lamp, .012)
-        b.box(.145, .063, .043, e * (truck ? .794 : .699), truck ? .02 : .04, truck ? 1.953 : 1.79, 0xffbd3a, LOOK.lamp, .012)
+        if (round) roundIndicator(b, e, true)
+        else b.box(.145, .063, .043, e * (truck ? .794 : .699), truck ? .02 : .04, truck ? 1.953 : 1.79, 0xffbd3a, LOOK.lamp, .012)
       }
     })
     this.stop.castShadow = this.reverse.castShadow = this.hazards.castShadow = false
@@ -200,7 +202,7 @@ export class Axles {
   }
 }
 
-export function rolling(chassis: THREE.Object3D, truck: boolean, paint: number, cap = paint, taxi = false): Pick<ThingSpec, 'object' | 'axles'> {
-  const axles = new Axles(chassis, truck).fit(paint, cap, taxi)
+export function rolling(chassis: THREE.Object3D, truck: boolean, paint: number, trim: { cap?: number; taxi?: boolean; round?: boolean } = {}): Pick<ThingSpec, 'object' | 'axles'> {
+  const axles = new Axles(chassis, truck, trim.round).fit(paint, trim.cap, trim.taxi)
   return { object: axles.root, axles }
 }

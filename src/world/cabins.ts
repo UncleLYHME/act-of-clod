@@ -215,7 +215,7 @@ export class Cabins {
       particles.burst('cube', at, { n: Math.round((36 + big * 60) * (0.4 + site.mess * 0.6)), speed: 4.2, size: 0.033, life: rng.range(5, 7.5), color: CUBES, spread, push })
       sound.play('cubes', { at })
     }
-    site.events.smashed({ id: pane.screen ? w.id - 5000 : w.id, name: pane.screen ? 'Windscreen, all of it' : Math.abs(pane.lean ?? 0) > 0 ? 'Back window, toughened' : 'Side window, toughened', cover: 'glass', value: pane.screen ? 260 : 170 }, at)
+    site.events.smashed({ id: pane.screen ? w.id - 5000 : w.id, name: pane.screen ? 'Windscreen, all of it' : pane.ry === Math.PI ? 'Back window, toughened' : 'Side window, toughened', cover: 'glass', value: pane.screen ? 260 : 170 }, at)
   }
 
   /** Once a frame, before the crowd is drawn. */

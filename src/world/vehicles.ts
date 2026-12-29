@@ -6,7 +6,7 @@ import { nose, tail, TRIM, wings } from './bodywork.ts'
 import { where } from './bangs.ts'
 import { prototype, type Batch } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
-import type { ThingSpec } from '../physics/thing.ts'
+import type { Shape, ThingSpec } from '../physics/thing.ts'
 import type { Cabin, Pane } from './cabins.ts'
 import type { Site } from './context.ts'
 
@@ -122,15 +122,14 @@ const HATCH: Cabin = {
   seats: [{ at: [-0.36, 0.2, -0.06], drives: true }, { at: [0.36, 0.2, -0.06] }, { at: [0.36, 0.2, -0.76] }, { at: [-0.36, 0.2, -0.76] }],
 }
 
-function van(b: Batch, color: number, band: number): void {
-  const tag = tags[color] ?? 'L8'
-  wings(b, color, true)
-  nose(b, true, tag)
+/** Shared windscreen, door jambs and cab. A float carries its load
+ * directly over the wheel arches, below the van's usual belt line. */
+export function vanCab(b: Batch, color: number, tag: string, open = false): void {
+  wings(b, color, true, open)
+  nose(b, true, tag, open ? color : undefined)
   tail(b, true, tag)
-  b.box(1.945, 0.945, 2.725, 0, 0.919, -0.55, color, LOOK.gloss, 0.143)
   b.box(1.86, 0.133, 0.958, 0, 1.314, 1.007, color, LOOK.gloss, 0.065)
   inside(b, { floor: 0.645, from: 0.78, to: 1.76, w: 1.66, wheel: column(true), seats: [[0.42, 0.88, 0.52], [-0.42, 0.88, 0.52]] })
-  b.box(1.973, 0.24, 2.666, 0, 0.277, -0.55, band, LOOK.paint, 0.025)
   b.box(1.76, 0.054, 0.095, 0, 0.629, 1.783, TRIM, LOOK.rubber, 0.012)
   for (const e of [-1, 1]) {
     b.box(0.09, 0.74, 0.095, e * 0.86, 0.947, 1.6, color, LOOK.gloss, 0.02, { rx: -0.537 })
@@ -138,6 +137,14 @@ function van(b: Batch, color: number, band: number): void {
     b.box(0.066, 0.73, 0.109, e * 0.869, 0.953, 0.8, TRIM, LOOK.rubber, 0.02)
     // The powered step retracts into this slot under the door.
     b.box(.038, .108, .483, e * .97, -.318, .58, TRIM, LOOK.rubber, .016)
+  }
+}
+
+function van(b: Batch, color: number, band: number): void {
+  vanCab(b, color, tags[color] ?? 'L8')
+  b.box(1.945, 0.945, 2.725, 0, 0.919, -0.55, color, LOOK.gloss, 0.143)
+  b.box(1.973, 0.24, 2.666, 0, 0.277, -0.55, band, LOOK.paint, 0.025)
+  for (const e of [-1, 1]) {
     // Sliding door runners and pressings in the cargo bay.
     b.box(0.034, 0.047, 2.37, e * 0.971, 0.512, -0.525, TRIM, LOOK.rubber, 0.012)
     b.box(0.056, 0.37, 2.02, e * 0.954, 0.942, -0.506, new THREE.Color(color).multiplyScalar(0.82), LOOK.gloss, 0.025)
@@ -162,7 +169,7 @@ const CAB: Cabin = {
 export const CAR_COLORS = [0xd9583f, 0x3f7f9f, 0x5f9a8a, 0xe0c9a0, 0x7a5f8f] as const
 
 export function carSpec(at: readonly [number, number, number], ry: number, color: number, taxi = false): ThingSpec {
-  const car = rolling(prototype(`car${color}${taxi}`, b => hatch(b, color, taxi)), false, color, roofPaint(color), taxi)
+  const car = rolling(prototype(`car${color}${taxi}`, b => hatch(b, color, taxi)), false, color, { cap: roofPaint(color), taxi })
   if (taxi || color === MOVING) car.axles!.roof = taxi ? 1.27 : 1.66
   return {
     name: taxi ? 'Taxi (meter running)' : 'Family hatchback', cover: 'motor', value: taxi ? 1500 : 1200, nature: 'loose', at: [at[0], at[1] + 0.68, at[2]], ry, mass: 340, bounce: 0.3, friction: 0.5,
@@ -171,11 +178,18 @@ export function carSpec(at: readonly [number, number, number], ry: number, color
   }
 }
 
-export function vanSpec(at: readonly [number, number, number], ry: number, o: { name: string; color: number; band: number; value: number }): ThingSpec {
+interface Van { name: string; color: number; band: number; value: number; round?: boolean }
+
+export function vanSpec(at: readonly [number, number, number], ry: number, o: Van): ThingSpec {
+  const body = prototype(`van${o.color}${o.band}`, b => van(b, o.color, o.band))
+  return delivery(at, ry, o, body, [{ kind: 'box', half: [.97, .92, 1.35], at: [0, .44, -.55] }])
+}
+
+export function delivery(at: readonly [number, number, number], ry: number, o: Van, body: THREE.Object3D, rear: Shape[]): ThingSpec {
   return {
     name: o.name, cover: 'motor', value: o.value, nature: 'loose', at: [at[0], at[1] + 0.83, at[2]], ry, mass: 520, bounce: 0.25, friction: 0.5,
-    shapes: [{ kind: 'box', half: [0.97, 0.92, 1.35], at: [0, 0.44, -0.55] }, { kind: 'box', half: [0.94, 0.6, 0.7], at: [0, 0.1, 1.25] }, { kind: 'box', half: [0.9, 0.34, 0.42], at: [0, 1.02, 1.16] }], cabin: CAB,
-    debris: { bit: 'crumb', color: [o.color, o.band, 0xd0ccc0], n: 14 }, ...rolling(prototype(`van${o.color}${o.band}`, (b) => van(b, o.color, o.band)), true, o.color),
+    shapes: [...rear, { kind: 'box', half: [0.94, 0.6, 0.7], at: [0, 0.1, 1.25] }, { kind: 'box', half: [0.9, 0.34, 0.42], at: [0, 1.02, 1.16] }], cabin: CAB,
+    debris: { bit: 'crumb', color: [o.color, o.band, 0xd0ccc0], n: 14 }, ...rolling(body, true, o.color, { round: o.round }),
   }
 }
 
