@@ -192,7 +192,7 @@ export class Menus {
       film.show()
       this.live = player
     }, { class: 'watch' }) : undefined
-    this.open('claim', claimForm(d, [this.focused(button(o.next, o.onNext, { class: 'main', key: 'R' })), ...(o.onWalk ? [button('Walk it off', o.onWalk)] : []), ...(o.onSetup ? [button('Change game', o.onSetup)] : []), button('Menu', o.onMenu, { class: 'quiet' })], watch))
+    this.open('claim', claimForm(d, [this.focused(button(o.next, o.onNext, { class: 'main', key: 'R' })), ...(o.onWalk ? [button('Walk it off', o.onWalk)] : []), ...(o.onSetup ? [button('Change game', o.onSetup)] : []), button('Menu', o.onMenu, { class: 'quiet' })], () => this.act.sound('pick'), watch))
   }
 
   map(guide: Guide, resume: () => void, back = resume): void {

@@ -89,6 +89,20 @@ export class Navigator {
     tabs[(at + step + tabs.length) % tabs.length]?.click()
   }
 
+  /** Page through an open list before moving to the next button. Overlap
+   * each page so the footer can't permanently hide part of a charge. */
+  private readBill(from: HTMLElement, next: HTMLElement | undefined, down: boolean): boolean {
+    const sheet = from.closest<HTMLElement>('.claim'), footer = sheet?.querySelector('footer')
+    if (!sheet || !footer || from.getAttribute('aria-expanded') !== 'true') return false
+    const top = sheet.getBoundingClientRect().top, bottom = footer.getBoundingClientRect().top
+    const end = next ?? footer.previousElementSibling
+    const distance = down && end ? end.getBoundingClientRect().bottom - bottom : top - from.getBoundingClientRect().top
+    if (distance <= 1) return false
+    const before = sheet.scrollTop
+    sheet.scrollTop += (down ? 1 : -1) * Math.min(distance + 12, (bottom - top) * .72)
+    return sheet.scrollTop !== before
+  }
+
   private go(way: Way): void {
     const all = [...this.root.querySelectorAll<HTMLElement>(FOCUS)].filter((e) => e.offsetParent), from = this.focused
     if (!from) {
@@ -96,6 +110,19 @@ export class Navigator {
       return
     }
     if ((way === 'left' || way === 'right') && this.adjust(from, way === 'right' ? 1 : -1)) return
+    // On a long bill the sticky footer can sit above a buried subtotal.
+    // Go by reading order, so Up can always reach it from Go again.
+    if ((way === 'up' || way === 'down') && from.closest('.form') && this.root.querySelector('.breakdown')) {
+      const body = all.filter(e => !e.closest('footer'))
+      const index = from.closest('footer') ? body.length : body.indexOf(from)
+      if (this.readBill(from, body[index + 1], way === 'down')) return
+      const next = way === 'up' ? body[index - 1] : body[index + 1] ?? (index < body.length ? this.root.querySelector<HTMLElement>('footer .main') : null)
+      if (next) {
+        next.focus({ preventScroll: true })
+        next.scrollIntoView({ block: next.closest('footer') ? 'nearest' : 'center' })
+      }
+      return
+    }
     // nearest one that way, where being off to the side counts double
     const a = from.getBoundingClientRect(), side = way === 'left' || way === 'right'
     let best: HTMLElement | null = null, least = Infinity

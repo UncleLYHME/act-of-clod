@@ -1,7 +1,7 @@
 import type { Replay } from '../game/replay.ts'
 import { clamp, money } from '../core/math.ts'
-import type { Claim, Part, Verdict } from '../rules/claim.ts'
-import { h, svg } from './dom.ts'
+import type { Claim, Line, Part, Verdict } from '../rules/claim.ts'
+import { button, h, svg } from './dom.ts'
 
 export interface FormData {
   replay?: Replay
@@ -49,23 +49,54 @@ export function bar(share: number): HTMLElement {
 
 const count = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`
 
-/** Form 27-B: the whole fling on one sheet of paper. */
-export function claimForm(d: FormData, buttons: readonly HTMLElement[], replay?: HTMLElement): HTMLElement {
-  const { claim } = d
-  const lines = [...claim.lines].sort((a, b) => b.amount - a.amount), room = Math.max(3, 6 - Math.min(5, d.extras.length)), top = lines.slice(0, room), rest = lines.slice(room)
-  const rows = top.map((l) => h('tr', {}, h('td', {}, l.text), h('td', {}, l.chain > 1 && l.kind !== 'feat' ? `event ${l.chain}` : ''), h('td', {}, money(l.amount))))
-  if (rest.length) rows.push(h('tr', { class: 'rest' }, h('td', {}, `and ${count(rest.length, 'further item')}`), h('td'), h('td', {}, money(rest.reduce((a, l) => a + l.amount, 0)))))
+/** Keep the amount on the fold only while the underlying charges are hidden. */
+function fold<T>(table: HTMLTableElement, name: 'items' | 'bonuses', hidden: readonly T[], cost: (charge: T) => number, row: (charge: T) => HTMLTableRowElement, pick: () => void): void {
+  if (!hidden.length) return
+  const detail = h('tbody', { id: 'claim-' + name, hidden: true, class: 'detail' })
+  const sum = h('b', {}, money(hidden.reduce((n, entry) => n + cost(entry), 0)))
+  const what = name === 'items' && hidden.length === 1 ? 'item' : name
+  const caption = (open: boolean) => open ? `Hide ${hidden.length} ${what}` : `Show ${hidden.length} more ${what}`
+  const text = h('span', {}, caption(false))
+  const toggle = button('', () => {
+    pick()
+    const open = !!detail.hidden
+    if (open && !detail.rows.length) for (const entry of hidden) detail.append(row(entry))
+    toggle.setAttribute('aria-expanded', String(open))
+    text.textContent = caption(open)
+    sum.hidden = open
+    detail.hidden = !open
+    toggle.scrollIntoView({ block: open ? 'start' : 'nearest' })
+  }, { class: 'quiet breakdown' })
+  toggle.setAttribute('aria-expanded', 'false')
+  toggle.setAttribute('aria-controls', detail.id)
+  toggle.append(text, sum)
+  table.append(h('tbody', {}, h('tr', { class: 'folded' }, h('td', { colspan: 3 }, toggle))), detail)
+}
+
+function statement({ claim, extras }: FormData, pick: () => void): HTMLTableElement {
+  const lines = [...claim.lines].sort((a, b) => b.amount - a.amount), room = Math.max(3, 6 - extras.length)
+  const charge = (l: Line) => h('tr', {}, h('td', {}, l.text), h('td', {}, l.chain > 1 && l.kind !== 'feat' ? `event ${l.chain}` : ''), h('td', {}, money(l.amount)))
+  const rows = lines.slice(0, room).map(charge)
   if (!rows.length) rows.push(h('tr', {}, h('td', {}, 'Nothing was hit. Please attach evidence.'), h('td'), h('td', {}, '$0')))
-  // dares and secrets first: they are what somebody was trying to do
-  const extras = [...d.extras].sort((a, b) => Number(b[0].startsWith('Dare')) - Number(a[0].startsWith('Dare'))), shown = extras.length > 5 ? 4 : 5, more = extras.slice(shown)
-  const list: (readonly [string, number])[] = more.length ? [...extras.slice(0, shown), [`and ${more.length} more bonuses`, more.reduce((a, [, n]) => a + n, 0)]] : extras
-  for (const [text, amount] of list) rows.push(h('tr', { class: 'extra' }, h('td', {}, text), h('td'), h('td', {}, money(amount))))
+  const table = h('table', { 'aria-label': 'Itemised claim' }, h('tbody', {}, ...rows))
+  fold(table, 'items', lines.slice(room), l => l.amount, charge, pick)
+  // Dares first. They are what somebody was trying to do.
+  const sorted = [...extras].sort((a, b) => Number(b[0].startsWith('Dare')) - Number(a[0].startsWith('Dare'))), shown = sorted.length > 5 ? 4 : 5
+  const bonus = ([text, amount]: FormData['extras'][number]) => h('tr', { class: 'extra' }, h('td', {}, text), h('td'), h('td', {}, money(amount)))
+  if (sorted.length) table.append(h('tbody', {}, ...sorted.slice(0, shown).map(bonus)))
+  fold(table, 'bonuses', sorted.slice(shown), entry => entry[1], bonus, pick)
+  return table
+}
+
+/** Form 27-B: the whole fling on one sheet of paper. */
+export function claimForm(d: FormData, buttons: readonly HTMLElement[], pick: () => void, replay?: HTMLElement): HTMLElement {
+  const { claim } = d
   return h('section', { class: 'form', 'aria-label': 'Claim form' },
     h('header', {}, h('div', {}, h('strong', {}, 'Clod Mutual'), h('span', {}, 'Form 27-B, Accidental Everything')), replay ?? null, h('span', { class: 'round' }, d.round)),
     h('div', { class: 'form-body' },
       h('div', { class: 'items' },
         h('dl', {}, h('dt', {}, 'Claimant'), h('dd', {}, d.claimant), h('dt', {}, 'Longest chain'), h('dd', {}, count(claim.bestChain, 'event')), h('dt', {}, 'Worst knock'), h('dd', {}, `${Math.round(claim.hardest * 3.6)} km/h`)),
-        h('table', {}, h('tbody', {}, ...rows)),
+        statement(d, pick),
       ),
       h('aside', {}, diagram(claim.hurt), h('span', {}, `${claim.hurt.size} of 11 parts`), h('span', {}, d.condition), h('span', { class: 'cash' }, 'Wallet ', h('b', {}, money(d.cash)))),
     ),
@@ -76,7 +107,7 @@ export function claimForm(d: FormData, buttons: readonly HTMLElement[], replay?:
     ),
     h('p', { class: 'verdict' }, d.verdict.note),
     h('div', { class: 'rank' }, h('span', {}, d.rank), bar(d.toNext)),
-    ...d.news.map((n) => h('p', { class: 'unlocked' }, n)),
+    d.news.length ? h('ul', { class: 'unlocked', 'aria-label': 'Rewards' }, ...d.news.map(n => h('li', {}, n))) : null,
     h('footer', {}, ...buttons),
   )
 }
