@@ -191,7 +191,10 @@ test('visible furniture stays on its own side of the walls, including arms and h
       const side = (rear ? rearBay(well, c, bay) : bay).w / 2, deep = rear ? spec.d - HALL_END : ROOM
       for (const p of room.put) {
         const b = new Batch(), item = ITEMS[p.key]
-        b.at(p.x, p.lift + 0.17 + item.half[1], -p.z, p.turn, () => item.build(b, room.tint))
+        b.at(p.x, p.lift + 0.17 + item.half[1], -p.z, p.turn, () => {
+          item.build(b, room.tint)
+          for (const part of item.parts ?? []) part(b, room.tint)
+        })
         const mesh = b.bake()
         mesh.computeBoundingBox()
         const { min, max } = mesh.boundingBox!

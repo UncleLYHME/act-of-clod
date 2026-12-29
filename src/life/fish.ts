@@ -42,7 +42,10 @@ function bubbles(): THREE.BufferGeometry {
   return b.bake()
 }
 
-interface Tank { piece: number; suite: Suite; moved: () => boolean }
+interface Tank { piece: number; suite: Suite; lobster: boolean; moved: () => boolean }
+
+/** The market's saltwater tanks are deeper and sit a little lower. */
+const saltwater = new THREE.Matrix4().makeScale(1, .544 / .48, .658 / .438).setPosition(0, .256 - .276 * .544 / .48, 0)
 
 /** A school for all the tanks. Everything in a sealed aquarium goes with it,
  * even if the player has taken the entire cabinet through the window. */
@@ -58,7 +61,8 @@ export class Fish {
 
   constructor({ scene, goods }: Site, suites: readonly Suite[]) {
     this.goods = goods
-    this.tanks = suites.flatMap(suite => suite.goods.filter(g => g.put.key === 'tank').map(({ piece, thing }) => ({ piece, suite, moved: () => thing.displaced })))
+    this.tanks = suites.flatMap(suite => suite.goods.filter(g => g.put.key === 'tank' || g.put.key === 'lobster')
+      .map(({ piece, thing, put }) => ({ piece, suite, lobster: put.key === 'lobster', moved: () => thing.displaced })))
     const n = this.tanks.length
     this.bodies = new THREE.InstancedMesh(fish(), surface(), n * 3)
     this.tails = new THREE.InstancedMesh(fins(), surface(), n * 3)
@@ -81,16 +85,18 @@ export class Fish {
     if (!lights.calm) this.time += dt
     const { bodies, tails, water, air } = this
     bodies.count = water.count = air.count = 0
-    for (const { piece, suite, moved } of this.tanks) {
+    for (const { piece, suite, lobster, moved } of this.tanks) {
       if (!this.goods.attachment(piece, eye, 19, cabinet)) continue
-      water.setMatrixAt(water.count++, cabinet)
+      water.setMatrixAt(water.count++, lobster ? m.multiplyMatrices(cabinet, saltwater) : cabinet)
       const power = lights.powered(suite) && !moved(), light = power && lights.mood(suite) !== 'off' ? 1 : 0.48
       if (power && p.setFromMatrixPosition(cabinet).distanceToSquared(eye) < 8 ** 2) for (let i = 0; i < 8; i++) {
         const u = (this.time * 0.68 + i * 0.125 + piece * 0.167) % 1
         const r = Math.min(1, u * 14, (1 - u) * 13) * (0.58 + (i % 3) * 0.24)
-        m.makeScale(r, r, r).setPosition(-0.114 + 0.022 * sin(13 * u + i), 0.115 + 0.39 * u, -0.068 + 0.016 * cos(17 * u))
+        m.makeScale(r, r, r).setPosition((lobster ? -.349 : -.114) + .022 * sin(13 * u + i),
+          lobster ? .078 + .444 * u : .115 + .39 * u, -.068 + .016 * cos(17 * u))
         air.setMatrixAt(air.count++, m.premultiply(cabinet))
       }
+      if (lobster) continue
       for (let i = 0; i < 3; i++) {
         const phase = 2.1 * i + 0.91 * piece
         const a = this.time * (0.61 + 0.117 * i) + phase

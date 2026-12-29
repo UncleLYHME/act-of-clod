@@ -145,6 +145,7 @@ export class Switchboard {
       const away = out(g.thing), k = this.fall(c, g.thing.home.p)
       const lit = (x: number): number => away ? 1 : 0.32 + 0.68 * Math.min(1, x * k)
       this.site.goods.tint(g.piece, lit(c.now.r), lit(c.now.g), lit(c.now.b))
+      if (g.parts) for (const id of g.parts) this.site.goods.tint(id, lit(c.now.r), lit(c.now.g), lit(c.now.b))
     }
   }
 

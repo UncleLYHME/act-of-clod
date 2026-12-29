@@ -84,13 +84,15 @@ try {
 
     const { fish } = life
     const { bodies, tails, air, water, tanks } = fish
-    const tank = tanks[0], box = tank.suite.goods.find(g => g.piece === tank.piece).thing
+    const tank = tanks.find(t => !t.lobster), box = tank.suite.goods.find(g => g.piece === tank.piece).thing
     look(box.home.p, front(box))
     lights.set(tank.suite, 'on')
     const pose = mesh => Array.from(mesh.instanceMatrix.array.subarray(0, mesh.count * 16)).join()
     const swim = () => {
       fish.draw(1 / 30, camera.position, lights)
-      expect(bodies.count === 3 * water.count && tails.count === bodies.count, 'fish separated from tank')
+      const visible = tanks.filter(t => site.goods.attachment(t.piece, camera.position, 19, matrix))
+      expect(water.count === visible.length, 'missing water')
+      expect(bodies.count === 3 * visible.filter(t => !t.lobster).length && tails.count === bodies.count, 'fish separated from tank')
       expect(at(water, box.body.translation()), 'glass left its frame')
       return [pose(bodies), pose(tails), pose(air)]
     }

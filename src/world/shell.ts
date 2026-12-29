@@ -67,7 +67,7 @@ export interface Suite {
   /** Its storey has gone. */
   lost: boolean
 }
-export interface Furniture { put: Put; piece: number; thing: Thing }
+export interface Furniture { put: Put; piece: number; thing: Thing; parts?: number[] }
 export interface Hooks {
   struck(wall: Wall, s: Strike): number
   spill(at: THREE.Vector3, n: number): void
@@ -362,11 +362,12 @@ export class Shell {
       goods, people: [], lost: false, w: bay.w, deep: row ? spec.d - HALL_END : ROOM, front: row === 0, ends: ([-1, 1] as const).filter((e) => c === (e < 0 ? 0 : this.structure.grid.cols - 1) && !spec.blind?.includes(e)), shop: spec.shop !== undefined && f === 0 && row === 0, tenants: spec.tenants, yaw: spec.ry,
       spot: (x, z) => new THREE.Vector3(...to(bay.x + x, bay.y0 + 1.01, z0 - z)), id: suites--, room, name: `${room.name}, ${where}`, visited: false, at: new THREE.Vector3(...to(bay.x, (bay.y0 + bay.y1) / 2, z0 - (row ? (spec.d - HALL_END) / 2 : ROOM / 2))) })
   }
-  private item(key: ItemKey, tint: Tint, at: [number, number, number], ry: number): { thing: Thing; piece: number } {
+  private item(key: ItemKey, tint: Tint, at: [number, number, number], ry: number): Omit<Furniture, 'put'> {
     const s = this.site, it = ITEMS[key], [hx, hy, hz] = it.half
     at[1] += hy
     const id = s.goods.of(it.build.length > 1 ? `${key}|${tint.join()}` : key, (b) => it.build(b, tint), at, ry, true), cash = it.cash ?? 0, lift = it.lift ?? ((it.bounce ?? 0) > 1 ? 7 : 0)
-    return { piece: id, thing: s.add({
+    const parts = it.parts?.map((part, i) => s.goods.of(`${key}.${i}${part.length > 1 ? '|' + tint.join() : ''}`, b => part(b, tint), at, ry, true))
+    return { piece: id, parts, thing: s.add({
       groups: CONTENTS, name: it.name, cover: it.cover ?? 'contents', value: it.value, nature: 'loose', at, ry, mass: it.mass, friction: 0.5, spring: it.spring, bounce: Math.min(LIVELY, it.bounce ?? 0.2), shapes: it.shapes ?? [{ kind: 'box', half: [hx, hy, hz] }],
       ...(it.debris ? { debris: it.debris } : {}), ...(it.mark ? { mark: it.mark } : {}),
       skin: { place: (p, q) => s.goods.place(id, p, q), show: (on) => s.goods.show(id, on) },

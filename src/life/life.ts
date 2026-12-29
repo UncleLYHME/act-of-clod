@@ -7,6 +7,7 @@ import type { Building } from '../world/building.ts'
 import type { Site } from '../world/context.ts'
 import { Crowd } from './crowd.ts'
 import { Appliances } from './appliances.ts'
+import { Displays } from './displays.ts'
 import { Bees } from './bees.ts'
 import { Fish } from './fish.ts'
 import { Glaziers } from './glaziers.ts'
@@ -38,6 +39,7 @@ export class Life {
   wild = true
   private readonly indoors: Crowd
   private appliances!: Appliances
+  private displays!: Displays
   private bees!: Bees
   private fish!: Fish
   private readonly site: Site
@@ -57,6 +59,7 @@ export class Life {
     yield
     this.lights = new Switchboard(site, suites)
     this.appliances = new Appliances(site, buildings)
+    this.displays = new Displays(site, suites)
     this.glass = new LookingGlass(site, suites, this.indoors)
     this.bees = new Bees(site, suites)
     this.fish = new Fish(site, suites)
@@ -124,6 +127,7 @@ export class Life {
     this.appliances.draw(dt, camera.position, this.lights, this.time, this.weather)
     this.bees.draw(dt, camera.position, this.lights)
     this.fish.draw(dt, camera.position, this.lights)
+    this.displays.draw(dt, camera.position, this.lights.calm)
     this.glass.aim(camera, this.lights)
     this.residents.update(dt, camera)
     this.indoors.draw(camera)
@@ -143,6 +147,7 @@ export class Life {
   *deal(): Generator<void> {
     this.director.stop()
     this.lights.reset()
+    this.displays.reset()
     const r = this.rng, day = rhythm(this.time, this.weather)
     this.residents.cast(r, this.time, day)
     yield

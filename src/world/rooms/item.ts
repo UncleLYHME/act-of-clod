@@ -7,6 +7,19 @@ import type { Cover } from '../../rules/cover.ts'
 
 /** Two colours from the room it stands in. */
 export type Tint = readonly [number, number]
+type Sculpt = (b: Batch, t: Tint) => void
+
+/** Moving pieces use the same local coordinates as the rest of the furniture. */
+export interface Display {
+  readonly time: number
+  /** Seconds since the first knock, negative while untouched. */
+  readonly hit: number
+  /** The visitor, in the object's frame. */
+  readonly eye: { x: number; y: number; z: number }
+  readonly calm: boolean
+  turn(part: number, pivot: readonly [number, number, number], rx: number, ry?: number, rz?: number, dx?: number, dy?: number, dz?: number): void
+  cue(after: number, sound: Effect, k: number): void
+}
 
 export interface Item {
   name: string
@@ -30,7 +43,9 @@ export interface Item {
   /** Throws whoever disturbed it into the air, this fast. */
   lift?: number
   /** Origin in the middle of `half`, front towards +z. Takes a tint if it comes in more than one colour. */
-  build: (b: Batch, t: Tint) => void
+  build: Sculpt
+  parts?: readonly Sculpt[]
+  move?: (display: Display) => void
 }
 
 export const WOOD = 0xb87a44, DARK = 0x33384a, CREAM = 0xf0e6d2, NOTE = 0x7fb069, INK = 0x1d1b2b, STEEL = 0xb9bcc0, GOLD = 0xf2b82a, RED = 0xcf3a2f, LEAF = 0x4f8a45, SKIN = 0xe8b08a
