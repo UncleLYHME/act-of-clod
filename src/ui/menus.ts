@@ -209,7 +209,7 @@ export class Menus {
     this.live = page
   }
 
-  private controls(back: () => void): void {
+  controls(back: () => void): void {
     const page = controlsPage(this.act.device(), this.back(button('Back', back)), () => this.act.sound('pick'))
     this.open('manual', page.node)
     this.live = page

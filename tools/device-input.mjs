@@ -7,7 +7,7 @@ export async function bindings(page) {
     ['w ArrowUp', 'y', 1], ['s ArrowDown', 'y', -1], ['a ArrowLeft', 'x', -1], ['d ArrowRight', 'x', 1],
     ['i', 'lookY', -1], ['k', 'lookY', 1], ['j', 'lookX', -1], ['l', 'lookX', 1],
     ['ShiftLeft ShiftRight', 'grab'], ['Space', 'flop'], ['c', 'cancel'], ['f', 'tantrum'],
-    ['m', 'map'], ['Enter e', 'file'], ['p Escape', 'pause'], ['r', 'retry'],
+    ['m', 'map'], ['Enter e', 'file'], ['p Escape', 'pause'], ['r', 'retry'], ['/', 'help'],
     ['1', 'stunt', 0], ['2', 'stunt', 1], ['3', 'stunt', 2], ['4', 'stunt', 3],
   ]
   const still = await read()
@@ -20,6 +20,16 @@ export async function bindings(page) {
     assert.ok(result === wanted && released[action] === still[action], key + ' to press and release ' + action)
     if (key === 'Space') assert.ok(held.pull && !held.flop && !released.pull, 'one jump per press, steady braking while held')
     if (wanted === true && action !== 'grab') assert.ok(!held[action], key + ' to trigger only once')
+  }
+  for (const [code, key, up] of [['KeyM', '?', ','], ['Minus', '?', 'ß'], ['Digit7', '/', '7'], ['Slash', '-', '-']]) {
+    const result = await page.evaluate(({ code, key, up }) => {
+      const { input } = clod
+      dispatchEvent(new KeyboardEvent('keydown', { code, key }))
+      const { help, map } = input.read(1 / 60), lit = input.lit().has('Slash')
+      dispatchEvent(new KeyboardEvent('keyup', { code, key: up }))
+      return { help, map, lit, stuck: input.lit().has('Slash') }
+    }, { code, key, up })
+    assert.deepEqual(result, { help: key !== '-', map: false, lit: key !== '-', stuck: false }, code + ' types ' + key)
   }
 }
 

@@ -38,8 +38,21 @@ async function board(van, rain = false) {
 }
 
 try {
+  const prompts = () => page.locator('.hud .keys kbd').allTextContents()
+  await board(false)
+  assert.deepEqual(await prompts(), ['W S', 'A D', 'V', 'C', '?'])
+  await page.keyboard.down('w')
+  await step(95)
+  await page.keyboard.up('w')
+  assert.deepEqual(await prompts(), ['Space', 'V', 'M'])
+  await page.keyboard.down('Space')
+  await step(200)
+  await page.keyboard.up('Space')
+  assert.deepEqual(await prompts(), ['C', 'M', '?'], 'no driving lesson at a red light')
+
   for (const van of [false, true]) for (const hz of [30, 60, 120]) {
     await board(van, hz === 60)
+    assert.deepEqual(await prompts(), ['C', 'M', '?'], 'no driving lesson on a second trip')
     const measured = await page.evaluate(hz => {
       const { game: g, camera, step, input, THREE: T } = clod
       const { drive } = g.state.fling.foot, { car } = drive
@@ -98,6 +111,19 @@ try {
   await step(29)
   await page.keyboard.up('l')
   assert.ok(Math.sin(await heading() - ahead) > .82)
+  const clock = () => page.evaluate(() => clod.game.t)
+  for (const key of ['/', 'Shift+Slash']) {
+    const before = await pose(), time = await clock()
+    await tap(key)
+    assert.ok(await page.locator('.controls .uses').isVisible(), key + ' opens the control sheet')
+    await tap('v')
+    await tap('h')
+    await step(95)
+    assert.deepEqual(await pose(), before, 'camera moved while reading controls')
+    assert.equal(await clock(), time, 'game clock ran while reading controls')
+    await tap('Escape')
+    assert.ok(await active() && await clock() > time && !await page.locator('.controls').count())
+  }
   for (const key of ['p', 'm']) {
     const before = await pose()
     await tap(key)

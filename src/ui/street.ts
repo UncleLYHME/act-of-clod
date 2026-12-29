@@ -41,7 +41,7 @@ export class Street {
   glance = false
   private owed = 0
 
-  /** Fade the long control list once underway, keeping it out of stop-and-go traffic. */
+  /** Keep the driving hints steady in stop-and-go traffic. */
   private motion(dt: number, g: Guide): void {
     if (this.node.hidden || !!g.gear !== this.driving) {
       this.moving = this.idle = 0

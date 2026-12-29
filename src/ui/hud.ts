@@ -2,11 +2,11 @@ import type { Vector3 } from 'three'
 import { clamp, money } from '../core/math.ts'
 import { CHAIN_AWARDS, CHAIN_WINDOW, chainMultiplier, type Claim, type Line } from '../rules/claim.ts'
 import { h, replay, within } from './dom.ts'
-import type { Hint } from './hints.ts'
+import { hints, type Moment } from './hints.ts'
 import { icon } from './icons.ts'
 import { Street } from './street.ts'
 import { key } from './pictograms.ts'
-import { isPlayStation } from '../core/input.ts'
+import { isPlayStation, type Device } from '../core/input.ts'
 import type { Drive } from '../game/drive.ts'
 import type { Guide } from '../game/guide.ts'
 import type { Stamp } from '../game/inspections.ts'
@@ -63,6 +63,7 @@ export class Hud {
   private shown = 0
   private paper = 0
   private keyText = ''
+  private readonly practised = new Set<string>()
 
   constructor(parent: HTMLElement) {
     this.chain.append(this.chainCount, this.chainName, h('div', {}, this.chainBar))
@@ -114,7 +115,7 @@ export class Hud {
   begin(tally: string): void {
     this.directory.reset()
     this.tow.hidden = true
-    this.root.classList.remove('flying', 'roaming', 'glance', 'printed')
+    this.root.classList.remove('flying', 'roaming', 'printed')
     this.paper = 0
     this.slip.replaceChildren()
     this.fresh.length = 0
@@ -156,7 +157,6 @@ export class Hud {
     this.root.classList.toggle('car-name', !!drive?.car && !progress && !guide.trial && where === drive.car.name)
     this.setTally(progress ? (guide.trial ? `${progress}\n${where}` : progress) : where)
     this.root.classList.toggle('roaming', !!drive)
-    this.root.classList.toggle('glance', !!drive && this.directory.glance)
     this.paper = this.fresh.length ? 4.5 : Math.max(0, this.paper - dt)
     this.root.classList.toggle('printed', this.paper > 0)
   }
@@ -321,7 +321,13 @@ export class Hud {
     this.grab.hidden = !on
   }
 
-  hints(list: readonly Hint[]): void {
+  hints(device: Device, moment: Moment | null): void {
+    // Teach walking and driving once per input device. Keep the short
+    // reminders on a second trip, even after stopping for a red light.
+    const mode = device + (this.driving ? '-drive' : '-walk')
+    const moving = moment?.kind === 'foot' && this.directory.glance
+    if (moving) this.practised.add(mode)
+    const list = moment ? hints(device, moment, moving ? 'moving' : this.practised.has(mode) ? 'rest' : 'first') : []
     const text = list.map((k) => k.join()).join()
     if (text === this.keyText) return
     this.keyText = text

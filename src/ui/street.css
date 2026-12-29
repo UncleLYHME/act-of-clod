@@ -101,9 +101,6 @@
 /* Keep the multiplier legible for its whole lifetime, including the
    first frame. A short rise of the whole group already marks a link. */
 .roaming .chain.on b { animation: none; }
-.roaming .keys div { transition: opacity .22s; }
-.roaming .keys .keep { order: 1; }
-.glance .keys div:not(.keep) { opacity: 0; }
 .hud .tow, .touch .thumb.tow {
   position: absolute;
   left: 50%;

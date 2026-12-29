@@ -29,6 +29,7 @@ export interface Controls {
   file: boolean
   cancel: boolean
   pause: boolean
+  help: boolean
   tow: boolean
   map: boolean
   /** Index of the stunt pose being held, or -1. */
@@ -82,15 +83,30 @@ export class Input {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
+    // On AZERTY '?' can occupy the US M key. Shift may come up before
+    // that key, so remember its physical position until release.
+    const helpKeys = new Set<string>()
     for (const kind of ['pointerdown', 'keydown'] as const) addEventListener(kind, () => { this.touched = performance.now() }, true)
     addEventListener('keydown', (e) => {
       this.use('keys')
+      if (e.key === '?' || e.key === '/') {
+        if (e.ctrlKey || e.altKey || e.metaKey) return
+        if (this.wantLock) e.preventDefault()
+        if (e.repeat) return
+        helpKeys.add(e.code)
+        return this.press('Slash')
+      }
+      if (e.code === 'Slash') return
       if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) if (this.wantLock) e.preventDefault()
       if (e.repeat) return
       this.press(e.code)
     })
-    addEventListener('keyup', (e) => this.release(e.code))
-    addEventListener('blur', () => { this.keys.clear(); this.button = false })
+    addEventListener('keyup', (e) => {
+      if (helpKeys.delete(e.code)) {
+        if (!helpKeys.size) this.release('Slash')
+      } else if (e.code !== 'Slash') this.release(e.code)
+    })
+    addEventListener('blur', () => { helpKeys.clear(); this.keys.clear(); this.button = false })
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.use('touch') }, true)
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' || !this.wantLock) return
@@ -220,7 +236,7 @@ export class Input {
       headlights: driving && hit('KeyH'),
       flop: hit('Space'), jumpHeld: held('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter', 'KeyE'), cancel: hit('RightMouse', 'KeyC'), pause: hit('Escape', 'KeyP'),
       stunt: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex((d) => k.has(d)),
-      tow: hit('KeyT'), map: hit('KeyM'),
+      tow: hit('KeyT'), map: hit('KeyM'), help: hit('Slash'),
     }
     if (driving && held('Gas')) c.y = 1
     this.tapped.clear()

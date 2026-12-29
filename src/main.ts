@@ -248,7 +248,7 @@ async function boot(): Promise<void> {
     input.wantLock = true
     input.lock()
   }
-  const pause = (map = false): void => {
+  const pause = (page?: 'map' | 'controls'): void => {
     if (paused || !game.wantsMouse) return
     paused = true
     game.letGo()
@@ -256,8 +256,9 @@ async function boot(): Promise<void> {
     // Safari passes on the Esc that let go of the mouse as well, and that would carry on again in the next frame
     input.flush()
     input.unlock()
-    const limbo = hold.start(map), guide = game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active ? game.guide : undefined
-    if (map && guide) return menus.map(guide, resume)
+    const limbo = hold.start(!!page), guide = game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active ? game.guide : undefined
+    if (page === 'controls') return menus.controls(resume)
+    if (page === 'map' && guide) return menus.map(guide, resume)
     menus.pause(save, limbo, { guide, resume, restart: () => { resume(); game.retry() }, menu: () => { paused = false; hold.stop(); game.toMenu() } })
   }
   // tests go from the menu to a fling faster than the browser lets go of the mouse
@@ -293,8 +294,9 @@ async function boot(): Promise<void> {
     // action, and LB must not turn into the airborne tantrum (a dive).
     const c = input.read(dt, !!foot?.drive.car, !!foot && !foot.drive.car)
     if (game.replay.screen) return
-    if (c.map && game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active) {
-      if (!paused) pause(true)
+    if (c.help && !paused) pause('controls')
+    else if (c.map && game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active) {
+      if (!paused) pause('map')
       else if (menus.root.querySelector('.map')) resume()
     } else if (c.pause) {
       if (!paused) pause()

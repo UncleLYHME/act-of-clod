@@ -13,7 +13,7 @@ const KEYS: Sheet = {
   sling: [['Aim', 'Mouse / WASD', [...LOOK, ...WASD], 'move'], ['Hold to fling', 'Left click / Space', ['MouseLeft', 'Space'], 'act'], ['Think again', 'Right click / C', ['MouseRight', 'KeyC'], 'menu'], ['Get off and walk', 'E', ['KeyE'], 'menu']],
   air: [['Steer', 'W A S D', WASD, 'move'], ['Look round', 'Mouse / IJKL', LOOK, 'move'], ['Flop', 'Space', ['Space'], 'act'], ['Hold to grab', 'Shift / Left click', ['ShiftLeft', 'ShiftRight', 'MouseLeft'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Tantrum', 'F', ['KeyF'], 'bang'], ['Finish now', 'Enter or E', ['Enter', 'KeyE'], 'menu']],
   foot: [['Use doors or cars', 'C', ['KeyC'], 'act'], ['Smack', 'Q / Left click', ['KeyQ', 'MouseLeft'], 'bang'], ['Walk or drive', 'W A S D', WASD, 'move'], ['Look round', 'Mouse / IJKL', LOOK, 'move'], ['Run or look back', 'Hold Shift', ['ShiftLeft', 'ShiftRight'], 'act'], ['Jump or brake', 'Space', ['Space'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Dive or sound horn', 'F', ['KeyF'], 'bang'], ['Switch driving view', 'V', ['KeyV'], 'move'], ['Headlights', 'H', ['KeyH'], 'act'], ['Street map', 'M', ['KeyM'], 'menu'], ['Call a tow', 'T', ['KeyT'], 'act'], ['Back to the sling', 'Enter or E', ['Enter', 'KeyE'], 'menu']],
-  always: [['Start again or end fling', 'R', ['KeyR'], 'menu'], ['Pause', 'Esc or P', ['Escape', 'KeyP'], 'menu']],
+  always: [['Start again or end fling', 'R', ['KeyR'], 'menu'], ['Pause', 'Esc or P', ['Escape', 'KeyP'], 'menu'], ['Show controls', '? or /', ['Slash'], 'menu']],
 }
 const padSheet = (ps: boolean): Sheet => {
   const n = (xbox: string, sony: string): string => (ps ? sony : xbox)

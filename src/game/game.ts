@@ -33,7 +33,7 @@ import { PEOPLE, type PersonId } from '../rules/people.ts'
 import { gearOf, pay, REDEAL, useExtras, type Extra, type Worn, wearing } from '../rules/shop.ts'
 import { surprise } from './surprises.ts'
 import { WEATHER } from '../rules/conditions.ts'
-import { hints, type Moment } from '../ui/hints.ts'
+import type { Moment } from '../ui/hints.ts'
 import type { Hud } from '../ui/hud.ts'
 import type { Menus } from '../ui/menus.ts'
 import type { Tab } from '../ui/shop.ts'
@@ -714,21 +714,14 @@ export class Game {
 
   private showHud(dt: number, fling: Fling | null, device: Device): void {
     const { moment } = this
-    if (moment) {
-      const flying = moment.kind === 'flight'
-      this.hud.root.classList.toggle('flying', flying)
-      const busy = fling?.foot?.doorway.busy && !fling.foot.drive.action
-      this.hud.hints(this.save.settings.hints && !busy ? hints(device, moment) : [])
-    }
     if (this.state.kind === 'aim') {
       this.hud.update(dt, null, 100, this.sling.pull)
       this.hud.dares(this.save.dares.map((d) => ({ text: dareText(d), have: 0, need: d.n })))
+    } else if (fling?.strolling) {
+      this.hud.update(dt, fling.claim, fling.nerve, null, false)
+      this.hud.street(dt, this.guide, fling.foot?.drive, this.town.spout.highDive, moment?.kind === 'foot' ? moment.ride?.tip : undefined)
     } else if (fling) {
-      this.hud.update(dt, fling.claim, fling.nerve, null, !fling.strolling)
-      if (fling.strolling) {
-        this.hud.street(dt, this.guide, fling.foot?.drive, this.town.spout.highDive, moment?.kind === 'foot' ? moment.ride?.tip : undefined)
-        return
-      }
+      this.hud.update(dt, fling.claim, fling.nerve, null)
       const facts = fling.facts()
       this.hud.dares(this.save.dares.map((d) => ({ text: dareText(d), have: progress(d, facts), need: d.n })), () => this.sound.play('found'))
       if (this.mode.id === 'strike') this.hud.setTally(this.tally())
@@ -736,6 +729,11 @@ export class Game {
         this.bellTold = true
         this.hud.say('Ding.')
       }
+    }
+    if (moment) {
+      this.hud.root.classList.toggle('flying', moment.kind === 'flight')
+      const busy = fling?.foot?.doorway.busy && !fling.foot.drive.action
+      this.hud.hints(device, this.save.settings.hints && !busy ? moment : null)
     }
   }
 }
