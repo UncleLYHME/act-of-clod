@@ -175,6 +175,7 @@ export class Axles {
    * parked or just abandoned) lets the suspension return to rest. */
   settle(h: number, calm = false): void {
     this.wear.step(h)
+    for (const bar of this.bumpers) if (bar.step(h)) this.root.userData.stir++
     if (this.wet > 0) this.wet = Math.max(0, this.wet - h)
     if (this.signals.step(h, this.occupied, calm)) this.root.userData.stir++
     const r = this.chassis.rotation

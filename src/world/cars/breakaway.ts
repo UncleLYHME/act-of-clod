@@ -10,6 +10,7 @@ import { clamp } from '../../core/math.ts'
 interface Spare {
   part: Thing
   owner?: Thing
+  bent?: THREE.BufferGeometry
   used: number
 }
 
@@ -31,6 +32,8 @@ export class Breakaway {
     for (const row of this.stock.values()) for (const spare of row) {
       if (spare.owner !== car) continue
       spare.part.remove()
+      spare.bent?.dispose()
+      spare.bent = undefined
       spare.owner = undefined
     }
   }
@@ -58,15 +61,24 @@ export class Breakaway {
     }
   }
 
-  private take(car: Thing, mesh: THREE.Mesh, name: string): Thing {
+  private take(car: Thing, mesh: THREE.Mesh, name: string, bent?: THREE.BufferGeometry): Thing {
     const row = this.stock.get(name + car.spec.axles!.truck)!
     // Prefer an unused part, then recycle old debris far from the camera.
     const rank = (p: Spare) => p.used - .09 * this.s.eye.distanceTo(p.part.body.translation())
     const spare = row.find(p => p.part.state === 'gone') ?? row.reduce((a, b) => rank(a) < rank(b) ? a : b)
     spare.owner = car
     spare.used = this.s.time
+    spare.bent?.dispose()
+    spare.bent = bent
     const part = spare.part, object = part.spec.object as THREE.Mesh
-    object.geometry = mesh.geometry
+    object.geometry = bent ?? mesh.geometry
+    if (bent) {
+      // On its face the curled ends can stand proud by a handspan.
+      // Refit the existing collider before testing the escape path.
+      const c = part.colliders[0]!
+      c.setShape(new RAPIER.ConvexPolyhedron(new Float32Array(bent.getAttribute('position').array)))
+      c.setMass(part.mass)
+    }
     return part
   }
 
@@ -78,7 +90,9 @@ export class Breakaway {
     // If trapped against masonry, let the part fall down that face.
     // Do not fire it through the wall as the suspension unloads.
     const c = part.colliders[0]!, world = this.s.physics.world
-    const overlaps = () => world.intersectionWithShape(at, turn, c.shape, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, c, t.body)
+    // Reuse the hull already computed by Rapier on each inset test.
+    const shape = c.shape instanceof RAPIER.ConvexPolyhedron ? new RAPIER.ConvexPolyhedron(c.vertices(), c.indices()) : c.shape
+    const overlaps = () => world.intersectionWithShape(at, turn, shape, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, c, t.body)
     const inset = p.clone().sub(at).setY(0).normalize()
     for (let i = 0; i < 6 && overlaps(); i++) at.addScaledVector(inset, .065)
     const v = kick.applyQuaternion(q).add(t.body.linvel() as THREE.Vector3)
@@ -103,7 +117,7 @@ export class Breakaway {
   }
 
   bumper(t: Thing, bar: Bumper, bias: number): void {
-    const part = this.take(t, bar.mesh, bar.mesh.name)
+    const part = this.take(t, bar.mesh, bar.mesh.name, bar.torn(bias))
     const dir = bar.front ? 1 : -1
     const p = bar.mount.clone()
     p.z += dir * .178

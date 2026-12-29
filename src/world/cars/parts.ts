@@ -4,6 +4,7 @@ import { LOOK } from '../../gfx/surface.ts'
 import { registration } from '../plates.ts'
 import { carPart, distance } from './views.ts'
 import type { End } from './wear.ts'
+import { bend, moulding } from './bumper.ts'
 
 /** Brake disc, studs, caliper, hub cap and the end of the half shaft. */
 export function hub(side: number, van: boolean): THREE.Mesh {
@@ -55,6 +56,10 @@ export class Bumper {
   readonly half: readonly [number, number, number]
   readonly front: boolean
   readonly exposed: THREE.Mesh
+  private readonly original: THREE.BufferGeometry
+  private bent = 0
+  private spring = 0
+  private age = 0
 
   constructor(front: boolean, van: boolean, tag: string, painted?: number) {
     this.front = front
@@ -66,13 +71,13 @@ export class Bumper {
       this.half = [van ? .963 : .858, van ? .136 : .08, .118]
       this.mesh = carPart('front-bumper:' + van + tag + painted, b => {
         if (painted !== undefined) {
-          b.box(1.947, .185, .248, 0, -.002, .014, painted, LOOK.gloss, .031)
-            .box(1.956, .048, .257, 0, .113, .018, painted, LOOK.gloss, .009)
-            .box(1.824, .016, .031, 0, .072, .135, 0xa06222, LOOK.gloss, .004)
-            .box(.569, .131, .022, 0, -.017, .144, 0xfff5dc, LOOK.paint, .008)
+          moulding(b, 1.947, .185, .248, -.002, .014, painted, LOOK.gloss, .031)
+          moulding(b, 1.956, .048, .257, .113, .018, painted, LOOK.gloss, .009)
+          moulding(b, 1.824, .016, .031, .072, .135, 0xa06222, LOOK.gloss, .004)
+          b.box(.569, .131, .022, 0, -.017, .144, 0xfff5dc, LOOK.paint, .008)
           if (!distance(b)) registration(b, tag, -.017, .156)
         } else {
-          b.box(van ? 1.93 : 1.72, van ? .29 : .163, .24, 0, 0, 0, 0x353746, LOOK.rubber, .08)
+          moulding(b, van ? 1.93 : 1.72, van ? .29 : .163, .24, 0, 0, 0x353746, LOOK.rubber, .08)
           b.box(.55, .121, .037, 0, 0, .132, 0xfff5dc, LOOK.paint, .01)
           if (!distance(b)) registration(b, tag, 0, .151)
           for (const e of [-1, 1]) b.box(.32, .051, .03, e * .56, 0, .114, 0x131828, LOOK.matte, .01)
@@ -82,7 +87,7 @@ export class Bumper {
       this.mount = new THREE.Vector3(0, van ? -.35 : -.234, (van ? -1.92 : -1.74) + .043)
       this.half = [van ? .979 : .843, .088, .104]
       this.mesh = carPart('back-bumper:' + van, b => {
-        b.box(van ? 1.96 : 1.69, .178, .21, 0, 0, 0, 0x343746, LOOK.rubber, .08)
+        moulding(b, van ? 1.96 : 1.69, .178, .21, 0, 0, 0x343746, LOOK.rubber, .08)
         for (const e of [-1, 1]) {
           b.box(.24, .061, .017, e * .599, .003, -.104, 0x171626, LOOK.matte, .008)
           b.box(.186, .026, .01, e * .599, .003, -.115, 0xb02b34, LOOK.gloss, 0)
@@ -90,16 +95,53 @@ export class Bumper {
       })
     }
     this.mesh.name = front ? 'Front bumper' : 'Rear bumper'
+    this.original = this.mesh.geometry
     this.mesh.position.copy(this.mount)
+  }
+
+  /** Transfer the bent moulding to the debris pool. The garage gets
+   * the original part, even if the old one is still in the street. */
+  torn(bias: number): THREE.BufferGeometry {
+    const part = this.mesh.geometry === this.original ? this.original.clone() : this.mesh.geometry
+    this.mesh.geometry = this.original
+    bend(this.original, part, this.front, bias, 1, true)
+    return part
+  }
+
+  /** Pivot about the surviving clip. The cover drops once, rebounds
+   * off the strap and comes to rest without another physics body. */
+  step(h: number): boolean {
+    if (!this.spring) return false
+    const t = this.age += h
+    if (t >= .65) this.spring = 0
+    const roll = this.spring * Math.exp(-10 * t) * (Math.cos(14 * t) + 10 / 14 * Math.sin(14 * t))
+    this.mesh.rotation.z = roll
+    this.mesh.position.y = this.mount.y + Math.sign(this.spring) * Math.sin(roll) * .57
+    return true
   }
 
   fit(end: End, damage = 1): void {
     const { bumper, bias } = end, e = this.front ? 1 : -1
     const k = bumper < 1 ? bumper * damage : 1
     this.mesh.position.copy(this.mount)
-    this.mesh.position.z += e * (.107 * k ** 2 - .05 * end.crease * damage)
-    this.mesh.position.y -= k ** 2 * .132
-    this.mesh.rotation.set(e * k ** 2 * .47, -e * k * .109 * bias, -k * k * .148 * bias)
+    // Before the last clip lets go the mount is still compressed
+    // behind the fascia. Don't draw its bolts through the plastic.
+    this.exposed.position.z = k < 1 ? -e * .099 : 0
+    this.mesh.position.z -= e * .05 * end.crease * damage
+    if (k >= 1 || damage !== 1 || !bumper) this.spring = 0
+    else if (bumper > this.bent && k > .36) {
+      this.spring = (bias < -.06 ? -1 : 1) * .18 * ((k - .36) / .64) ** 1.3
+      this.age = 0
+    }
+    this.bent = bumper
+    if (!this.step(0)) this.mesh.rotation.z = 0
+    if (k > .04 && k < 1) {
+      if (this.mesh.geometry === this.original) this.mesh.geometry = this.original.clone()
+      bend(this.original, this.mesh.geometry, this.front, bias, k, false)
+    } else if (this.mesh.geometry !== this.original) {
+      this.mesh.geometry.dispose()
+      this.mesh.geometry = this.original
+    }
     this.mesh.visible = k < 1
     this.exposed.visible = k >= .69
   }

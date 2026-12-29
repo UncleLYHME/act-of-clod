@@ -12,6 +12,7 @@ try {
       value: 0, shapes: [{ kind: 'box', half: [2, 1, .43] }] })
     const [car, twin] = town.parked.filter(c => c.name === 'Family hatchback')
     const { axles: a } = car.spec, shape = a.chassis.geometry, body = car.body
+    const factory = a.bumpers[0].mesh.geometry
     const bodies = physics.world.bodies.len(), lights = a.stop.geometry
     const heard = [], play = g.sound.play.bind(g.sound)
     g.sound.play = (event, cue) => { heard.push(event); play(event, cue) }
@@ -29,6 +30,7 @@ try {
       for (const d of town.life.traffic.drivers) d.car.leave()
       advance(10)
       need(!a.wear.damaged && !loose().length && a.chassis.geometry === shape, 'bodywork survived reset')
+      need(a.bumpers[0].mesh.geometry === factory && !a.bumpers[0].mesh.rotation.z, 'bent replacement')
       need(a.tyres.every(m => m.visible) && a.hubs.every(m => !m.visible) && a.bumpers.every(b => b.mesh.visible && !b.exposed.visible), 'spare part survived reset')
       need(a.stop.geometry === lights && a.lamps.every(l => !l.broken && !l.tailBroken) && !a.signals.lit, 'light survived reset')
       need(car.colliders.slice(-4).every(c => Math.abs(c.radius() - a.radius) < .001), 'contact survived reset')
@@ -121,7 +123,7 @@ try {
       }
     }
     hz = 60
-    for (const speed of [3, 12, 22]) {
+    for (const speed of [3, 12, 16, 22]) {
       prepare(0)
       if (speed === 22) {
         body.setTranslation({ x, y: .68, z: -131 }, true)
@@ -138,6 +140,21 @@ try {
       need(!a.wear.missing && !car.spec.burning(), 'symmetric impact')
       if (speed === 3) need(!a.wear.damaged && !loose().length && !a.signals.lit, 'bent or flashed on a nudge')
       if (speed === 12) need(a.wear.front.crease > 0 && a.wear.engine > 0 && !loose().length, 'no intermediate dent')
+      if (speed === 16) {
+        const bar = a.bumpers[0], bent = bar.mesh.geometry
+        need(bar.mesh.visible && bar.exposed.visible && bent !== factory, 'no hanging bumper')
+        body.setTranslation({ x, y: .68, z: -105 }, true)
+        body.setRotation(new T.Quaternion(), true)
+        body.setAngvel(new T.Vector3(), true)
+        body.setLinvel({ x: 0, y: 0, z: 14 }, true)
+        advance(59)
+        const part = loose().find(t => t.name === 'Front bumper')
+        need(!bar.mesh.visible && bar.mesh.geometry === factory && part?.spec.object.geometry === bent, 'lost the crease when the last clip tore')
+        const extent = new T.Box3().setFromBufferAttribute(bent.getAttribute('position'))
+        const hull = new T.Box3().setFromArray(part.colliders[0].vertices())
+        need(extent.min.distanceTo(hull.min) < .002 && extent.max.distanceTo(hull.max) < .002, 'bumper clips the road on its face')
+        need(Math.abs(part.body.mass() - 6.2) < .01, 'bending changed the mass')
+      }
       if (speed === 22) {
         need(a.wear.engine > .89 && loose().length === 1 && a.lamps.every(l => l.broken), 'undamaged nose')
         const pane = town.site.cabins.rigs.get(car).windows.find(w => w.pane.screen)
