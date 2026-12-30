@@ -4,7 +4,7 @@ import type { Shape, Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
 import { RESIDENTS } from '../physics/physics.ts'
 import { ON_FOOT, perform, type Act } from './acts.ts'
-import { plantFeet, running, strideLength } from './stride.ts'
+import { type Floor, plantFeet, running, strideLength } from './stride.ts'
 import type { Prop } from './body.ts'
 import type { Crowd, Figure, Limbs } from './crowd.ts'
 import type { Character } from './looks.ts'
@@ -23,6 +23,8 @@ export class Actor {
   readonly at = new THREE.Vector3()
   who: Character
   act: Act = 'stand'
+  /** Shared by the body and the two independent shoe placements. */
+  floor?: Floor
   yaw = 0
   private pitch = 0
   private blink = 0
@@ -214,7 +216,7 @@ export class Actor {
       // wait, but bring both feet back down.
       this.pace = this.stepping ? Math.min(1, this.pace + dt * 8) : Math.max(0, this.pace - dt * 7)
       const street = !this.indoors && !this.far && this.at.y > .72 && this.at.y < 1.15
-      plantFeet(fig, this.act, who.gait, this.t, this.run, this.pace, street ? this.yaw : undefined)
+      plantFeet(fig, this.act, who.gait, this.t, this.run, this.pace, street ? this.yaw : undefined, this.floor)
     } else if (!moving) this.pace = 0
   }
 }

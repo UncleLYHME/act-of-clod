@@ -9,6 +9,7 @@ import { STREET_START } from '../world/ground.ts'
 import { GLASSWORKS as SHOP } from '../world/layout.ts'
 import { FEET } from './actor.ts'
 import { APART, Collection, passage, type Pickup } from './collection.ts'
+import { slabAt } from './exit.ts'
 import type { Fleet } from './fleet.ts'
 import { grip } from './grip.ts'
 import { groundAt } from './pavement.ts'
@@ -55,7 +56,9 @@ export class Glaziers {
     this.shop = shop
     this.doors = doors
     this.crew = [new Post(site), new Post(site)]
-    for (const { feet } of this.crew) feet.floor = at => streets.groundFloor(at) ? .15 : undefined
+    for (const { actor } of this.crew) actor.floor = (x, z) => {
+      if (this.job.kind !== 'carry' && this.job.kind !== 'load') return slabAt(site.physics, x, z)
+    }
     this.collection = new Collection(site, streets, shop, doors, this.crew)
     this.sheet = this.original = plate(site)
   }

@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
+import { Euler, Matrix4, Quaternion, Scene, Vector3 } from 'three'
 import { clamp, makeRng, TAU } from '../src/core/math.ts'
 import { ON_FOOT, perform, type Act } from '../src/life/acts.ts'
+import { Actor } from '../src/life/actor.ts'
 import { flight, heightAt, impact, land } from '../src/life/bounce.ts'
+import { slabAt } from '../src/life/exit.ts'
 import { JOBS } from '../src/life/jobs.ts'
 import { COMPRESSION, deflection } from '../src/physics/rebound.ts'
-import { Figure } from '../src/life/crowd.ts'
+import { Physics, RAPIER } from '../src/physics/physics.ts'
+import { Thing, type ThingSpec } from '../src/physics/thing.ts'
+import type { Site } from '../src/world/context.ts'
+import { Crowd, Figure } from '../src/life/crowd.ts'
 import { grip } from '../src/life/grip.ts'
 import { somebody, type Character } from '../src/life/looks.ts'
 import { plantFeet, strideLength } from '../src/life/stride.ts'
@@ -135,6 +140,41 @@ test('a walker plants on both levels of the kerb and stops with both feet down',
   plantFeet(f, 'carry', gait, .12, 0, 0, Math.PI / 2)
   assert.ok(Math.abs(sole(f, false).y) < .001 && Math.abs(sole(f, true).y) < .001)
   assert.ok(f.limbs.armR > 1, 'dropped the glass while waiting')
+})
+
+test('a glazier plants on the bank slab and step even when a customer passes', async () => {
+  await RAPIER.init()
+  const physics = new Physics(), eye = new Vector3(49, 2, -77), rng = makeRng(23)
+  const add = (spec: ThingSpec) => {
+    const thing = new Thing(physics, spec)
+    physics.add(thing)
+    return thing
+  }
+  const site = { physics, eye, rng, add } as unknown as Site
+  const crowd = new Crowd(new Scene(), 2, { shadow: false, far: 130 })
+  // The bank ends at x = 49. Its step extends 57 cm into the yard.
+  add({ name: 'Bank', cover: 'building', nature: 'fixed', value: 0, at: [47, 0, -77],
+    shapes: [{ kind: 'box', half: [2, .15, 1] }, { kind: 'box', half: [.29, .045, 1], at: [2.28, .035, 0] }] })
+  const customer = new Actor(site, crowd, { indoors: true })
+  customer.cast(customer.who, new Vector3(48.8, 1.01, -77), 0, 'Customer')
+  const carrier = new Actor(site, crowd, { indoors: false })
+  carrier.floor = (x, z) => slabAt(physics, x, z)
+  physics.meet()
+  const { gait, look } = carrier.who
+  Object.assign(look, { wide: 1, tall: 1 })
+  Object.assign(gait, { stride: .61, lean: .06, waddle: .03 })
+  const f = carrier.fig
+  for (const x of [46, 49, 49.57, 51]) {
+    carrier.cast(carrier.who, new Vector3(x - .055, 1, -77), Math.PI / 2, 'Glazier')
+    carrier.do('walk')
+    carrier.paces(strideLength('walk', gait, look) / 4)
+    carrier.animate(1)
+    for (const right of [false, true]) {
+      const { z, y } = sole(f, right)
+      const at = f.p.x + z, floor = at < 49 ? .15 : at < 49.57 ? .08 : 0
+      assert.ok(Math.abs(f.p.y - .86 + y - floor) < .003, 'shoe missed the surface at ' + x)
+    }
+  }
 })
 
 test('standing guests cheer on both feet while riders keep their knees bent', () => {

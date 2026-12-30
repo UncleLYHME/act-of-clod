@@ -1,4 +1,6 @@
+import type { Collider } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
+import { type Physics, RAPIER, RESIDENTS, WALKABLE } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Building } from '../world/building.ts'
 import type { Site } from '../world/context.ts'
@@ -10,6 +12,24 @@ type Face = -1 | 1
 export interface Crossing { door: Thing; face: Face }
 export interface Waypoint extends Point { via?: Crossing }
 interface Link { near: Point; far: Waypoint; outside: boolean }
+
+const origin = new THREE.Vector3(), down = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 })
+// A standing resident is fixed too. Look past their ankles to the floor.
+const surface = (c: Collider) => c.collisionGroups() !== RESIDENTS
+
+/** Sample the actual slab or stone step, even when a stride straddles
+ * the two. Leave the street to its usual kerb and slope calculation. */
+export function slabAt(physics: Physics, x: number, z: number): number | undefined {
+  origin.set(x, .23, z)
+  const hit = physics.world.castRay(down, .23, false,
+    RAPIER.QueryFilterFlags.ONLY_FIXED | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, WALKABLE, undefined, undefined, surface)
+  if (!hit) return
+  const owner = physics.ownerOf(hit.collider)
+  if (owner?.kind !== 'thing') return
+  // Glazed & Confused insures the whole building as food.
+  const { cover, spec } = owner.thing
+  if (cover === 'building' || cover === 'food' && spec.nature === 'fixed') return origin.y - hit.timeOfImpact
+}
 
 /** The hinge is on the left in the door's frame. Stand a little towards
  * the latch, then cross the opening on its centre line. */

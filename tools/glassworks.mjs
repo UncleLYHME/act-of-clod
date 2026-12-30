@@ -336,11 +336,19 @@ try {
       const leaves = building.shell.doors.filter(d => d.thing.home.p.y < 3), used = new Set()
       const before = actor.at.clone()
       const inside = () => building.near(actor.at.x, actor.at.z, 0)
-      let outside
+      const bank = building.spec.name === 'The Old Bank'
+      let outside, stepped = false
       wait(() => outside && !inside() && actor.at.distanceTo(outside.home.p) > 2, 23, 'stuck in ' + building.spec.name, () => {
         if (before.distanceTo(actor.at) > .25) throw Error('jumped to the exit')
         // 15 cm of slab, 85 cm to the actor's centre and 1 cm clearance.
         if (inside() && Math.abs(actor.at.y - 1.01) > .035) throw Error('off the floor at ' + actor.at.y)
+        if (bank && outside) {
+          const out = -building.local(actor.at).z - building.spec.d
+          if (out > .2 && out < .55) {
+            stepped = true
+            if (Math.abs(actor.at.y - .94) > .03) throw Error('missed the 8 cm step into the yard')
+          }
+        }
         for (const { thing, outside: street } of leaves) {
           const swing = doors.swing(thing), { p, q } = thing.home
           if (block && street && p.z < 0 && swing) throw Error('door hit a waiting player')
@@ -353,6 +361,7 @@ try {
         }
         before.copy(actor.at)
       })
+      if (bank && !stepped) throw Error('never crossed the back step')
       return [outside.name, used.size]
     }
     // The sofa at Flatpack Court blocks the direct path to the handle.

@@ -38,11 +38,17 @@ class Foot {
 
 const left = new Foot(), right = new Foot()
 
+/** A local floor or doorstep takes precedence over the street. */
+export type Floor = (x: number, z: number) => number | undefined
+function under(x: number, z: number, floor?: Floor): number {
+  return floor?.(x, z) ?? footing(x, z)
+}
+
 /** Solve only the street-plane coordinates. The figure's matrix has
  * already set the lean, twist and width. Lay both soles on their paths,
  * lower the hips just enough for the straighter leg, then bend the knees.
  * No extra pose buffers or per-person allocations. */
-export function plantFeet(fig: Figure, act: Act, gait: Gait, t: number, run = running(act), pace = 1, streetYaw?: number): void {
+export function plantFeet(fig: Figure, act: Act, gait: Gait, t: number, run = running(act), pace = 1, streetYaw?: number, floor?: Floor): void {
   const { limbs: l, look, plant } = fig, { wide, tall } = look
   const length = strideLength(act, gait, look, run) * pace
   const lift = tall * lerp(.079 + gait.bounce * .39, .204, run) * pace
@@ -60,8 +66,8 @@ export function plantFeet(fig: Figure, act: Act, gait: Gait, t: number, run = ru
       // reaches the kerb. The same arc works when descending backwards.
       const from = z - foot.progress * length
       const px = fig.p.x + sz * x + sx * from, pz = fig.p.z - sx * x + sz * from
-      const start = footing(px, pz)
-      const end = foot.progress ? footing(px + sx * length, pz + sz * length) : start
+      const start = under(px, pz, floor)
+      const end = foot.progress ? under(px + sx * length, pz + sz * length, floor) : start
       foot.ground = lerp(start, end, foot.progress) + .86 - fig.p.y
       foot.high += foot.ground
     }
