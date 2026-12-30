@@ -163,6 +163,9 @@ export class Thing implements Insured {
   spin = 0
   readonly mass: number
   state: 'home' | 'loose' | 'gone'
+  /** A hook belongs to this appearance, even when the same body is
+   * immediately put back in service elsewhere in town. */
+  appearance = 0
   knocked = false
   /** Has been awake since it was last put back. Nearly everything in town never is. */
   stirred = false
@@ -244,6 +247,7 @@ export class Thing implements Insured {
 
   /** Enter, from wherever it was kept. */
   appear(at: THREE.Vector3): void {
+    this.appearance++
     this.state = 'home'
     this.knocked = false
     // it may have left lying down
@@ -258,6 +262,7 @@ export class Thing implements Insured {
 
   /** Back on its feet after a fall, still cross. Only for things that follow a script. */
   stand(at: THREE.Vector3): void {
+    this.appearance++
     this.state = 'home'
     this.knocked = false
     this.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true)
@@ -267,6 +272,7 @@ export class Thing implements Insured {
 
   /** Out of everybody's way, but still to be seen: whoever has hold of it moves the picture. */
   ride(): void {
+    this.appearance++
     this.state = 'gone'
     this.body.setEnabled(false)
   }
@@ -320,6 +326,7 @@ export class Thing implements Insured {
   }
 
   reset(): void {
+    this.appearance++
     const { nature } = this.spec
     // telling a thousand sofas to stay where they are wakes every one of them up
     if ((nature === 'loose' || nature === 'bolted') && !this.knocked && this.state === 'home' && !this.spec.offstage && (!this.stirred || this.settled)) return void this.spec.onReset?.(this)

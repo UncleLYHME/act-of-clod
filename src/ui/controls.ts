@@ -5,11 +5,14 @@ import type { LivePage } from './hold.ts'
 
 /** What it does, what to press for it, and which parts of the drawing that is. */
 type Row = readonly [does: string, press: string, ids: readonly string[], tone: Tone]
-interface Sheet { sling: readonly Row[]; air: readonly Row[]; foot: readonly Row[]; always: readonly Row[] }
+interface Sheet { sling: readonly Row[]; air: readonly Row[]; foot: readonly Row[]; hook: readonly Row[]; always: readonly Row[] }
 
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], WASD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', ...ARROWS], CROSS = ['Pad12', 'Pad13', 'Pad14', 'Pad15']
 const LOOK = ['MouseMove', 'KeyI', 'KeyJ', 'KeyK', 'KeyL']
 const KEYS: Sheet = {
+  hook: [['Equip or stow', 'Z', ['KeyZ'], 'act'], ['Pull or release', 'Q / Left click', ['KeyQ', 'MouseLeft'], 'act'],
+    ['Pin, then link', 'E / Right click', ['KeyE', 'KeyC', 'MouseRight'], 'act'], ['Swing or reel', 'E while attached', ['KeyE', 'KeyC', 'MouseRight'], 'move'],
+    ['Jump off', 'Space', ['Space'], 'move'], ['Cut last tether', 'X', ['KeyX'], 'bang']],
   sling: [['Aim', 'Mouse / WASD', [...LOOK, ...WASD], 'move'], ['Hold to fling', 'Left click / Space', ['MouseLeft', 'Space'], 'act'], ['Think again', 'Right click / C', ['MouseRight', 'KeyC'], 'menu'], ['Get off and walk', 'E', ['KeyE'], 'act']],
   air: [['Steer', 'W A S D', WASD, 'move'], ['Look round', 'Mouse / IJKL', LOOK, 'move'], ['Flop', 'Space', ['Space'], 'act'], ['Hold to grab', 'Shift / Left click', ['ShiftLeft', 'ShiftRight', 'MouseLeft'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Tantrum', 'F', ['KeyF'], 'bang'], ['Finish now', 'Enter', ['Enter'], 'menu']],
   foot: [['Doors or mower', 'E / C / Right click', ['KeyE', 'KeyC', 'MouseRight'], 'act'],
@@ -23,6 +26,9 @@ const KEYS: Sheet = {
 const padSheet = (ps: boolean): Sheet => {
   const n = (xbox: string, sony: string): string => (ps ? sony : xbox)
   return {
+    hook: [['Equip or stow', 'Tap D-pad ↑', ['Pad12'], 'act'], ['Pull or release', n('LB', 'L1'), ['Pad4'], 'act'],
+      ['Pin, then link', n('B', '○'), ['Pad1'], 'act'], ['Swing or reel', n('B on line', '○ on line'), ['Pad1'], 'move'],
+      ['Jump off', n('A', '✕'), ['Pad0'], 'move'], ['Cut last tether', n('Click RS', 'R3'), ['Pad11'], 'bang']],
     sling: [['Aim', 'Either stick', ['StickL', 'StickR'], 'move'], ['Pull back, let go to fling', `Hold ${n('RT or A', 'R2 or ✕')}`, ['Pad7', 'Pad0'], 'act'], ['Think again', n('B', '○'), ['Pad1'], 'menu'], ['Get off and walk', n('X', '□'), ['Pad2'], 'menu']],
     air: [['Steer', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Flop', n('A', '✕'), ['Pad0'], 'act'], ['Grab and hang on', `Hold ${n('RT or LT', 'R2 or L2')}`, ['Pad7', 'Pad6'], 'act'], ['Strike a pose', 'D-pad', CROSS, 'act'], ['Tantrum', n('RB or LB', 'R1 or L1'), ['Pad5', 'Pad4'], 'bang'], ['Finish now', n('X', '□'), ['Pad2'], 'menu']],
     foot: [['Doors or mower', n('B', '○'), ['Pad1'], 'act'],
@@ -36,6 +42,9 @@ const padSheet = (ps: boolean): Sheet => {
   }
 }
 const TOUCH: Sheet = {
+  hook: [['Equip or stow', 'Hook / Stow', ['Hook'], 'act'], ['Pull or release', 'Pull / Release', ['Smack'], 'act'],
+    ['Join two things', 'Pin, then Link', ['Grab'], 'act'], ['On the line', 'Swing / Reel', ['Grab'], 'move'],
+    ['Jump off', 'Jump', ['Flop'], 'move'], ['Cut last tether', 'Cut', ['Kick'], 'bang']],
   sling: [['Aim', 'Drag anywhere', ['Drag'], 'move'], ['Pull back, let go to fling', 'Hold Pull', ['Pull'], 'act'], ['Change your mind', 'Think again', ['Cancel'], 'menu'], ['Get off and walk', 'Get off', ['Finish'], 'menu']],
   air: [['Steer', 'Left thumb', ['Stick'], 'move'], ['Look round', 'Right thumb', ['Look'], 'move'], ['Flop', 'Flop', ['Flop'], 'act'], ['Grab and hang on', 'Hold Grab', ['Grab'], 'act'], ['Strike a pose', 'Pose', ['Pose'], 'act'], ['Tantrum', 'Tantrum', ['Rage'], 'bang'], ['Finish now', 'Finish', ['Finish'], 'menu']],
   foot: [['Doors or mower', 'Tap the action', ['Grab'], 'act'], ['Get in or out', 'Hold or tap twice', ['Exit'], 'act'], ['Smack or switch view', 'Smack / View', ['Smack'], 'bang'],
@@ -47,9 +56,9 @@ const TOUCH: Sheet = {
   always: [['Pause, or start again', 'II', ['Pause'], 'menu']],
 }
 const DEVICES: readonly (readonly [Device, string])[] = [['keys', 'Keyboard and mouse'], ['pad', 'Controller'], ['touch', 'Touch']]
-const WHEN = { sling: 'On the sling', air: 'In the air', foot: 'On foot and driving', always: 'Any time' } as const
+const WHEN = { sling: 'On the sling', air: 'In the air', foot: 'On foot and driving', hook: 'Grappling hook', always: 'Any time' } as const
 type When = keyof typeof WHEN
-const ORDER = ['sling', 'air', 'foot', 'always'] as const satisfies readonly When[]
+const ORDER = ['sling', 'air', 'foot', 'hook', 'always'] as const satisfies readonly When[]
 interface Use { row: Row; when: When; li: HTMLElement }
 const TRY: Record<Device, string> = { keys: 'Press any key. It lights up and says what it does.', pad: 'Press anything on your controller. It lights up and says what it does. B goes back.', touch: 'Tap a button in the picture to see what it does.' }
 

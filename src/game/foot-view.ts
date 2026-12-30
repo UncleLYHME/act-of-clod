@@ -54,6 +54,7 @@ export function followFlight(game: Game, fling: Fling, camera: PerspectiveCamera
   const { rig, walker, town } = game, { foot } = fling, change = foot?.drive.transfer
   const seat = rig.driverView.choose(foot?.drive, c)
   if (change) return rig.boarding(change.focus, change.yaw, change.view, c.lookX, c.lookY, dt, walker.pos)
+  if (foot?.hook.active) return rig.hook(walker.pos, c.lookX, c.lookY, dt, foot.hook.winch)
   // The chest goes round the hips. Follow the jump without circling with it.
   if (foot && walker.flips.active) {
     at.copy(walker.pos)

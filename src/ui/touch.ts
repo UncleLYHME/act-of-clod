@@ -26,7 +26,7 @@ export class TouchPad {
   private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
-  private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'wave' | 'kick' | 'lift' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
+  private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'wave' | 'kick' | 'lift' | 'hook' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
   private contextTip = false
   private steeringOnly = false
   private pose = 0
@@ -76,6 +76,7 @@ export class TouchPad {
       wave: make('wave', 'Wave', tap('KeyH')),
       kick: make('kick', 'Kick', tap('KeyX')),
       lift: make('lift', 'Pick up', tap('KeyG')),
+      hook: make('hook', 'Hook', tap('KeyZ')),
       flop: make('flop', 'Flop', ...hold('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
       pose: make('pose', 'Pose', () => {
         this.posing = !this.driving
@@ -188,11 +189,14 @@ export class TouchPad {
     const flip = m?.kind === 'foot' ? m.flip : undefined, turning = flip === 'turning'
     const wave = m?.kind === 'foot' && m.wave, kick = m?.kind === 'foot' && m.kick
     const carrying = m?.kind === 'foot' && m.carrying, lift = carrying || m?.kind === 'foot' && m.pickup
+    const hook = m?.kind === 'foot' ? m.hook : undefined
+    const mode = hook?.mode, canHook = m?.kind === 'foot' && m.canHook
+    const attached = mode === 'pull' || mode === 'swing' || mode === 'vault'
     const air = m?.kind === 'flight' || m?.kind === 'down' ? m : null
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
-    b.tow.hidden = !tow || !ground
-    const key = [moment, car, lit, pedals, view, horn, hints, off, flip, wave, kick, lift, carrying, !!ride, ride?.cabin, ride?.exit, ride?.action,
+    b.tow.hidden = !!hook || !tow || !ground
+    const key = [moment, car, lit, pedals, view, horn, hints, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key
@@ -201,7 +205,7 @@ export class TouchPad {
     b.pull.hidden = moment !== 'aim' && moment !== 'pulling'
     b.pull.textContent = moment === 'pulling' ? 'Let go' : 'Pull'
     b.cancel.hidden = moment !== 'pulling'
-    b.car.hidden = !car
+    b.car.hidden = !car && (!hook || mode === 'cast' || mode === 'vault')
     b.lights.hidden = !driving
     b.gas.hidden = pedals !== 'ready'
     // A roll can hide Gas for a few frames. Keep the captured finger
@@ -212,7 +216,7 @@ export class TouchPad {
       this.steeringOnly = false
     }
     b.lights.setAttribute('aria-pressed', String(lit))
-    b.car.textContent = car ?? ''
+    b.car.textContent = hook ? (mode === 'aim' ? 'Pin' : mode === 'link' ? 'Link' : mode === 'pull' ? 'Swing' : 'Reel') : car ?? ''
     if (car === 'Get in') b.car.prepend(icon('motor'))
     this.driving = driving
     this.root.classList.toggle('driving', driving)
@@ -225,17 +229,22 @@ export class TouchPad {
     const out = ride?.exit === 'W' ? 'Up to exit' : ride?.exit === 'S' ? 'Down to exit' : 'Swipe to look'
     this.tip.textContent = driving ? '↓ Reverse' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
-    b.pose.hidden = ground ? mowing || !!ride?.cabin || turning || !!lift : !air?.pose
+    b.pose.hidden = ground ? !!hook || mowing || !!ride?.cabin || turning || !!lift : !air?.pose
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     b.grab.hidden = !air?.grab
     b.smack.hidden = turning || !this.walking && !view && !carrying
     b.lift.hidden = !lift
     b.lift.textContent = carrying ? 'Set down' : 'Pick up'
     b.wave.hidden = !wave
-    b.kick.hidden = !kick
-    b.smack.textContent = carrying ? 'Throw' : driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
+    b.hook.hidden = !canHook && !hook
+    b.hook.textContent = hook ? 'Stow' : 'Hook'
+    this.root.classList.toggle('hooked', !!hook)
+    b.kick.hidden = !kick && !hook?.count
+    b.kick.textContent = hook ? 'Cut' : 'Kick'
+    b.smack.textContent = hook ? (mode === 'aim' ? 'Pull' : attached ? 'Release' : 'Cancel') :
+      carrying ? 'Throw' : driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
     b.done.hidden = !ground && !air && !off
-    b.rage.hidden = driving ? !horn : !!carrying || !ground && !air?.tantrum
+    b.rage.hidden = driving ? !horn : !!hook || !!carrying || !ground && !air?.tantrum
     b.flop.hidden = ground ? pedals === 'held' || turning || !!carrying : !(air?.flop || air?.recover)
     b.flop.textContent = driving ? 'Brake' : flip === 'ready' ? 'Flip' : ground ? 'Jump' : air?.recover ? 'Get up' : 'Flop'
     b.rage.textContent = driving ? 'Horn' : ground ? 'Dive' : 'Tantrum'

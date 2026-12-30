@@ -34,6 +34,8 @@ const V = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(),
 
 /** What happens on the way. */
 export interface Encounters {
+  /** Apply cable tension to velocity before the usual collision sweep. */
+  pull?(h: number): boolean
   /** Keep a load in front of the player on this side of a wall. */
   limit?(move: { x: number; y: number; z: number }): void
   /** Share of speed left after the impact, or null if there was no contact to act on. */
@@ -85,6 +87,10 @@ export class Walker {
   private floor: Thing | null = null
   private readonly normal = new THREE.Vector3(0, 1, 0)
   get underfoot(): Thing | null { return this.grounded && this.floor?.state === 'home' ? this.floor : null }
+  /** The walking velocity is relative to whatever carries this step. */
+  get deckVelocity(): THREE.Vector3 | undefined {
+    return this.carrier?.before ?? (this.floor?.state === 'home' && this.floor.spec.nature === 'moved' ? this.floor.before : undefined)
+  }
   get onStairs(): boolean { return this.floor?.spec.stairs === true && this.floor.state === 'home' }
   private late = 0
   private early = 0
@@ -205,11 +211,16 @@ export class Walker {
     }
     if (this.grounded) vel.y = -1.5
     else vel.y -= GRAVITY * (1 - this.glide) * h
+    const onLine = meet.pull?.(h)
+    if (onLine) {
+      this.early = this.late = 0
+      if (vel.y > 0) this.grounded = false
+    }
     if (vel.y > 0) legs.disableSnapToGround()
     else legs.enableSnapToGround(0.28)
 
     // whatever they are standing on takes them with it
-    const lift = carrier?.before ?? (this.floor && this.floor.state === 'home' && this.floor.spec.nature === 'moved' ? this.floor.before : null)
+    const lift = this.deckVelocity
     V.copy(vel).multiplyScalar(h)
     if (this.grounded && this.onStairs && this.normal.y < 0.995) {
       this.stride.incline(V, this.normal, h)
@@ -316,7 +327,7 @@ export class Walker {
       } else { this.bounce.clear(); if (fall > 3) this.stride.impact = clamp((fall - 2) / 6) }
     }
     if (!this.grounded) {
-      if (!this.flips.canFall(fall)) return meet.fell()
+      if (!onLine && !this.flips.canFall(fall)) return meet.fell()
       if (!busy && this.late <= 0) this.flips.survey(this.physics, this.capsule, pos, vel.y, GRAVITY * (1 - this.glide))
     }
     const stood = this.underfoot

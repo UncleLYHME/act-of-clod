@@ -17,6 +17,7 @@ export const TALL = 1.72, HEIGHT = TALL / 2 + .02
 
 export interface Wish {
   facing?: number
+  suspended?: boolean
   boot?: Boot
   squat?: number
   /** Which way, in the world. Longer than 1 is no faster. */
@@ -200,7 +201,8 @@ export class Stride {
     // about two metres to stop in snow and a short shuffle in the dry.
     // Let go during a somersault and carry the run-up into the roll.
     const driftLoss = w.flips.attempted ? .62 : 3
-    const rate = w.grounded ? (far < .1 ? 55 : 38) * Math.sqrt(w.grip) : far < .1 ? driftLoss : 18
+    const rate = wish.suspended && !w.grounded ? .5 :
+      w.grounded ? (far < .1 ? 55 : 38) * Math.sqrt(w.grip) : far < .1 ? driftLoss : 18
     const d = v.length(), most = rate * (stunned ? .25 : 1) * h
     vel.addScaledVector(v, d > most ? most / d : 1)
     if (wish.boot && wish.facing !== undefined && w.grounded && !busy) plant(vel, wish.boot)

@@ -1,5 +1,6 @@
 import type { Ride } from '../game/ride.ts'
 import type { Drive } from '../game/drive.ts'
+import type { HookCue } from '../game/grapple.ts'
 import { isPlayStation, type Device } from '../core/input.ts'
 
 export type Hint = readonly [key: string, label: string, keep?: boolean]
@@ -8,7 +9,7 @@ export type Moment =
   | { kind: 'boarding' }
   | { kind: 'pulling' }
   | { kind: 'aim'; off: boolean }
-  | { kind: 'foot'; ride?: Ride; car?: 'Get in' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean }
+  | { kind: 'foot'; ride?: Ride; car?: 'Get in' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
   | { kind: 'driving'; car: 'Exit'; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
   | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
@@ -36,6 +37,16 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       return [[key('W S', 'RT LT', 'R2 L2'), 'Drive / reverse', true], steer, ...view, handle('Get out'), help]
     }
     const lift = key('G', 'LT', 'L2')
+    const hook = key('Z', '↑')
+    if (m.hook) {
+      const { mode, count } = m.hook
+      const attached = mode === 'pull' || mode === 'swing' || mode === 'vault'
+      const actions: Hint[] = [[smack[0], attached ? 'Release' : mode === 'aim' ? 'Pull' : 'Cancel', true]]
+      if (mode !== 'cast' && mode !== 'vault') actions.push(act(attached ? mode === 'pull' ? 'Swing' : 'Reel' : mode === 'link' ? 'Link' : 'Pin'))
+      if (attached) actions.push([jump[0], 'Jump off', true])
+      if (count) actions.push([key('X', 'Click RS', 'R3'), 'Cut last', true])
+      return [...actions, [hook, 'Stow', true]]
+    }
     if (m.carrying) return [[smack[0], 'Throw', true], [lift, 'Set down', true]]
     if (m.flip === 'turning') return []
     if (m.flip === 'ready') return [[key('Space', 'A', '✕'), 'Flip', true], [key('S + Space', '↓ + A', '↓ + ✕'), 'Backflip', true]]
@@ -61,7 +72,7 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       return [m.car ? use : smack, m.wave ? wave : kick, m.wave && m.kick ? kick : map]
     }
     if (m.car === 'Open' || m.car === 'Close') return [use, smack, map]
-    if (phase === 'first') return [[key('W A S D', 'Left stick'), 'Walk', true], [key('Shift', 'RT', 'R2'), 'Run'], use, smack, help]
+    if (phase === 'first') return [[key('W A S D', 'Left stick'), 'Walk', true], [key('Shift', 'RT', 'R2'), 'Run'], use, smack, ...(m.canHook ? [[hook, 'Hook', true] as const] : []), help]
     return [use, smack, map]
   }
   const rage: Hint[] = m.tantrum ? [[key('F', 'RB', 'R1'), 'Tantrum']] : [], flop = key('Space', 'A', '✕'), done = key('Enter', 'X', '□'), retry: Hint = [key('R', 'Y', '△'), m.again]

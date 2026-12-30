@@ -58,6 +58,7 @@ export class Recovery {
     if (!this.back) {
       this.back = rig.bookmark()
       rig.forget()
+      foot.hook.unhook(car)
       foot.stopGestures()
       foot.doorway.stop()
       car.spec.collision?.springLoad(0)

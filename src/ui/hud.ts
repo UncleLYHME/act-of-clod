@@ -42,6 +42,8 @@ export class Hud {
   private readonly pull = h('i')
   private readonly pullBox = h('div', { class: 'meter pull' }, h('span', {}, 'Red tape'), h('div', {}, this.pull))
   private readonly keys = h('div', { class: 'keys' })
+  private readonly range = h('span')
+  private readonly sight = h('div', { class: 'hook-sight', hidden: true }, h('i'), this.range)
   private readonly action = h('strong')
   private readonly button = h('b')
   private readonly meter = h('i', { 'aria-hidden': 'true' })
@@ -84,7 +86,7 @@ export class Hud {
     const slip = h('div', { class: 'claim-slip' }, this.total, this.slip)
     const corner = h('div', { class: 'corner' }, slip, h('div', { class: 'meters' }, this.nerveBox, this.pullBox))
     this.root.append(corner, this.directory.node, this.directory.speed, jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
-    this.root.prepend(this.directory.marker, this.tow, this.handle)
+    this.root.prepend(this.directory.marker, this.tow, this.handle, this.sight)
     parent.append(this.root)
   }
 
@@ -125,6 +127,7 @@ export class Hud {
   }
   begin(tally: string): void {
     this.directory.reset()
+    this.sight.hidden = true
     this.lesson = ''
     this.offers = 0
     this.handle.hidden = true
@@ -160,11 +163,19 @@ export class Hud {
   }
 
   street(dt: number, guide: Guide, moment: Moment | null, drive?: Drive, highDive = false): void {
+    const hook = moment?.kind === 'foot' ? moment.hook : undefined
+    this.sight.hidden = !hook
+    if (hook) {
+      this.sight.classList.toggle('ready', hook.ready)
+      this.sight.classList.toggle('linked', hook.mode === 'link')
+      this.sight.classList.toggle('busy', hook.mode !== 'aim' && hook.mode !== 'link')
+      if (this.range.textContent !== hook.label) this.range.textContent = hook.label
+    }
     const rising = (moment?.kind === 'flight' || moment?.kind === 'down') && moment.recover
     const tip = moment?.kind === 'foot' ? moment.ride?.tip : undefined
     this.driving = !!drive?.car
     this.offerDoor(drive)
-    this.tow.hidden = !guide.canTow || (moment?.kind !== 'foot' && moment?.kind !== 'driving')
+    this.tow.hidden = !!hook || !guide.canTow || (moment?.kind !== 'foot' && moment?.kind !== 'driving')
     if (!this.tow.hidden) {
       const shortcut = document.documentElement.dataset.device === 'pad' ? (isPlayStation() ? 'Share · Map' : 'View · Map') : 'T'
       if (this.towKey.textContent !== shortcut) this.towKey.textContent = shortcut
@@ -369,7 +380,7 @@ export class Hud {
     if (moving) this.practised.add(mode)
     const phase = moving ? 'moving' : this.practised.has(mode) ? 'rest' : 'first'
     const general = moment?.kind === 'driving' ? moment.pedals === 'ready' && this.tow.hidden
-      : moment?.kind === 'foot' && !moment.car && !moment.ride && !moment.highDive && !moment.carrying
+      : moment?.kind === 'foot' && !moment.hook && !moment.car && !moment.ride && !moment.highDive && !moment.carrying
     const lesson = general ? mode + phase : ''
     // Reaching somebody is a new opportunity even if the reminder
     // to wave has expired. Leaving them should not reteach walking.

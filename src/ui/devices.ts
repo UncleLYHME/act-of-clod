@@ -84,6 +84,7 @@ export function drawPhones(tones: Tones): HTMLElement {
     phone('On foot', ...navigation(), thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 157, 89, 'Drag to look'),
       thumb('Flop', 328, 193, 25, 'Jump', 14), thumb('Grab', 264, 191, 23, 'Open', 12), thumb('Pose', 212, 192, 22, 'Pick|up', 11),
       thumb('Wave', 328, 112, 16, 'Wave', 10), thumb('Kick', 212, 143, 21, 'Kick', 12),
+      thumb('Hook', 264, 102, 18, 'Hook', 11),
       thumb('Rage', 264, 143, 21, 'Dive', 12), thumb('Smack', 328, 148, 16, 'Smack', 9)),
     phone('At the wheel', ...navigation(), thumb('Steer', 77, 147, 36, 'Steer'), label(77, 207, 'Speed', 14),
       button('Tow', 'Call a tow', 37, 50, 78), button('Pose', 'Rear', 122, 50, 42), button('Smack', 'View', 170, 50, 44),

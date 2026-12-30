@@ -78,10 +78,11 @@
 .device .part.lit text { fill: #fff; }
 .device .part.lit .swipe ~ text { fill: var(--ink); }
 .says { min-height: 2.5em; margin: 6px 0 0; display: grid; place-content: center; font: 19px/1.25 var(--shout); text-align: center; text-wrap: balance; }
-.uses { display: grid; grid-template: 'sling air foot' auto 'always air foot' 1fr / 1fr 1fr 1fr; gap: 0 28px; }
+.uses { display: grid; grid-template: 'sling air foot' auto 'always hook foot' 1fr / 1fr 1fr 1fr; gap: 0 28px; }
 .uses .sling { grid-area: sling; }
 .uses .air { grid-area: air; }
 .uses .foot { grid-area: foot; }
+.uses .hook { grid-area: hook; }
 .uses .always { grid-area: always; }
 .uses h3 { display: flex; align-items: center; min-height: 34px; margin: 0; font: 800 16px var(--say); }
 .uses ul { list-style: none; margin: 0; padding: 0; }
@@ -98,7 +99,7 @@
 }
 
 @media (max-width: 1099px) {
-  .uses { grid-template: 'sling air' auto 'foot always' auto / 1fr 1fr; }
+  .uses { grid-template: 'sling air' auto 'foot hook' auto 'foot always' 1fr / 1fr 1fr; }
 }
 @media (max-width: 900px), (max-height: 560px) {
   .controls { padding: 11px 14px 10px; }
@@ -130,7 +131,7 @@
   .key { padding-inline: 9px; gap: 8px; font-size: 16px; }
   .device-tabs { width: 100%; }
   .device-tabs button { flex: 1; padding-inline: 6px; font-size: 14px; }
-  .uses { grid-template: 'sling' 'air' 'foot' 'always' / 1fr; }
+  .uses { grid-template: 'sling' 'air' 'foot' 'hook' 'always' / 1fr; }
 }
 @media (max-width: 359px) and (orientation: portrait) {
   .key { padding-inline: 7px; gap: 6px; font-size: 14px; }

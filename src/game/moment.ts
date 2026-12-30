@@ -21,11 +21,12 @@ export function playMoment(game: Game, f: Fling): Moment {
     }
     if ((doorway.busy && !drive.action) || (mowing.busy && !mowing.action)) return { kind: 'boarding' }
     if (foot.carry) return foot.carry.ready ? { kind: 'foot', carrying: true } : { kind: 'boarding' }
-    if (foot.canFlip) return { kind: 'foot', flip: 'ready' }
+    if (foot.hook.active) return { kind: 'foot', hook: foot.hook.cue }
+    if (foot.canFlip) return { kind: 'foot', flip: 'ready', canHook: foot.canHook }
     // Between the last turn and touchdown the feet still can't push off.
     if (game.walker.flips.attempted) return { kind: 'foot', flip: 'turning' }
     const car = drive.nearby ? 'Get in' : doorway.action ?? mowing.action
-    return { kind: 'foot', car, ...foot.company, inside: !!guide.inside, highDive: foot.highDive, ride: car ? undefined : rideCue(game) }
+    return { kind: 'foot', car, ...foot.company, canHook: foot.canHook, inside: !!guide.inside, highDive: foot.highDive, ride: car ? undefined : rideCue(game) }
   }
   const down = foot || f.settled > (f.strolling ? .2 : .5)
   const again = f.strolling ? mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling'

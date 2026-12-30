@@ -14,6 +14,7 @@ import type { Report } from '../core/report.ts'
 import { sitter, refreshSave, storeSave, type Person, type Save, type Setup } from '../core/save.ts'
 import { fine } from '../gfx/batch.ts'
 import { Contact } from '../gfx/contact.ts'
+import { Grapnel } from '../gfx/grapnel.ts'
 import { Seals } from '../gfx/seals.ts'
 import { Particles } from '../gfx/particles.ts'
 import { Sky } from '../gfx/sky.ts'
@@ -68,6 +69,7 @@ export class Game {
   readonly replay = new Replay()
   readonly scene = new THREE.Scene()
   private readonly contact = new Contact(this.scene)
+  private readonly grapnel = new Grapnel()
   private seals?: Seals
   readonly physics = new Physics()
   /** For as long as the damage lasts, which can be several flings. */
@@ -167,7 +169,7 @@ export class Game {
     this.dressed = this.look(sitter(o.save).worn)
     this.rig = new Rig(o.camera, this.physics)
     this.dots = dots()
-    this.scene.add(this.dots)
+    this.scene.add(this.dots, this.grapnel)
   }
 
   /** There is nothing to play with until this is done. */
@@ -556,6 +558,7 @@ export class Game {
   update(dt: number, c: Controls): void {
     this.rig.driverView.restore(this.camera)
     const rescue = this.guide.recovery
+    if (rescue.active) this.grapnel.visible = false
     if (rescue.active && rescue.show(this, dt, c.retry, {
       camera: this.camera, sound: this.sound, contact: this.contact, hud: this.hud,
     })) return
@@ -625,6 +628,8 @@ export class Game {
     // and position the listener with the same rotation as this frame.
     this.camera.updateMatrixWorld()
     // Culling, reflection patches and contact shadows use the camera we are about to draw.
+    fling?.hook.sight(this.camera)
+    this.grapnel.draw(fling?.hook, this.ragdoll, this.rig.reveal)
     const watch = driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor)
     const swing = !!driver?.transfer || this.rig.leavingDoor || !!doorway?.busy
     this.town.draw(dt * slow, this.camera, watch ? this.walker.pos : undefined, swing)

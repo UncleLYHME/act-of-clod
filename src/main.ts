@@ -323,7 +323,7 @@ async function boot(): Promise<void> {
       return
     }
     hud.needsClick(input.wantLock && input.canLock && !input.locked && !manual && input.device === 'keys')
-    if (c.tow && foot && !c.retry && !game.guide.recovery.active && game.guide.recovery.offer && !game.guide.requestTow()) sound.play('denied')
+    if (c.tow && foot && !foot.hook.active && !c.hook && !c.retry && !game.guide.recovery.active && game.guide.recovery.offer && !game.guide.requestTow()) sound.play('denied')
     game.update(dt, c)
     // A handle can come into reach or change from Open to Close this
     // frame. Show the button for the same moment as the rendered hand.

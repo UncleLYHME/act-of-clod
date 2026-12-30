@@ -13,6 +13,7 @@ import { dislodge } from '../physics/handoff.ts'
 import { Lit } from './lit.ts'
 import { smack } from './smack.ts'
 import { OnFoot } from './onfoot.ts'
+import { Grapple } from './grapple.ts'
 import { GetUp } from './get-up.ts'
 import type { Walker } from './walker.ts'
 import type { Thing } from '../physics/thing.ts'
@@ -72,6 +73,7 @@ export class Fling implements Shaken {
   readonly lit: Lit
   private slaps = 0
   readonly rise = new GetUp()
+  readonly hook = new Grapple(this)
   private readonly counted = { doors: new Set<number>(), signs: new Set<number>() }
   private readonly perks: Perks
   private readonly wear: Wear
@@ -236,7 +238,7 @@ export class Fling implements Shaken {
   private up(at: THREE.Vector3, yaw: number, lying: boolean): void {
     const { walker, sound } = this.w
     walker.start(at, yaw, lying)
-    this.foot = new OnFoot(this.w, this.gear, this.worn, {
+    this.foot = new OnFoot(this.w, this.gear, this.worn, this.hook, {
       crash: (part, t, speed, v) => this.barge(part, t, speed, v),
       topple: (v, bruised) => this.topple(v, bruised),
       push: (t) => this.blame.push(t),
@@ -406,6 +408,7 @@ export class Fling implements Shaken {
   /** Before each physics step. */
   step(h: number): void {
     const r = this.w.ragdoll
+    if (!this.done && (this.hook.active || this.hook.lines.length)) this.hook.step(h)
     if (this.foot) {
       if (this.done) return
       this.foot.step(h)
@@ -477,6 +480,7 @@ export class Fling implements Shaken {
 
   finish(): void {
     if (this.done) return
+    this.hook.finish()
     if (this.stunt >= 0) this.cashStunt()
     this.w.ragdoll.release()
     this.foot?.drive.stop()

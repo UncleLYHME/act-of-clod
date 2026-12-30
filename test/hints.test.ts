@@ -43,6 +43,20 @@ test('one control for picking up and putting down, with only the two choices whi
   assert.deepEqual(hints('touch', { kind: 'foot', carrying: true }), [])
 })
 
+test('the hook borrows the hand and foot controls only while equipped', () => {
+  const hook = { mode: 'aim', count: 0, label: '24 m', ready: true } as const
+  assert.ok(hints('keys', { kind: 'foot', canHook: true }).some(([k, v]) => k === 'Z' && v === 'Hook'))
+  assert.deepEqual(short({ hook, kick: true, car: 'Open' }), ['Q Pull', 'E Pin', 'Z Stow'])
+  assert.deepEqual(short({ hook: { ...hook, mode: 'link' } }), ['Q Cancel', 'E Link', 'Z Stow'])
+  assert.deepEqual(short({ hook: { ...hook, mode: 'cast' } }), ['Q Cancel', 'Z Stow'])
+  assert.deepEqual(short({ hook: { ...hook, mode: 'pull' } }), ['Q Release', 'E Swing', 'Space Jump off', 'Z Stow'])
+  assert.deepEqual(short({ hook: { ...hook, mode: 'vault' } }), ['Q Release', 'Space Jump off', 'Z Stow'])
+  const swing = { kind: 'foot', hook: { ...hook, mode: 'swing', count: 1 } } as const
+  assert.deepEqual(hints('pad', swing).map(([k, v]) => k + ' ' + v),
+    ['LB Release', 'B Reel', 'A Jump off', 'Click RS Cut last', '↑ Stow'])
+  assert.deepEqual(hints('touch', swing), [])
+})
+
 test('only offer a second jump while there is room to flip', () => {
   const ready = { kind: 'foot', flip: 'ready' } as const
   assert.deepEqual(short(ready), ['Space Flip', 'S + Space Backflip'])

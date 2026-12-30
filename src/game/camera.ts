@@ -6,6 +6,8 @@ import { BASIN_Z } from '../world/basin.ts'
 import { behind, CameraBounds } from './camera-bounds.ts'
 import { clear, overlook } from './overlook.ts'
 import { DriverView } from './driver-view.ts'
+import { HookView } from './hook-view.ts'
+import type { Winch } from './winch.ts'
 import { AirView, followTurn, lineUp } from './air-view.ts'
 import type { ClaimView } from './claim-view.ts'
 import { cabinView } from './cabin-view.ts'
@@ -17,6 +19,7 @@ const previous = new THREE.Quaternion()
 export class Rig {
   private readonly air = new AirView()
   readonly driverView = new DriverView()
+  private readonly hookView = new HookView()
   yaw = 0
   pitch = -0.2
   private readonly cam: THREE.PerspectiveCamera
@@ -114,6 +117,7 @@ export class Rig {
     this.finish(58, 0, this.closeUp(at), true)
   }
   forget(): void {
+    this.hookView.reset()
     this.air.mode = 'off'
     this.bounds.cramped = this.bounds.dip = 0
     this.driverView.restore(this.cam)
@@ -272,6 +276,7 @@ export class Rig {
   }
 
   follow(target: THREE.Vector3, vel: THREE.Vector3, look: { x: number; y: number; rear?: boolean; jump?: number; wash?: number; pullIn?: number; slow?: number; bumper?: number }, dt: number, inside: { out: THREE.Vector3; depth: number } | { cabin: THREE.Vector3Like; ramp?: boolean } | null = null, driver: number | null = null, walk?: FootView): void {
+    this.hookView.reset()
     const speed = vel.length()
     this.idle = look.x || look.y ? 0 : this.idle + dt
     if (this.atDoor && driver !== null) this.shoulder.depart(this.focus, target, this.yaw, driver)
@@ -421,6 +426,24 @@ export class Rig {
     if (clipped) this.dist = Math.min(this.dist, gap)
     this.reveal = Math.min(this.reveal, THREE.MathUtils.smoothstep(gap, 1, 2.1))
     return this.shoulder.eye(gap)
+  }
+
+  hook(at: THREE.Vector3, x: number, y: number, dt: number, line?: Winch): void {
+    this.view = null
+    this.atDoor = this.indoors = this.eyes = false
+    this.viewAge = Infinity
+    this.threshold = this.incline = this.peep = 0
+    this.hole(null, 0)
+    this.shoulder.reset()
+    this.idle = x || y ? 0 : this.idle + dt
+    this.yaw += x
+    const face = this.hookView.frame(at, this.cam, this.focus, this.shoulder, this.yaw,
+      clamp(this.pitch - y, -1.42, 1.46), !this.calm && this.idle > .19, dt, line)
+    this.dist = face.dist
+    this.pitch = face.pitch
+    this.reveal = face.reveal
+    this.bounds.onset(true)
+    this.finish(60, dt, 0, true)
   }
 
   /** When an approach starts at eye height, fade in against the moving

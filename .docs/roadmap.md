@@ -10,7 +10,7 @@ read_when:
 
 # After Fare game
 
-The two street jobs, the walk down from the sling, rooftop flips, waving, kicking and throwing people are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
+The two street jobs, the walk down from the sling, rooftop flips, waving, kicking, throwing people and the grappling hook are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
 
 ## Order of work
 
@@ -55,11 +55,13 @@ Approach a standing neighbour. **G** or the left trigger picks them up or sets t
 
 Run `node tools/carry.mjs 60` at 30, 60 and 120 Hz. Test the grip, a narrow door, a stumble, a safe set-down and a throw through the Suits You window. Run `node tools/carry.mjs 60 --stairs` for all four flights from the roof. Use `test/carry-person.test.ts` to check the physics of the throw and the space for both feet.
 
-## Things to try on foot later
+## The grappling hook in 0.7
 
-- **Grappling hook.** Aim at a visible anchor, cast a hook, feel the line take the weight, reel in, swing and release with momentum. Try a moving anchor and one that breaks away. Check corners so neither the line nor the player cuts through walls.
+Equip it on foot with **Z**, a tap on D-pad Up or **Hook**. Aim near the roof of Clod Mutual HQ for **Ledge**. Press **Q** to climb. **E** switches between swinging and reeling in. Steer across the line and press **Q** to release or **Space** to jump off. The walking capsule has to clear the parapet.
 
-Give each action a discoverable keyboard, controller and touch control. Keep the existing door, driving and smack controls usable in a crowd.
+Pin a parked car with **E**. Pin a second one to pull them together. The 48 metre limit applies to the cast and to the span between pins. Stowing keeps completed pairs. **X** cuts the newest while equipped. A fourth tether frees the oldest. Pulling out a support, rounding a wall or overloading a line can break it.
+
+Run `node tools/grapple.mjs 60` at 30, 60 and 120 Hz for keyboard, mouse, controller and touch. Check a low shot, a swinging release, a roof landing, a shop window, a ride on the tram, a knockdown and two linked cars. Use `test/grapple.test.ts` for falling slabs, rotating loads, moving anchors, clearance, slack and reuse of a body.
 
 ## Cars and fuel stations
 

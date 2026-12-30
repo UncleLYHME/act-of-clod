@@ -63,6 +63,16 @@ You can also set out on foot where you landed after a claim. Damage on foot pays
 
 If an angry driver knocks you down, tap **W**, **↑** or **Space**. You can press it while you're falling. You'll roll to your feet once you land and have a moment to get away. Hold a direction to keep moving.
 
+## The grappling hook
+
+On foot, press **Z** to bring up the hook. Look up the front of Clod Mutual HQ until the gold sight says **Ledge**. Press **Q** and Gary will reel himself up and over the edge. The cable reaches 48 metres. A solid wall can hold you halfway up. A window gives way.
+
+For a swing, tap **E** partway up. Steer across the line to build speed. Press **E** again to reel in, **Q** to let go or **Space** to jump off.
+
+Try joining two parked cars. Aim at the first and press **E** to pin it. Aim at the second and press **E** again to pull them together. **Q** cancels an unfinished pair. A light object can also hitch a ride behind a moving vehicle. Keep the cable clear of walls.
+
+Press **Z** to put the hook away. Finished pairs stay connected. Equip the hook and press **X** to cut the latest one. A fourth pair releases the oldest of the three.
+
 ## A first drive
 
 Stand beside a parked car or van and **hold E** until the bar fills. Or tap **E** twice within two seconds. The first tap shows the vehicle’s name. If you change your mind, walk away or let the bar run out. Once you confirm, Gary opens the door, climbs in and pulls it shut. Try the other side if the door is blocked.
@@ -123,6 +133,12 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Kick on foot | X | Click right stick | **Kick** |
 | Pick up or set down | G | LT / L2 | **Pick up** or **Set down** |
 | Throw someone | Q or left button | LB / L1 | **Throw** |
+| Equip or stow the hook | Z | Tap D-pad ↑ | **Hook** or **Stow** |
+| Pull, release or cancel | Q or left button | LB / L1 | **Pull**, **Release** or **Cancel** |
+| Link two objects | E or right button on each | B / Circle on each | **Pin**, then **Link** |
+| Swing or reel in | E or right button while attached | B / Circle | **Swing** or **Reel** |
+| Jump off the line | Space | A / Cross | **Jump** |
+| Cut the last tether | X with the hook out | Click right stick | **Cut** |
 | Dive | F | RB / R1 | **Dive** |
 | Open or close a door | E | B / Circle | **Open** or **Close** |
 | Take or release the mower | E | B / Circle | **Mow** or **Let go** |
@@ -193,6 +209,7 @@ node tools/flips.mjs 60          # check flips, landings and missed turns at 60 
 node tools/neighbours.mjs 60     # wave, walk up and kick using keys, controller and touch
 node tools/carry.mjs 60          # lift, set down and throw through a shop window
 node tools/carry.mjs 60 --stairs # carry a neighbour from the roof to the lobby
+node tools/grapple.mjs 60        # swing, climb to the roof and link two cars
 node tools/indoors.mjs --street  # go from Free roam through 2 Excess Avenue
 node tools/indoors.mjs           # check every room and staircase in a quiet town
 node tools/handles.mjs           # check fingers, briefcase, lever and camera through a swing

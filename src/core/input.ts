@@ -30,6 +30,7 @@ export interface Controls {
   wave: boolean
   kick: boolean
   lift: boolean
+  hook: boolean
   changeView: boolean
   headlights: boolean
   /** Once per fling: everything at once. */
@@ -83,6 +84,7 @@ export class Input {
   private readonly keys = new Set<string>()
   private readonly tapped = new Set<string>()
   private readonly pads = new Set<number>()
+  private upTime = 0
   /** Pad buttons that were down when a menu closed. They count again once they have been let go. */
   private readonly stale = new Set<number>()
   private fiddled = false
@@ -158,6 +160,7 @@ export class Input {
 
   private use(d: Device): void {
     if (this.device === d) return
+    this.upTime = 0
     this.device = d
     // On a hybrid screen, pointer lock can redirect taps to the last mouse
     // position. Release it before showing any of the thumb controls.
@@ -227,6 +230,7 @@ export class Input {
 
   /** Forget presses made in a menu. */
   flush(): void {
+    this.upTime = 0
     this.keys.clear()
     this.tapped.clear()
     this.stick.x = this.stick.y = this.stick.sprint = 0
@@ -261,6 +265,7 @@ export class Input {
       wave: walking && hit('KeyH'),
       kick: walking && hit('KeyX'),
       lift: walking && hit('KeyG'),
+      hook: walking && hit('KeyZ'),
       changeView: driving && hit('KeyV'),
       headlights: driving && hit('KeyH'),
       use: USE.find(code => this.tapped.has(code)), useHeld: USE.find(code => k.has(code)), useCancelled: hit('CancelUse'),
@@ -278,7 +283,7 @@ export class Input {
 
   private gamepad(c: Controls, dt: number, driving: boolean, walking: boolean): void {
     const pad = currentPad()
-    if (!pad) return
+    if (!pad) { this.upTime = 0; return }
     pad.buttons.forEach((b, i) => { if (!b.pressed) this.stale.delete(i) })
     const axis = (i: number): number => pad.axes[i] ?? 0, down = (i: number): boolean => !this.stale.has(i) && ((pad.buttons[i]?.pressed ?? false) || (pad.buttons[i]?.value ?? 0) > 0.35)
     const tap = (i: number): boolean => {
@@ -324,6 +329,11 @@ export class Input {
     c.file = tap(PAD.x) || c.file
     c.pause = tap(PAD.start) || c.pause
     c.map = tap(PAD.view) || c.map
-    for (const [i, b] of [PAD.up, PAD.right, PAD.down, PAD.left].entries()) if (down(b)) c.stunt = i
+    // A tap equips the hook. Hold to keep all four poses on foot.
+    if (walking && !down(PAD.up) && this.upTime > 0 && this.upTime < .23) c.hook = true
+    this.upTime = walking && down(PAD.up) ? this.upTime + c.elapsed : 0
+    for (const [i, b] of [PAD.up, PAD.right, PAD.down, PAD.left].entries()) {
+      if (down(b) && (i || !walking || this.upTime >= .23)) c.stunt = i
+    }
   }
 }

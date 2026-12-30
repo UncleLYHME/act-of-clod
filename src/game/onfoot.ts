@@ -22,6 +22,7 @@ import type { Part } from '../rules/claim.ts'
 import type { Gear } from '../rules/gear.ts'
 import { stageOf, type Wear } from '../rules/wear.ts'
 import type { FlingWorld } from './fling.ts'
+import type { Grapple } from './grapple.ts'
 import type { Encounters, Walker, Wish } from './walker.ts'
 
 /** Metres per second it takes to go through a door, to knock furniture about, to upset anything that is bolted down, and to notice a wall. */
@@ -48,6 +49,7 @@ export class OnFoot implements Encounters {
   private readonly then: Consequences
   readonly smack = new Smack()
   readonly wave = new Wave()
+  readonly hook: Grapple
   carry?: CarryPerson
   readonly drive: Drive
   readonly mowing: Mowing
@@ -86,6 +88,7 @@ export class OnFoot implements Encounters {
   }
 
   stopGestures(): void {
+    this.hook.stow()
     this.carry?.stop()
     this.carry = undefined
     this.smack.stop()
@@ -93,17 +96,18 @@ export class OnFoot implements Encounters {
   }
 
   get reach() {
+    if (this.hook.active) return this.hook.hand
     return this.carry?.reach ?? this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
   }
 
   aim(heading: number): number | undefined {
-    if (!this.free || this.smack.boot) return
+    if (!this.free || this.smack.boot || this.hook.active) return
     const yaw = Math.PI - heading
     return atFoot(this.w, yaw) ? yaw : undefined
   }
 
   get canFlip(): boolean {
-    return this.me.flips.ready && !this.carry && !this.drive.car && !this.drive.busy && !this.doorway.busy && !this.mowing.busy &&
+    return !this.hook.active && this.me.flips.ready && !this.carry && !this.drive.car && !this.drive.busy && !this.doorway.busy && !this.mowing.busy &&
       !this.doorway.pass.moving && !this.smack.boot && !this.smack.reach && this.w.rig.reveal > .98
   }
 
@@ -115,8 +119,9 @@ export class OnFoot implements Encounters {
     return this.peal > 0 && this.w.town.tower.board.open && this.highDive
   }
 
-  constructor(w: FlingWorld, gear: Gear, wear: Wear, then: Consequences) {
+  constructor(w: FlingWorld, gear: Gear, wear: Wear, hook: Grapple, then: Consequences) {
     this.w = w
+    this.hook = hook
     this.gear = gear
     this.then = then
     this.exitWalk = new ExitWalk(w.town.buildings)
@@ -136,8 +141,29 @@ export class OnFoot implements Encounters {
     this.me.limp = [bad('thighL', 'shinL'), bad('thighR', 'shinR')]
   }
 
+  get canHook(): boolean {
+    return this.free && !this.smack.busy && !this.me.flips.attempted
+  }
+
   control(c: Controls, heading: number, dt: number): void {
     this.stairHeading = undefined
+    const run = c.grab ? 1 : c.device === 'touch' ? c.sprint : 0
+    if (this.hook.active || c.hook && this.canHook) {
+      if (!this.hook.active) {
+        this.exitWalk.stop()
+        this.drive.nearby = null
+        this.drive.intent.clear()
+        this.doorway.stop()
+        this.stopGestures()
+        this.pulling = this.queued = false
+        this.peal = 0
+      }
+      const jumped = this.hook.control(c)
+      this.walk = { ...steer(c.x, c.y, heading), run, facing: Math.PI - heading, pose: null,
+        jump: !jumped && !this.hook.winch && (c.flop || this.walk.jump) }
+      this.w.doll.head.mood = this.hook.winch ? 'bite' : 'calm'
+      return
+    }
     const free = !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active
     const door = free && !this.carry ? this.doorway.offer(heading) : 0
     if (!this.carry && !this.mowing.busy && this.drive.control(c, dt, heading, door)) {
@@ -154,7 +180,6 @@ export class OnFoot implements Encounters {
       this.w.sound.play('swish', { at: this.me.pos, k: .64 })
     }
     const stunt = STUNTS[c.stunt]
-    const run = c.grab ? 1 : c.device === 'touch' ? c.sprint : 0
     // A fast display can submit two input frames before the next physics step.
     this.walk = { ...steer(c.x, c.y, heading), run, jump: !flip && (c.flop || this.walk.jump), jumpHeld: c.jumpHeld, pose: stunt?.pose ?? null }
     const p = this.me.pos
@@ -226,7 +251,7 @@ export class OnFoot implements Encounters {
   }
   step(h: number): void {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
-    const wish = this.carry?.wish(this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
+    const wish = this.hook.active ? this.walk : this.carry?.wish(this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.stopGestures()
     const { wheel, railway, playground: { whirl } } = this.w.town
     const riding = this.me.underfoot === whirl.disc
@@ -234,7 +259,8 @@ export class OnFoot implements Encounters {
     const { boot } = this.smack
     const facing = this.smack.facing ?? this.wave.facing ?? (carrier && !this.carry && !wish.x && !wish.z ? railway.van.yaw - Math.PI / 2 : wish.facing)
     const plant = boot && facing !== undefined
-    this.me.want(boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
+    this.me.want(this.hook.winch ? { ...wish, suspended: true } :
+      boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
     const deck = this.deck
     const aisle = this.w.town.harbour.ferry.aisle.floor(this.me.pos, this.me.underfoot)
@@ -254,7 +280,8 @@ export class OnFoot implements Encounters {
       else this.smack.turn(whirl.sweep)
     }
     if (carrier && this.me.on && !railway.carrier(this.me.pos)) railway.disembark(this.me.vel)
-    if (this.carry) {
+    if (this.hook.active) this.hook.pose(h)
+    else if (this.carry) {
       this.carry.step(h)
       if (!this.carry.busy) this.carry = undefined
     } else if (this.me.on && !this.doorway.busy) {
@@ -265,6 +292,10 @@ export class OnFoot implements Encounters {
 
   limit(move: { x: number; y: number; z: number }): void {
     this.carry?.limit(move)
+  }
+
+  pull(h: number): boolean {
+    return this.hook.haul(h, this.walk)
   }
 
   /** Include the gunwale, steps and seats outside the flat aisle. */
@@ -320,7 +351,7 @@ export class OnFoot implements Encounters {
         if (t.knocked) this.w.town.doors.splinter(t, this.me.vel, this.w.particles, this.w.sound)
         return keep
       }
-      if (this.carry || this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
+      if (this.hook.active || this.carry || this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
       return this.doorway.approach(t, this.walk) ? 1 : null
     }
     if (t.spec.mark === 'bell' && into > .45) {
