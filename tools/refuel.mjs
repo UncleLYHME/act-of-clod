@@ -131,6 +131,63 @@ await forecourt(hz, async (page, shot) => {
     g.play('roam')
     wait(.27)
     need(!reset.p.held && !reset.p.sold && reset.p.ready && reset.tank.litres === reset.tank.initial, 'reset leaked a hose or sale')
+    // The door leaves the camera looking diagonally through the next
+    // pump. Check the actual handoff from both ends of each island.
+    for (const pump of [1, 2, 3, 4]) {
+      const { p, f } = start({ pump, model: pump > 2 ? "Plumber's van" : 'Family hatchback' })
+      const { rig } = g, { camera } = clod
+      const heading = p.side * (pump <= 2 ? 2.33 : .81)
+      rig.yaw = heading
+      rig.pitch = -.166
+      wait(.55)
+      const visible = phase => {
+        camera.updateMatrixWorld()
+        const v = p.nozzle.position.clone().project(camera)
+        need(rig.reveal > .9 && Math.abs(v.z) < 1 && Math.max(Math.abs(v.x), Math.abs(v.y)) < .86,
+          'nozzle out of shot at pump ' + pump + ' during ' + phase)
+        need(Math.abs(rig.heading - heading) < .01, 'camera changed walking direction')
+      }
+      tap()
+      wait(.68)
+      visible('pickup')
+      wait(.55)
+      input.stick.x = p.side * Math.cos(heading)
+      input.stick.y = p.side * Math.sin(heading)
+      wait(.42)
+      input.stick.x = input.stick.y = 0
+      wait(.23)
+      need(f.action === 'Fill', 'missed cap at pump ' + pump)
+      tap()
+      wait(1.27)
+      need(f.action === 'Stop' && p.sold > 0, 'no delivery at pump ' + pump)
+      visible('fill')
+      tap()
+    }
+    // Let go of the side view while carrying. Looking around after the
+    // reach must not leave forward movement aimed away from the car.
+    for (const mode of ['look after', 'automatic', 'manual', 'calm', 'straight']) {
+      const { f } = start(), { rig } = g
+      const calm = rig.calm
+      rig.calm = mode === 'calm'
+      rig.yaw = mode === 'straight' ? 0 : Math.PI / 2
+      wait(.38)
+      if (mode === 'manual') input.look(40, 0)
+      tap()
+      wait(.63)
+      const angle = () => {
+        const ray = clod.camera.getWorldDirection(new clod.THREE.Vector3())
+        return Math.abs(Math.atan2(ray.x, -ray.z) - rig.heading)
+      }
+      if (mode === 'look after' || mode === 'automatic') {
+        need(angle() > .7, 'no pan during pickup')
+        wait(.25)
+        if (mode === 'look after') input.look(40, 0)
+      } else need(angle() < .06, 'pump overrode ' + mode + ' view')
+      wait(1.45)
+      need(f.action === 'Return' && angle() < .06, 'walking off camera direction in ' + mode)
+      tap()
+      rig.calm = calm
+    }
     const blocked = start()
     town.site.add({ name: 'Panel', nature: 'fixed', cover: 'street', value: 0, at: [57.81, 1.2, -21.9],
       shapes: [{ kind: 'box', half: [.025, 1, .45] }] })
@@ -166,4 +223,4 @@ await forecourt(hz, async (page, shot) => {
     need(!f.busy && p.ready && !tank.empty && !tank.full, 'touch interrupted fill')
   })
 })
-console.log('PASS at ' + hz + ' Hz. Four pumps, wrist, cap, meter, re-entry, partial stop, hose, damage, reset, controls.')
+console.log('PASS at ' + hz + ' Hz. Four pumps, view, wrist, cap, meter, re-entry, partial stop, hose, damage, reset, controls.')

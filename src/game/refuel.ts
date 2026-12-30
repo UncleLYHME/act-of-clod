@@ -58,12 +58,20 @@ export class Refuel {
   }
 
   get reach(): Reach | undefined { return this.pump && this.hand.weight ? this.hand : undefined }
-  get side(): number | undefined {
-    if (!this.pump || this.state === 'carry') return
-    const { heading } = this.w.rig
-    const across = this.state === 'take' ? -this.pump.side * Math.sin(heading) : Math.cos(this.w.walker.yaw + heading - Math.PI)
-    if (Math.abs(across) < .52) return
-    return (this.hand.side === 'L' ? 1 : -1) * Math.sign(across) * 1.03
+
+  /** Look down the gap between the pump and car from the nearer end.
+   * A normal gesture pan can start behind a post and find no clear arc. */
+  side(yaw: number): number | undefined {
+    const p = this.pump
+    if (!p || this.state === 'carry') return
+    const across = Math.sin(yaw) * p.side
+    if (Math.abs(across) < .06) return 0
+    const lane = p.rack.x + p.side
+    const lean = Math.asin(THREE.MathUtils.clamp((this.w.walker.pos.x - lane) / 4.4, -.23, .23))
+    const turn = wrap((Math.cos(yaw) >= 0 ? lean : Math.PI - lean) - yaw)
+    // From the car side the pump is already in sight. A smaller turn
+    // keeps the hand and the meter together.
+    return across > 0 ? turn : THREE.MathUtils.clamp(turn, -1.03, 1.03)
   }
 
   control(c: Controls, free: boolean, heading: number, dt: number): boolean {
