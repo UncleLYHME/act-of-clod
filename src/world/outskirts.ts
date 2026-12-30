@@ -6,7 +6,8 @@ import { APPLES, GARDEN_COWS, GLASSHOUSE, ORCHARD_COWS, PITCH_COWS, TRAMPOLINE }
 import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Site } from './context.ts'
-import { barrel, combustible, where } from './bangs.ts'
+import { combustible } from './bangs.ts'
+import { Station } from './fuel/station.ts'
 import { board } from './signage.ts'
 import { cone, type Spot, tree } from './props.ts'
 
@@ -22,23 +23,8 @@ function caravan(s: Site, [x, z, ry = 0]: Spot, color: number): void {
   }, () => undefined))
 }
 
-/** Four pumps and a roof. The roof is optional. */
-function petrol(s: Site, [x, z]: Spot): void {
-  s.scenery.box(17, 0.1, 13, x, 0.16, z, 0x9a9098, LOOK.asphalt, 0)
-  for (const e of [-1, 1]) {
-    s.add({ name: 'Forecourt roof', cover: 'building', value: 900, nature: 'bolted', at: [x + e * 3.6, 5, z], mass: 130, grip: 420, bounce: 0.3, shapes: [{ kind: 'box', half: [3.55, 0.3, 4] }, { kind: 'post', r: 0.18, h: 4.6, at: [0, -2.5, 0] }], debris: { bit: 'crumb', color: [0xcf3a2f, 0xf0e6d2], n: 24 }, object: prototype('canopy', (b) => b.box(7.1, 0.5, 8, 0, 0, 0, 0xf0e6d2, LOOK.paint, 0.05).box(7.2, 0.3, 8.1, 0, 0.05, 0, 0xcf3a2f, LOOK.paint, 0.05).cyl(0.18, 0.18, 4.8, 0, -2.5, 0, 0xd0ccc0, LOOK.metal, 12)) })
-    for (const k of [-1, 1]) s.add({
-      name: 'Petrol pump', cover: 'hazard', value: 850, nature: 'bolted', at: [x + e * 3.6, 1.1, z + k * 2.2], mass: 50, grip: 60, touchy: 7, shapes: [{ kind: 'box', half: [0.45, 0.9, 0.35] }], debris: { bit: 'puff', color: [0xe8792a, 0x4a4450], n: 14 },
-      onKnock: (t) => { s.sound.play('fizz', { at: where(t) }); s.later(0.45 + s.rng() * 0.4, () => { s.events.explode(where(t), 0.85); t.remove() }) },
-      object: prototype('pump', (b) => b.box(0.9, 1.8, 0.7, 0, 0, 0, 0xcf3a2f, LOOK.gloss, 0.12).box(0.7, 0.5, 0.74, 0, 0.45, 0, 0xf5efe0, LOOK.glow, 0.03).box(1.1, 0.2, 0.9, 0, -0.95, 0, 0xc0b8b0, LOOK.matte, 0.04).pipe([[0.45, 0.2, 0.1], [0.75, -0.2, 0.2], [0.7, 0.3, 0.1], [0.48, 0.5, 0]], 0.04, 0x2b2c38, LOOK.rubber, 12).ball(0.3, 0, 1.12, 0, 0xf2c23a, LOOK.glow)),
-    })
-  }
-  board(s, { name: 'Petrol prices', lines: ['PUMP & CIRCUMSTANCE', 'NO SMOKING, NO FALLING'], w: 5.4, h: 1.7, bg: '#cf3a2f', ink: '#fff2d0', at: [x - 6, 3.2, z + 6.4], legs: 2.2 })
-  for (const [dx, dz] of [[-6.6, -4.4], [-5.8, -4.9], [6.8, 4]] as const) barrel(s, [x + dx, z + dz])
-}
-
 /** What there is between the last street and the end of the set. All of it can be ruined. */
-export function outskirts(s: Site, herd: Herd): Gardens {
+export function outskirts(s: Site, herd: Herd): { gardens: Gardens; station: Station } {
   const gardens = new Gardens(s)
   // gardens behind the avenue
   for (const e of [-1, 1] as const) {
@@ -52,7 +38,7 @@ export function outskirts(s: Site, herd: Herd): Gardens {
   }
   for (const at of GARDEN_COWS) herd.add(s, at)
   // the petrol station is next to the condemned hotel, which felt efficient
-  petrol(s, [55, -24])
+  const station = new Station(s)
   for (const [i, x, z, ry] of [[0, -48, -18, 0.2], [1, -53, -20, 0.1], [2, -58, -22, 0], [3, -49, -29, 1.2], [4, -57, -31, 1.7]] as const) caravan(s, [x, z, ry], [0x3f8f8a, 0xd9583f, 0xe8b23c, 0x7a5f8f, 0x5f9a4a][i] ?? 0)
   board(s, { name: 'Caravan park sign', lines: ['DUNROAMIN', 'CARAVAN PARK'], w: 4, h: 1.5, bg: '#3f6f5a', ink: '#f6ecd2', at: [-52, 2.4, -14], legs: 1.4 })
   // orchards and hay either side of the plaza, football behind the town hall
@@ -65,5 +51,5 @@ export function outskirts(s: Site, herd: Herd): Gardens {
   for (let i = 0; i < 9; i++) cone(s, [-12 + i * 3, 65.4 + (i % 2) * 3.4])
   // Keep the cabinet on the strip of roof outside the stair rail.
   s.add({ name: 'Filing cabinet', cover: 'street', value: 260, nature: 'loose', at: [6.73, 15.8, 56.5], ry: -0.3, mass: 40, shapes: [{ kind: 'box', half: [0.25, 0.7, 0.32] }], debris: { bit: 'paper', color: [0xf5efe0], n: 40 }, onKnock: (t) => s.sound.play('paper', { at: t.body.translation() }), object: prototype('cabinet', (b) => { b.box(0.5, 1.4, 0.65, 0, 0, 0, 0x7f8a99, LOOK.paint, 0.03); for (let i = 0; i < 3; i++) b.box(0.42, 0.4, 0.03, 0, -0.44 + i * 0.45, -0.33, 0x98a3b2, LOOK.paint, 0.02) }) })
-  return gardens
+  return { gardens, station }
 }

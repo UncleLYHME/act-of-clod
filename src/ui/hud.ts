@@ -172,7 +172,7 @@ export class Hud {
       if (this.range.textContent !== hook.label) this.range.textContent = hook.label
     }
     const rising = (moment?.kind === 'flight' || moment?.kind === 'down') && moment.recover
-    const tip = moment?.kind === 'foot' ? moment.ride?.tip : undefined
+    const tip = moment?.kind === 'foot' ? moment.tip ?? moment.ride?.tip : undefined
     this.driving = !!drive?.car
     this.offerDoor(drive)
     this.tow.hidden = !!hook || !guide.canTow || (moment?.kind !== 'foot' && moment?.kind !== 'driving')

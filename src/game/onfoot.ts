@@ -13,6 +13,7 @@ import { Wave } from './wave.ts'
 import { CarryPerson } from './carry-person.ts'
 import { Drive } from './drive.ts'
 import { Mowing } from './mowing.ts'
+import { Refuel } from './refuel.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Controls } from '../core/input.ts'
 import { clamp, steer } from '../core/math.ts'
@@ -53,6 +54,7 @@ export class OnFoot implements Encounters {
   carry?: CarryPerson
   readonly drive: Drive
   readonly mowing: Mowing
+  readonly fuel: Refuel
   readonly doorway: Doorway
   private readonly exitWalk: ExitWalk
   private looking = false
@@ -83,11 +85,12 @@ export class OnFoot implements Encounters {
   }
 
   private get free(): boolean {
-    return !this.carry && !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active && !this.me.recovering &&
+    return !this.carry && !this.fuel.busy && !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active && !this.me.recovering &&
       !this.doorway.busy && !this.doorway.reach && !this.doorway.pass.moving
   }
 
   stopGestures(): void {
+    this.fuel.stop()
     this.hook.stow()
     this.carry?.stop()
     this.carry = undefined
@@ -97,7 +100,7 @@ export class OnFoot implements Encounters {
 
   get reach() {
     if (this.hook.active) return this.hook.hand
-    return this.carry?.reach ?? this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
+    return this.carry?.reach ?? this.fuel.reach ?? this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
   }
 
   aim(heading: number): number | undefined {
@@ -107,7 +110,7 @@ export class OnFoot implements Encounters {
   }
 
   get canFlip(): boolean {
-    return !this.hook.active && this.me.flips.ready && !this.carry && !this.drive.car && !this.drive.busy && !this.doorway.busy && !this.mowing.busy &&
+    return !this.hook.active && !this.fuel.busy && this.me.flips.ready && !this.carry && !this.drive.car && !this.drive.busy && !this.doorway.busy && !this.mowing.busy &&
       !this.doorway.pass.moving && !this.smack.boot && !this.smack.reach && this.w.rig.reveal > .98
   }
 
@@ -128,6 +131,7 @@ export class OnFoot implements Encounters {
     this.doorway = new Doorway(w)
     this.drive = new Drive(w, this.doorway.pass)
     this.mowing = new Mowing(w)
+    this.fuel = new Refuel(w)
     this.me = w.walker
     this.me.soles = w.doll?.soles
     this.me.spring = gear.spring
@@ -162,6 +166,19 @@ export class OnFoot implements Encounters {
       this.walk = { ...steer(c.x, c.y, heading), run, facing: Math.PI - heading, pose: null,
         jump: !jumped && !this.hook.winch && (c.flop || this.walk.jump) }
       this.w.doll.head.mood = this.hook.winch ? 'bite' : 'calm'
+      return
+    }
+    if (this.fuel.control(c, this.free && !this.smack.busy, heading, dt)) {
+      this.exitWalk.stop()
+      this.drive.nearby = null
+      this.drive.intent.clear()
+      this.doorway.stop()
+      this.smack.stop()
+      this.wave.stop()
+      this.mowing.stop()
+      this.pulling = this.queued = false
+      this.walk = { ...steer(c.x, c.y, heading), run: 0, jump: false, pose: null }
+      this.w.doll.head.mood = 'calm'
       return
     }
     const free = !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active
@@ -251,7 +268,8 @@ export class OnFoot implements Encounters {
   }
   step(h: number): void {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
-    const wish = this.hook.active ? this.walk : this.carry?.wish(this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
+    const wish = this.hook.active ? this.walk : this.carry?.wish(this.walk) ??
+      this.fuel.step(h, this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.stopGestures()
     const { wheel, railway, playground: { whirl } } = this.w.town
     const riding = this.me.underfoot === whirl.disc
@@ -351,7 +369,7 @@ export class OnFoot implements Encounters {
         if (t.knocked) this.w.town.doors.splinter(t, this.me.vel, this.w.particles, this.w.sound)
         return keep
       }
-      if (this.hook.active || this.carry || this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
+      if (this.hook.active || this.carry || this.fuel.busy || this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
       return this.doorway.approach(t, this.walk) ? 1 : null
     }
     if (t.spec.mark === 'bell' && into > .45) {

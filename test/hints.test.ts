@@ -22,6 +22,14 @@ test('ride, dive and mower prompts win over generic walking tips', () => {
   assert.deepEqual(short({ car: 'Let go' }), ['E Let go', 'W S Push / pull', 'A D Steer'])
 })
 
+test('a nozzle takes over the free hand and the use key on each device', () => {
+  assert.equal(short({ car: 'Nozzle' })[0], 'E Take nozzle')
+  assert.deepEqual(short({ usingPump: true, car: 'Fill' }), ['E Fill tank', 'W A S D Walk'])
+  assert.deepEqual(short({ usingPump: true, car: 'Stop' }), ['E Stop'])
+  assert.deepEqual(hints('pad', { kind: 'foot', usingPump: true, car: 'Return' })[0], ['B', 'Return nozzle', true])
+  assert.deepEqual(hints('touch', { kind: 'foot', usingPump: true, car: 'Stop' }), [])
+})
+
 test('no keyboard prompts during transfers or on touch', () => {
   assert.deepEqual(hints('keys', { kind: 'boarding' }), [])
   assert.deepEqual(hints('touch', driving), [])

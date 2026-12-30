@@ -37,6 +37,7 @@ import { ground, KERB } from './ground.ts'
 import { Park } from './park/park.ts'
 import { Pitch } from './pitch.ts'
 import type { Gardens } from './gardens.ts'
+import type { Station } from './fuel/station.ts'
 import { Glassworks } from './glassworks.ts'
 import { Herd } from './dairy/herd.ts'
 import { outskirts } from './outskirts.ts'
@@ -77,6 +78,7 @@ export class Town {
   tins!: Tins
   readonly herd = new Herd()
   gardens!: Gardens
+  station!: Station
   glassworks!: Glassworks
   pitch!: Pitch
   districts!: Districts
@@ -143,7 +145,9 @@ export class Town {
     await report(0.565, 'Storing the gas next to the fireworks')
     this.explosives()
     await breathe()
-    this.gardens = outskirts(s, this.herd)
+    const { gardens, station } = outskirts(s, this.herd)
+    this.gardens = gardens
+    this.station = station
     this.pitch = new Pitch(s)
     await breathe()
     this.harbour = new Harbour(s)
@@ -312,6 +316,7 @@ export class Town {
     for (const bay of this.glassworks.bays) bay.step(h)
     this.movers.step(h)
     this.gardens.step(h, this.meadow)
+    this.station.step(h)
     this.herd.step(h, this.site.events.pedestrian()?.pos ?? this.site.events.claimant())
     this.site.tick(h)
     this.site.rubble.step(h)
@@ -413,6 +418,7 @@ export class Town {
     this.footprints.age(dt)
     this.pitch.lights()
     this.gardens.draw(this.life.wipers)
+    this.station.draw(dt)
     this.harbour.draw(dt, camera.position)
     this.wheel.draw(dt)
     this.striker.draw()

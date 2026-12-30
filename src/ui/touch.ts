@@ -188,6 +188,7 @@ export class TouchPad {
     const ride = m?.kind === 'foot' ? m.ride : undefined
     const flip = m?.kind === 'foot' ? m.flip : undefined, turning = flip === 'turning'
     const wave = m?.kind === 'foot' && m.wave, kick = m?.kind === 'foot' && m.kick
+    const pump = m?.kind === 'foot' && m.usingPump
     const carrying = m?.kind === 'foot' && m.carrying, lift = carrying || m?.kind === 'foot' && m.pickup
     const hook = m?.kind === 'foot' ? m.hook : undefined
     const mode = hook?.mode, canHook = m?.kind === 'foot' && m.canHook
@@ -220,16 +221,16 @@ export class TouchPad {
     if (car === 'Get in' || car === 'Steal') b.car.prepend(icon('motor'))
     this.driving = driving
     this.root.classList.toggle('driving', driving)
-    this.walking = moment === 'foot' && !mowing && !carrying
+    this.walking = moment === 'foot' && !mowing && !carrying && !pump
     // The idle stick teaches each gesture once. The touch zone stays live.
     this.contextTip = !!ride || mowing
-    this.rest.hidden = !hints || !ground || !!carrying || (driving && pedals !== 'ready') ||
+    this.rest.hidden = !hints || !ground || !!pump || !!carrying || (driving && pedals !== 'ready') ||
       (!this.contextTip && this.learned.has(driving ? 'drive' : 'walk'))
     this.action.textContent = driving || mowing ? 'Steer' : ride?.exit ? 'Exit' : 'Move'
     const out = ride?.exit === 'W' ? 'Up to exit' : ride?.exit === 'S' ? 'Down to exit' : 'Swipe to look'
     this.tip.textContent = driving ? '↓ Reverse' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
-    b.pose.hidden = ground ? !!hook || mowing || !!ride?.cabin || turning || !!lift : !air?.pose
+    b.pose.hidden = ground ? !!hook || !!pump || mowing || !!ride?.cabin || turning || !!lift : !air?.pose
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     b.grab.hidden = !air?.grab
     b.smack.hidden = turning || !this.walking && !view && !carrying
@@ -244,8 +245,8 @@ export class TouchPad {
     b.smack.textContent = hook ? (mode === 'aim' ? 'Pull' : attached ? 'Release' : 'Cancel') :
       carrying ? 'Throw' : driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
     b.done.hidden = !ground && !air && !off
-    b.rage.hidden = driving ? !horn : !!hook || !!carrying || !ground && !air?.tantrum
-    b.flop.hidden = ground ? pedals === 'held' || turning || !!carrying : !(air?.flop || air?.recover)
+    b.rage.hidden = driving ? !horn : !!hook || !!pump || !!carrying || !ground && !air?.tantrum
+    b.flop.hidden = ground ? pedals === 'held' || !!pump || turning || !!carrying : !(air?.flop || air?.recover)
     b.flop.textContent = driving ? 'Brake' : flip === 'ready' ? 'Flip' : ground ? 'Jump' : air?.recover ? 'Get up' : 'Flop'
     b.rage.textContent = driving ? 'Horn' : ground ? 'Dive' : 'Tantrum'
     b.done.textContent = off ? 'Get off' : ground || air?.strolling ? 'Sling' : 'Finish'

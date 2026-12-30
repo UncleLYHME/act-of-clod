@@ -630,6 +630,7 @@ export class Game {
     // Culling, reflection patches and contact shadows use the camera we are about to draw.
     fling?.hook.sight(this.camera)
     this.grapnel.draw(fling?.hook, this.ragdoll, this.rig.reveal)
+    fling?.foot?.fuel.draw()
     const watch = driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor)
     const swing = !!driver?.transfer || this.rig.leavingDoor || !!doorway?.busy
     this.town.draw(dt * slow, this.camera, watch ? this.walker.pos : undefined, swing)

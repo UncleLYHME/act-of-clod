@@ -4,6 +4,7 @@ import { Taximeter } from './taxi/meter.ts'
 import { MOTORS, type Motor } from './cars/motors.ts'
 import { carPart, distance } from './cars/views.ts'
 import { rolling } from './axles.ts'
+import { drawFiller } from './cars/filler.ts'
 import * as THREE from 'three'
 import { column, RIM, TILT } from '../actor/steering.ts'
 import { nose, tail, TRIM, wings } from './bodywork.ts'
@@ -94,6 +95,7 @@ const plate = (color: number, taxi: boolean) => taxi ? 'T4XI' : tags[color] ?? '
 const roofPaint = (color: number) => color === 0x3f7f9f || color === 0xd9583f || color === 0x159a9b ? 0xf6e7c9 : color
 function hatch(b: Batch, color: number, taxi: boolean): void {
   wings(b, color, false)
+  drawFiller(b, false)
   nose(b, false)
   tail(b, false, plate(color, taxi))
   const roof = roofPaint(color)
@@ -153,6 +155,7 @@ const HATCH: Cabin = {
  * directly over the wheel arches, below the van's usual belt line. */
 export function vanCab(b: Batch, color: number, tag: string, open = false): void {
   wings(b, color, true, open)
+  if (!open) drawFiller(b, true)
   nose(b, true, open ? color : undefined)
   tail(b, true, tag, open)
   b.box(1.86, 0.133, 0.958, 0, 1.314, 1.007, color, LOOK.gloss, 0.065)

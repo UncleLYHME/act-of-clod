@@ -1,4 +1,5 @@
 import type { Ride } from '../game/ride.ts'
+import type { PumpAction } from '../game/refuel.ts'
 import type { Drive } from '../game/drive.ts'
 import type { HookCue } from '../game/grapple.ts'
 import { isPlayStation, type Device } from '../core/input.ts'
@@ -9,7 +10,7 @@ export type Moment =
   | { kind: 'boarding' }
   | { kind: 'pulling' }
   | { kind: 'aim'; off: boolean }
-  | { kind: 'foot'; ride?: Ride; car?: Drive['entry'] | 'Open' | 'Close' | 'Mow' | 'Let go'; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
+  | { kind: 'foot'; ride?: Ride; usingPump?: boolean; tip?: string; car?: PumpAction | Drive['entry'] | 'Open' | 'Close' | 'Mow' | 'Let go'; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
   | { kind: 'driving'; car: 'Exit'; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
   | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
@@ -51,6 +52,11 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
     if (m.flip === 'turning') return []
     if (m.flip === 'ready') return [[key('Space', 'A', '✕'), 'Flip', true], [key('S + Space', '↓ + A', '↓ + ✕'), 'Backflip', true]]
     if (m.highDive) return [[key('F', 'RB', 'R1'), 'High dive', true], smack, map]
+    if (m.usingPump && m.car) {
+      const use = act(m.car === 'Fill' ? 'Fill tank' : m.car === 'Return' ? 'Return nozzle' : m.car)
+      return m.car === 'Fill' || m.car === 'Return' ? [use, [key('W A S D', 'Left stick'), 'Walk', true]] : [use]
+    }
+    if (m.car === 'Nozzle') return [act('Take nozzle'), smack, map]
     if (m.car === 'Let go') return [act(m.car), [key('W S', 'Stick ↕'), 'Push / pull', true], steer]
     if (m.ride) {
       const { exit, action } = m.ride

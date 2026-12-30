@@ -25,7 +25,7 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   // jumper drops below it. The usual shoulder view yields to manual look.
   const flip = walker.flips.attempted ? -1.26 * MathUtils.smoothstep(Math.hypot(walker.vel.x, walker.vel.z), 1, 3) : undefined
   const { boot } = foot.smack
-  const gesture = foot.carry ? foot.carry.side : boot?.kind === 'kick' ? (boot.left ? 1.02 : -1.02) : foot.wave.side
+  const gesture = foot.fuel.side ?? (foot.carry ? foot.carry.side : boot?.kind === 'kick' ? (boot.left ? 1.02 : -1.02) : foot.wave.side)
   return {
     at: pos, orbit, field: Math.max(orbit?.weight ?? 0, foot.mowing.busy && !rig.calm ? .26 : 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
     striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
