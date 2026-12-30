@@ -28,6 +28,28 @@ const heavy = (physics: Physics, nature: 'loose' | 'bolted' | 'moved', half: rea
   return t
 }
 
+test('a broken flip keeps the rotation at each joint without adding speed to the whole body', () => {
+  const { physics, doll } = scene()
+  const v = new THREE.Vector3(3, -4, 2), axis = new THREE.Vector3(8, 0, -6)
+  doll.place(new THREE.Vector3(12, 8, 23), new THREE.Quaternion(), 'ball')
+  physics.world.step()
+  for (const spin of [axis, axis.clone().negate(), undefined]) {
+    doll.launch(v, spin)
+    const centre = new THREE.Vector3()
+    for (const { body, mass } of doll.all) {
+      const omega = new THREE.Vector3().copy(body.angvel())
+      assert.ok(omega.distanceTo(spin ?? new THREE.Vector3()) < 1e-5)
+      centre.addScaledVector(body.linvel(), mass / doll.mass)
+    }
+    assert.ok(centre.distanceTo(v) < 1e-5)
+    const { head, pelvis } = doll.limbs
+    const diff = new THREE.Vector3().subVectors(head.body.translation(), pelvis.body.translation())
+    const relative = new THREE.Vector3().subVectors(head.body.linvel(), pelvis.body.linvel())
+    assert.ok(relative.distanceTo(diff.crossVectors(spin ?? new THREE.Vector3(), diff)) < 1e-5)
+  }
+  physics.world.free()
+})
+
 test('a hand hitting a wall at full power stays on the near side through impact slow motion', () => {
   for (const steps of [1, 0.5]) for (const i of [6, 7, 21, 37, 49, 62]) {
     const { physics, doll } = scene(), { world } = physics

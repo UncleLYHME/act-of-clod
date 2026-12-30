@@ -8,11 +8,14 @@ const down = new Vector3(0, -1, 0), upright = { x: 0, y: 0, z: 0, w: 1 }
 const sole = new Vector3()
 /** Rapier can say grounded a step before the first collision, especially
  * when snapping down. Use the round heel so a lip under just one edge of
- * the shoe counts, but a wall or a sensor beside it does not. */
-export function support(physics: Physics, at: Vector3, capsule: Collider, heel: InstanceType<typeof RAPIER.Ball>, drop: number): Thing | null {
+ * the shoe counts, but a wall or a sensor beside it does not. Replace
+ * the takeoff normal with the grade under the heel. */
+export function support(physics: Physics, at: Vector3, capsule: Collider, heel: InstanceType<typeof RAPIER.Ball>, drop: number, normal: Vector3): Thing | null {
   const from = sole.copy(at).setY(at.y - drop + .05)
   const hit = physics.world.castShape(from, upright, down, heel, 0, .17, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, WALKABLE, capsule)
+  normal.set(0, 1, 0)
   if (!hit || hit.normal1.y < .58) return null
+  normal.copy(hit.normal1)
   const who = physics.ownerOf(hit.collider)
   return who?.kind === 'thing' ? who.thing : null
 }

@@ -51,6 +51,10 @@ For a $4,000 high dive, climb the six flights of the clock tower. Smack the red 
 
 In **One fling**, press **E** to step off the sling. Turn towards the gold **EXIT** arrows on the roof. Hold forward from the arrows to follow the bends down through Clod Mutual HQ. Look or sidestep to take over. With **Calm camera** on, steer round the bends yourself. Follow the gold line out through the street lobby, or take the same stairs back up to **R**.
 
+For a quicker way down, face the street, take a few steps and jump near the striped edge. **Tap Jump again as you rise** to flip. Hold back on that second tap for a backflip. On a long drop you can tap again for another turn. Each flip uses the time you already have in the air.
+
+Carry some speed onto clear, level ground to roll out of a big drop. Clip a window ledge, catch a car or come up short and you’ll tumble. To practise, try a standing jump or the garden trampoline. Holding Jump keeps you bouncing.
+
 You can also set out on foot where you landed after a claim. Damage on foot pays a quarter. To end a walk, press **Enter** and choose **Back to the sling**.
 
 If an angry driver knocks you down, tap **W**, **↑** or **Space**. You can press it while you're falling. You'll roll to your feet once you land and have a moment to get away. Hold a direction to keep moving.
@@ -107,6 +111,8 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Street map or floor plan | M | View / Share | Tap the map |
 | Run | Hold Shift | Hold RT / R2 | Push further |
 | Jump | Space | A / Cross | **Jump** |
+| Flip in midair | Tap Space again | Tap A / Cross again | **Flip** |
+| Backflip | Hold S on the second tap | Pull the left stick back and tap A / Cross | Pull back and tap **Flip** |
 | Get up after a punch | Move or tap Space | Left stick or A / Cross | **Get up** |
 | Smack | Q or left button | LB / L1 | **Smack** |
 | Dive | F | RB / R1 | **Dive** |
@@ -174,6 +180,8 @@ If it runs slowly, pick **Fast** in Settings. **Adaptive graphics** can reduce d
 pnpm check      # types
 pnpm test       # scoring, shop, saves and rooms
 node tools/street-test.mjs       # walk through HQ and drive with the dev server running
+node tools/roof.mjs              # walk down from the sling and return by the same stairs
+node tools/flips.mjs 60          # check flips, landings and missed turns at 60 FPS
 node tools/indoors.mjs --street  # go from Free roam through 2 Excess Avenue
 node tools/indoors.mjs           # check every room and staircase in a quiet town
 node tools/handles.mjs           # check fingers, briefcase, lever and camera through a swing

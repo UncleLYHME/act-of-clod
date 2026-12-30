@@ -21,14 +21,18 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   const boat = town.districts.boatyard.view(pos, yaw)
   const ice = rig.calm || !walker.grounded ? undefined : town.districts.ices.glance(pos, yaw, target)
   const rail = town.railway.view(pos), orbit = town.playground.whirl.view(pos), lookout = town.wheel.lookout(pos)
+  // Track a running flip from the side. This clears the lip before the
+  // jumper drops below it. The usual shoulder view yields to manual look.
+  const flip = walker.flips.attempted ? -1.26 * MathUtils.smoothstep(Math.hypot(walker.vel.x, walker.vel.z), 1, 3) : undefined
   return {
     at: pos, orbit, field: Math.max(orbit?.weight ?? 0, foot.mowing.busy && !rig.calm ? .26 : 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
     striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
     valve: town.railway.valve(pos, yaw),
-    sidestep: foot.mowing.side(yaw) ?? town.stunts.stand.view(pos, yaw) ?? town.wash.pump.side(pos, yaw) ?? town.carts.side(pos, yaw)
+    sidestep: flip ?? foot.mowing.side(yaw) ?? town.stunts.stand.view(pos, yaw) ?? town.wash.pump.side(pos, yaw) ?? town.carts.side(pos, yaw)
       ?? town.railway.sprinkler.side(pos, yaw) ?? town.districts.post.side(pos, yaw) ?? town.districts.works.side(pos, yaw)
       ?? boat?.side ?? ice?.side ?? town.districts.picnic.side(pos, yaw, rig.calm || !walker.grounded ? undefined : target),
-    airborne: !walker.grounded, recovering: walker.recovering, panorama: foot.panorama, mowing: foot.mowing.busy,
+    airborne: !walker.grounded, falling: walker.flips.attempted && walker.vel.y < -4.5,
+    recovering: walker.recovering, panorama: foot.panorama, mowing: foot.mowing.busy,
     hand: doorway.focus, atLatch: doorway.atLatch,
     lookout, turnTo: foot.mowing.heading ?? doorway.heading ?? foot.stairHeading ?? (lookout ? 0 : rail?.heading),
     railPitch: rail?.pitch ?? (boat?.wide ? -.384 : ice?.wide ? -.166 : undefined), pullBack: boat?.wide ?? ice?.wide,
@@ -46,6 +50,11 @@ export function followFlight(game: Game, fling: Fling, camera: PerspectiveCamera
   const { rig, walker, town } = game, { foot } = fling, change = foot?.drive.transfer
   const seat = rig.driverView.choose(foot?.drive, c)
   if (change) return rig.boarding(change.focus, change.yaw, change.view, c.lookX, c.lookY, dt, walker.pos)
+  // The chest goes round the hips. Follow the jump without circling with it.
+  if (foot && walker.flips.active) {
+    at.copy(walker.pos)
+    at.y += .22
+  }
   const walk = footView(game, fling, at)
   const cabin = !foot && fling.strolling ? town.wheel.cabin(at, camera.position) : undefined
   // Line up behind the centre of the car to miss the moving brushes.

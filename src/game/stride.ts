@@ -3,11 +3,12 @@ import * as THREE from 'three'
 import { gait, strideOf, type Boot } from '../actor/gait.ts'
 import type { PoseName } from '../actor/pose.ts'
 import { Landings, type Grade } from '../actor/grade.ts'
-import { clamp, damp, TAU } from '../core/math.ts'
+import { clamp, damp, TAU, wrap } from '../core/math.ts'
 import { GRAVITY, RAPIER, STEP, WALKABLE, type Physics } from '../physics/physics.ts'
 import type { Rebound } from '../physics/rebound.ts'
 import type { PersonId } from '../rules/people.ts'
 import { footing } from '../world/ground.ts'
+import { plant } from './kick.ts'
 import type { Walker } from './walker.ts'
 
 export const JOG = 3.7, RUN = 8.8
@@ -57,6 +58,7 @@ export class Stride {
   private readonly travel = new THREE.Vector3(0, 0, 1)
   private readonly probe = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
   private readonly down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+  lean = 0
   impact = 0
 
   constructor(physics: Physics, body: RigidBody, who: () => PersonId) {
@@ -66,7 +68,7 @@ export class Stride {
   }
 
   reset(p: THREE.Vector3): void {
-    this.phase = this.impact = this.air = this.pace = this.squat = 0
+    this.lean = this.phase = this.impact = this.air = this.pace = this.squat = 0
     this.marks = this.surface = undefined
     this.blend = 0
     this.inward.set(0, 0, 0)
@@ -184,6 +186,44 @@ export class Stride {
     const k = THREE.MathUtils.smoothstep(this.blend, 0, 1)
     if (!k) return
     return { ...slope, y: slope.y * k, weight: slope.weight * k, stride: 1 + k * (slope.stride - 1) }
+  }
+
+  /** A step towards the requested speed and heading. */
+  accelerate(w: Walker, wish: Wish, h: number, busy: boolean, stunned: boolean, drift?: THREE.Vector3): number {
+    const { vel } = w
+    const far = Math.hypot(wish.x, wish.z), top = (JOG + (RUN - JOG) * wish.run) * (1 - Math.max(...w.limp) * 0.25)
+    const k = busy ? 0 : (Math.min(1, far) * top) / Math.max(far, 1e-6)
+    v.set(wish.x * k + (drift?.x ?? 0) - vel.x, 0, wish.z * k + (drift?.z ?? 0) - vel.z)
+    // A walker can plant a foot to brake even on ice. A sprint still takes
+    // about two metres to stop in snow and a short shuffle in the dry.
+    // Let go during a somersault and carry the run-up into the roll.
+    const driftLoss = w.flips.attempted ? .62 : 3
+    const rate = w.grounded ? (far < .1 ? 55 : 38) * Math.sqrt(w.grip) : far < .1 ? driftLoss : 18
+    const d = v.length(), most = rate * (stunned ? .25 : 1) * h
+    vel.addScaledVector(v, d > most ? most / d : 1)
+    if (wish.boot && wish.facing !== undefined && w.grounded && !busy) plant(vel, wish.boot)
+    const turning = (far > 0.15 || wish.facing !== undefined) && !busy
+    this.lean = damp(this.lean, turning && wish.facing === undefined ? clamp(wrap(Math.atan2(wish.x, wish.z) - w.yaw), -1, 1) : 0, 9, h)
+    if (turning) {
+      const turn = (wish.facing ?? Math.atan2(wish.x, wish.z)) - w.yaw
+      const angle = wrap(turn) * (1 - Math.exp(-(w.grounded ? 15 : 6) * h))
+      // Reversing direction plants a foot before the shoulders come round.
+      const limit = (wish.facing === undefined ? 10.5 : 9) * h
+      w.yaw += clamp(angle, -limit, limit)
+    }
+    return far
+  }
+
+  incline(delta: THREE.Vector3, normal: THREE.Vector3, h: number): void {
+    // Ask the controller to follow the rake. Projecting a horizontal stride
+    // and gravity onto a steep ramp otherwise leaves barely a third of a step.
+    const { x, y, z } = normal, rise = -(delta.x * x + delta.z * z) / y
+    const flat = Math.hypot(delta.x, delta.z)
+    if (flat > 1e-5) {
+      const scale = flat / Math.hypot(flat, rise)
+      delta.multiplyScalar(scale)
+      if (rise > 0) delta.y = rise * scale - h * 0.2
+    }
   }
 
   move(w: Walker, dt: number, { speed, mat, airborne, adjust, boot, t }: Progress) {

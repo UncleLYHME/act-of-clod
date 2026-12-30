@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Tap Jump again in the air to flip, or hold back as you tap for a backflip. Take a running jump off the roof and finish the turn over clear pavement to roll back onto your feet.
 - Walk from the sling roof to the street through Clod Mutual HQ. Hold forward on the gold arrows to follow the stairs or steer round each landing yourself.
 - Stay and watch after you break a pane. The glaziers walk round you, wait on the kerb for each other and check both lanes on the way to the shop.
 - A glazier knocked indoors can squeeze past furniture and walk round an open door without sending their partner to a different rack.

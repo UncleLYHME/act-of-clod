@@ -8,7 +8,7 @@ export type Moment =
   | { kind: 'boarding' }
   | { kind: 'pulling' }
   | { kind: 'aim'; off: boolean }
-  | { kind: 'foot'; ride?: Ride; car?: 'Get in' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean }
+  | { kind: 'foot'; ride?: Ride; car?: 'Get in' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning' }
   | { kind: 'driving'; car: 'Exit'; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
   | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
@@ -35,6 +35,8 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       if (phase === 'rest') return [handle('Get out'), map, help]
       return [[key('W S', 'RT LT', 'R2 L2'), 'Drive / reverse', true], steer, ...view, handle('Get out'), help]
     }
+    if (m.flip === 'turning') return []
+    if (m.flip === 'ready') return [[key('Space', 'A', '✕'), 'Flip', true], [key('S + Space', '↓ + A', '↓ + ✕'), 'Backflip', true]]
     if (m.highDive) return [[key('F', 'RB', 'R1'), 'High dive', true], smack, map]
     if (m.car === 'Open' || m.car === 'Close') return [act(m.car), smack, map]
     if (m.car === 'Let go') return [act(m.car), [key('W S', 'Stick ↕'), 'Push / pull', true], steer]

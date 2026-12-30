@@ -60,9 +60,14 @@ export class OnFoot implements Encounters {
   private lastMat: Thing | null = null
   private hop?: { deck: Thing; drift: THREE.Vector3 }
   aim(heading: number): number | undefined {
-    if (this.drive.car || this.drive.busy || this.mowing.busy || this.me.recovering || this.doorway.busy || this.smack.boot) return
+    if (this.drive.car || this.drive.busy || this.mowing.busy || this.me.recovering || this.me.flips.active || this.doorway.busy || this.smack.boot) return
     const yaw = Math.PI - heading
     return atFoot(this.w, yaw) ? yaw : undefined
+  }
+
+  get canFlip(): boolean {
+    return this.me.flips.ready && !this.drive.car && !this.drive.busy && !this.doorway.busy && !this.mowing.busy &&
+      !this.doorway.pass.moving && !this.smack.boot && !this.smack.reach && this.w.rig.reveal > .98
   }
 
   get highDive(): boolean {
@@ -96,7 +101,7 @@ export class OnFoot implements Encounters {
 
   control(c: Controls, heading: number, dt: number): void {
     this.stairHeading = undefined
-    const free = !this.drive.car && !this.drive.busy && !this.mowing.busy
+    const free = !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active
     const door = free ? this.doorway.offer(heading) : 0
     if (!this.mowing.busy && this.drive.control(c, dt, heading, door)) {
       this.exitWalk.stop()
@@ -106,10 +111,15 @@ export class OnFoot implements Encounters {
       this.walk = { x: 0, z: 0, run: 0, pose: null, jump: false }
       return
     }
+    const flip = c.flop && !c.tantrum && !c.smack && this.canFlip
+    if (flip) {
+      this.me.flips.begin(c.y < -.28, this.me.yaw)
+      this.w.sound.play('swish', { at: this.me.pos, k: .64 })
+    }
     const stunt = STUNTS[c.stunt]
     const run = c.grab ? 1 : c.device === 'touch' ? c.sprint : 0
     // A fast display can submit two input frames before the next physics step.
-    this.walk = { ...steer(c.x, c.y, heading), run, jump: c.flop || this.walk.jump, jumpHeld: c.jumpHeld, pose: stunt?.pose ?? null }
+    this.walk = { ...steer(c.x, c.y, heading), run, jump: !flip && (c.flop || this.walk.jump), jumpHeld: c.jumpHeld, pose: stunt?.pose ?? null }
     const p = this.me.pos
     if (Math.abs(c.y) < .12) this.looking = false
     else if ((c.lookX || c.lookY) && nearStair(p)) this.looking = true
@@ -240,7 +250,7 @@ export class OnFoot implements Encounters {
         if (t.knocked) this.w.town.doors.splinter(t, this.me.vel, this.w.particles, this.w.sound)
         return keep
       }
-      if (this.mowing.busy || !this.me.grounded || into <= .05) return null
+      if (this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
       return this.doorway.approach(t, this.walk) ? 1 : null
     }
     if (t.spec.mark === 'bell' && into > .45) {
@@ -270,6 +280,12 @@ export class OnFoot implements Encounters {
   private splat(t: Thing, into: number): number {
     const { me } = this, v = me.vel.clone(), keep = this.then.crash('head', t, into, v)
     if (keep > 0 || !me.on) return Math.max(keep, 0.5)
+    // A runner can plant their feet and recoil. A turning body hits
+    // the wall with its spin intact, even at a full sprint.
+    if (me.flips.attempted) {
+      this.then.topple(v, true)
+      return 1
+    }
     this.sore = 0.9
     me.recoil(V.set(-v.x * 0.35, 2.6, -v.z * 0.35), 0.45)
     return 1

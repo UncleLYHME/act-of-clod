@@ -182,11 +182,12 @@ export class TouchPad {
     const view = m?.kind === 'driving' && m.view
     const horn = m?.kind === 'driving' && m.horn
     const ride = m?.kind === 'foot' ? m.ride : undefined
+    const flip = m?.kind === 'foot' ? m.flip : undefined, turning = flip === 'turning'
     const air = m?.kind === 'flight' || m?.kind === 'down' ? m : null
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
     b.tow.hidden = !tow || !ground
-    const key = [moment, car, lit, pedals, view, horn, hints, off, !!ride, ride?.cabin, ride?.exit, ride?.action,
+    const key = [moment, car, lit, pedals, view, horn, hints, off, flip, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key
@@ -219,15 +220,15 @@ export class TouchPad {
     const out = ride?.exit === 'W' ? 'Up to exit' : ride?.exit === 'S' ? 'Down to exit' : 'Swipe to look'
     this.tip.textContent = driving ? '↓ Reverse' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
-    b.pose.hidden = ground ? mowing || !!ride?.cabin : !air?.pose
+    b.pose.hidden = ground ? mowing || !!ride?.cabin || turning : !air?.pose
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     b.grab.hidden = !air?.grab
-    b.smack.hidden = !this.walking && !view
+    b.smack.hidden = turning || !this.walking && !view
     b.smack.textContent = driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
     b.done.hidden = !ground && !air && !off
     b.rage.hidden = driving ? !horn : !ground && !air?.tantrum
-    b.flop.hidden = ground ? pedals === 'held' : !(air?.flop || air?.recover)
-    b.flop.textContent = driving ? 'Brake' : ground ? 'Jump' : air?.recover ? 'Get up' : 'Flop'
+    b.flop.hidden = ground ? pedals === 'held' || turning : !(air?.flop || air?.recover)
+    b.flop.textContent = driving ? 'Brake' : flip === 'ready' ? 'Flip' : ground ? 'Jump' : air?.recover ? 'Get up' : 'Flop'
     b.rage.textContent = driving ? 'Horn' : ground ? 'Dive' : 'Tantrum'
     b.done.textContent = off ? 'Get off' : ground || air?.strolling ? 'Sling' : 'Finish'
     b.done.classList.toggle('ready', moment === 'down' && !air?.recover)

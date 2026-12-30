@@ -107,3 +107,22 @@ export async function touchHandle({ page, shot }, tap, name, action) {
   await tap('.thumb.board')
   assert.ok(await ticket.isHidden())
 }
+
+/** After a normal jump, a second press on the same control should turn
+ * the character over. Read the actual head and hip positions. */
+export async function midair({ page, step }, press, touch = false) {
+  await step(6)
+  const button = page.locator('.thumb.flop')
+  if (touch) assert.equal(await button.innerText(), 'Flip')
+  else assert.match(await page.locator('.hud').innerText(), /Backflip/)
+  await press()
+  if (touch) assert.ok(await button.isHidden())
+  await step(16)
+  assert.ok(await page.evaluate(() => {
+    const { head, pelvis } = clod.game.ragdoll.limbs
+    return head.body.translation().y < pelvis.body.translation().y
+  }), 'the second jump press should flip the player')
+  await step(46)
+  assert.ok(await page.evaluate(() => clod.game.walker.grounded && clod.game.state.fling.foot && !clod.input.lit().has('Space')))
+  if (touch) assert.equal(await button.innerText(), 'Jump')
+}

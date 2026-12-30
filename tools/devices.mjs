@@ -1,6 +1,6 @@
 // Plays a fling from the title screen with only a controller, and again with only fingers. node tools/devices.mjs [keys|pad|touch|upright]
 import { launch, ready } from './browser.mjs'
-import { bindings, pointerLock, confirmWithKeys, confirmWithPad, touchHandle } from './device-input.mjs'
+import { bindings, pointerLock, confirmWithKeys, confirmWithPad, touchHandle, midair } from './device-input.mjs'
 
 const need = (ok, what) => { if (!ok) throw new Error(`expected ${what}`) }
 async function start(browser, o) {
@@ -231,7 +231,7 @@ const runs = {
     await stick(0, 0, 0, 0)
     await tap(0)
     need(await page.evaluate('clod.game.walker.vel.y') > 2, 'A to jump')
-    await step(70)
+    await midair(t, () => tap(0))
     await confirmWithPad(stick, tap, step)
     const off = await step(2)
     need(off.kind === 'aim', `X to go back to the sling, not to ${off.kind}`)
@@ -392,7 +392,7 @@ async function thumbs(browser, viewport, name) {
   await step(22)
   await tap('.thumb.flop')
   need(await page.evaluate('clod.game.walker.vel.y') > 2, 'Jump to jump')
-  await step(70)
+  await midair(t, () => tap('.thumb.flop'), true)
   need((await tap('.thumb.finish')).focus === 'Keep playing', 'Sling to ask before ending the walk')
   await shot(name + '-confirm')
   need((await tap('[data-confirm=sling]')).kind === 'aim', 'to go back to the sling')

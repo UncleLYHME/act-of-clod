@@ -643,7 +643,7 @@ export class Game {
       pull: this.state.kind === 'aim' && this.charging ? this.sling.pull : 0, slow, ear: this.camera.matrixWorld.elements, rain: this.climate.noise })
     this.showHud(dt, fling, c.device)
     this.hud.follow(dt, (p, speech) => {
-      if (speech && fling?.foot && clear(this.physics, this.camera.position, p) < 0.97) return null
+      if (speech && fling?.foot && (this.walker.flips.attempted || clear(this.physics, this.camera.position, p) < 0.97)) return null
       V.copy(p).project(this.camera)
       return V.z < 1 ? { x: (V.x * 0.5 + 0.5) * innerWidth, y: (0.5 - V.y * 0.5) * innerHeight } : null
     })

@@ -108,11 +108,14 @@ export class Ragdoll {
   /** Put the doll somewhere in an exact pose and hold it there. Used in the sling and on foot. `rise.k` of the way there from some other stance. */
   place(origin: THREE.Vector3, facing: THREE.Quaternion, pose: PoseName | Pose, rise?: Rise, reach?: Reach, pass?: Handover): void {
     const shape = typeof pose === 'string' ? POSES[pose] : pose
+    if (typeof pose === 'string') this.pose = pose
+    this.hold(stance(origin, facing, shape, rise), reach, pass)
+  }
+
+  hold(body: Stance, reach?: Reach, pass?: Handover): void {
     if (!this.held) for (const l of this.all) l.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true)
     this.held = true
-    if (typeof pose === 'string') this.pose = pose
     this.reach = reach
-    const body = stance(origin, facing, shape, rise)
     reach?.solve(body)
     reach?.other?.solve(body)
     pass?.solve(body, reach)
@@ -123,15 +126,18 @@ export class Ragdoll {
     }
   }
 
-  launch(v: THREE.Vector3): void {
+  launch(v: THREE.Vector3, spin?: THREE.Vector3): void {
     this.reach = undefined
     this.held = false
     this.tone = 1
     this.physics.steady?.forget()
+    const centre = spin && new THREE.Vector3()
+    if (centre) for (const l of this.all) centre.addScaledVector(l.body.translation(), l.mass / this.mass)
     for (const l of this.all) {
       l.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true)
-      l.body.setLinvel(v, true)
-      l.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+      const velocity = centre && spin ? V.copy(l.body.translation()).sub(centre).crossVectors(spin, V).add(v) : v
+      l.body.setLinvel(velocity, true)
+      l.body.setAngvel(spin ?? { x: 0, y: 0, z: 0 }, true)
     }
   }
 

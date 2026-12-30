@@ -168,7 +168,7 @@ export class Hud {
     this.nerveBox.hidden = !!drive || !!rising
     if (!drive) this.directory.hide()
     const place = drive ? this.directory.show(dt, guide, drive) : highDive ? 'High dive · Aim for the spray' : 'Free fall · Quarter pay'
-    const where = rising ? '' : tip ?? place
+    const where = rising || (moment?.kind === 'foot' && moment.flip) ? '' : tip ?? place
     const progress = drive ? guide.progress : ''
     this.setTally(progress ? (guide.trial && where ? `${progress}\n${where}` : progress) : where)
     this.root.classList.toggle('roaming', !!drive)
@@ -371,7 +371,7 @@ export class Hud {
       this.lesson = lesson
       this.lessonLeft = 5
     }
-    const quiet = lesson && (this.lessonLeft -= dt) <= 0
+    const quiet = lesson && (this.lessonLeft -= dt) <= 0 && !(moment?.kind === 'foot' && moment.flip === 'ready')
     const list = moment && this.handle.hidden && !quiet ? hints(device, moment, phase) : []
     const text = list.map((k) => k.join()).join()
     if (text === this.keyText) return

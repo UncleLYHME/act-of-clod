@@ -98,6 +98,22 @@ try {
     const garden = jump(false, 8)
     check(g.state.fling.marks.has('trampoline'), 'No garden landing')
     check(garden[1] > taps[1], 'Garden mat should be livelier')
+    input.press('Space')
+    wait(61)
+    check(w.vel.y > 0 && g.state.fling.foot.canFlip && !w.flips.active, 'Holding jump should bounce without flipping')
+    input.release('Space')
+    input.press('Space')
+    wait(23)
+    const { head, pelvis } = g.ragdoll.limbs
+    check(head.body.translation().y < pelvis.body.translation().y, 'Second tap on a bounce should turn them over')
+    let down = false
+    for (let i = 0; i < 85 && w.on; i++) {
+      wait(1)
+      down ||= w.vel.y < -3
+      if (down && w.vel.y > 0) break
+    }
+    input.release('Space')
+    check(w.on && down && w.vel.y > 0 && !w.flips.active, 'Should still bounce after flipping')
     // Find actual furnished rooms with a free spot on the mattress.
     const indoors = {}
     for (const name of ['Indoor trampoline, low ceiling', 'Unmade bed', 'Waterbed, full']) {

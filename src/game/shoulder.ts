@@ -17,6 +17,7 @@ export interface FootView {
   at: THREE.Vector3
   slope: number | null
   airborne?: boolean
+  falling?: boolean
   recovering?: boolean
   mowing?: boolean
   field?: number
@@ -404,10 +405,19 @@ export class Shoulder {
     this.lift = dt ? damp(this.lift, rise, rise > this.lift ? 9 : 5, dt) : rise
     if (this.lift > .001) tilt(dir, Math.min(1.25, pitch + this.lift))
     const space = this.overhang(at.y, dir, want, last, dt, !!walk?.airborne)
-    const free = Math.min(space, lintel(at, dir, walk?.gate))
+    let free = Math.min(space, lintel(at, dir, walk?.gate))
+    // In a straight chase view the lens is still above the roof as the
+    // player passes the edge. Start drawing in before it hits the lip.
+    const descent = walk?.falling && at.y < this.takeoff + .48
+    if (descent) {
+      const height = P.y
+      P.y = Math.max(1.5, at.y - 2)
+      free = Math.min(free, Math.max(2, this.free(dir, want)))
+      P.y = height
+    }
     // No useful third-person view in a narrow gap. Require extra space
     // to pull back out so a small change cannot toggle the shot.
-    if (free < (last < 2 ? 2.75 : 2.3)) return 0
+    if (free < (descent ? 1.46 : last < 2 ? 2.75 : 2.3)) return 0
     if (!turn || !dt) return free
     // On a pan, start folding the boom just before it meets a corner.
     D.copy(dir).applyAxisAngle(UP, clamp(-turn * .24 / dt, -.55, .55))

@@ -10,14 +10,14 @@ read_when:
 
 # After Fare game
 
-The two street jobs and the walk down from the sling are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
+The two street jobs, the walk down from the sling and rooftop flips are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
 
 ## Order of work
 
 Keep the town the size it is while we get the everyday interactions right. A suggestion can stay on this list for several versions.
 
 - **0.7, Handle with care.** The first two interrupted jobs are playable. Try the movers at number 16 and follow the glaziers to the racks in Premium Plaza. Use them to check what a nudge, a hard collision and a blocked route do to the next part of a job.
-- **0.8 or later.** Try controlled flips off a roof, a roll on landing and a recovery you can steer. A small step off a kerb should feel like a step. On a long fall, let the takeoff, air time, rotation and landing surface decide whether Gary lands on his feet or tumbles. Keep ragdoll impacts for an uncontrolled landing.
+- **0.8 or later.** Refine how much force it takes to knock people and props over. Keep the lighter objects playful. A small step off a kerb should feel like a step.
 - **0.9, 0.10 and beyond.** Build up the [lives of residents](city.md#residents-with-plans-of-their-own) in the existing town. Follow a whole day before adding a district. Pick from the other ideas below as the basics become reliable.
 
 ## Two street jobs in 0.7
@@ -38,6 +38,10 @@ Run `node tools/removals.mjs` and `node tools/glassworks.mjs` with the game runn
 In **One fling**, get off the sling and follow the gold line to the pavement. Hold forward on the arrows for help through the turns. Stop, look around or sidestep to leave the line. The stairwell stays open in both directions. The roof has its own map and no inspection stamp.
 
 With the game running, use `node tools/roof.mjs` for the manual round trip, `node tools/roof.mjs --follow` for the continuous walk down and `node tools/roof.mjs --interrupt` to check that the controls take over.
+
+Face the street and take a few steps before jumping. A second Jump press starts a flip while there is room to finish it. Pull back on that press for a backflip. A completed turn, forward speed and level ground let Gary roll out of a long drop. A collision can still knock him into a tumble.
+
+Run `node tools/flips.mjs 60` and repeat at 30 and 120. Check the turn against a normal jump, the view past the edge, both landing outcomes and the spin after hitting a windowsill. Use `node tools/springs.mjs` to check that a fresh tap flips and a held button only bounces.
 
 ## Things to try on foot
 

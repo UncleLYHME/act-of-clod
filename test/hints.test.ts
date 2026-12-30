@@ -25,6 +25,15 @@ test('no keyboard prompts during transfers or on touch', () => {
   assert.deepEqual(hints('touch', driving), [])
 })
 
+test('only offer a second jump while there is room to flip', () => {
+  const ready = { kind: 'foot', flip: 'ready' } as const
+  assert.deepEqual(short(ready), ['Space Flip', 'S + Space Backflip'])
+  assert.deepEqual(hints('pad', ready).map(([, label]) => label), ['Flip', 'Backflip'])
+  assert.deepEqual(hints('touch', ready), [])
+  assert.deepEqual(short({ flip: 'turning' }), [])
+  assert.deepEqual(short({}), ['Space Jump', 'Q Smack', 'M Street map'])
+})
+
 test('a punch offers a quick rise on the same keys that steer or flop in flight', () => {
   for (const kind of ['flight', 'down'] as const) {
     const m = { kind, again: 'Retry', tantrum: false, flop: true, grab: true, pose: true }

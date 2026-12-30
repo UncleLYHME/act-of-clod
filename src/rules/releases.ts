@@ -14,6 +14,7 @@ export const RELEASES: readonly [Release, ...Release[]] = [
     version: '0.7', date: '2026-12-30', title: 'Handle with care',
     notes: [
       { kind: 'new', text: 'Step off the sling and follow the gold EXIT arrows through Clod Mutual HQ. You can walk all the way down to the street and back up.' },
+      { kind: 'new', text: 'Tap Jump again in midair to flip. Hold back as you tap for a backflip. Take a running jump and land on clear pavement to roll out of a big drop.' },
       { kind: 'better', text: 'Look up outside Plaice Holder at number 16. Three movers brace their feet and pull a grand piano up an inch at a time.' },
       { kind: 'fixed', text: 'Smack the last mover holding the rope with Q and stand well back. A hard landing leaves the piano in pieces until the town resets.' },
       { kind: 'new', text: 'Break the glaziers’ pane and follow them to Pane & Simple on the west side of the square. Watch them lift a fresh sheet off the rack together.' },

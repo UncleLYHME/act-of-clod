@@ -251,9 +251,10 @@ export class Fling implements Shaken {
     this.foot.mowing.stop()
     this.foot.doorway.stop()
     this.foot = null
+    const spin = walker.flips.spin
     walker.stop()
     r.pose = bruised ? 'limp' : 'fly'
-    r.launch(v)
+    r.launch(v, spin)
     this.bruised = bruised
     this.running = true
     this.settled = this.quiet = this.air = 0
