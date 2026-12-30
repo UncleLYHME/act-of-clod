@@ -10,7 +10,7 @@ export type Moment =
   | { kind: 'boarding' }
   | { kind: 'pulling' }
   | { kind: 'aim'; off: boolean }
-  | { kind: 'foot'; ride?: Ride; usingPump?: boolean; tip?: string; car?: PumpAction | Drive['entry'] | 'Open' | 'Close' | 'Mow' | 'Let go'; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
+  | { kind: 'foot'; ride?: Ride; usingPump?: boolean; pushing?: boolean; tip?: string; car?: 'Push' | PumpAction | Drive['entry'] | 'Open' | 'Close' | 'Mow' | 'Let go'; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
   | { kind: 'driving'; car: 'Exit'; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
   | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
@@ -57,7 +57,11 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       return m.car === 'Fill' || m.car === 'Return' ? [use, [key('W A S D', 'Left stick'), 'Walk', true]] : [use]
     }
     if (m.car === 'Nozzle') return [act('Take nozzle'), smack, map]
-    if (m.car === 'Let go') return [act(m.car), [key('W S', 'Stick ↕'), 'Push / pull', true], steer]
+    if (m.car === 'Push') return [act('Push car'), smack, map]
+    if (m.car === 'Let go') {
+      const move: Hint = [key('W S', 'Stick ↕'), 'Push / pull', true]
+      return m.pushing ? [act(m.car), move, steer, [jump[0], 'Brake', true]] : [act(m.car), move, steer]
+    }
     if (m.ride) {
       const { exit, action } = m.ride
       const look: Hint = [key('Mouse', 'Right stick'), 'Look around', true]

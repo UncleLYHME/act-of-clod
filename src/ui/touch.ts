@@ -188,7 +188,7 @@ export class TouchPad {
     const ride = m?.kind === 'foot' ? m.ride : undefined
     const flip = m?.kind === 'foot' ? m.flip : undefined, turning = flip === 'turning'
     const wave = m?.kind === 'foot' && m.wave, kick = m?.kind === 'foot' && m.kick
-    const pump = m?.kind === 'foot' && m.usingPump
+    const pump = m?.kind === 'foot' && m.usingPump, pushing = m?.kind === 'foot' && m.pushing
     const carrying = m?.kind === 'foot' && m.carrying, lift = carrying || m?.kind === 'foot' && m.pickup
     const hook = m?.kind === 'foot' ? m.hook : undefined
     const mode = hook?.mode, canHook = m?.kind === 'foot' && m.canHook
@@ -197,7 +197,7 @@ export class TouchPad {
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
     b.tow.hidden = !!hook || !tow || !ground
-    const key = [moment, car, lit, pedals, view, horn, hints, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
+    const key = [moment, car, lit, pedals, view, horn, hints, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key
@@ -228,7 +228,7 @@ export class TouchPad {
       (!this.contextTip && this.learned.has(driving ? 'drive' : 'walk'))
     this.action.textContent = driving || mowing ? 'Steer' : ride?.exit ? 'Exit' : 'Move'
     const out = ride?.exit === 'W' ? 'Up to exit' : ride?.exit === 'S' ? 'Down to exit' : 'Swipe to look'
-    this.tip.textContent = driving ? '↓ Reverse' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
+    this.tip.textContent = driving ? '↓ Reverse' : pushing ? 'Drag up to push' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
     b.pose.hidden = ground ? !!hook || !!pump || mowing || !!ride?.cabin || turning || !!lift : !air?.pose
     b.pose.textContent = driving ? 'Rear' : 'Pose'
@@ -245,9 +245,9 @@ export class TouchPad {
     b.smack.textContent = hook ? (mode === 'aim' ? 'Pull' : attached ? 'Release' : 'Cancel') :
       carrying ? 'Throw' : driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
     b.done.hidden = !ground && !air && !off
-    b.rage.hidden = driving ? !horn : !!hook || !!pump || !!carrying || !ground && !air?.tantrum
+    b.rage.hidden = driving ? !horn : !!pushing || !!hook || !!pump || !!carrying || !ground && !air?.tantrum
     b.flop.hidden = ground ? pedals === 'held' || !!pump || turning || !!carrying : !(air?.flop || air?.recover)
-    b.flop.textContent = driving ? 'Brake' : flip === 'ready' ? 'Flip' : ground ? 'Jump' : air?.recover ? 'Get up' : 'Flop'
+    b.flop.textContent = driving || pushing ? 'Brake' : flip === 'ready' ? 'Flip' : ground ? 'Jump' : air?.recover ? 'Get up' : 'Flop'
     b.rage.textContent = driving ? 'Horn' : ground ? 'Dive' : 'Tantrum'
     b.done.textContent = off ? 'Get off' : ground || air?.strolling ? 'Sling' : 'Finish'
     b.done.classList.toggle('ready', moment === 'down' && !air?.recover)

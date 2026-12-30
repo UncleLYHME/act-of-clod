@@ -63,7 +63,7 @@ export async function forecourt(hz, run) {
         const foot = stand(p.rack.x + p.side * gap, p.rack.z, heading)
         return { p, car, tank, foot, f: foot.fuel }
       }
-      window.bay = { g, input, T, town, pad, wait, need, until, tap, pressB, move, buttons, stand, park, start }
+      window.bay = { g, input, T, town, pad, hz, wait, need, until, tap, pressB, move, buttons, stand, park, start }
     }, hz)
     await run(page, shot)
     assert.deepEqual(errors, [])

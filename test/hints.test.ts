@@ -20,6 +20,8 @@ test('ride, dive and mower prompts win over generic walking tips', () => {
   assert.deepEqual(short({ ride: { action: 'Whistle', exit: 'S' } }), ['Q Whistle', 'S Walk out', 'Space Jump'])
   assert.equal(short({ highDive: true })[0], 'F High dive')
   assert.deepEqual(short({ car: 'Let go' }), ['E Let go', 'W S Push / pull', 'A D Steer'])
+  assert.equal(short({ car: 'Push' })[0], 'E Push car')
+  assert.deepEqual(short({ car: 'Let go', pushing: true }), ['E Let go', 'W S Push / pull', 'A D Steer', 'Space Brake'])
 })
 
 test('a nozzle takes over the free hand and the use key on each device', () => {

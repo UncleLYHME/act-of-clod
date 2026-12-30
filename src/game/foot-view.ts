@@ -25,9 +25,10 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   // jumper drops below it. The usual shoulder view yields to manual look.
   const flip = walker.flips.attempted ? -1.26 * MathUtils.smoothstep(Math.hypot(walker.vel.x, walker.vel.z), 1, 3) : undefined
   const { boot } = foot.smack
+  const pushing = foot.mowing.busy || foot.pushCar.busy
   const gesture = foot.fuel.side ?? (foot.carry ? foot.carry.side : boot?.kind === 'kick' ? (boot.left ? 1.02 : -1.02) : foot.wave.side)
   return {
-    at: pos, orbit, field: Math.max(orbit?.weight ?? 0, foot.mowing.busy && !rig.calm ? .26 : 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
+    at: pos, orbit, field: Math.max(orbit?.weight ?? 0, pushing && !rig.calm ? .26 : 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
     striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
     valve: town.railway.valve(pos, yaw),
     gesture: walker.grounded ? gesture : undefined,
@@ -36,9 +37,9 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
       ?? town.railway.sprinkler.side(pos, yaw) ?? town.districts.post.side(pos, yaw) ?? town.districts.works.side(pos, yaw)
       ?? boat?.side ?? ice?.side ?? town.districts.picnic.side(pos, yaw, rig.calm || !walker.grounded ? undefined : target),
     airborne: !walker.grounded, falling: walker.flips.attempted && walker.vel.y < -4.5,
-    recovering: walker.recovering, panorama: foot.panorama, mowing: foot.mowing.busy,
+    recovering: walker.recovering, panorama: foot.panorama, mowing: pushing,
     hand: doorway.focus, atLatch: doorway.atLatch,
-    lookout, turnTo: foot.mowing.heading ?? doorway.heading ?? foot.stairHeading ?? (lookout ? 0 : rail?.heading),
+    lookout, turnTo: foot.pushCar.heading ?? foot.mowing.heading ?? doorway.heading ?? foot.stairHeading ?? (lookout ? 0 : rail?.heading),
     railPitch: rail?.pitch ?? (boat?.wide ? -.384 : ice?.wide ? -.166 : undefined), pullBack: boat?.wide ?? ice?.wide,
     workingHand: doorway.workingHand, gate: town.doors.entranceAt(pos, 5.5),
     counterTurn: counter?.turn,

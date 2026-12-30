@@ -14,6 +14,7 @@ import { CarryPerson } from './carry-person.ts'
 import { Drive } from './drive.ts'
 import { Mowing } from './mowing.ts'
 import { Refuel } from './refuel.ts'
+import { PushCar } from './push-car.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Controls } from '../core/input.ts'
 import { clamp, steer } from '../core/math.ts'
@@ -55,6 +56,7 @@ export class OnFoot implements Encounters {
   readonly drive: Drive
   readonly mowing: Mowing
   readonly fuel: Refuel
+  readonly pushCar: PushCar
   readonly doorway: Doorway
   private readonly exitWalk: ExitWalk
   private looking = false
@@ -85,11 +87,14 @@ export class OnFoot implements Encounters {
   }
 
   private get free(): boolean {
-    return !this.carry && !this.fuel.busy && !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active && !this.me.recovering &&
+    return !this.carry && !this.servicing && !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active && !this.me.recovering &&
       !this.doorway.busy && !this.doorway.reach && !this.doorway.pass.moving
   }
 
+  get servicing(): boolean { return this.fuel.busy || this.pushCar.busy }
+
   stopGestures(): void {
+    this.pushCar.stop()
     this.fuel.stop()
     this.hook.stow()
     this.carry?.stop()
@@ -100,7 +105,7 @@ export class OnFoot implements Encounters {
 
   get reach() {
     if (this.hook.active) return this.hook.hand
-    return this.carry?.reach ?? this.fuel.reach ?? this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
+    return this.carry?.reach ?? this.pushCar.reach ?? this.fuel.reach ?? this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
   }
 
   aim(heading: number): number | undefined {
@@ -110,7 +115,7 @@ export class OnFoot implements Encounters {
   }
 
   get canFlip(): boolean {
-    return !this.hook.active && !this.fuel.busy && this.me.flips.ready && !this.carry && !this.drive.car && !this.drive.busy && !this.doorway.busy && !this.mowing.busy &&
+    return !this.hook.active && !this.servicing && this.me.flips.ready && !this.carry && !this.drive.car && !this.drive.busy && !this.doorway.busy && !this.mowing.busy &&
       !this.doorway.pass.moving && !this.smack.boot && !this.smack.reach && this.w.rig.reveal > .98
   }
 
@@ -132,6 +137,7 @@ export class OnFoot implements Encounters {
     this.drive = new Drive(w, this.doorway.pass)
     this.mowing = new Mowing(w)
     this.fuel = new Refuel(w)
+    this.pushCar = new PushCar(w)
     this.me = w.walker
     this.me.soles = w.doll?.soles
     this.me.spring = gear.spring
@@ -168,7 +174,8 @@ export class OnFoot implements Encounters {
       this.w.doll.head.mood = this.hook.winch ? 'bite' : 'calm'
       return
     }
-    if (this.fuel.control(c, this.free && !this.smack.busy, heading, dt)) {
+    const available = this.free && !this.smack.busy
+    if (this.fuel.control(c, available, heading, dt) || this.pushCar.control(c, available && !this.fuel.action)) {
       this.exitWalk.stop()
       this.drive.nearby = null
       this.drive.intent.clear()
@@ -269,7 +276,7 @@ export class OnFoot implements Encounters {
   step(h: number): void {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
     const wish = this.hook.active ? this.walk : this.carry?.wish(this.walk) ??
-      this.fuel.step(h, this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
+      this.pushCar.step(h) ?? this.fuel.step(h, this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.stopGestures()
     const { wheel, railway, playground: { whirl } } = this.w.town
     const riding = this.me.underfoot === whirl.disc
@@ -369,7 +376,7 @@ export class OnFoot implements Encounters {
         if (t.knocked) this.w.town.doors.splinter(t, this.me.vel, this.w.particles, this.w.sound)
         return keep
       }
-      if (this.hook.active || this.carry || this.fuel.busy || this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
+      if (this.hook.active || this.carry || this.servicing || this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
       return this.doorway.approach(t, this.walk) ? 1 : null
     }
     if (t.spec.mark === 'bell' && into > .45) {

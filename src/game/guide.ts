@@ -385,7 +385,7 @@ export class Guide {
       // Don't miss the boarding frame while that fare is being cancelled.
       if (taxi.current && this.vehicle.spec.axles?.meter) this.pin(this.sights.taxi)
     }
-    if (!this.trial && !fling.done && fling.foot && !fling.foot.hook.active && !fling.foot.carry && !fling.foot.mowing.busy && !fling.foot.fuel.busy && !fling.foot.doorway.busy &&
+    if (!this.trial && !fling.done && fling.foot && !fling.foot.hook.active && !fling.foot.carry && !fling.foot.mowing.busy && !fling.foot.servicing && !fling.foot.doorway.busy &&
         (drive?.car || walker.grounded && !walker.recovering)) this.recovery.offer = drive?.stranded
     this.mowing = !!fling.foot?.mowing.busy
     const wasInside = this.inside

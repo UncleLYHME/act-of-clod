@@ -61,6 +61,14 @@ export class CaseSlot {
   readonly offset = new THREE.Vector3()
   turn = 0
   down = 0
+
+  /** Swing the case round the hip when both palms are spoken for. */
+  back(weight: number, left = false): void {
+    const k = ease(weight, 0, .83), side = left ? 1 : -1
+    this.offset.set(side * .348 * (1 - k), -.19 + .43 * k, -.05 - .12 * k - .14 * Math.sin(Math.PI * k))
+    this.down = k
+    this.turn = Math.PI * .5 * k
+  }
   place(van: boolean, seat: Triple, x: number, y: number, z: number, down = 1): this {
     const well = tray(van)
     this.down = down

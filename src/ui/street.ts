@@ -177,7 +177,8 @@ export class Street {
     if (g.recovery.offer) {
       if (!g.canTow) return 'Repair bay blocked'
       if (drive.overturned) return 'Overturned · Climb out or call a tow'
-      if (g.recovery.offer.spec.axles?.tank?.empty) return 'Out of fuel · Call a tow'
+      const axle = g.recovery.offer.spec.axles
+      if (axle?.tank?.empty) return axle.wear.missing ? 'Out of fuel · Call a tow' : 'Empty · Push from behind or tow'
       const lost = g.recovery.offer.spec.axles?.wear.missing ?? 0
       return lost > 1 ? 'Axle down · Car disabled' : lost ? 'Wheel lost · Reduced speed' : 'Car stranded'
     }
@@ -274,6 +275,7 @@ export class Street {
     if (drive.nearby) {
       if (drive.intent.pending) return ''
       const { name, spec: { motor, axles } } = drive.nearby
+      if (axles?.tank?.empty) return name + ' · Empty'
       if (axles?.wear.damaged) return `${name} · Damaged`
       return motor ? `${name} · ${speedText(motor.top, g.mph)}` : name
     }

@@ -32,7 +32,7 @@ export class Lifting {
         .applyAxisAngle(up, yaw).add(a.at)
       h.frame.setFromEuler(tilt.set(Math.PI / 2, yaw + Math.PI + sign * .98, sign * -.26))
     }
-    this.stow(weight)
+    this.slot.back(weight)
   }
 
   /** Follow through into empty space, then reach back for the case. */
@@ -41,13 +41,6 @@ export class Lifting {
     this.left.curl = this.right.curl = 0
     this.left.align = this.right.align = weight
     this.squat *= weight
-    this.stow(weight)
-  }
-
-  private stow(k: number): void {
-    const back = ease(k, 0, .83)
-    this.slot.offset.set(-.348 * (1 - back), -.19 + .43 * back, -.05 - .12 * back - .14 * Math.sin(Math.PI * back))
-    this.slot.down = back
-    this.slot.turn = Math.PI * .5 * back
+    this.slot.back(weight)
   }
 }
