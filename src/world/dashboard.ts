@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { column, steering, TILT } from '../actor/steering.ts'
 import { STROKE } from '../actor/horn.ts'
+import { speedIn } from '../core/speed.ts'
 import { prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { BLADE } from './windscreen.ts'
@@ -91,7 +92,7 @@ export class Dashboard {
       }
       if (this.cushion?.draw(axles.wear)) changed = true
       const driving = axles.occupied
-      if (this.instruments?.draw(driving || distanceSq < 64, driving ? axles.kph : 0,
+      if (this.instruments?.draw(driving || distanceSq < 64, driving ? speedIn(axles.kph, axles.mph) : 0,
         driving ? .84 + 6.24 * axles.revs : 0, axles.headlights, axles.signals, axles.glovebox)) changed = true
       const turn = steering(axles.steer)
       const depth = axles.horn * STROKE

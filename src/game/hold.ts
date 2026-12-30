@@ -41,7 +41,8 @@ export class Hold {
     }
     const again = game.mode.id === 'roam' ? 'roam' : fling?.strolling ? 'sling'
       : !game.mode.keepsDamage ? 'retry' : fling ? 'settle' : 'aim'
-    return { doing: fling?.foot ? 'walking' : fling ? 'flying' : 'sitting', height: Math.max(0, at.y), total: fling?.claim.total ?? 0, again }
+    const doing = fling?.foot?.drive.car ? 'driving' : fling?.foot ? 'walking' : fling ? 'flying' : 'sitting'
+    return { doing, height: Math.max(0, at.y), total: fling?.claim.total ?? 0, again }
   }
 
   update(dt: number): void {

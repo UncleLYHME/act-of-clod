@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { rideCue } from './ride.ts'
+import { playMoment } from './moment.ts'
 import { followFlight } from './foot-view.ts'
 import { Replay } from './replay.ts'
 import { Guide } from './guide.ts'
@@ -25,7 +25,7 @@ import { Rear } from '../gfx/rear.ts'
 import { Physics } from '../physics/physics.ts'
 import type { Line } from '../rules/claim.ts'
 import { perksAt, rankName, rankOf, toNext, type Perks } from '../rules/career.ts'
-import { dareText, progress, topUp } from '../rules/dares.ts'
+import { dareMeter, topUp } from '../rules/dares.ts'
 import { discover, GNOMES, gnomesFound, SECRET_BONUS, SECRETS } from '../rules/secrets.ts'
 import { condition, weather, hospitalBill } from '../rules/wear.ts'
 import type { Gear } from '../rules/gear.ts'
@@ -536,7 +536,7 @@ export class Game {
     this.hud.show(false)
     this.replay.finish()
     this.menus.form({
-      replay: this.replay, claimant: this.doll.outfit.name, claim: fling.claim, verdict, extras: o.extras, payout, best: o.best, record: o.record,
+      replay: this.replay, mph: this.save.settings.mph, claimant: this.doll.outfit.name, claim: fling.claim, verdict, extras: o.extras, payout, best: o.best, record: o.record,
       round: o.round, news, rank: `Rank ${rank}, ${rankName(rank)}`, toNext: toNext(this.save.lifetime), condition: condition(this.me.wear), cash: this.me.cash,
     }, {
       next: o.next, onNext: again, onMenu: () => this.toMenu(), onSetup: o.over ? () => this.toMenu('setup') : null, onWalk: o.walk ? () => this.walkOff(again) : null,
@@ -592,6 +592,7 @@ export class Game {
     if (driver?.car || driver?.transfer) driver.draw(fling && !fling.done ? dt * slow : 0, fling?.foot?.foot)
     else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot, doorway?.reach ?? fling.foot.mowing.reach ?? fling.foot.smack.reach, doorway?.tuck, doorway?.pass)
     const car = driver?.car
+    if (car?.spec.axles) car.spec.axles.mph = !!this.save.settings.mph
     // Match the scale of the other occupants, about the seated pelvis.
     const scale = driver?.scale ?? 1
     const boarding = driver?.transfer?.approaching ? undefined : driver?.transfer?.path
@@ -708,33 +709,21 @@ export class Game {
   /** For the hints and buttons on screen. Null while there is paperwork. */
   get moment(): Moment | null {
     if (this.state.kind === 'aim') return this.charging ? { kind: 'pulling' } : { kind: 'aim', off: this.mayLeave }
-    if (this.state.kind !== 'flight') return null
-    const f = this.state.fling
-    if (f.foot?.drive.busy || this.guide.recovery.active) return { kind: 'boarding' }
-    if (f.foot && !(f.rise.punched && this.walker.recovering)) {
-      const car = f.foot.drive.action ?? f.foot.doorway.action ?? f.foot.mowing.action
-      return { kind: 'foot', car, headlights: f.foot.drive.car?.spec.axles?.headlights, inside: !!this.guide.inside, highDive: f.foot.highDive, ride: car ? undefined : rideCue(this) }
-    }
-    if (f.strolling) return {
-      kind: f.foot || f.settled > .2 ? 'down' : 'flight', recover: f.rise.punched,
-      tantrum: !f.foot && f.tantrums > 0 && f.claim.hurt.size > 0,
-      again: this.mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling',
-    }
-    return { kind: f.settled > 0.5 ? 'down' : 'flight', tantrum: f.tantrums > 0 && f.claim.hurt.size > 0, again: this.mode.keepsDamage ? 'End fling' : 'Retry' }
+    return this.state.kind === 'flight' ? playMoment(this, this.state.fling) : null
   }
 
   private showHud(dt: number, fling: Fling | null, device: Device): void {
     const { moment } = this
     if (this.state.kind === 'aim') {
-      this.hud.update(dt, null, 100, this.sling.pull)
-      this.hud.dares(this.save.dares.map((d) => ({ text: dareText(d), have: 0, need: d.n })))
+      this.hud.update(dt, null, 100, this.charging ? this.sling.pull : 0)
+      this.hud.dares(this.save.dares.map(d => dareMeter(d, this.save.settings.mph)))
     } else if (fling?.strolling) {
       this.hud.update(dt, fling.claim, fling.nerve, null, false)
-      this.hud.street(dt, this.guide, fling.foot?.drive, this.town.spout.highDive, moment?.kind === 'foot' ? moment.ride?.tip : undefined)
+      this.hud.street(dt, this.guide, moment, fling.foot?.drive, this.town.spout.highDive)
     } else if (fling) {
       this.hud.update(dt, fling.claim, fling.nerve, null)
       const facts = fling.facts()
-      this.hud.dares(this.save.dares.map((d) => ({ text: dareText(d), have: progress(d, facts), need: d.n })), () => this.sound.play('found'))
+      this.hud.dares(this.save.dares.map(d => dareMeter(d, this.save.settings.mph, facts)), () => this.sound.play('found'))
       if (this.mode.id === 'strike') this.hud.setTally(this.tally())
       if (!this.bellTold && fling.marks.has('bell')) {
         this.bellTold = true
@@ -743,8 +732,7 @@ export class Game {
     }
     if (moment) {
       this.hud.root.classList.toggle('flying', moment.kind === 'flight')
-      const busy = fling?.foot?.doorway.busy && !fling.foot.drive.action
-      this.hud.hints(device, this.save.settings.hints && !busy ? moment : null)
+      this.hud.hints(dt, device, this.save.settings.hints ? moment : null)
     }
   }
 }

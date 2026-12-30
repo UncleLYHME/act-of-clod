@@ -68,6 +68,8 @@ export class Hud {
   private shown = 0
   private paper = 0
   private keyText = ''
+  private lesson = ''
+  private lessonLeft = 0
   private readonly practised = new Set<string>()
 
   constructor(parent: HTMLElement) {
@@ -76,8 +78,9 @@ export class Hud {
     // The multiplier and news share the space below the directions on a phone.
     // A change of device can move the panel without resizing it. CSS owns its top.
     new ResizeObserver(() => this.root.style.setProperty('--jobs', `${jobs.offsetHeight}px`)).observe(jobs)
-    new ResizeObserver(() => this.root.style.setProperty('--headline', `${this.live.offsetHeight}px`)).observe(this.live)
-    this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox, this.directory.node)), jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
+    const slip = h('div', { class: 'claim-slip' }, this.total, this.slip)
+    const corner = h('div', { class: 'corner' }, slip, h('div', { class: 'meters' }, this.nerveBox, this.pullBox))
+    this.root.append(corner, this.directory.node, this.directory.speed, jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
     this.root.prepend(this.directory.marker, this.tow, this.handle)
     parent.append(this.root)
   }
@@ -119,6 +122,7 @@ export class Hud {
   }
   begin(tally: string): void {
     this.directory.reset()
+    this.lesson = ''
     this.handle.hidden = true
     this.tow.hidden = true
     this.root.classList.remove('flying', 'roaming', 'printed')
@@ -151,20 +155,21 @@ export class Hud {
     this.directory.file(`✓ ${stamp.mark}` + (stamp.fee ? ` +${money(stamp.fee)}` : ''))
   }
 
-  street(dt: number, guide: Guide, drive?: Drive, highDive = false, tip?: string): void {
+  street(dt: number, guide: Guide, moment: Moment | null, drive?: Drive, highDive = false): void {
+    const rising = (moment?.kind === 'flight' || moment?.kind === 'down') && moment.recover
+    const tip = moment?.kind === 'foot' ? moment.ride?.tip : undefined
     this.driving = !!drive?.car
     this.offerDoor(drive)
-    this.tow.hidden = !drive || !guide.canTow
+    this.tow.hidden = !guide.canTow || (moment?.kind !== 'foot' && moment?.kind !== 'driving')
     if (!this.tow.hidden) {
       const shortcut = document.documentElement.dataset.device === 'pad' ? (isPlayStation() ? 'Share · Map' : 'View · Map') : 'T'
       if (this.towKey.textContent !== shortcut) this.towKey.textContent = shortcut
     }
-    this.nerveBox.hidden = !!drive
-    if (!drive) this.directory.node.hidden = true
+    this.nerveBox.hidden = !!drive || !!rising
+    if (!drive) this.directory.hide()
     const place = drive ? this.directory.show(dt, guide, drive) : highDive ? 'High dive · Aim for the spray' : 'Free fall · Quarter pay'
-    const where = tip ?? place
+    const where = rising ? '' : tip ?? place
     const progress = drive ? guide.progress : ''
-    this.root.classList.toggle('car-name', !!drive?.car && !progress && !guide.trial && where === drive.car.name)
     this.setTally(progress ? (guide.trial && where ? `${progress}\n${where}` : progress) : where)
     this.root.classList.toggle('roaming', !!drive)
     this.paper = this.fresh.length ? 4.5 : Math.max(0, this.paper - dt)
@@ -279,14 +284,14 @@ export class Hud {
   }
 
   /** The three open dares, ticked off as they happen. */
-  dares(list: readonly { text: string; have: number; need: number }[], done?: () => void): void {
+  dares(list: readonly { id: string; text: string; have: number; need: number }[], done?: () => void): void {
     const text = list.map((d) => `${d.text}|${Math.min(d.have, d.need)}`).join()
     if (text === this.dareText) return
     this.dareText = text
     this.list.replaceChildren(...list.map((d) => {
       const met = d.have >= d.need
-      if (met && done && !this.told.has(d.text)) {
-        this.told.add(d.text)
+      if (met && done && !this.told.has(d.id)) {
+        this.told.add(d.id)
         done()
       }
       return h('li', { class: met ? 'met' : '' }, h('span', {}, d.text), d.need > 1 ? h('b', {}, `${Math.min(d.have, d.need)}/${d.need}`) : null)
@@ -310,7 +315,7 @@ export class Hud {
     if (!this.bubbles.length) return
     // Keep the receipt, map and the road clear. Measure with the actual UI zoom
     // and safe areas. A hidden caption keeps its size for the next frame.
-    const busy = [...this.root.querySelectorAll('.claim-slip, .right, .meters, .pin, .dials, .toast.on, .live.on, .door-pin, .chain.on, .pop')]
+    const busy = [...this.root.querySelectorAll('.claim-slip, .right, .meters, .street, .pin, .dials, .car-handle, .tow, .toast.on, .live.on, .door-pin, .chain.on, .pop')]
       .map(e => e.getBoundingClientRect()).filter(r => r.width)
     if (this.driving && !this.directory.node.hidden) busy.push(new DOMRect(innerWidth * 0.22, innerHeight * 0.18, innerWidth * 0.56, innerHeight * 0.74))
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
@@ -346,13 +351,22 @@ export class Hud {
     this.grab.hidden = !on
   }
 
-  hints(device: Device, moment: Moment | null): void {
-    // Teach walking and driving once per input device. Keep the short
-    // reminders on a second trip, even after stopping for a red light.
+  hints(dt: number, device: Device, moment: Moment | null): void {
+    // A new activity or input device gets a brief reminder. Handles,
+    // rides, recovery and other immediate choices stay until resolved.
     const mode = device + (this.driving ? '-drive' : '-walk')
-    const moving = moment?.kind === 'foot' && this.directory.glance
+    const moving = (moment?.kind === 'foot' || moment?.kind === 'driving') && this.directory.glance
     if (moving) this.practised.add(mode)
-    const list = moment && this.handle.hidden ? hints(device, moment, moving ? 'moving' : this.practised.has(mode) ? 'rest' : 'first') : []
+    const phase = moving ? 'moving' : this.practised.has(mode) ? 'rest' : 'first'
+    const general = moment?.kind === 'driving' ? moment.pedals === 'ready' && this.tow.hidden
+      : moment?.kind === 'foot' && !moment.car && !moment.ride && !moment.highDive
+    const lesson = general ? mode + phase : ''
+    if (lesson !== this.lesson) {
+      this.lesson = lesson
+      this.lessonLeft = 5
+    }
+    const quiet = lesson && (this.lessonLeft -= dt) <= 0
+    const list = moment && this.handle.hidden && !quiet ? hints(device, moment, phase) : []
     const text = list.map((k) => k.join()).join()
     if (text === this.keyText) return
     this.keyText = text
@@ -385,7 +399,7 @@ export class Hud {
     }
     this.nerve.style.transform = `scaleX(${clamp(nerve / 100)})`
     this.nerveBox.hidden = pull !== null
-    this.pullBox.hidden = pull === null
+    this.pullBox.hidden = !pull
     if (pull !== null) this.pull.style.transform = `scaleX(${pull})`
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i]

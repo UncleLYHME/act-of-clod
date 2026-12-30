@@ -13,6 +13,7 @@ const EXTENSION = 20
 const SWIPE = 1.9
 /** Let a thumb wobble this many CSS pixels without turning a map tap into a step. */
 const SLOP = 9
+const RELEASE = ['pointerup', 'pointercancel', 'lostpointercapture'] as const
 
 /** Everything a thumb needs: a stick wherever the left one lands, the view under the right one, and a few large buttons. */
 export class TouchPad {
@@ -26,6 +27,7 @@ export class TouchPad {
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
   private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
+  private contextTip = false
   private steeringOnly = false
   private pose = 0
   private posing = false
@@ -37,7 +39,7 @@ export class TouchPad {
   constructor(parent: HTMLElement, input: Input, map: HTMLCanvasElement) {
     this.input = input
     const left = h('div', { class: 'zone left' }), right = h('div', { class: 'zone right' })
-    this.stick(left, map)
+    this.stick(left, right, map)
     this.drag(right)
     const make = (name: string, text: string, down: () => void, up: () => void = () => {}, look = false): HTMLButtonElement => {
       const b = h('button', { type: 'button', class: `thumb ${name}`, tabindex: -1 }, text)
@@ -49,7 +51,7 @@ export class TouchPad {
         fingers.add(e.pointerId)
         if (fingers.size === 1) { b.classList.add('on'); down() }
       })
-      for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(kind, e => {
+      for (const kind of RELEASE) b.addEventListener(kind, e => {
         if (!fingers.delete(e.pointerId) || fingers.size) return
         b.classList.remove('on')
         if (b === this.buttons.car && kind !== 'pointerup') input.cancelTouchUse()
@@ -86,16 +88,21 @@ export class TouchPad {
     parent.append(this.root)
   }
 
-  private stick(zone: HTMLElement, map: HTMLCanvasElement): void {
+  private stick(left: HTMLElement, right: HTMLElement, map: HTMLCanvasElement): void {
     let id = -1, x0 = 0, y0 = 0
     const { stick } = this.input
-    zone.addEventListener('pointerdown', (e) => {
-      // The steering thumb may already own the stick. A second finger
-      // can still tap the map without moving or releasing the first.
+    // The map sits over the look zone. A drag that starts inside it
+    // still steers, and a second finger can tap it while steering.
+    const on = (kind: 'pointerdown' | 'pointermove' | typeof RELEASE[number], handle: (e: PointerEvent) => void): void => {
+      for (const zone of [left, right]) zone.addEventListener(kind, handle)
+    }
+    on('pointerdown', (e) => {
       const r = map.getBoundingClientRect(), { clientX: x, clientY: y } = e
       if (!this.mapTap && x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
         this.mapTap = { id: e.pointerId, x, y }
       }
+      const zone = e.currentTarget === left ? left : right
+      if (zone === right && this.mapTap?.id !== e.pointerId) return
       if (id === -1 || this.mapTap?.id === e.pointerId) zone.setPointerCapture(e.pointerId)
       if (id !== -1) return
       id = e.pointerId
@@ -108,7 +115,7 @@ export class TouchPad {
       this.ring.style.translate = `${at.x}px ${at.y}px`
       this.knob.style.translate = '0 0'
     })
-    zone.addEventListener('pointermove', (e) => {
+    on('pointermove', (e) => {
       const tap = this.mapTap
       if (tap && e.pointerId === tap.id) {
         if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < SLOP) return
@@ -128,14 +135,14 @@ export class TouchPad {
       stick.x = (dx * k) / THROW
       stick.y = (-dy * k) / THROW
       stick.sprint = clamp((reach - THROW) / EXTENSION)
-      if (reach >= THROW && !this.tip.hidden && (this.walking || this.driving)) {
+      if (reach >= THROW && !this.rest.hidden && (this.walking || this.driving) && !this.contextTip) {
         this.learned.add(this.driving ? 'drive' : 'walk')
-        this.tip.hidden = true
+        this.rest.hidden = true
       }
       this.ring.classList.toggle('sprinting', this.walking && stick.sprint > 0.32)
       this.knob.style.translate = `${dx * k}px ${dy * k}px`
     })
-    for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(kind, (e) => {
+    for (const kind of RELEASE) on(kind, (e) => {
       const tap = this.mapTap
       if (tap && e.pointerId === tap.id) {
         this.mapTap = null
@@ -152,35 +159,47 @@ export class TouchPad {
   }
   private drag(zone: HTMLElement): void {
     const last = new Map<number, [number, number]>()
-    zone.addEventListener('pointerdown', (e) => { zone.setPointerCapture(e.pointerId); last.set(e.pointerId, [e.clientX, e.clientY]) })
+    zone.addEventListener('pointerdown', (e) => {
+      if (e.pointerId === this.mapTap?.id) return
+      zone.setPointerCapture(e.pointerId)
+      last.set(e.pointerId, [e.clientX, e.clientY])
+    })
     zone.addEventListener('pointermove', (e) => {
       const was = last.get(e.pointerId)
       if (!was) return
       this.input.look((e.clientX - was[0]) * SWIPE, (e.clientY - was[1]) * SWIPE)
       last.set(e.pointerId, [e.clientX, e.clientY])
     })
-    for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) zone.addEventListener(kind, (e) => last.delete(e.pointerId))
+    for (const kind of RELEASE) zone.addEventListener(kind, (e) => last.delete(e.pointerId))
   }
 
   /** Only what can be used right now. */
-  show(m: Moment | null, tow = false): void {
-    this.buttons.tow.hidden = !tow || m?.kind !== 'foot'
-    const moment = m?.kind ?? null, tantrum = m !== null && 'tantrum' in m && m.tantrum, off = m?.kind === 'aim' && m.off, walking = moment === 'foot', car = m?.kind === 'foot' ? m.car : null, driving = car === 'Exit'
+  show(m: Moment | null, tow = false, hints = true): void {
+    const moment = m?.kind, ground = m?.kind === 'foot' || m?.kind === 'driving'
+    const car = ground ? m.car : null, driving = moment === 'driving', mowing = car === 'Let go'
+    const pedals = m?.kind === 'driving' ? m.pedals : undefined
+    const lit = m?.kind === 'driving' && m.headlights
+    const view = m?.kind === 'driving' && m.view
+    const horn = m?.kind === 'driving' && m.horn
     const ride = m?.kind === 'foot' ? m.ride : undefined
-    const lit = m?.kind === 'foot' && !!m.headlights
-    const recover = m && 'recover' in m && m.recover
-    const key = `${car} ${lit} ${moment} ${recover} ${tantrum} ${off} ${!!ride} ${ride?.cabin} ${ride?.exit} ${ride?.action}`
+    const air = m?.kind === 'flight' || m?.kind === 'down' ? m : null
+    const off = m?.kind === 'aim' && m.off
+    const b = this.buttons
+    b.tow.hidden = !tow || !ground
+    const key = [moment, car, lit, pedals, view, horn, hints, off, !!ride, ride?.cabin, ride?.exit, ride?.action,
+      air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key
-    const b = this.buttons, aiming = moment === 'aim' || moment === 'pulling', flying = moment === 'flight' || moment === 'down' || walking
-    this.root.hidden = moment === null
-    if (!walking) this.mapTap = null
-    b.pull.hidden = !aiming
+    this.root.hidden = !m
+    if (!ground) this.mapTap = null
+    b.pull.hidden = moment !== 'aim' && moment !== 'pulling'
     b.pull.textContent = moment === 'pulling' ? 'Let go' : 'Pull'
     b.cancel.hidden = moment !== 'pulling'
     b.car.hidden = !car
     b.lights.hidden = !driving
-    b.gas.hidden = !driving
+    b.gas.hidden = pedals !== 'ready'
+    // A roll can hide Gas for a few frames. Keep the captured finger
+    // and its steering partner until release or a change of driver.
     if (!driving && this.driving) {
       this.input.release('Gas')
       b.gas.classList.remove('on')
@@ -189,31 +208,30 @@ export class TouchPad {
     b.lights.setAttribute('aria-pressed', String(lit))
     b.car.textContent = car ?? ''
     if (car === 'Get in') b.car.prepend(icon('motor'))
-    b.flop.hidden = !flying
     this.driving = driving
     this.root.classList.toggle('driving', driving)
-    const mowing = car === 'Let go'
-    this.walking = walking && !driving && !mowing
-    // This is a suggestion, not a hit target. A thumb can start anywhere on the left.
-    this.rest.hidden = !walking
+    this.walking = moment === 'foot' && !mowing
+    // The idle stick teaches each gesture once. The touch zone stays live.
+    this.contextTip = !!ride || mowing
+    this.rest.hidden = !hints || !ground || (driving && pedals !== 'ready') ||
+      (!this.contextTip && this.learned.has(driving ? 'drive' : 'walk'))
     this.action.textContent = driving || mowing ? 'Steer' : ride?.exit ? 'Exit' : 'Move'
     const out = ride?.exit === 'W' ? 'Up to exit' : ride?.exit === 'S' ? 'Down to exit' : 'Swipe to look'
     this.tip.textContent = driving ? '↓ Reverse' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
-    this.tip.hidden = !ride && !mowing && this.learned.has(driving ? 'drive' : 'walk')
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
-    b.pose.hidden = !flying || mowing || !!ride?.cabin
+    b.pose.hidden = ground ? mowing || !!ride?.cabin : !air?.pose
     b.pose.textContent = driving ? 'Rear' : 'Pose'
-    // pushing the stick all the way is running
-    b.grab.hidden = !flying || walking
-    b.smack.hidden = !this.walking && !driving
+    b.grab.hidden = !air?.grab
+    b.smack.hidden = !this.walking && !view
     b.smack.textContent = driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
-    b.done.hidden = !flying && !off
-    b.rage.hidden = !flying || !(tantrum || walking)
-    b.flop.textContent = driving ? 'Brake' : walking ? 'Jump' : recover ? 'Get up' : 'Flop'
-    b.rage.textContent = driving ? 'Horn' : walking ? 'Dive' : 'Tantrum'
-    b.done.textContent = off ? 'Get off' : walking ? 'Sling' : 'Finish'
-    b.done.classList.toggle('ready', moment === 'down' && !recover)
+    b.done.hidden = !ground && !air && !off
+    b.rage.hidden = driving ? !horn : !ground && !air?.tantrum
+    b.flop.hidden = ground ? pedals === 'held' : !(air?.flop || air?.recover)
+    b.flop.textContent = driving ? 'Brake' : ground ? 'Jump' : air?.recover ? 'Get up' : 'Flop'
+    b.rage.textContent = driving ? 'Horn' : ground ? 'Dive' : 'Tantrum'
+    b.done.textContent = off ? 'Get off' : ground || air?.strolling ? 'Sling' : 'Finish'
+    b.done.classList.toggle('ready', moment === 'down' && !air?.recover)
     // A thumb held through the door animation still steers on the other side.
-    if (moment === null) this.ring.hidden = true
+    if (!m) this.ring.hidden = true
   }
 }

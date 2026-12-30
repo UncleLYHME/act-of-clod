@@ -1,0 +1,34 @@
+import type { Moment } from '../ui/hints.ts'
+import type { Fling } from './fling.ts'
+import type { Game } from './game.ts'
+import { rideCue } from './ride.ts'
+
+/** Choose actions for the same frame on every device. Being near a car
+ * can offer its handle. Only an occupied seat supplies driving controls. */
+export function playMoment(game: Game, f: Fling): Moment {
+  const { foot } = f, { guide, mode } = game
+  if (guide.recovery.active || foot?.drive.busy) return { kind: 'boarding' }
+  const recover = f.strolling && f.rise.punched && (!foot || game.walker.recovering)
+  if (foot && !recover) {
+    const { drive, doorway, mowing } = foot
+    if (drive.car) {
+      const inverted = drive.inverted
+      return {
+        kind: 'driving', car: 'Exit', headlights: !!drive.car.spec.axles?.headlights,
+        view: !!game.rig.driverView.cabin(drive), horn: !inverted,
+        pedals: inverted || guide.recovery.offer && drive.overturned ? 'held' : drive.pedals,
+      }
+    }
+    if ((doorway.busy && !drive.action) || (mowing.busy && !mowing.action)) return { kind: 'boarding' }
+    const car = drive.nearby ? 'Get in' : doorway.action ?? mowing.action
+    return { kind: 'foot', car, inside: !!guide.inside, highDive: foot.highDive, ride: car ? undefined : rideCue(game) }
+  }
+  const down = foot || f.settled > (f.strolling ? .2 : .5)
+  const again = f.strolling ? mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling'
+    : mode.keepsDamage ? 'End fling' : 'Retry'
+  return {
+    kind: down ? 'down' : 'flight', again, recover, strolling: f.strolling,
+    tantrum: !foot && f.canTantrum, flop: f.canFlop,
+    grab: !recover && f.canGrab, pose: !recover && f.canPose,
+  }
+}

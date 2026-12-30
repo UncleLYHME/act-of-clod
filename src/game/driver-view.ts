@@ -53,10 +53,16 @@ export class DriverView {
     this.turn = this.pitch = this.idle = 0
   }
 
-  choose(drive: Drive | undefined, c: Controls): Axles | null {
+  cabin(drive: Drive | undefined): Axles | null {
     const car = drive?.car
     if (!car?.spec.axles || drive?.transfer || car.state !== 'home' ||
-      UP.set(0, 1, 0).applyQuaternion(car.spec.axles.root.quaternion).y < .55) {
+      UP.set(0, 1, 0).applyQuaternion(car.spec.axles.root.quaternion).y < .55) return null
+    return car.spec.axles
+  }
+
+  choose(drive: Drive | undefined, c: Controls): Axles | null {
+    const cabin = this.cabin(drive)
+    if (!cabin) {
       this.reset()
       return null
     }
@@ -68,7 +74,7 @@ export class DriverView {
       this.turn = this.pitch = 0
       return null
     }
-    return this.selected ? car.spec.axles : null
+    return this.selected ? cabin : null
   }
 
   draw(cam: THREE.PerspectiveCamera, axles: Axles | null, c: Controls, calm: boolean, dt: number): void {

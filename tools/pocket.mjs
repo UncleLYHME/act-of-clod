@@ -38,6 +38,11 @@ try {
       clod.game.play('roam')
       clod.step(26, 1 / 60, false)
     })
+    const visible = selector => p.locator(selector).filter({ visible: true }).count()
+    const driving = '.thumb.gas, .thumb.lights, .dials'
+    assert.equal(await visible(driving), 0, 'parked car offered the driving controls')
+    assert.equal(await visible('.stick.rest'), 1)
+    assert.equal(await p.locator('.thumb.board').innerText(), 'Get in')
     await tap()
     await atlas.getByRole('button', { name: 'Places', exact: true }).tap()
     await atlas.getByRole('button', { name: /^Bouncy castle/ }).tap()
@@ -54,6 +59,7 @@ try {
     await send('touchEnd')
     await step()
     assert.ok(await atlas.isHidden())
+    assert.equal(await visible('.stick.rest'), 0, 'walking lesson stayed up after a full drag')
     await send('touchStart', at)
     await send('touchCancel')
     await step()
@@ -74,6 +80,7 @@ try {
     await step()
     assert.ok(await p.locator('.car-handle').isVisible())
     await send('touchCancel')
+    await p.waitForFunction(() => !document.querySelector('.thumb.board.on'))
     await step()
     assert.ok(await p.locator('.car-handle').isHidden(), 'cancelled touch left a door request')
     await handle.tap()
@@ -81,9 +88,14 @@ try {
     assert.ok(await p.locator('.car-handle').isVisible(), 'cancelled touch counted as a first tap')
     await handle.tap()
     await step()
+    assert.equal(await p.evaluate(() => clod.game.moment.kind), 'boarding')
+    assert.equal(await visible('.thumb:not(.stop), .dials, .car-handle'), 0, 'actions during transfer')
     await p.evaluate(() => bot.transfer(true))
     await step(15)
     assert.ok(await p.evaluate(() => !!clod.game.state.fling.foot.drive.car && !clod.game.rig.driverView.active))
+    assert.equal(await visible(driving), 3)
+    assert.equal(await p.locator('.thumb.board').innerText(), 'Exit')
+    assert.equal(await visible('.stick.rest'), 1, 'driving needs its own steering lesson')
     await p.locator('.thumb.smack').tap()
     await step(15)
     const clearance = await p.evaluate(() => {
@@ -94,8 +106,13 @@ try {
       const total = g.hud.total
       const before = total.textContent
       total.classList.add('large')
-      total.textContent = '$124,888'
+      total.textContent = '$8,888,888'
       if (total.scrollWidth > total.clientWidth + 1) throw Error('clipped payout')
+      const slip = total.parentElement.getBoundingClientRect()
+      for (const b of document.querySelectorAll('.thumb:not([hidden])')) {
+        const r = b.getBoundingClientRect()
+        if (r.top < slip.bottom && r.left < slip.right) throw Error('payout under ' + b.textContent)
+      }
       total.textContent = before
       total.classList.remove('large')
       const { car } = g.state.fling.foot.drive
@@ -143,7 +160,22 @@ try {
     await p.waitForFunction(() => clod.input.stick.x > .97)
     await step(25)
     assert.ok(await p.evaluate(() => clod.game.guide.speed > 4 && clod.game.state.fling.foot.drive.gas === 1))
+    // Tip and right the same car with both fingers still on the glass.
+    // Lifting the gas while it is hidden must also reach the input layer.
+    const roll = inverted => p.evaluate(inverted => {
+      const { game, step } = clod, drive = game.state.fling.foot.drive, { body } = drive.car
+      body.setTranslation({ x: 81, y: inverted ? 2.2 : .71, z: -113 }, true)
+      body.setRotation({ x: 0, y: 0, z: +inverted, w: +!inverted }, true)
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+      step(3, 1 / 60, false)
+      return [document.querySelector('.thumb.gas').checkVisibility(), drive.gas]
+    }, inverted)
+    assert.deepEqual(await roll(true), [false, 0])
+    assert.deepEqual(await roll(false), [true, 1], 'landing lost the held throttle')
+    assert.deepEqual(await roll(true), [false, 0])
     await send('touchEnd', gas)
+    assert.deepEqual(await roll(false), [true, 0], 'hidden throttle stuck down after release')
     await send('touchMove', { ...turn, x: turn.x + 50, y: turn.y + 46 })
     await step(2)
     assert.ok(await p.evaluate(() => clod.input.stick.x > .9 && clod.game.state.fling.foot.drive.gas === 0))
@@ -156,8 +188,10 @@ try {
     await send('touchEnd')
     await send('touchStart', gas)
     await send('touchCancel')
+    await p.waitForFunction(() => !document.querySelector('.thumb.gas.on'))
     await step()
     assert.equal(await p.evaluate(() => clod.game.state.fling.foot.drive.gas), 0)
+    assert.equal(await visible('.stick.rest'), 0, 'steering lesson returned after a full drag')
 
     await p.evaluate(async () => {
       const { guide, hud } = clod.game
@@ -179,6 +213,10 @@ try {
       g.stroll(new THREE.Vector3(...b.to(b.spec.w / 2 - 1.35, bay.y0 + .19, -6.98)), -b.spec.ry - Math.PI / 2, false, () => {})
       step(38, 1 / 60, false)
     })
+    assert.equal(await visible(driving), 0, 'driving controls visible inside the hotel')
+    assert.equal(await visible('.thumb.board:has(svg)'), 0, 'car handle visible inside the hotel')
+    assert.equal(await p.locator('.thumb.flop').innerText(), 'Jump')
+    assert.equal(await p.locator('.thumb.smack').innerText(), 'Smack')
     await tap()
     assert.ok(await p.locator('.floor-plan').isVisible(), 'the hotel opens on its current floor')
     await back()
@@ -190,11 +228,13 @@ try {
     assert.ok(rect.width >= 24 && rect.height >= 40, 'driving help is too small to tap')
     await diagram.tap()
     assert.match(await p.locator('.says').innerText(), /accelerate/i)
-    await p.locator('.phones [data-in=Map]').tap()
-    assert.match(await p.locator('.says').innerText(), /street or floor map/i)
+    for (const shortcut of await p.locator('.phones [data-in=Map]').all()) {
+      await shortcut.tap()
+      assert.match(await p.locator('.says').innerText(), /street or floor map/i)
+    }
     if (process.env.OUT) await p.screenshot({ path: process.env.OUT + '/help-' + width + '.png' })
     assert.deepEqual(errors, [])
-    console.log('PASS', width, height, 'tap, pin, drag, cancel, drive, floor, back')
+    console.log('PASS', width, height, 'tap, pin, drag, cancel, drive, roll, floor, back')
     await context.close()
   }
 } finally { await browser.close() }

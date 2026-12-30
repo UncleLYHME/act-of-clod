@@ -1,4 +1,5 @@
 import { money } from '../core/math.ts'
+import { speedUnit } from '../core/speed.ts'
 import { backup, canSave, previousSave, readBackup, refreshSave, replacedSave, replaceSave, saveStatus, type Save } from '../core/save.ts'
 import { rankOf } from '../rules/career.ts'
 import { button, h } from './dom.ts'
@@ -90,6 +91,15 @@ function files(save: Save, atTitle: boolean): HTMLElement {
 export function preferences(save: Save, atTitle: boolean, changed: () => void, back: HTMLElement): HTMLElement[] {
   const settings = save.settings
   const calm = settings.calm ?? matchMedia('(prefers-reduced-motion: reduce)').matches
+  const units = [false, true].map(mph => {
+    const choice = h('button', { type: 'button', 'aria-pressed': String(!!settings.mph === mph) }, speedUnit(mph))
+    choice.addEventListener('click', () => {
+      settings.mph = mph
+      for (const unit of units) unit.setAttribute('aria-pressed', String(unit === choice))
+      changed()
+    })
+    return choice
+  })
   const switches = h('div', { class: 'levers' },
     toggle('Calm camera', calm, on => { settings.calm = on; changed() }),
     toggle('Control hints', settings.hints, on => { settings.hints = on; changed() }),
@@ -106,7 +116,9 @@ export function preferences(save: Save, atTitle: boolean, changed: () => void, b
     full.append(h('span', { class: 'expand' }, 'Full screen'), h('span', { class: 'shrink' }, 'Exit full screen'))
     row.append(full)
   }
-  return [h('h2', {}, 'More settings'), switches,
+  return [h('h2', {}, 'More settings'),
+    h('div', { class: 'sets', role: 'group', 'aria-label': 'Speed' }, h('span', {}, 'Speed'), h('div', {}, ...units)),
+    switches,
     h('p', {}, 'Calm camera reduces shake, blur and flashes. Adaptive graphics lowers detail if play slows down.'),
     files(save, atTitle), row]
 }

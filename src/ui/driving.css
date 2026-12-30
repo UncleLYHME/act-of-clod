@@ -16,7 +16,7 @@
 /* The tow shortcut, chain and mouse reminder share the middle of the
    desktop HUD. If it is busy, use the space vacated by the key list. */
 :root:not([data-device='touch']) .hud:has(.tow:not([hidden]), .chain.on, .grab:not([hidden])) .car-handle {
-  left: auto; right: var(--edge); translate: none; max-width: min(36cqw, 360px);
+  left: auto; right: var(--edge); translate: none; max-width: min(30cqw, 360px);
 }
 @container (width < 840px) {
   :root:not([data-device='touch']) #ui .hud .car-handle {
@@ -33,9 +33,11 @@
   [data-device='touch'] .car-handle { bottom: auto; top: max(28%, 187px); }
 }
 @container (orientation: portrait) and (width < 600px) {
-  [data-device='touch'] .tow:not([hidden]) ~ .car-handle { top: calc(max(208px, 25cqh) + 56px); }
-  /* A headline can wait while the player chooses between tow and exit. */
-  [data-device='touch'] .hud .tow:not([hidden]) ~ .car-handle:not([hidden]) ~ .live { visibility: hidden; }
+  [data-device='touch'] .hud:has(.tow:not([hidden]), .chain.on) .car-handle { top: calc(var(--assist) + 51px); }
+}
+@container (orientation: portrait) and (height < 520px) {
+  [data-device='touch'] .car-handle { padding: 5px 6px 8px; }
+  [data-device='touch'] .car-handle strong { font-size: 12px; }
 }
 @container (orientation: landscape) {
   [data-device='touch'] .car-handle {
@@ -49,168 +51,113 @@
   [data-device='touch'] .car-handle { padding-inline: 5px; font-size: 12px; }
 }
 
-/* Keep the view switches with Pause and the pedals under the right thumb.
-   Leave the middle of the dash free for both the cab and chase cameras. */
+/* The map and Pause share a corner. Buttons stay at least 44px across
+   even when we trim their outlines, spacing and labels on a phone. */
+.hud.roaming ~ .touch {
+  --key: 48px;
+  --gap: 9px;
+  --sling: 65px;
+  --first: calc(var(--pad) + var(--map) + var(--gap));
+  --view: calc(var(--first) + var(--key) + var(--sling) + 2 * var(--gap));
+  .thumb:is(.stop, .finish) {
+    top: var(--pad); height: var(--key); width: var(--key);
+    padding: 0; border-radius: 12px;
+  }
+  .thumb.stop { right: var(--first); }
+  .thumb.finish { right: calc(var(--first) + var(--key) + var(--gap)); width: var(--sling); }
+}
 [data-device='touch'] .touch.driving {
   --margin: clamp(12px, 3cqw, 32px);
-  --gap: clamp(8px, 2cqw, 12px);
-  --key: clamp(46px, 9cqw, 56px);
-  --gas: clamp(55px, 15cqw, 76px);
-  --brake: clamp(63px, 18cqw, 90px);
+  --gas: clamp(56px, 14cqw, 76px);
+  --brake: clamp(62px, 17cqw, 90px);
   --foot: clamp(14px, 2.7cqh, 28px);
   --pedals: calc(var(--margin) + var(--gas) + var(--gap) + var(--brake));
-
   .thumb:is(.smack, .pose, .board, .lights, .rage) {
-    width: var(--key);
-    height: var(--key);
-    font-size: clamp(12px, 2.5cqw, 14px);
-    border: 3px solid var(--ink);
-    border-radius: 14px;
+    width: var(--key); height: var(--key); font-size: 12px;
+    border: 3px solid var(--ink); border-radius: 12px;
   }
   .thumb:is(.smack, .pose) {
-    top: 12px;
-    bottom: auto;
-    width: 56px;
-    height: 46px;
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--paper);
-    box-shadow: 0 3px 0 var(--ink);
+    top: var(--pad); bottom: auto;
+    background: var(--ink); color: var(--paper);
+    border-color: var(--paper); box-shadow: 0 3px 0 var(--ink);
   }
-  .thumb.smack { right: 162px; }
-  .thumb.pose { right: 226px; }
+  .thumb.smack { right: var(--view); }
+  .thumb.pose { right: calc(var(--view) + var(--key) + var(--gap)); bottom: auto; }
   .thumb.gas, .thumb.flop {
-    align-content: center;
-    bottom: var(--foot);
-    border-radius: 18px;
-    box-shadow: 0 5px 0 var(--ink), inset 0 -4px 0 #1c244425;
+    align-content: center; bottom: var(--foot); border-radius: 16px;
+    box-shadow: 0 4px 0 var(--ink), inset 0 -4px 0 #1c244425;
     font-size: clamp(14px, var(--gas) * .236, 18px);
   }
   .thumb.gas {
-    width: var(--gas);
-    height: calc(1.5 * var(--gas));
-    right: var(--margin);
-    background: var(--marker);
-    gap: 7px;
+    width: var(--gas); height: calc(1.5 * var(--gas));
+    right: var(--margin); background: var(--marker); gap: 7px;
   }
   .thumb.gas::before, .thumb.gas::after {
-    content: '';
-    width: 64%;
-    height: 8px;
-    border-block: 2px solid #885214a6;
+    content: ''; width: 64%; height: 8px; border-block: 2px solid #885214a6;
   }
   .thumb.flop {
-    width: var(--brake);
-    height: calc(1.06 * var(--gas));
+    width: var(--brake); height: var(--gas);
     right: calc(var(--margin) + var(--gas) + var(--gap));
-    color: white;
-    background: var(--stamp);
+    color: white; background: var(--stamp);
   }
   .thumb.board, .thumb.lights { right: calc(var(--pedals) + var(--gap)); }
   .thumb.board { bottom: var(--foot); }
-  .thumb.lights, .thumb.rage { bottom: calc(var(--foot) + 1.06 * var(--gas) + var(--gap)); }
+  .thumb.lights, .thumb.rage { bottom: calc(var(--foot) + var(--gas) + var(--gap)); }
   .thumb.lights { font: 900 12px/1 var(--say); }
   .thumb.lights svg { width: 22px; height: 19px; }
   .thumb.rage { right: calc(var(--pedals) - var(--key)); background: var(--paper); color: var(--ink); }
   .thumb.on { background: var(--ink); color: var(--marker); box-shadow: 0 1px 0 var(--ink); }
-  .stick.rest { --span: min(26cqw, 100px, 26cqh); left: var(--margin); bottom: max(41px, 6cqh); }
-}
-@container (width < 760px) {
-  [data-device='touch'] .touch.driving {
-    .thumb:is(.smack, .pose, .finish, .stop) { top: 9px; height: 44px; border-width: 3px; }
-    .thumb.stop { width: 44px; right: 8px; }
-    .thumb.finish { width: 53px; right: 58px; padding: 0; font-size: 12px; }
-    .thumb:is(.smack, .pose) { width: 47px; font-size: 12px; }
-    .thumb.smack { right: 117px; }
-    .thumb.pose { right: 170px; }
-  }
-  [data-device='touch'] #ui:has(.touch.driving) .hud.roaming .claim-slip {
-    --amount: min(var(--slip), 100cqw - 234px);
-    min-width: min(112px, var(--amount));
-    max-width: var(--amount);
-    padding-inline: 6px;
-    .total { font-size: clamp(12px, calc((var(--amount) - 12px) / 5.8), 25px); }
-    .total.large { font-size: clamp(12px, calc((var(--amount) - 12px) / 7.6), 24px); }
-  }
-}
-@container (height < 450px) and (width < 720px) {
-  [data-device='touch'] .touch.driving {
-    --gas: clamp(54px, 10.5cqw, 70px);
-    --brake: calc(1.2 * var(--gas));
-    --key: 46px;
-    --gap: 8px;
-    --margin: 12px;
-  }
+  .stick.rest { --span: min(24cqw, 98px, 25cqh); left: var(--margin); bottom: calc(var(--pad) + 82px); }
 }
 
-/* News may replace a car name. Never cover a warning or trial clock. */
-[data-device='touch'] #ui:has(.touch.driving, .thumb.tow:not([hidden])) .hud.roaming {
-  .right { transition: none; opacity: 1; }
-  &.car-name:has(.live.on) .right { opacity: 0; }
-  &.car-name { --news-top: 68px; }
-  .live {
-    top: var(--news-top, var(--under, 118px)) !important; bottom: auto;
-    right: var(--edge); left: auto !important;
-    width: max-content; max-width: min(36cqw, 320px);
-    transform: none; transition: none;
-    text-wrap: balance;
-    font-size: clamp(12px, 2cqh, 15px);
-    span { padding: 5px 8px; }
-    b { display: none; }
+/* Free up the view above the pedals. The steering zone still covers
+   the whole left half and has the same travel as on a large screen. */
+@container (width < 940px) or (height < 600px) {
+  .hud.roaming ~ .touch {
+    --key: 44px;
+    --gap: 7px;
+    --sling: 50px;
+    .thumb.finish { font-size: 12px; }
+    .thumb:is(.finish, .stop) { border-width: 3px; box-shadow: 0 2px 0 var(--ink); }
   }
-}
-@container (width < 910px) and (width >= 600px) {
-  .touch .thumb.tow { top: 10px; left: 41%; font-size: 14px; }
-  [data-device='touch'] #ui .hud.roaming:has(.tow:not([hidden])) .claim-slip {
-    width: fit-content; max-width: 26cqw; min-height: 64px;
-    .slip { display: none; }
+  [data-device='touch'] .touch.driving {
+    --gas: clamp(50px, min(14cqw, 15cqh), 61px);
+    --brake: calc(var(--gas) * 1.16);
+    --margin: var(--pad);
+    --foot: calc(var(--pad) + 2px);
+    .thumb.gas, .thumb.flop { border-width: 3px; border-radius: 12px; }
+    .thumb.gas { gap: 5px; }
+    .stick.rest { --span: min(72px, 21cqw, 21cqh); bottom: calc(var(--pad) + 61px); left: calc(var(--pad) + 5px); }
   }
-  [data-device='touch'] #ui:has(.touch.driving) .hud.roaming .chain { left: 38%; }
-}
-@container (width < 600px) and (orientation: portrait) {
-  [data-device='touch'] #ui:has(.touch.driving, .thumb.tow:not([hidden])) .hud.roaming {
-    &.car-name:has(.live.on) .chain { top: max(153px, calc(76px + var(--headline, 85px))); }
-    &:not(.car-name) .live {
-      top: auto !important; bottom: max(158px, 29cqh);
-      max-width: calc(100cqw - 2 * var(--edge)); width: 100%;
-      text-align: center; justify-content: center;
+  .touch .stick:not(.rest) { left: -43px; top: -43px; width: 86px; height: 86px; border-width: 3px; }
+  .touch .stick:not(.rest) i { inset: 21px; border-width: 3px; }
+  .touch .rest i { inset: 15%; font: 1000 12px/1 var(--say); }
+  .touch .rest span { padding: 3px 6px; }
+  .touch:not(.driving) {
+    --space: clamp(55px, min(17cqw, 16cqh), 65px);
+    --jump: calc(var(--space) + 13px);
+    --step: calc(var(--pad) + var(--jump) + 8px);
+    .thumb:not(.tow, .finish, .stop) { border-width: 3px; box-shadow: 0 3px 0 var(--ink); }
+    .thumb:is(.board, .hang, .smack, .pose, .rage) {
+      width: var(--space); height: var(--space); font-size: 12px;
     }
-    .claim-slip { min-height: 52px; }
-    .live { font-size: 12px; }
-    .pin { top: -3px; }
-  }
-  .touch .thumb.tow { top: max(208px, 25cqh); }
-  .touch:not(.driving) .thumb.tow { top: max(161px, 25cqh); }
-  /* Keep the two-line route card on very short portrait windows too. */
-  [data-device='touch'] .street .pin {
-    display: grid; grid-template-columns: auto 1fr; gap: 1px 6px;
-    strong { grid-column: 1 / -1; grid-row: 1; white-space: normal; line-height: 1.15; }
-  }
-  /* On foot, Pose and Smack reach much higher than the pedals. Use
-     the space above the resting stick and to the left of those keys. */
-  [data-device='touch'] #ui:has(.touch:not(.driving) .thumb.tow:not([hidden])) .hud.roaming .live {
-    left: var(--edge) !important; right: auto;
-    bottom: max(146px, 25cqh);
-    max-width: min(270px, 100cqw - 214px);
-    overflow-wrap: anywhere;
+    .thumb.flop { width: var(--jump); height: var(--jump); font-size: 16px; right: var(--pad); bottom: calc(var(--pad) + 4px); }
+    .thumb:is(.board, .hang) { right: var(--step); bottom: calc(var(--pad) + 4px); }
+    .thumb.smack, .thumb.rage { right: calc(var(--pad) + 6px); bottom: calc(var(--step) + 4px); }
+    .thumb.smack:not([hidden]) ~ .rage, .thumb.pose { right: var(--step); bottom: calc(var(--pad) + var(--space) + 12px); }
+    .thumb.smack:not([hidden]) ~ .pose { right: calc(var(--step) + var(--space) + 8px); bottom: calc(var(--pad) + 4px); }
+    .thumb.rage { font: 900 12px/1 var(--say); }
+    .thumb.pull { width: 88px; height: 88px; right: 16px; bottom: 16px; font-size: 20px; }
+    .thumb.cancel { width: 60px; height: 60px; right: 115px; bottom: 22px; font-size: 12px; }
   }
 }
-@container (height < 420px) and (orientation: landscape) {
-  [data-device='touch'] #ui:has(.touch:not(.driving) .thumb.tow:not([hidden])) .hud.roaming {
-    .live { left: 22cqw !important; right: auto; top: 70px !important; }
-    /* At this viewport width street.css keeps the destination visible.
-       Divide the usable width after the notch into route, news, warning. */
-    @media (width > 830px) {
-      .pin { width: max-content; max-width: calc(39cqw - 120px); }
-      .pin strong { white-space: normal; overflow-wrap: anywhere; }
-      .live { left: 39cqw !important; max-width: 22cqw; }
+@container (width < 640px) {
+  /* Stack the two camera controls above the pedals on narrow phones. */
+  [data-device='touch'] .touch.driving {
+    .thumb.smack, .thumb.pose {
+      top: auto; bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--gap));
+      right: var(--margin);
     }
+    .thumb.pose { bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--key) + 2 * var(--gap)); }
   }
-}
-@container (width < 600px) and (orientation: landscape) {
-  .touch .thumb.tow { left: 40%; font-size: 14px; padding-inline: 8px; }
-  [data-device='touch'] #ui:has(.touch.driving) .hud.roaming .chain { left: 36%; }
-}
-@container (width < 520px) and (orientation: landscape) {
-  .touch .thumb.tow svg { display: none; }
 }

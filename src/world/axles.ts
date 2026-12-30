@@ -59,6 +59,7 @@ export class Axles {
   wet = 0
   /** Driver's instruments, read alongside the wheel angle. */
   kph = 0
+  mph = false
   revs = 0
   horn = 0
   /** Seconds since the latch broke free. Negative while shut. */

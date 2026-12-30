@@ -15,7 +15,10 @@ try {
   const call = async () => { await key('m'); await button('Call tow').tap(); await wait() }
   const phone = await page.context().newCDPSession(page)
   const checkPrompt = async (touch) => {
-    for (const [width, height, notch] of [[390, 844], [844, 390], [844, 390, 62], [932, 430, 59], [1024, 768], [640, 820], [675, 1012], [760, 900], [360, 640], [568, 320], [320, 480], [320, 568]]) {
+    for (const [width, height, notch] of [
+      [390, 844], [844, 390], [844, 390, 62], [932, 430, 59], [1024, 768], [640, 820], [675, 1012], [760, 900],
+      [360, 640], [568, 320], [480, 320], [500, 360], [520, 410], [530, 480], [600, 820], [320, 480], [320, 568],
+    ]) {
       if (notch && !touch) continue
       await phone.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: notch ? 21 : 0, left: notch ?? 0, right: notch ?? 0 } })
       await page.setViewportSize({ width, height })
@@ -24,10 +27,17 @@ try {
         const guide = clod.game.guide
         guide.pin(notch || innerHeight === 480 ? guide.addresses.reduce((a, b) => a.name.length >= b.name.length ? a : b) : guide.garage)
         clod.game.hud.news("Police in pursuit of a van full of other people's money")
+        const { claim } = clod.game.state.fling, before = claim.total
+        claim.total = 8888888
         rig.tick(2)
+        claim.total = before
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         const get = selector => document.querySelector(selector).getBoundingClientRect()
         const tow = get(touch ? '.thumb.tow' : '.hud .tow')
+        rig.need(!get('.thumb.gas').width, 'gas pedal offered for a disabled car')
+        if (touch && clod.game.moment.kind === 'driving') {
+          rig.need(get('.thumb.flop').width && document.querySelector('.thumb.flop').textContent === 'Brake', 'missing brake on a coasting wreck')
+        }
         rig.need(tow.width > 0 && tow.left >= 0 && tow.right <= innerWidth && tow.top >= 0 && tow.bottom <= innerHeight, 'unreachable tow')
         rig.need(get('.chain').height < 85, 'stretched multiplier')
         const news = get('.live.on')
@@ -171,8 +181,10 @@ try {
       need(!guide.target && !guide.stamped(guide.garage), 'garage pin or stamp')
       wait(.61)
       need(lift.busy && !recovery.offer, 'automatic brake')
+      need(g.moment.pedals === 'held' && ![...document.querySelectorAll('.thumb.gas, .thumb.flop')].some(b => b.checkVisibility()), 'pedals on the lift')
       wait(5)
       need(!lift.busy && !a.wear.damaged && debris().length === 2 && a.tyres.every(o => o.visible), 'repairs or debris')
+      need(g.moment.pedals === 'ready', 'pedals still locked after repair')
       need(g.doll.root.visible && a.headlights !== roll, 'switch or player lost')
       input.press('KeyW')
       wait(1.21)
@@ -181,8 +193,36 @@ try {
       return { hz, peak, roll }
     }
     const inLane = () => park(body, bay.x, bay.z + 6.5)
-    window.rig = { tick, crash, perch, block, clear, progress, finish, car, body, a, need, guide, lift, recovery, inLane }
+    window.rig = { tick, seat, crash, perch, block, clear, progress, finish, car, body, a, need, guide, lift, recovery, inLane }
   }, REPAIRS)
+  // While rolling, the driver can reach for the handle before a tow
+  // becomes available. Leave the whole confirmation clear of the chain.
+  await page.evaluate(() => rig.seat(60))
+  for (const [width, height] of [[320, 480], [360, 640], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => {
+      const { input, game } = clod, { claim, foot } = game.state.fling
+      input.use('touch')
+      rig.body.setRotation({ x: 0, y: 0, z: 1, w: 0 }, true)
+      rig.body.setTranslation({ x: 81, y: 2.2, z: -113 }, true)
+      rig.body.setLinvel({ x: 0, y: -1, z: 0 }, true)
+      Object.assign(claim, { chain: 4, chainLeft: 1.2 })
+      input.press('TouchUse')
+      input.release('TouchUse')
+      rig.tick(2)
+      const handle = document.querySelector('.car-handle')
+      const r = handle.getBoundingClientRect()
+      rig.need(!game.guide.canTow && r.width && handle.textContent.includes('Climb out'), 'missing climb out prompt')
+      const chain = document.querySelector('.chain.on').getBoundingClientRect()
+      const rear = document.querySelector('.thumb.pose').getBoundingClientRect()
+      rig.need(rear.width && r.top >= chain.bottom && r.bottom <= rear.top, 'climb out prompt obscured at ' + innerWidth)
+      const actions = [...document.querySelectorAll('.thumb')].filter(el => el.checkVisibility()).map(el => el.textContent)
+      rig.need(!actions.some(a => ['Gas', 'Brake', 'View', 'Horn'].includes(a)), 'unavailable rollover controls ' + actions)
+      rig.need(['Lights', 'Exit', 'Rear'].every(a => actions.includes(a)), 'lost working rollover controls ' + actions)
+      foot.drive.intent.clear()
+    })
+  }
+  await page.setViewportSize({ width: 920, height: 540 })
   const rows = []
   for (const hz of [30, 60, 120]) {
     const roll = hz === 120

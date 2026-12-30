@@ -25,6 +25,8 @@ export interface Settings {
   quality: Quality
   /** Older files predate this switch and adapt by default. */
   adaptive?: boolean
+  /** Missing on older backups, which use km/h. */
+  mph?: boolean
 }
 /** What was picked on the Play screen, for next time. */
 export interface Setup {
@@ -139,7 +141,7 @@ export function parseSave(raw: string | null): Save {
     d.music = num(o.music, d.music, 0, 1)
     d.sensitivity = num(o.sensitivity, d.sensitivity, 0.2, 3)
     if (typeof o.invert === 'boolean') d.invert = o.invert
-    for (const key of ['rumble', 'calm', 'hints', 'replay', 'adaptive'] as const) if (typeof o[key] === 'boolean') d[key] = o[key]
+    for (const key of ['rumble', 'calm', 'hints', 'replay', 'adaptive', 'mph'] as const) if (typeof o[key] === 'boolean') d[key] = o[key]
     if (o.quality === 'high' || o.quality === 'mid' || o.quality === 'low') d.quality = o.quality
   }
   return s

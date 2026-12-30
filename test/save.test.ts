@@ -198,3 +198,18 @@ test('graphics preferences survive a backup, including careers that predate the 
   assert.deepEqual(readBackup(backup(old)), old)
   assert.equal(readBackup(backup(old).replace('"adaptive":false', '"adaptive":1')), null)
 })
+
+test('a speed preference survives a save, a file and a refresh from another tab', () => {
+  const old = parseSave('{"flings":8}')
+  assert.equal(old.settings.mph, undefined)
+  assert.deepEqual(readBackup(backup(old)), old)
+  const s = parseSave(JSON.stringify(old))
+  const theirs = parseSave('{"flings":8,"settings":{"mph":true}}')
+  const original = s.settings
+  mergeSave(s, old, theirs)
+  assert.equal(original.mph, true)
+  assert.deepEqual(readBackup(backup(s)), s)
+  assert.equal(readBackup(backup(s).replace('"mph":true', '"mph":"yes"')), null)
+  s.settings.mph = false
+  assert.equal(readBackup(backup(s))?.settings.mph, false)
+})

@@ -1,9 +1,16 @@
 import type { Ride } from '../game/ride.ts'
+import type { Drive } from '../game/drive.ts'
 import { isPlayStation, type Device } from '../core/input.ts'
 
 export type Hint = readonly [key: string, label: string, keep?: boolean]
 /** What is going on, as far as the buttons are concerned. */
-export type Moment = { kind: 'boarding' } | { kind: 'aim'; off: boolean } | { kind: 'foot'; ride?: Ride; headlights?: boolean; car?: 'Get in' | 'Exit' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean } | { kind: 'pulling' } | { kind: 'flight' | 'down'; tantrum: boolean; again: string; recover?: boolean }
+export type Moment =
+  | { kind: 'boarding' }
+  | { kind: 'pulling' }
+  | { kind: 'aim'; off: boolean }
+  | { kind: 'foot'; ride?: Ride; car?: 'Get in' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean }
+  | { kind: 'driving'; car: 'Exit'; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
+  | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
 /** Which button does what, in the words of whatever is being held. Touch screens have the buttons themselves. */
 export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 'rest' = 'first'): readonly Hint[] {
@@ -12,22 +19,25 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
   const smack: Hint = [key('Q', 'LB', 'L1'), 'Smack', true]
   if (m.kind === 'pulling') return [['Let go', 'Fling'], [key('Right mouse', 'B', '○'), 'Think again']]
   if (m.kind === 'aim') return [[key('Mouse', 'Stick'), 'Aim'], [key('Hold left mouse', 'Hold RT', 'Hold R2'), 'Pull back'], ...(m.off ? [[key('E', 'X', '□'), 'Get off and walk'] as const] : []), [key('Esc', 'Menu', 'Options'), 'Pause']]
-  if (m.kind === 'foot') {
+  if (m.kind === 'foot' || m.kind === 'driving') {
     const act = (label: string): Hint => [key('E', 'B', '○'), label, true]
     const handle = (label: string): Hint => [key('Hold E', 'Hold B', 'Hold ○'), label, true]
-    const map: Hint = [key('M', 'View', 'Share'), m.inside ? 'Floor plan' : 'Street map', true]
+    const map: Hint = [key('M', 'View', 'Share'), m.kind === 'foot' && m.inside ? 'Floor plan' : 'Street map', true]
     const jump: Hint = [key('Space', 'A', '✕'), 'Jump', true]
     const help: Hint = pad ? [key('', 'Menu', 'Options'), 'Pause', true] : ['?', 'Controls', true]
     const steer: Hint = [key('A D', 'Stick ↔'), 'Steer', true]
+    if (m.kind === 'driving') {
+      const view: Hint[] = m.view ? [[key('V', 'Click RS', 'R3'), 'View', true]] : []
+      const brake: Hint = [key('Space', 'A', '✕'), 'Brake', true]
+      if (m.pedals === 'held') return [handle('Get out'), ...view, map]
+      if (m.pedals === 'brake') return [brake, handle('Get out'), map]
+      if (phase === 'moving') return [brake, ...view, map]
+      if (phase === 'rest') return [handle('Get out'), map, help]
+      return [[key('W S', 'RT LT', 'R2 L2'), 'Drive / reverse', true], steer, ...view, handle('Get out'), help]
+    }
     if (m.highDive) return [[key('F', 'RB', 'R1'), 'High dive', true], smack, map]
     if (m.car === 'Open' || m.car === 'Close') return [act(m.car), smack, map]
     if (m.car === 'Let go') return [act(m.car), [key('W S', 'Stick ↕'), 'Push / pull', true], steer]
-    if (m.car === 'Exit') {
-      const view: Hint = [key('V', 'Click RS', 'R3'), 'View', true]
-      if (phase === 'moving') return [[key('Space', 'A', '✕'), 'Brake', true], view, map]
-      if (phase === 'rest') return [handle('Get out'), map, help]
-      return [[key('W S', 'RT LT', 'R2 L2'), 'Drive / reverse', true], steer, view, handle('Get out'), help]
-    }
     if (m.ride) {
       const { exit, action } = m.ride
       const look: Hint = [key('Mouse', 'Right stick'), 'Look around', true]
@@ -40,6 +50,16 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
   }
   const rage: Hint[] = m.tantrum ? [[key('F', 'RB', 'R1'), 'Tantrum']] : [], flop = key('Space', 'A', '✕'), done = key('Enter', 'X', '□'), retry: Hint = [key('R', 'Y', '△'), m.again]
   if (m.recover) return [[key('W / ↑ / Space', 'Left stick / A', 'Left stick / ✕'), 'Get up', true], ...rage]
-  if (m.kind === 'down') return [[done, 'Finish'], [flop, 'One more flop'], ...rage, retry]
-  return [[key('W A S D', 'Left stick'), 'Steer'], [flop, 'Flop'], ...rage, [key('Shift', 'RT', 'R2'), 'Grab'], [key('1 2 3 4', 'D-pad'), 'Pose'], [done, 'Finish'], retry]
+  const actions: Hint[] = []
+  const finish: Hint = [done, m.strolling ? 'Sling' : 'Finish']
+  if (m.kind === 'down') actions.push(finish)
+  else actions.push([key('W A S D', 'Left stick'), 'Steer'])
+  if (m.flop) actions.push([flop, m.kind === 'down' ? 'One more flop' : 'Flop'])
+  actions.push(...rage)
+  if (m.kind === 'flight') {
+    if (m.grab) actions.push([key('Shift', 'RT', 'R2'), 'Grab'])
+    if (m.pose) actions.push([key('1 2 3 4', 'D-pad'), 'Pose'])
+    actions.push(finish)
+  }
+  return [...actions, retry]
 }

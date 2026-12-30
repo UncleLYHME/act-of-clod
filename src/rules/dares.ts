@@ -1,4 +1,5 @@
 import type { Rng } from '../core/math.ts'
+import { speedIn, speedUnit } from '../core/speed.ts'
 import type { FlingFacts } from './clauses.ts'
 import type { Cover } from './cover.ts'
 
@@ -16,7 +17,7 @@ interface Kind {
   step: number
   most: number
   pay: number
-  text: (n: number) => string
+  text: (n: number, mph: boolean) => string
 }
 const s = (n: number): string => (n === 1 ? '' : 's')
 
@@ -38,7 +39,7 @@ const KINDS: readonly [Kind, ...Kind[]] = [
   { what: 'distance', from: 70, step: 6, most: 140, pay: 26, text: (n) => `End up ${n} m away` },
   { what: 'height', from: 24, step: 1.5, most: 45, pay: 110, text: (n) => `Get ${n} m off the ground` },
   { what: 'air', from: 3, step: 0.3, most: 8, pay: 700, text: (n) => `Stay in the air for ${n} seconds` },
-  { what: 'speed', from: 90, step: 6, most: 170, pay: 26, text: (n) => `Hit something at ${n} km/h` },
+  { what: 'speed', from: 90, step: 6, most: 170, pay: 26, text: (n, mph) => `Hit something at ${n} ${speedUnit(mph)}` },
   { what: 'felled', from: 1, step: 0.12, most: 3, pay: 5000, text: (n) => (n === 1 ? 'Bring down a building' : `Bring down ${n} buildings`) },
 ]
 const kindOf = (d: Dare): Kind => KINDS.find((k) => k.what === d.what) ?? KINDS[0]
@@ -46,7 +47,19 @@ const kindOf = (d: Dare): Kind => KINDS.find((k) => k.what === d.what) ?? KINDS[
 export const isDare = (v: unknown): v is Dare =>
   typeof v === 'object' && v !== null && 'what' in v && 'n' in v && KINDS.some((k) => k.what === v.what) && typeof v.n === 'number' && Number.isInteger(v.n) && v.n > 0
 
-export const dareText = (d: Dare): string => kindOf(d).text(d.n)
+const target = (d: Dare, mph: boolean): number => d.what === 'speed' ? Math.round(speedIn(d.n, mph)) : d.n
+export const dareText = (d: Dare, mph = false): string => kindOf(d).text(target(d, mph), mph)
+
+/** A rounded conversion may land on the goal one impact early. The check
+ * mark and sound must always agree with what the claims desk pays for. */
+export function dareMeter(d: Dare, mph = false, facts?: FlingFacts) {
+  const raw = facts ? progress(d, facts) : 0
+  const need = target(d, mph)
+  const have = d.what === 'speed' && mph && facts
+    ? raw >= d.n ? need : Math.min(need - 1, Math.floor(speedIn(facts.hardest * 3.6, true)))
+    : raw
+  return { id: d.what, text: dareText(d, mph), have, need }
+}
 /** Harder versions pay more than proportionally. */
 export function darePay(d: Dare): number {
   const k = kindOf(d)

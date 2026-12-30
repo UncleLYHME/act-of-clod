@@ -1,10 +1,12 @@
 import type { Replay } from '../game/replay.ts'
 import { clamp, money } from '../core/math.ts'
+import { speedText } from '../core/speed.ts'
 import type { Claim, Line, Part, Verdict } from '../rules/claim.ts'
 import { button, h, svg } from './dom.ts'
 
 export interface FormData {
   replay?: Replay
+  mph?: boolean
   claimant: string
   claim: Claim
   verdict: Verdict
@@ -95,7 +97,7 @@ export function claimForm(d: FormData, buttons: readonly HTMLElement[], pick: ()
     h('header', {}, h('div', {}, h('strong', {}, 'Clod Mutual'), h('span', {}, 'Form 27-B, Accidental Everything')), replay ?? null, h('span', { class: 'round' }, d.round)),
     h('div', { class: 'form-body' },
       h('div', { class: 'items' },
-        h('dl', {}, h('dt', {}, 'Claimant'), h('dd', {}, d.claimant), h('dt', {}, 'Longest chain'), h('dd', {}, count(claim.bestChain, 'event')), h('dt', {}, 'Worst knock'), h('dd', {}, `${Math.round(claim.hardest * 3.6)} km/h`)),
+        h('dl', {}, h('dt', {}, 'Claimant'), h('dd', {}, d.claimant), h('dt', {}, 'Longest chain'), h('dd', {}, count(claim.bestChain, 'event')), h('dt', {}, 'Worst knock'), h('dd', {}, speedText(claim.hardest, d.mph))),
         statement(d, pick),
       ),
       h('aside', {}, diagram(claim.hurt), h('span', {}, `${claim.hurt.size} of 11 parts`), h('span', {}, d.condition), h('span', { class: 'cash' }, 'Wallet ', h('b', {}, money(d.cash)))),

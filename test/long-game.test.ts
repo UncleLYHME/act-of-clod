@@ -5,7 +5,8 @@ import { parseSave, sitter } from '../src/core/save.ts'
 import { needed, perksAt, rankName, rankOf } from '../src/rules/career.ts'
 import type { Part } from '../src/rules/claim.ts'
 import type { FlingFacts } from '../src/rules/clauses.ts'
-import { darePay, dareText, isDare, progress, topUp } from '../src/rules/dares.ts'
+import { dareMeter, darePay, dareText, isDare, progress, topUp } from '../src/rules/dares.ts'
+import { speedIn, speedText } from '../src/core/speed.ts'
 import { discover, GNOMES } from '../src/rules/secrets.ts'
 import { stageOf, weather, type Wear } from '../src/rules/wear.ts'
 
@@ -31,6 +32,24 @@ test('there are always three different dares, readable and paid', () => {
 test('dares read the facts they talk about', () => {
   const f: FlingFacts = { total: 0, bestChain: 7, hardest: 30, partsHurt: 4, airTime: 3.9, height: 22, distance: 90.6, rooms: 2, doors: 1, signs: 0, blasts: 3, slaps: 1, felled: 1, covers: new Map([['glass', 5]]), marks: new Set() }
   assert.deepEqual((['glass', 'motor', 'speed', 'air', 'distance', 'chain', 'rooms'] as const).map((what) => progress({ what, n: 1 }, f)), [5, 0, 108, 3, 90, 7, 2])
+})
+
+test('changing speed units never awards a dare before the impact qualifies', () => {
+  assert.equal(speedIn(160.9344, true), 100)
+  assert.equal(speedText(20), '72\u00a0km/h')
+  assert.equal(speedText(20, true), '45\u00a0mph')
+  assert.equal(speedText(12.9, true), '29\u00a0mph')
+  const d = { what: 'speed', n: 100 } as const
+  assert.equal(dareText(d), 'Hit something at 100 km/h')
+  assert.equal(dareText(d, true), 'Hit something at 62 mph')
+  assert.deepEqual(dareMeter({ what: 'height', n: 25 }, true), dareMeter({ what: 'height', n: 25 }))
+  for (let n = 90; n <= 170; n++) for (const kph of [0, n - .001, n, n + .001, n + 20]) {
+    const facts = { hardest: kph / 3.6 } as FlingFacts
+    const dare = { ...d, n }
+    const a = dareMeter(dare, false, facts), b = dareMeter(dare, true, facts)
+    assert.equal(a.id, b.id)
+    assert.equal(b.have >= b.need, progress(dare, facts) >= n)
+  }
 })
 
 test('injuries build up over repeated flings and heal when left alone', () => {

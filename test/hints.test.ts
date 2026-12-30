@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { hints, type Moment } from '../src/ui/hints.ts'
 
 type Foot = Extract<Moment, { kind: 'foot' }>
+const driving = { kind: 'driving', car: 'Exit', headlights: false, pedals: 'ready', view: true, horn: true } as const
 const short = (m: Omit<Foot, 'kind'>) => hints('keys', { kind: 'foot', ...m }, 'moving').map(([k, v]) => k + ' ' + v)
 
 test('a nearby handle takes the jump slot and the map follows the player indoors', () => {
@@ -10,7 +11,7 @@ test('a nearby handle takes the jump slot and the map follows the player indoors
   assert.deepEqual(short({ car: 'Open' }), ['E Open', 'Q Smack', 'M Street map'])
   assert.deepEqual(short({ car: 'Close', inside: true }), ['E Close', 'Q Smack', 'M Floor plan'])
   assert.deepEqual(short({ car: 'Get in' }), ['Hold E Get in', 'Q Smack', 'M Street map'])
-  assert.ok(hints('keys', { kind: 'foot', car: 'Exit' }, 'rest').some(([k, v]) => k === 'Hold E' && v === 'Get out'))
+  assert.ok(hints('keys', driving, 'rest').some(([k, v]) => k === 'Hold E' && v === 'Get out'))
 })
 
 test('ride, dive and mower prompts win over generic walking tips', () => {
@@ -21,13 +22,30 @@ test('ride, dive and mower prompts win over generic walking tips', () => {
 
 test('no keyboard prompts during transfers or on touch', () => {
   assert.deepEqual(hints('keys', { kind: 'boarding' }), [])
-  assert.deepEqual(hints('touch', { kind: 'foot', car: 'Exit' }), [])
+  assert.deepEqual(hints('touch', driving), [])
 })
 
 test('a punch offers a quick rise on the same keys that steer or flop in flight', () => {
   for (const kind of ['flight', 'down'] as const) {
-    const m = { kind, again: 'Retry', tantrum: false }
+    const m = { kind, again: 'Retry', tantrum: false, flop: true, grab: true, pose: true }
     assert.deepEqual(hints('keys', { ...m, recover: true }), [['W / ↑ / Space', 'Get up', true]])
     assert.ok(hints('keys', m).some(([key, text]) => key === 'Space' && /flop/i.test(text)))
   }
+})
+
+test('pedal prompts follow the actual car, lift and axle state', () => {
+  for (const device of ['keys', 'pad'] as const) {
+    const labels = (m: Moment) => hints(device, m).map(([, text]) => text)
+    assert.ok(!labels({ kind: 'foot', car: 'Get in' }).includes('Drive / reverse'))
+    assert.ok(labels(driving).includes('Drive / reverse'))
+    assert.deepEqual(labels({ ...driving, pedals: 'held' }), ['Get out', 'View', 'Street map'])
+    assert.deepEqual(labels({ ...driving, pedals: 'held', view: false, horn: false }), ['Get out', 'Street map'])
+    assert.deepEqual(labels({ ...driving, pedals: 'brake' }), ['Brake', 'Get out', 'Street map'])
+  }
+})
+
+test('spent nerve, a slow fall and a prone player only offer available moves', () => {
+  const spent = { kind: 'flight', again: 'Retry', tantrum: false, flop: false, grab: false, pose: false } as const
+  assert.deepEqual(hints('keys', spent).map(([, text]) => text), ['Steer', 'Finish', 'Retry'])
+  assert.deepEqual(hints('pad', { ...spent, kind: 'down', tantrum: true }).map(([, text]) => text), ['Finish', 'Tantrum', 'Retry'])
 })

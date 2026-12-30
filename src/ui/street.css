@@ -26,81 +26,156 @@
   border-radius: 6px;
   font: 900 12px/1.2 var(--say);
 }
-.rest:has(span[hidden]) { opacity: .58; }
 .games > div { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Positions are relative to the playable area inside the notch and home bar. */
+.hud, .touch {
+  --pad: var(--edge);
+  --map: clamp(108px, min(16cqw, 18cqh), 156px);
+  --column: min(310px, 37cqw);
+}
+[data-device='touch'] :is(.hud, .touch) { --map: clamp(90px, min(16cqw, 17cqh), 116px); }
+
+/* The total, the job and the news flow down one side. An extra line on
+   the receipt or route clock moves the next item without a layout read. */
+.hud.roaming {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: start; gap: 7px;
+  padding-left: var(--pad);
+
+  .corner { display: contents; }
+  .meters, .strip, .slip li:nth-child(n+3) { display: none; }
+  &:not(.printed) .slip { display: none; }
+  .claim-slip, .right, .live { position: static; flex: none; max-width: var(--column); }
+  .right { text-align: left; justify-items: start; gap: 0; opacity: 1; transition: none; }
+  .right:has(.tally[hidden]) { display: none; }
+  .tally {
+    max-width: 100%; line-height: 1.22; overflow-wrap: anywhere; white-space: pre-line;
+    font-variant-numeric: tabular-nums; text-wrap: balance;
+  }
+  .live {
+    width: fit-content; max-width: var(--column); transform: none;
+    transition: opacity .18s; text-wrap: balance;
+  }
+  .total { font-size: clamp(22px, 4cqh, 32px); }
+}
+.hud .claim-slip:has(:where(.slip:empty)), .hud.roaming:where(:not(.printed)) .claim-slip {
+  width: fit-content;
+  min-width: min(98px, var(--slip));
+  max-width: var(--slip);
+  padding-block: 9px 15px;
+}
+.slip:empty { margin: 0; }
+
 .street {
-  --map: clamp(128px, 19vh, 174px);
-  display: grid;
-  position: relative;
-  width: var(--map);
-  background: var(--ink);
-  border: 4px solid var(--ink);
-  box-shadow: 0 5px 0 #1c24444a;
-  border-radius: 15px;
-  font: 800 15px/1.3 var(--say);
-  color: var(--paper);
+  position: absolute; top: var(--pad); right: var(--pad);
+  display: grid; grid-template-columns: minmax(0, 1fr); width: var(--map);
+  background: var(--ink); color: var(--paper);
+  border: 4px solid var(--ink); border-radius: 15px;
+  box-shadow: 0 4px 0 #1c24444a;
+  font: 800 clamp(12px, 1.8cqh, 15px)/1.2 var(--say);
   font-variant-numeric: tabular-nums;
 }
-.street canvas { display: block; width: 100%; border-radius: 10px; }
+.street canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; }
 .street > span { padding: 4px 0 1px; text-align: center; text-wrap: balance; }
-.hud.roaming .tally { max-width: min(310px, 36cqw); text-align: right; overflow-wrap: anywhere; line-height: 1.25; white-space: pre-line; font-variant-numeric: tabular-nums; }
 .street.filed { border-color: var(--ok); background: var(--ok); }
 .street.filed > span { color: #fff; }
-.dials, .pin { display: flex; align-items: center; gap: 8px; padding: 6px 10px; position: absolute; left: calc(100% + 10px); bottom: -4px; background: var(--ink); border-radius: 9px; white-space: nowrap; }
+
+.dials, .pin {
+  display: flex; align-items: center; gap: 7px; position: absolute;
+  padding: 6px 10px; background: var(--ink); color: var(--paper);
+  border-radius: 9px; white-space: nowrap;
+}
+.dials {
+  left: var(--pad); bottom: var(--pad);
+  font-weight: 800; font-variant-numeric: tabular-nums;
+}
 .dials b { color: var(--ink); background: var(--marker); padding: 2px 7px; border-radius: 4px; font: 14px var(--shout); }
 .dials b.braking { background: var(--stamp); color: #fff; }
-.dials strong { min-width: 2ch; text-align: right; font: 26px/1.2 var(--shout); }
+.dials strong { min-width: 2ch; text-align: right; font: 26px/1.15 var(--shout); }
 .dials small { font-size: 13px; }
 .dials svg { display: block; width: 21px; height: 21px; fill: #7aefb4; }
 .dials .fault svg { fill: var(--marker); }
 [data-device='touch'] .dials span { display: none; }
-.pin { bottom: auto; top: -4px; }
-@media (min-width: 581px) {
-  :root:not([data-device='touch']) .street .dials:not([hidden]) + .pin {
-    top: auto;
-    left: -4px;
-    bottom: calc(100% + 10px);
-    width: calc(100% + 8px);
-    display: grid;
-    grid-template-columns: 1fr 1.62fr;
-    justify-content: center;
-    gap: 3px 6px;
-    text-align: center;
-    strong { grid-area: 1 / 1 / 2 / -1; white-space: normal; line-height: 1.14; }
-    svg { justify-self: end; }
-    span { justify-self: start; }
-  }
-}
-.pin strong { color: var(--marker); font-weight: 900; }
+.pin { right: -4px; top: calc(100% + 12px); width: max-content; max-width: min(42cqw, 250px); }
+.pin strong { color: var(--marker); font-weight: 900; white-space: normal; line-height: 1.14; text-wrap: balance; }
 .pin svg { flex: none; width: 20px; height: 20px; fill: var(--marker); }
-/* Keep the middle of the road and the car's brake lamps clear. */
-.roaming .nerve, .roaming .strip, .roaming:not(.printed) .slip, .roaming .slip li:nth-child(n+3) { display: none; }
-.hud .claim-slip:has(.slip:empty), .hud.roaming:not(.printed) .claim-slip {
-  width: fit-content;
-  min-width: min(112px, var(--slip));
-  max-width: var(--slip);
-  padding-block: 10px 15px;
-}
-.slip:empty { margin: 0; }
-.roaming .total { font-size: clamp(21px, 4.2cqh, 34px); }
-@media (max-width: 900px), (max-height: 560px) {
-  .hud .total.large { font-size: clamp(15px, calc((var(--slip) - 26px) / 7.6), 24px); }
-}
+
 .roaming .chain {
-  top: auto;
-  bottom: 4cqh;
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  gap: 2px 10px;
-  white-space: nowrap;
+  top: auto; bottom: 4cqh; left: 50%;
+  display: grid; grid-template-columns: auto auto; align-items: center;
+  gap: 2px 10px; white-space: nowrap;
 }
 .roaming .chain b { font-size: clamp(23px, 5cqh, 42px); -webkit-text-stroke-width: 6px; }
 .roaming .chain span { font-size: clamp(14px, 2.4cqh, 18px); }
 .roaming .chain div { grid-column: 1 / -1; width: 100%; height: 7px; margin: 0; }
-/* Keep the multiplier legible for its whole lifetime, including the
-   first frame. A short rise of the whole group already marks a link. */
 .roaming .chain.on b { animation: none; }
+
+@container (width < 940px) or (height < 600px) {
+  .hud, .touch, [data-device='touch'] :is(.hud, .touch) {
+    --pad: clamp(7px, 2cqh, 12px);
+    --map: clamp(60px, min(19.5cqw, 18cqh), 96px);
+    --column: clamp(142px, 37cqw, 232px);
+  }
+  .hud .total.large { font-size: clamp(15px, calc((var(--slip) - 26px) / 7.6), 24px); }
+  .hud.roaming {
+    gap: 4px;
+    .slip { display: none; }
+    .claim-slip {
+      width: fit-content; min-width: 62px; max-width: var(--column);
+      padding: 6px 9px 12px;
+    }
+    .total { font-size: clamp(18px, min(5cqh, 6cqw), 24px); }
+    .total.large { font-size: clamp(14px, min(4.5cqh, (var(--column) - 20px) / 7.6), 21px); }
+    .tally, .live { font-size: clamp(12px, 2cqh, 14px); }
+    .tally, .live span { padding: 4px 7px; }
+    .live b { display: none; }
+    .live { border-width: 2px; }
+    .chain { grid-template-columns: 1fr; min-width: 64px; bottom: var(--pad); }
+    .chain b { font-size: 24px; }
+    .chain span { display: none; }
+    .keys { right: var(--pad); bottom: var(--pad); gap: 3px; font-size: 13px; }
+    .keys kbd { font-size: 12px; padding: 2px 5px 1px; }
+  }
+  .street { font-size: 12px; border-radius: 11px; border-width: 3px; }
+  .street canvas { border-radius: 8px; }
+  .street:not(.filed, .indoors) > span { display: none; }
+  .street > span { padding-top: 3px; line-height: 1.1; }
+  .pin { right: -3px; top: calc(100% + 9px); max-width: min(46cqw, 214px); }
+  .pin, .dials { gap: 5px; border-radius: 7px; padding: 4px 6px; }
+  .pin svg, .dials svg { width: 16px; height: 16px; }
+  .dials b { font: 900 12px/1.3 var(--say); padding: 1px 4px; }
+  .dials strong { font-size: 18px; }
+  .dials small { font-size: 12px; }
+  .stick.rest { --span: min(78px, 22cqw, 23cqh); left: 18px; bottom: 36px; }
+  .hud.roaming:has(.tow:not([hidden])) .corner {
+    display: block; position: static; width: fit-content;
+    min-height: calc(var(--pad) + 46px);
+  }
+}
+@container (width < 365px) {
+  [data-device='touch'] .hud.roaming .claim-slip { padding-inline: 5px; }
+  [data-device='touch'] .hud.roaming .corner {
+    display: block; position: static; width: fit-content;
+    min-height: calc(var(--pad) + 46px);
+  }
+}
+@container (width < 600px) and (orientation: portrait) {
+  .hud, .touch { --assist: max(176px, 31cqh); }
+  .hud.roaming .chain {
+    bottom: auto; top: var(--assist); left: auto; right: var(--pad);
+    transform: none; transition-property: opacity;
+  }
+  .pin { display: grid; grid-template-columns: auto 1fr; gap: 2px 5px; }
+  .pin strong { grid-column: 1 / -1; grid-row: 1; }
+}
+@container (height < 450px) or (width < 520px) {
+  .roaming .keys div:not(.keep) { display: none; }
+}
+@container (height < 560px) and (orientation: landscape) {
+  .hud.roaming .chain { bottom: 14px; }
+  [data-device='touch'] .hud.roaming .chain { left: 39%; }
+}
+
 .hud .tow, .touch .thumb.tow {
   position: absolute;
   left: 50%;
@@ -122,41 +197,31 @@
   box-shadow: 0 4px 0 var(--ink);
 }
 [data-device='touch'] .hud .tow { display: none; }
-@media (min-width: 831px) {
-  :root:not([data-device='touch']) .hud .tow:not([hidden]) ~ .chain {
-    bottom: calc(clamp(18px, 5cqh, 50px) + 62px);
-  }
-  :root:not([data-device='touch']) .hud .tow:not([hidden]) ~ .live {
-    top: 18px; bottom: auto; left: 50%; max-width: 34cqw;
-  }
+@container (width >= 940px) {
+  :root:not([data-device='touch']) .hud .tow:not([hidden]) ~ .chain { bottom: calc(clamp(18px, 5cqh, 50px) + 60px); }
 }
-.touch .thumb.tow { bottom: auto; top: 14px; }
+.touch .thumb.tow { bottom: auto; top: var(--pad); }
 .touch .thumb.tow.on { box-shadow: 0 1px 0 var(--ink); }
-@media (max-width: 830px) {
-  .hud .tow { bottom: auto; top: 25%; }
+@container (width < 940px) {
+  .hud .tow, .touch .thumb.tow {
+    font-size: 14px; gap: 5px; padding: 5px 9px; min-height: 44px;
+    bottom: auto; top: var(--pad);
+  }
+  .touch.driving .thumb.tow { left: 36%; }
 }
-@media (max-width: 660px) and (orientation: portrait) {
-  .touch .thumb.tow { top: max(180px, 25cqh); }
+@container (width < 740px) {
+  .touch .thumb.tow svg { display: none; }
 }
-@media (max-width: 830px) and (orientation: landscape) {
-  .hud .tow, .touch .thumb.tow { top: 12px; left: 43%; }
-  .hud:has(.tow:not([hidden])) .claim-slip { width: fit-content; max-width: 26cqw; }
-  .hud:has(.tow:not([hidden])) .slip { display: none; }
-  .hud:has(.tow:not([hidden])) .pin { display: none; }
-  .hud .tow { font-size: 13px; gap: 5px; padding: 5px 9px; }
-  .hud .tow svg { display: none; }
+@container (width < 640px) {
+  /* The camera buttons have moved below. Use their space next to Sling. */
+  .touch.driving .thumb.tow { left: auto; right: var(--view); transform: none; }
 }
-/* Share the centre column with news while a tow can be called. */
-[data-device='touch'] .hud .tow:not([hidden]) ~ .live {
-  top: 82px !important; bottom: auto; left: 50% !important; right: auto;
-  width: max-content; max-width: 34cqw; transform: translateX(-50%);
-}
-@media (max-width: 830px) and (orientation: landscape) {
-  .hud.roaming .tow:not([hidden]) ~ .live {
-    top: 78px !important; left: 45% !important; right: auto;
-    width: max-content; max-width: 32cqw; transform: translateX(-50%);
+@container (width < 600px) and (orientation: portrait) {
+  .hud .tow, .touch .thumb.tow, .touch.driving .thumb.tow {
+    top: var(--assist); left: var(--pad); right: auto; transform: none;
   }
 }
+
 .door-pin {
   position: absolute;
   left: 0;
@@ -171,106 +236,14 @@
   filter: drop-shadow(0 3px 0 #1c244480);
 }
 .door-pin::before { content: ''; position: absolute; z-index: -1; top: 0; width: 26px; height: 26px; background: var(--marker); border: 3px solid var(--ink); border-radius: 50% 50% 4px; transform: rotate(45deg); }
-@media (max-width: 900px) {
-  :root:not([data-device='touch']) .live { max-width: calc(100cqw - 400px); }
-  .roaming .chain span { display: none; }
-  .roaming .chain { grid-template-columns: 1fr; min-width: 78px; }
-}
-@media (max-width: 599px) and (orientation: portrait) {
-  .roaming .chain {
-    top: max(116px, var(--under, 116px));
-    left: auto;
-    right: var(--edge);
-    bottom: auto;
-    transform: translateY(6px);
-  }
-  .roaming .chain.on { transform: none; }
-  .roaming .chain b { font-size: 26px; }
-  /* On a short screen the bulletin usually replaces the dares. During
-     a walk, leave the directions and multiplier together above it. */
-  .hud.roaming:has(.live.on) .right { opacity: 1; }
-  .hud.roaming .live {
-    left: var(--edge) !important;
-    top: max(208px, calc(var(--under, 0px) + 56px)) !important;
-    width: auto;
-  }
-  .hud.roaming:has(.street.filed .dials:not([hidden])) .live {
-    top: max(230px, calc(var(--under, 0px) + 56px)) !important;
-  }
-  .hud.roaming .slip { display: none; }
-  /* Above the tow button, leave the right column for the damage report. */
-  .hud.roaming:has(.tow:not([hidden])) .claim-slip { width: fit-content; max-width: 52cqw; }
-  .hud.roaming .tow:not([hidden]) ~ .live {
-    left: 12px !important; right: auto; top: 68px !important;
-    max-width: 52cqw; width: max-content; transform: none; font-size: 12px; transition: none;
-    span { padding: 4px 7px; }
-    b { display: none; }
-  }
-  .hud.roaming:has(.tow:not([hidden])) .right:not(.zone) { transition: none; }
-  .hud.roaming .tow:not([hidden]) { top: max(174px, 25cqh); }
-}
-@media (max-height: 450px) {
-  .roaming .keys div:not(.keep) { display: none; }
-  .roaming .chain { bottom: 14px; }
-}
-@media (max-height: 560px) and (orientation: landscape) {
-  /* Between the resting stick and the leftmost action button. */
-  [data-device='touch'] .roaming .chain { left: 40%; }
-}
-[data-device='touch'] .street {
-  --map: min(110px, 27cqw, 20cqh);
-  font-size: 12px;
-  .dials, .pin { gap: 5px; padding: 4px 6px; }
-  .dials strong { font-size: 18px; }
-  .dials b { font: 800 12px var(--say); padding: 1px 4px; }
-}
-@media (max-height: 620px), (max-width: 750px) {
-  .street { --map: 108px; font-size: 13px; }
-  .street .dials { gap: 5px; padding: 4px 7px; }
-  .dials strong { font-size: 19px; }
-}
+
 @media (max-height: 519px) and (min-width: 600px) {
   .games > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .games .choice strong { font-size: 14px; }
 }
-@media (max-height: 560px) and (orientation: landscape) {
-  [data-device='touch'] .street > span { display: none; }
-  [data-device='touch'] .street.filed > span { display: block; font-size: 12px; line-height: 1.1; }
-  [data-device='touch'] .hud:has(.street:not([hidden])) .slip { display: none; }
-  [data-device='touch'] .roaming .live { top: 5px !important; font-size: 12px; }
-  [data-device='touch'] .roaming .live span { padding: 4px 8px; }
-}
-@media (max-width: 880px) and (min-height: 520px) {
-  .street .pin { display: grid; grid-template-columns: auto 1fr; gap: 1px 6px; }
-  .pin strong { grid-column: 1 / -1; grid-row: 1; max-width: 143px; white-space: normal; line-height: 1.15; }
-}
 @media (max-width: 580px) {
   .games .choice strong { font-size: 15px; }
   .games .choice span { font-size: 13px; }
-}
-@media (max-width: 580px) and (orientation: portrait) {
-  .street .dials, .street .pin { bottom: auto; left: -4px; top: calc(100% + 7px); }
-  .street .dials:not([hidden]) + .pin { top: calc(100% + 41px); }
-  .pin strong { max-width: 30cqw; }
-  :root:not([data-device='touch']) .street { margin-bottom: 80px; }
-}
-@media (max-width: 599px) and (orientation: portrait) {
-  /* Put the route card beside the map. The narrow row below is for
-     speed, leaving the windscreen clear even with a destination set. */
-  [data-device='touch'] .street {
-    --map: clamp(78px, 21cqw, 102px);
-    &:has(.dials:not([hidden])):not(.filed) > span { display: none; }
-    .pin, .dials:not([hidden]) + .pin {
-      top: 15px;
-      left: calc(100% + 9px);
-      width: calc(62cqw - var(--map) - 30px);
-    }
-    .pin strong { max-width: none; }
-  }
-}
-@media (max-height: 519px) and (orientation: landscape) {
-  [data-device='touch'] .street .pin { top: 1px; }
-  [data-device='touch'] .street .dials { top: 34px; bottom: auto; }
 }
 
 /* The full street index, with every entry reachable on a keyboard or pad. */

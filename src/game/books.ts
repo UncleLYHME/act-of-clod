@@ -23,7 +23,7 @@ export function settleFling(o: { save: Save; fling: Fling; town: Town; mode: Mod
   const { save, fling, mode } = o, me = sitter(save), { claim } = fling
   const facts = fling.facts(), clauses = newlyMet(facts, new Set(save.clauses)), extras: Extras = clauses.map((c) => [`Clause: ${c.title}`, CLAUSE_BONUS])
   const won = save.dares.filter((d) => progress(d, facts) >= d.n)
-  for (const d of won) extras.push([`Dare: ${dareText(d)}`, darePay(d)])
+  for (const d of won) extras.push([`Dare: ${dareText(d, save.settings.mph)}`, darePay(d)])
   let over = o.round + 1 >= mode.flings
   if (mode.id === 'strike') {
     const down = o.town.skittlesDown()

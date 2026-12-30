@@ -107,7 +107,24 @@ const AUDIT = (touch) => {
     }
     if (touch && control && !e.closest('.part')) { const t = e.closest('label') ?? e, b = t.getBoundingClientRect(); if (Math.min(b.width, b.height) < 40) bad.add(`hard to hit ${b.width.toFixed(0)}x${b.height.toFixed(0)}: ${say(e)}`) }
   }
-  const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .meters:not(:has(.street:not([hidden]))), .street, .pin, .dials, .keys, .chain, .strip, .thumb, .stick.rest, .rest span, .fps, .car-handle')].filter(seen)
+  const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .meters, .street, .pin, .dials, .keys, .chain, .strip, .thumb, .stick.rest, .rest span, .fps, .car-handle')].filter(seen)
+  const visible = selector => hud.find(e => e.matches(selector))
+  const map = visible('.street'), speed = visible('.dials'), total = visible('.claim-slip')
+  if (map) {
+    const bounds = map.getBoundingClientRect(), receipt = total?.getBoundingClientRect()
+    if (bounds.right < .8 * W || bounds.top > .2 * H) bad.add('map outside top right')
+    if (!receipt || receipt.left > .2 * W || receipt.top > .2 * H) bad.add('total outside top left')
+    if ((clod.game.moment?.kind === 'driving') !== !!speed) bad.add('speedometer does not match driver')
+  }
+  if (speed) {
+    const r = speed.getBoundingClientRect()
+    if (r.left > .2 * W || r.bottom < .8 * H) bad.add('speedometer outside bottom left')
+  }
+  if (!speed && visible('.thumb.gas, .thumb.lights')) bad.add('vehicle controls without a driver')
+  for (const b of hud.filter(e => e.matches('.thumb'))) {
+    const r = b.getBoundingClientRect()
+    if (Math.min(r.width, r.height) < 44) bad.add('small touch control: ' + say(b))
+  }
   for (const [i, a] of hud.entries()) for (const b of hud.slice(i + 1)) { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); const round = (e) => e.matches('.thumb') && getComputedStyle(e).borderRadius === '50%', apart = Math.hypot((p.left + p.right - q.left - q.right) / 2, (p.top + p.bottom - q.top - q.bottom) / 2); if (w > 3 && h > 3 && !(round(a) && round(b) && apart > (p.width + q.width) / 2 - 2)) bad.add(`${name(a)} on top of ${name(b)}`) }
   const controls = [...root.querySelectorAll('.menus button')].filter(seen), corner = controls.find((e) => e.matches('.version'))
   if (corner) {
@@ -136,10 +153,10 @@ let wrong = 0
 /** How to tell that a page is really there: an audit of nothing finds nothing wrong. */
 const THERE = {
   title: '.menus .logo', play: '.setup-page', goals: '.clause-list', secrets: '.clause-list', news: '.sheet.panel', store: '.shop-page', settings: '.radio', preferences: '.preferences', hold: '.phone', controls: '.uses', claim: '.form',
-  roam: '.hud .street', indoor: '.street.indoors canvas', floorplan: '.floor-plan', driving: '.street .dials', map: '.atlas', places: '.atlas .map-symbol', routes: '.routes',
+  roam: '.hud .street', indoor: '.street.indoors canvas', floorplan: '.floor-plan', driving: '.hud.roaming .dials', map: '.atlas', places: '.atlas .map-symbol', routes: '.routes',
   boarding: '.car-handle', leaving: '.car-handle', decision: '.decision [data-confirm]',
   linked: '.hud.roaming .chain.on ~ .live.on',
-  traffic: '.hud.roaming:has(.street.filed .dials:not([hidden]) + .pin:not([hidden])) .chain.on ~ .live.on',
+  traffic: '.hud.roaming:has(.street.filed .pin:not([hidden])):has(.dials:not([hidden])) .chain.on ~ .live.on',
   aim: () => clod.game.state.kind === 'aim', walk: () => clod.game.state.kind === 'flight' && !!clod.game.state.fling.foot, flight: () => clod.game.state.kind === 'flight' && !document.querySelector('.menus .sheet'),
 }
 const there = (name) => (typeof THERE[name] === 'string' ? `!!document.querySelector('${THERE[name]}')?.checkVisibility()` : `(${THERE[name]})()`)

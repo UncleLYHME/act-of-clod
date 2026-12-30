@@ -64,7 +64,10 @@ export class Guide {
   readonly town: Town
   readonly at = new THREE.Vector3()
   heading = 0
-  speed = 0
+  /** Route thresholds are in whole km/h. Keep the unrounded reading for the dash. */
+  kph = 0
+  get speed(): number { return Math.round(this.kph) }
+  get mph(): boolean { return !!this.save.settings.mph }
   gear = ''
   vehicle: Thing | null = null
   mowing = false
@@ -366,7 +369,7 @@ export class Guide {
     if (fling.foot?.doorway.drawingShut) return null
     this.at.copy(walker.pos)
     const drive = fling.foot?.drive
-    this.speed = Math.round(Math.hypot(walker.vel.x, walker.vel.z) * 3.6)
+    this.kph = Math.hypot(walker.vel.x, walker.vel.z) * 3.6
     const previous = this.vehicle
     this.vehicle = drive?.car ?? null
     this.gear = drive?.car ? drive.gear : ''

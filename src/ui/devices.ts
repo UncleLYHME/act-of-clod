@@ -75,12 +75,17 @@ export function drawPhones(tones: Tones): HTMLElement {
   const swipe = (id: string, x: number, y: number, text: string): SVGElement => part(tones, id, svg('path', { class: 'swipe', d: `M${x - 34} ${y}h68M${x - 24} ${y - 10}l-12 10 12 10M${x + 24} ${y - 10}l12 10-12 10` }), label(x, y + 30, text, 14))
   const button = (id: string, text: string, x: number, y: number, w: number, height = 31): SVGElement =>
     part(tones, id, box(x, y, w, height), label(x + w / 2, y + height / 2 + 4, text, 12))
+  const navigation = () => [
+    button('Finish', 'Sling', 221, 50, 46), button('Pause', 'II', 272, 50, 31),
+    part(tones, 'Map', box(309, 49, 50, 43, 9), label(334, 76, 'Map', 15)),
+  ]
   return h('div', { class: 'phones' },
     phone('On the sling', swipe('Drag', 110, 120, 'Drag to aim'), thumb('Pull', 312, 168, 42, 'Pull', 21), thumb('Cancel', 234, 182, 26, 'Think|again', 12), thumb('Pause', 346, 64, 15, 'II', 12)),
-    phone('On foot', part(tones, 'Map', box(38, 52, 56, 44, 9), label(66, 79, 'Map', 15)),
-      thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 195, 89, 'Drag to look'), thumb('Flop', 322, 178, 34, 'Jump', 16), thumb('Grab', 254, 192, 24, 'Open', 12), thumb('Pose', 202, 192, 22, 'Pose', 12), thumb('Rage', 266, 140, 22, 'Dive', 12), thumb('Smack', 334, 112, 25, 'Smack', 11), thumb('Pause', 346, 64, 15, 'II', 12), svg('g', {}, part(tones, 'Finish', box(258, 50, 66, 28, 9), label(291, 69, 'Sling', 14)))),
-    phone('At the wheel', thumb('Steer', 84, 160, 36, 'Steer'), button('Tow', 'Call a tow', 119, 51, 78),
-      button('Pose', 'Rear', 207, 51, 40), button('Smack', 'View', 252, 51, 40), button('Finish', 'Sling', 297, 51, 39),
-      button('Pause', 'II', 341, 51, 21), button('Exit', 'Exit', 218, 181, 44), button('Lights', 'Lights', 218, 134, 44),
+    phone('On foot', ...navigation(), thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 157, 89, 'Drag to look'),
+      thumb('Flop', 328, 182, 33, 'Jump', 16), thumb('Grab', 264, 191, 24, 'Open', 12), thumb('Pose', 212, 192, 22, 'Pose', 12),
+      thumb('Rage', 264, 140, 22, 'Dive', 12), thumb('Smack', 328, 120, 24, 'Smack', 11)),
+    phone('At the wheel', ...navigation(), thumb('Steer', 77, 147, 36, 'Steer'), label(77, 207, 'Speed', 14),
+      button('Tow', 'Call a tow', 37, 50, 78), button('Pose', 'Rear', 122, 50, 42), button('Smack', 'View', 170, 50, 44),
+      button('Exit', 'Exit', 218, 181, 44), button('Lights', 'Lights', 218, 134, 44),
       button('Rage', 'Horn', 268, 134, 44), button('Brake', 'Brake', 268, 171, 44, 41), button('Gas', 'Gas', 318, 148, 38, 64)))
 }

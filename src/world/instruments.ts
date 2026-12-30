@@ -137,7 +137,7 @@ export class Instruments {
       this.group.add(m)
     }
   }
-  draw(near: boolean, kph: number, rpm: number, headlights: boolean, signals: Signals, open: number): boolean {
+  draw(near: boolean, reading: number, rpm: number, headlights: boolean, signals: Signals, open: number): boolean {
     let changed = this.group.visible !== near || this.dipped.visible !== headlights
     this.dipped.visible = headlights
     for (let i = 0; i < this.arrows.length; i++) {
@@ -148,7 +148,7 @@ export class Instruments {
     this.group.visible = near
     if (!near) return changed
     if (this.glovebox.draw(open)) changed = true
-    const speed = angle(kph / SPEED.top), revs = angle(rpm / REV.top)
+    const speed = angle(reading / SPEED.top), revs = angle(rpm / REV.top)
     if (speed === this.speed.rotation.z && revs === this.revs.rotation.z) return changed
     this.speed.rotation.z = speed
     this.revs.rotation.z = revs

@@ -22,6 +22,7 @@ import { clear } from './overlook.ts'
 import { scrape } from './scrape.ts'
 
 const p = new THREE.Vector3(), q = new THREE.Quaternion(), forward = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0)
+const inverted = ({ x, z }: Pick<THREE.Quaternion, 'x' | 'z'>): boolean => 1 - 2 * (x * x + z * z) < .45
 
 /** The parked cars keep their ordinary dynamic bodies, including during crashes. */
 export class Drive {
@@ -70,6 +71,13 @@ export class Drive {
   private ratio = 0
   private delivered = 0
   get securing(): boolean { return this.delivered > 0 && !this.world.town.lift.busy }
+  /** The lift and taxi stop hold the car themselves. A lost axle
+   * still leaves the brakes available while the wreck rolls. */
+  get pedals(): 'held' | 'brake' | 'ready' {
+    const { town } = this.world, axle = this.car?.spec.axles
+    if (!this.car || this.busy || this.delivered > 0 || town.lift.busy || axle?.meter && town.districts.taxi.busy) return 'held'
+    return axle && axle.wear.missing >= 2 ? 'brake' : 'ready'
+  }
   private hung = 0
   private resting = 0
   private kerb = 0
@@ -97,6 +105,9 @@ export class Drive {
     const { x, z } = this.car.body.rotation()
     return 1 - 2 * (x * x + z * z) < BOARD_UP
   }
+
+  /** The tyres and horn cut out in a roll, before the car settles for a tow. */
+  get inverted(): boolean { return !!this.car && inverted(this.car.body.rotation()) }
 
   /** Call from the driver's seat or from beside the last car driven. */
   get stranded(): Thing | undefined {
@@ -236,7 +247,7 @@ export class Drive {
       town.life.streets.scare(walker.pos, 8)
     }
     // A sideways drag rarely follows a perfectly horizontal line.
-    const held = this.delivered > 0 || this.leaving || town.lift.busy || !!taxi?.busy
+    const held = this.pedals === 'held'
     this.gas = held || Math.abs(c.y) <= 0.08 ? 0 : c.y
     this.brake = held || c.pull || c.flop
     const speed = walker.vel.length()
@@ -328,7 +339,7 @@ export class Drive {
     }
     // A ray through an inverted axle can touch the road through the
     // roof. Let the car tumble freely until it can land on its tyres.
-    if (forward.set(0, 1, 0).applyQuaternion(q).y < .45) {
+    if (inverted(q)) {
       this.grounded = false
       this.gas = this.slip = this.kerb = this.hung = 0
       this.honk.reset()

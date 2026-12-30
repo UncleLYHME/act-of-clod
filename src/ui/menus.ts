@@ -176,7 +176,7 @@ export class Menus {
     const others = button(`Three others, ${money(REDEAL)}`, () => { this.act.redeal(); this.goals(save) }, { class: 'quiet' })
     others.disabled = sitter(save).cash < REDEAL
     const note = { dares: `Do one in a single fling and it pays, then a new one turns up. Done so far: ${save.daresDone}.`, secrets: `Hidden in the town. Gnomes: ${gnomesFound(save.secrets)} of ${GNOMES}.`, firsts: 'Each one pays a bonus, once.' }[page]
-    const list = page === 'dares' ? save.dares.map((d) => row(dareText(d), `Pays ${money(darePay(d))}`)) : page === 'secrets' ? SECRETS.map((s) => save.secrets.includes(s.id) ? row(s.title, s.note, true) : row('???', s.hint)) : CLAUSES.map((c) => row(c.title, c.hint, done.has(c.id)))
+    const list = page === 'dares' ? save.dares.map((d) => row(dareText(d, save.settings.mph), `Pays ${money(darePay(d))}`)) : page === 'secrets' ? SECRETS.map((s) => save.secrets.includes(s.id) ? row(s.title, s.note, true) : row('???', s.hint)) : CLAUSES.map((c) => row(c.title, c.hint, done.has(c.id)))
     this.open('panel', h('h2', {}, 'Goals'),
       h('div', { class: 'rank' }, h('span', {}, `Rank ${rank}, ${rankName(rank)}`), bar(toNext(save.lifetime)), h('span', {}, next ? `Rank ${next.rank}: ${next.name}` : '')),
       h('div', { class: 'shop-tabs', role: 'group', 'aria-label': 'Goals' }, ...tabs), h('p', {}, note), h('ul', { class: 'clause-list' }, ...list),

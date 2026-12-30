@@ -196,7 +196,7 @@ export class Fling implements Shaken {
       r.shove(V.set(to.x * k, 0, to.z * k))
     }
     if (this.gear.glide && speed > 6 && !r.gripping) r.shove(V.set(0, GRAVITY * this.gear.glide * game, 0))
-    if (c.flop && !this.rise.punched && this.nerve >= FLOP_COST * this.perks.flop && !r.gripping) {
+    if (c.flop && this.canFlop) {
       this.nerve -= FLOP_COST * this.perks.flop
       const to = steer(c.x, c.y || (c.x ? 0 : 1), rig.yaw)
       r.shove(V.set(to.x * 5, this.settled > 0.05 || speed < 6 ? 7 : 4.6, to.z * 5).multiplyScalar(this.gear.spring), 1.4)
@@ -204,7 +204,7 @@ export class Fling implements Shaken {
       this.w.particles.burst('puff', r.position(new THREE.Vector3()), { n: 6, speed: 2.4, size: 0.16, life: 0.5, color: 0xf5e6cf })
       this.settled = 0
     }
-    if (c.tantrum && this.tantrums > 0 && this.bruised) this.explodeSelf(c)
+    if (c.tantrum && this.canTantrum) this.explodeSelf(c)
     this.running &&= c.grab
     this.grip(c.grab && !this.running, game)
     this.strike(c.stunt, speed, game)
@@ -409,9 +409,15 @@ export class Fling implements Shaken {
     }
   }
 
+  /** Share availability with the control hints and touch buttons. */
+  get canFlop(): boolean { return !this.rise.punched && this.nerve >= FLOP_COST * this.perks.flop && !this.w.ragdoll.gripping }
+  get canTantrum(): boolean { return this.tantrums > 0 && this.bruised }
+  get canGrab(): boolean { return !!this.w.ragdoll.gripping || this.nerve > 6 }
+  canPose = false
+
   private grip(want: boolean, dt: number): void {
     const { ragdoll: r, sound } = this.w, held = r.gripping
-    if (want && !held && this.nerve > 6) {
+    if (want && !held && this.canGrab) {
       const t = r.grab()
       if (t) {
         sound.play('grab')
@@ -434,7 +440,8 @@ export class Fling implements Shaken {
   }
 
   private strike(want: number, speed: number, dt: number): void {
-    const can = want >= 0 && speed > 5 && this.hurtLeft <= 0
+    this.canPose = speed > 5 && this.hurtLeft <= 0
+    const can = want >= 0 && this.canPose
     if (can && this.stunt === want) {
       this.stuntTime += dt
       this.stuntPay += dt * (60 + speed * 11)

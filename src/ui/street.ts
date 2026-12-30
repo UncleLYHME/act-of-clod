@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { isPlayStation } from '../core/input.ts'
+import { speedIn, speedText, speedUnit } from '../core/speed.ts'
 import { CASTLE } from '../world/inflatables.ts'
 import { TRAMPOLINE } from '../world/layout.ts'
 import type { Drive } from '../game/drive.ts'
@@ -22,13 +23,14 @@ export class Street {
   private readonly number = h('strong')
   private readonly gear = h('b')
   private readonly lights = h('span', { role: 'img', 'aria-label': 'Headlights on' }, icon('headlights'))
-  private readonly speed = h('div', { class: 'dials' }, this.gear, this.number, h('small', {}, 'km/h'), this.lights)
+  private readonly unit = h('small')
+  readonly speed = h('div', { class: 'dials', hidden: true }, this.gear, this.number, this.unit, this.lights)
   private readonly count = h('span', { role: 'status' })
   private readonly pointer = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 1L22 22 12 18 2 22Z' }))
   private readonly distance = h('span')
   private readonly stop = h('strong')
   private readonly aim = h('div', { class: 'pin' }, this.pointer, this.stop, this.distance)
-  readonly node = h('div', { class: 'street', hidden: true }, this.canvas, this.count, this.speed, this.aim)
+  readonly node = h('div', { class: 'street', hidden: true }, this.canvas, this.count, this.aim)
   readonly marker = h('div', { class: 'door-pin', hidden: true })
   private readonly wrench = key('repairs')
   private readonly destination = new Vector3()
@@ -39,6 +41,8 @@ export class Street {
   private stamp = 0
   private receipt = ''
   private rooms = ''
+  private place = ''
+  private identifying = 0
   glance = false
   private owed = 0
 
@@ -79,13 +83,30 @@ export class Street {
     this.receipt = receipt
   }
 
+  /** A place name is useful on arrival. Directions, tasks and warnings
+   * stay up for as long as they apply. */
+  private arrival(place: string): string {
+    if (place !== this.place) {
+      this.place = place
+      this.identifying = 2.6
+    }
+    return this.identifying > 0 ? place : ''
+  }
+
+  hide(): void {
+    this.place = ''
+    this.node.hidden = this.speed.hidden = this.marker.hidden = true
+  }
+
   reset(): void {
     this.stamp = this.owed = 0
-    this.node.hidden = this.marker.hidden = true
+    this.hide()
   }
 
   show(dt: number, g: Guide, drive: Drive): string {
     this.motion(dt, g)
+    this.identifying = Math.max(0, this.identifying - dt)
+    if (drive.car) this.place = ''
     this.stamp = Math.max(0, this.stamp - dt)
     const inside = !drive.car && g.inside, tower = !drive.car && g.tower
     if (this.node.hidden || !!this.rooms !== !!(inside || tower) || (this.owed -= dt) <= 0) {
@@ -100,15 +121,17 @@ export class Street {
     }
     this.node.hidden = false
     this.node.classList.toggle('indoors', !!(inside || tower))
-    this.speed.hidden = !g.gear
+    this.speed.hidden = !drive.car || drive.busy || !g.gear
     const trail = g.target && !inside && !tower ? g.trail : null
     this.aim.hidden = !g.target || !!inside || !!tower || trail?.metres === 0 || g.metres(g.target) < 2
     const done = g.count === g.addresses.length
     this.node.classList.toggle('filed', this.stamp > 0 || done && !inside && !tower)
+    this.count.hidden = !inside && !tower && !this.stamp && !done && !g.target?.building
     label(this.count, this.stamp ? this.receipt
       : this.rooms || (done ? 'All addresses!' : `${g.count}/${g.addresses.length} addresses`))
     if (g.gear) {
-      label(this.number, String(g.speed))
+      label(this.number, String(Math.round(speedIn(g.kph, g.mph))))
+      label(this.unit, speedUnit(g.mph))
       label(this.gear, g.gear)
       this.gear.classList.toggle('braking', g.gear === 'Brake')
       const axle = drive.car?.spec.axles
@@ -176,9 +199,9 @@ export class Street {
     }
     if (inside && g.here) {
       if (g.target) return g.instruction
-      if (inside.suite) return inside.suite.name
-      if (inside.area === 'Office') return 'Boardroom · Regional head office'
-      return `${inside.area} · ${g.here.name}`
+      if (inside.suite) return this.arrival(inside.suite.name)
+      if (inside.area === 'Office') return this.arrival('Boardroom · Regional head office')
+      return this.arrival(`${inside.area} · ${g.here.name}`)
     }
     const lawn = !drive.car && g.town.gardens.hint(g.at, g.town.meadow.clippings, g.mowing)
     if (lawn) return lawn
@@ -227,24 +250,24 @@ export class Street {
       }
       if (drive.car === post.van && (!g.target || symbol === 'post') && post.current) return 'Air Mail · ' + post.progress + ' collected'
       if (drive.car === ices.van && (!g.target || symbol === 'ices') && ices.current) return 'Split Second Ices · ' + ices.progress + ' served'
-      return drive.intent.pending ? '' : drive.car.name
+      return ''
     }
     if (drive.nearby) {
       if (drive.intent.pending) return ''
       const { name, spec: { motor, axles } } = drive.nearby
-      if (axles?.wear.damaged) return `Get in · ${name} · Damaged`
-      return motor ? `Get in · ${name} · ${Math.round(motor.top * 3.6)}\u00a0km/h` : `Get in · ${name}`
+      if (axles?.wear.damaged) return `${name} · Damaged`
+      return motor ? `${name} · ${speedText(motor.top, g.mph)}` : name
     }
     if (Math.hypot(g.at.x - CASTLE.x, g.at.z - CASTLE.z) < 7.8) return 'Bouncy castle · Hold jump to keep bouncing'
     if (Math.hypot(Math.abs(g.at.x) - TRAMPOLINE.x, g.at.z - TRAMPOLINE.z) < 3.7) return 'Trampoline · Hold jump to keep bouncing'
-    if (g.at.y > 12) return 'On foot · Quarter pay'
-    if (g.at.z < -154) return g.at.z < -201 ? 'Market Quay' : 'Clod Harbour'
-    if (g.at.z > 112) return 'Folly Fair'
-    if (g.at.z < -111) return 'North Fields'
+    if (g.at.y > 12) return this.arrival('On foot · Quarter pay')
+    if (g.at.z < -154) return this.arrival(g.at.z < -201 ? 'Market Quay' : 'Clod Harbour')
+    if (g.at.z > 112) return this.arrival('Folly Fair')
+    if (g.at.z < -111) return this.arrival('North Fields')
     if (g.at.z < -40 && Math.abs(g.at.x) > 49 && Math.abs(g.at.x) < 68) return 'Apple orchard · Smack a tree'
-    if (g.at.z < -40 && Math.abs(g.at.x) <= 36) return 'Premium Plaza'
-    if (g.at.z > 64) return 'Backlash Lane'
-    if (Math.abs(g.at.x) < 10 && g.at.z > -40) return 'Excess Avenue'
-    return 'On foot · Quarter pay'
+    if (g.at.z < -40 && Math.abs(g.at.x) <= 36) return this.arrival('Premium Plaza')
+    if (g.at.z > 64) return this.arrival('Backlash Lane')
+    if (Math.abs(g.at.x) < 10 && g.at.z > -40) return this.arrival('Excess Avenue')
+    return this.arrival('On foot · Quarter pay')
   }
 }
