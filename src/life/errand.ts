@@ -19,12 +19,19 @@ export function clear(site: Site, a: Point, b: Point, stepping = false, opening?
   if (d < .0001) return true
   from.set(a.x, .995, a.z)
   dir.set((b.x - a.x) / d, 0, (b.z - a.z) / d)
+  // Plan around a spectator as well as stopping short on the next
+  // stride. Check the whole shortcut, even if both ends are clear.
+  const visitor = site.events.pedestrian()?.pos
+  if (visitor && Math.abs(visitor.y - from.y) < 1.38) {
+    const x = visitor.x - a.x, z = visitor.z - a.z
+    const along = Math.min(d, x * dir.x + z * dir.z)
+    // Someone getting up close to Gary can still step away.
+    if (along > 0 && Math.hypot(x - along * dir.x, z - along * dir.z) < .73) return false
+  }
   const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
   // Plan around fixtures. A driver can arrive between two strides.
   if (!stepping) return !site.physics.world.castShape(from, upright, dir, shoulders, 0, d, false,
     flags | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, undefined, opening?.body)
-  const person = site.events.pedestrian()
-  if (person && Math.abs(person.pos.y - from.y) < 1.38 && gap(person.pos, b) < .73 && gap(person.pos, a) > gap(person.pos, b)) return false
   return !site.physics.world.castShape(from, upright, dir, shoulders, 0, d, false, flags, undefined, undefined, undefined,
     c => {
       const owner = site.physics.ownerOf(c)

@@ -117,6 +117,32 @@ export async function streetChecks(page) {
   assert.deepEqual(detour, { passedBench: true, reachedPlaza: true, wreck: 'loose' })
   console.log('PASS the glaziers reached the plaza on opposite pavements with the crossing blocked')
 
+  // Gary broke the sheet on the bakery crossing and stayed to watch.
+  // The straight walk cuts his shoulder but there is room by the windows.
+  const watching = await page.evaluate(() => {
+    const { b, square, breakIt, stand, g } = works
+    square()
+    breakIt()
+    stand(-6.72, 30.77)
+    const [near, far] = b.crew.map(p => p.actor)
+    near.at.set(-7.39, 1, 31.15)
+    far.at.set(-7.12, 1, 27.46)
+    near.place()
+    far.place()
+    const visitor = g.walker.pos
+    let closest = Infinity
+    for (let i = 0; i < 320 && near.at.z > 22; i++) {
+      const last = near.at.clone()
+      b.site.time += .05
+      b.step(.05)
+      if (near.at.distanceTo(last) > .17) throw Error('jumped past the player')
+      closest = Math.min(closest, Math.hypot(near.at.x - visitor.x, near.at.z - visitor.z))
+    }
+    return { passed: near.at.z <= 22, closest, retries: b.collection.avoid.size }
+  })
+  assert.ok(watching.passed && watching.closest >= .73 && !watching.retries, JSON.stringify(watching))
+  console.log('PASS walked round the player without giving up on a clear shop door')
+
   // Throw one carrier clear of the pavement network. Leave the town
   // still while they negotiate the service lane behind the buildings.
   const stranded = await page.evaluate(() => {
