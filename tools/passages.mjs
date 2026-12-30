@@ -43,8 +43,7 @@ try {
         const result = { building: b.spec.name, backwards, offset, open, held: held.size, opened: opened.size, shut: returned.size, beyond: distance(), walking: !!f.foot,
           visits: f.claim.lines.filter(l => l.text.startsWith('Visit · ')).length,
           inspected: save.visits.length, upfront: save.lifetime - before }
-        input.press('KeyE')
-        input.release('KeyE')
+        bot.endWalk()
         advance(2)
         return { ...result, settled: save.lifetime - before, total: f.claim.total }
       })

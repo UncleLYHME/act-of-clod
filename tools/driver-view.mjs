@@ -25,7 +25,8 @@ async function board(van, rain = false) {
     step(14, 1 / 60, false)
   }, { van, rain })
   await tap('v')
-  await tap('c')
+  await tap('e')
+  await tap('e')
   await tap('v')
   await page.evaluate(() => bot.transfer(true))
   await step(40)
@@ -40,7 +41,7 @@ async function board(van, rain = false) {
 try {
   const prompts = () => page.locator('.hud .keys kbd').allTextContents()
   await board(false)
-  assert.deepEqual(await prompts(), ['W S', 'A D', 'V', 'C', '?'])
+  assert.deepEqual(await prompts(), ['W S', 'A D', 'V', 'Hold E', '?'])
   await page.keyboard.down('w')
   await step(95)
   await page.keyboard.up('w')
@@ -48,11 +49,11 @@ try {
   await page.keyboard.down('Space')
   await step(200)
   await page.keyboard.up('Space')
-  assert.deepEqual(await prompts(), ['C', 'M', '?'], 'no driving lesson at a red light')
+  assert.deepEqual(await prompts(), ['Hold E', 'M', '?'], 'no driving lesson at a red light')
 
   for (const van of [false, true]) for (const hz of [30, 60, 120]) {
     await board(van, hz === 60)
-    assert.deepEqual(await prompts(), ['C', 'M', '?'], 'no driving lesson on a second trip')
+    assert.deepEqual(await prompts(), ['Hold E', 'M', '?'], 'no driving lesson on a second trip')
     const measured = await page.evaluate(hz => {
       const { game: g, camera, step, input, THREE: T } = clod
       const { drive } = g.state.fling.foot, { car } = drive
@@ -147,6 +148,7 @@ try {
   assert.ok(await page.evaluate(() => clod.camera.position.distanceTo(clod.game.walker.pos) > 2))
   await tap('v')
   await tap('r')
+  await page.evaluate(() => bot.confirm('restart'))
   await step(8)
   assert.ok(!await active(), 'restart should leave the cab')
 

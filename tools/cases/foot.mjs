@@ -17,8 +17,10 @@ export default [
       need(at[1] > 15.9 && at[1] < 16.8, 'not standing on the roof: ' + at)
       const flings = save.flings
       tap('KeyE'); run(2)
+      need(game.state.fling?.foot && !document.querySelector('.decision'), 'E ended the walk')
+      bot.endWalk(); run(2)
       need(game.state.kind === 'aim' && bot.me().cash === 0 && save.flings === flings, 'not back in the chair for nothing')
-      tap('KeyE'); run(20); tap('KeyR'); run(2)
+      tap('KeyE'); run(20); bot.endWalk('KeyR'); run(2)
       need(game.state.kind === 'aim', 'R did not go back')
       bot.fling(); need(game.state.kind === 'flight' && !game.state.fling.foot && !w.on, 'the sling does not work any more')
       game.toMenu(); game.play('strike'); run(3); tap('KeyE'); run(3)
@@ -429,7 +431,7 @@ export default [
       need(Math.hypot(w.pos.x - at[0], w.pos.z - at[2]) < 4 || at[1] > 12, 'somewhere else: ' + w.pos.toArray() + ' from ' + at)
       for (const t of broken) need(t.state !== 'home', 'the town was mended: ' + t.name)
       need(f.claim.total === 0 || f.claim.total < 3000, 'paid for the fling again')
-      tap('KeyE'); run(2); if (game.state.kind === 'claim') game.state.next(); run(2)
+      bot.endWalk(); run(2); if (game.state.kind === 'claim') game.state.next(); run(2)
       need(game.state.kind === 'aim' && bot.away() === 0 && bot.me().cash >= cash, 'not back on the sling')
       return { at }
     })()`,
@@ -454,12 +456,12 @@ export default [
     name: 'foot-between',
     // what must not come along from one thing to the next: a held button, old wounds healing, the last shot of the camera
     js: `(() => { ${NEED}
-      put(0, 1, 20); input.press('Space'); run(5); const flings = save.flings; tap('KeyE'); run(2); need(game.state.kind === 'aim', 'not back')
+      put(0, 1, 20); input.press('Space'); run(5); const flings = save.flings; bot.endWalk(); run(2); need(game.state.kind === 'aim', 'not back')
       run(30); input.keys.clear(); run(10)
       need(game.state.kind === 'aim' && save.flings === flings, 'flung by the button they were jumping with')
       input.press('Space'); run(40); input.keys.clear(); run(2); need(game.state.kind === 'flight', 'cannot pull any more')
       game.toMenu(); bot.me().wear = { head: 3, chest: 1.5 }; game.play('single'); run(2)
-      for (let i = 0; i < 5; i++) { tap('KeyE'); run(5); tap('KeyE'); run(5) }
+      for (let i = 0; i < 5; i++) { tap('KeyE'); run(5); bot.endWalk(); run(5) }
       need(bot.me().wear.head === 3 && bot.me().wear.chest === 1.5, 'a stroll cured them: ' + JSON.stringify(bot.me().wear))
       bot.fling({ yaw: 0.05, pitch: 0.1 }); bot.finish(); run(2)
       game.rig.glance(() => new THREE.Vector3(30, 5, -40), 9, null, 40); need(game.rig.view, 'no shot to forget')

@@ -248,8 +248,9 @@ async function boot(): Promise<void> {
     input.wantLock = true
     input.lock()
   }
-  const pause = (page?: 'map' | 'controls'): void => {
+  const pause = (page?: 'map' | 'controls' | 'restart' | 'sling'): void => {
     if (paused || !game.wantsMouse) return
+    if (game.state.kind === 'flight' && game.state.fling.done) return
     paused = true
     game.letGo()
     input.wantLock = false
@@ -259,7 +260,13 @@ async function boot(): Promise<void> {
     const limbo = hold.start(!!page), guide = game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active ? game.guide : undefined
     if (page === 'controls') return menus.controls(resume)
     if (page === 'map' && guide) return menus.map(guide, resume)
-    menus.pause(save, limbo, { guide, resume, restart: () => { resume(); game.retry() }, menu: () => { paused = false; hold.stop(); game.toMenu() } })
+    const restart = (): void => { resume(); game.retry() }
+    if (page === 'restart') return menus.checkExit('restart', limbo, restart, resume)
+    if (page === 'sling') return menus.checkExit('sling', limbo, () => {
+      resume()
+      if (game.state.kind === 'flight') game.state.fling.finish()
+    }, resume)
+    menus.pause(save, limbo, { guide, resume, restart, menu: () => { paused = false; hold.stop(); input.flush(); game.toMenu() } })
   }
   // tests go from the menu to a fling faster than the browser lets go of the mouse
   document.addEventListener('pointerlockchange', () => {
@@ -268,6 +275,9 @@ async function boot(): Promise<void> {
     else if (!manual && !input.locked && game.wantsMouse && input.wantLock && input.device === 'keys') pause()
   })
   addEventListener('gamepaddisconnected', () => { if (input.device === 'pad') pause() })
+  addEventListener('blur', () => {
+    if (game.state.kind === 'flight') game.state.fling.foot?.drive.intent.clear()
+  })
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return
     pause()
@@ -282,7 +292,7 @@ async function boot(): Promise<void> {
     post.render(dt, calm)
     if (!paused && !blank && save.settings.replay && game.state.kind === 'flight') game.replay.capture(gl, game.state.fling, since, post.quality)
   }
-  const sim = (dt: number): void => {
+  const sim = (dt: number, elapsed = dt): void => {
     const before = playing()
     // Start on a page further in only goes back to the phone
     const { holding } = menus
@@ -292,7 +302,7 @@ async function boot(): Promise<void> {
     const foot = game.state.kind === 'flight' ? game.state.fling.foot : null
     // Still on foot while approaching a car. The transfer consumes the
     // action, and LB must not turn into the airborne tantrum (a dive).
-    const c = input.read(dt, !!foot?.drive.car, !!foot && !foot.drive.car)
+    const c = input.read(dt, !!foot?.drive.car, !!foot && !foot.drive.car, elapsed)
     if (game.replay.screen) return
     if (c.help && !paused) pause('controls')
     else if (c.map && game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active) {
@@ -301,6 +311,9 @@ async function boot(): Promise<void> {
     } else if (c.pause) {
       if (!paused) pause()
       else if (holding) resume()
+    } else if (before && game.state.kind === 'flight' && game.state.fling.strolling && (c.retry || c.file)) {
+      // A walk can last hours, including the moments spent off your feet.
+      pause(c.retry ? 'restart' : 'sling')
     }
     // they have only just come back, and this time went by behind the menu
     if (!before && playing()) return
@@ -437,7 +450,8 @@ async function boot(): Promise<void> {
       // nobody is shown what the town does in between, so it is worked out in time for the picture. Except for a key or a button: that may be up again by then
       if (early() && !busy) return
       arrears.settle((part) => {
-        sim(part)
+        // Live play samples controls every frame. Menus can batch steps.
+        sim(part, was ? real : part)
         return was === playing()
       })
       // the camera only turns back to the game in the next one

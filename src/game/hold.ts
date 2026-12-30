@@ -23,6 +23,7 @@ export class Hold {
 
   start(map = false): Limbo {
     const { game } = this, { rig, state, sling } = game, { camera, hud, sound } = this.in, at = game.ragdoll.position(AT), fling = state.kind === 'flight' ? state.fling : null
+    fling?.foot?.drive.intent.clear()
     const cabin = fling?.foot ? game.town.wheel.inside(game.walker.pos) : fling?.strolling && game.town.wheel.cabin(at, camera.position)
     const still = map || rig.calm || rig.driverView.override || cabin || game.guide.recovery.active ||
       (fling?.foot && (game.guide.inside || game.guide.tower))
@@ -38,7 +39,8 @@ export class Hold {
       this.angle = Math.atan2(dir.x, dir.z) + 0.35
       rig.cut(new THREE.Vector3(at.x + Math.sin(this.angle) * 4.6, at.y + 0.6, at.z + Math.cos(this.angle) * 4.6), at)
     }
-    const again = game.mode.id === 'roam' ? 'Restart free roam' : fling?.strolling ? 'Back to the sling' : fling && game.mode.keepsDamage ? 'End this fling' : 'Start again'
+    const again = game.mode.id === 'roam' ? 'roam' : fling?.strolling ? 'sling'
+      : !game.mode.keepsDamage ? 'retry' : fling ? 'settle' : 'aim'
     return { doing: fling?.foot ? 'walking' : fling ? 'flying' : 'sitting', height: Math.max(0, at.y), total: fling?.claim.total ?? 0, again }
   }
 

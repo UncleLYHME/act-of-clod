@@ -122,8 +122,8 @@ export class OnFoot implements Encounters {
     if (this.mowing.busy) {
       this.doorway.stop()
       this.smack.stop()
-    } else if (free && !this.drive.nearby) this.doorway.use(c.cancel, this.walk)
-    if (free && !this.mowing.busy && c.smack && !c.cancel && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) {
+    } else if (free && !this.drive.nearby) this.doorway.use(!!c.use, this.walk)
+    if (free && !this.mowing.busy && c.smack && !c.use && !c.tantrum && !this.me.recovering && !this.doorway.busy && !this.doorway.pass.moving) {
       const { whirl } = this.w.town.playground
       const aim = this.me.underfoot === whirl.disc ? Math.PI - (whirl.pumpAt(p) ?? this.me.yaw) : heading
       if (this.smack.start(aim, this.w)) this.w.town.striker.aim(p)

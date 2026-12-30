@@ -7,7 +7,7 @@ export async function bindings(page) {
     ['w ArrowUp', 'y', 1], ['s ArrowDown', 'y', -1], ['a ArrowLeft', 'x', -1], ['d ArrowRight', 'x', 1],
     ['i', 'lookY', -1], ['k', 'lookY', 1], ['j', 'lookX', -1], ['l', 'lookX', 1],
     ['ShiftLeft ShiftRight', 'grab'], ['Space', 'flop'], ['c', 'cancel'], ['f', 'tantrum'],
-    ['m', 'map'], ['Enter e', 'file'], ['p Escape', 'pause'], ['r', 'retry'], ['/', 'help'],
+    ['m', 'map'], ['Enter', 'file'], ['e', 'use', 'KeyE'], ['p Escape', 'pause'], ['r', 'retry'], ['/', 'help'],
     ['1', 'stunt', 0], ['2', 'stunt', 1], ['3', 'stunt', 2], ['4', 'stunt', 3],
   ]
   const still = await read()
@@ -19,6 +19,7 @@ export async function bindings(page) {
     const result = action.startsWith('look') ? Math.sign(down[action]) : down[action]
     assert.ok(result === wanted && released[action] === still[action], key + ' to press and release ' + action)
     if (key === 'Space') assert.ok(held.pull && !held.flop && !released.pull, 'one jump per press, steady braking while held')
+    if (key === 'e' || key === 'c') assert.ok(!down.file && down.use && !held.use && held.useHeld === down.use && !released.useHeld, key + ' only interacts')
     if (wanted === true && action !== 'grab') assert.ok(!held[action], key + ' to trigger only once')
   }
   for (const [code, key, up] of [['KeyM', '?', ','], ['Minus', '?', 'ß'], ['Digit7', '/', '7'], ['Slash', '-', '-']]) {
@@ -74,4 +75,35 @@ export async function pointerLock(page) {
   assert.ok(across[0] === aim[0] && across[1] === 0, 'a horizontal turn with no vertical drift, got ' + across)
   assert.ok(Math.abs(combined[0] / aim[0] - 42 / 101) < .001 && combined[1] === adjusted[1], 'only motion beyond the correction, got ' + combined)
   assert.ok(String(aim) === String(drag), 'a drag without pointer lock to keep turning')
+}
+
+export async function confirmWithKeys(hit, digit, title, destination) {
+  const decision = await hit(digit)
+  assert.equal(decision.title, title + '?')
+  assert.equal(decision.focus, 'Cancel')
+  assert.equal((await hit(digit)).focus, 'Cancel', 'repeating the number cannot confirm')
+  assert.equal((await hit('Escape')).title, 'On hold')
+  await hit(digit)
+  assert.equal((await hit('ArrowRight')).focus, title)
+  assert.equal((await hit('Enter')).kind, destination)
+}
+
+export async function confirmWithPad(stick, tap, step) {
+  await stick(1, 0, 0, 0)
+  assert.equal((await tap(2)).title, 'Back to the sling?')
+  assert.equal((await step(36)).focus, 'Keep playing', 'steering through the prompt must be safe')
+  await stick(0, 0, 0, 0)
+  await step()
+  assert.equal((await tap(15)).focus, 'Back to the sling')
+  await tap(0)
+}
+
+export async function touchHandle({ page, shot }, tap, name, action) {
+  await tap('.thumb.board')
+  const ticket = page.locator('.car-handle')
+  assert.ok(await ticket.isVisible() && !await page.evaluate(() => clod.game.state.fling.foot.drive.busy))
+  assert.equal(await ticket.locator('b').textContent(), action)
+  await shot(name + (action === 'Exit' ? '-exit' : '-board'))
+  await tap('.thumb.board')
+  assert.ok(await ticket.isHidden())
 }

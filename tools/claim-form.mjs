@@ -174,7 +174,8 @@ try {
     const dist = () => camera.position.distanceTo(game.ragdoll.position(new T.Vector3()))
     const before = dist()
     game.state.fling.claim.feat('Fare', 150)
-    tap('Enter')
+    bot.endWalk()
+    step(1, 1 / 60, false) // the frame that settles the confirmed walk
     const filed = dist(), mirrors = game.rig.driverView.active
     step(1, 1 / 60, true)
     return { before, filed, mirrors, after: dist(), active: game.rig.driverView.active, state: game.state.kind }

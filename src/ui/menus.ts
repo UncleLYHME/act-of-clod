@@ -15,7 +15,7 @@ import type { Device, Input } from '../core/input.ts'
 import { controlsPage } from './controls.ts'
 import { button, h } from './dom.ts'
 import { preferences } from './preferences.ts'
-import { holdPage, type Limbo, type LivePage } from './hold.ts'
+import { ENDINGS, holdPage, type Limbo, type LivePage } from './hold.ts'
 import { newsPage } from './news.ts'
 import { version, versionButton } from './version.ts'
 import { RELEASES, unread } from '../rules/releases.ts'
@@ -204,9 +204,26 @@ export class Menus {
   pause(save: Save, limbo: Limbo, o: { resume: () => void; restart: () => void; menu: () => void; guide?: Guide }): void {
     const again = (): void => this.pause(save, limbo, o)
     const guide = o.guide
-    const page = holdPage(limbo, { ...o, map: guide ? () => this.map(guide, o.resume, again) : undefined, controls: () => this.controls(again), settings: () => this.settings(save, again), dial: (n) => this.act.sound('dial', n - 1), talk: () => this.act.sound('adviser') }, (b) => this.back(this.focused(b)))
+    const page = holdPage(limbo, {
+      resume: o.resume, map: guide ? () => this.map(guide, o.resume, again) : undefined,
+      restart: () => this.checkExit('restart', limbo, o.restart, again, true),
+      menu: () => this.checkExit('menu', limbo, o.menu, again, true),
+      controls: () => this.controls(again), settings: () => this.settings(save, again),
+      dial: (n) => this.act.sound('dial', n - 1), talk: () => this.act.sound('adviser'),
+    }, (b) => this.back(this.focused(b)))
     this.open('hold', page.node, version())
     this.live = page
+  }
+
+  /** Keep the safe choice focused. Neither the keypad number that opened
+   * the page nor Start on a controller can accept the destructive choice. */
+  checkExit(action: 'menu' | 'restart' | 'sling', limbo: Limbo, accept: () => void, back: () => void, fromPause = false): void {
+    const [title, detail] = ENDINGS[action === 'restart' ? limbo.again : action]
+    const stay = this.back(this.focused(button(fromPause ? 'Cancel' : 'Keep playing', back, { class: 'main' })))
+    const leave = button(title, accept, { class: 'quiet' })
+    leave.dataset.confirm = action
+    this.open('decision', h('section', { class: 'panel', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'decision-title', 'aria-describedby': 'decision-detail' },
+      h('h2', { id: 'decision-title' }, title + '?'), h('p', { id: 'decision-detail' }, detail), h('div', { class: 'row' }, stay, leave)))
   }
 
   controls(back: () => void): void {

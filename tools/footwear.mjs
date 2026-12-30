@@ -116,8 +116,8 @@ try {
       check(d.nearby === van, 'no door')
       let count = 0, miss = 0
       for (const exit of [false, true]) {
-        tap('KeyC')
-        wait()
+        tap('KeyC'); wait()
+        tap('KeyC'); wait()
         check(d.transfer, 'no transfer')
         for (let i = 0; d.transfer && i < 290; i++, wait()) {
           const { progress, path } = d.transfer

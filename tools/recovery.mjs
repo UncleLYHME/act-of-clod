@@ -128,6 +128,8 @@ try {
         park(body, 78.88, -113, true)
         need(drive.car === car && recovery.offer === car && !g.walker.body.isEnabled(), 'thrown through the roof')
         tap('KeyC')
+        need(!drive.busy && drive.intent.pending?.leaving, 'climbed out on first tap')
+        tap('KeyC')
         need(drive.transfer?.leaving, 'no climb out of the overturned car')
         bot.transfer(false)
         const near = g.walker.pos.clone()
@@ -280,6 +282,8 @@ try {
       await button(reason === 'restart' ? /Restart free roam/ : /Quit to menu/).tap()
       await wait(3)
     }
+    await page.locator(reason === 'menu' ? '[data-confirm=menu]' : '[data-confirm=restart]').tap()
+    await wait(3)
     const result = await page.evaluate(() => {
       const { recovery, lift, a, body } = rig, { game: g } = clod
       return [g.state.kind, recovery.active, recovery.truck.root.visible, lift.busy, a.wear.missing, body.translation().z < -90]

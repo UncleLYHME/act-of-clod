@@ -35,7 +35,7 @@ Three dares are always open, twenty-five clauses pay once, eighteen secrets are 
 
 ## A first walk
 
-Pick **Play → Free roam → Start**. Turn right towards **Suits You**. The purple awning and number **18** mark the entrance. Walk up to the door to push it open, or press **C** to work the handle yourself. Walk through and press **C** again when **Close** appears to pull it shut behind you. Sprint into a closed door to smash it to pieces.
+Pick **Play → Free roam → Start**. Turn right towards **Suits You**. The purple awning and number **18** mark the entrance. Walk up to the door to push it open, or tap **E** to work the handle yourself. Walk through and tap **E** again when **Close** appears to pull it shut behind you. Sprint into a closed door to smash it to pieces.
 
 Follow the hall past the numbered rooms and look for the stairs. The brass stripe leads round the landing and up the second flight. Head back to ground level to leave through the yard.
 
@@ -45,13 +45,15 @@ For a timed run, pick **Routes** on the street map. The first stop starts the cl
 
 For a $4,000 high dive, climb the six flights of the clock tower. Smack the red pull with **Q** to ring the bell. When the rail drops, step onto the gold arrows and press **F** or tap **Dive**. Aim for the fountain.
 
-In One fling, press **E** to step off the sling onto the roof. You can also set out on foot where you landed after a claim. Damage on foot pays a quarter.
+In One fling, press **E** to step off the sling onto the roof. You can also set out on foot where you landed after a claim. Damage on foot pays a quarter. To end a walk, press **Enter** and choose **Back to the sling**.
 
 If an angry driver knocks you down, tap **W**, **↑** or **Space**. You can press it while you're falling. You'll roll to your feet once you land and have a moment to get away. Hold a direction to keep moving.
 
 ## A first drive
 
-Look for **Get in** beside a parked car or van. Press **C** to open the door, climb in and pull it shut. Try the other side if the door is blocked. Press **V** for the view from the driver's seat, **H** for headlights and **C** to brake and get out.
+Stand beside a parked car or van and **hold E** until the bar fills. Or tap **E** twice within two seconds. The first tap shows the vehicle’s name. If you change your mind, walk away or let the bar run out. Once you confirm, Gary opens the door, climbs in and pulls it shut. Try the other side if the door is blocked.
+
+Press **V** for the view from the driver’s seat and **H** for headlights. Hold **E** or tap it twice to brake and get out. A single tap lets you keep driving.
 
 Open **M → Places** and pin **Taxi shift**. Follow the solid line by car or the dots on foot. Get in a taxi, stop in a yellow bay facing the arrows and honk with **F**. Wait for the passenger to shut the door. Honk at the destination to let them out. Easy corners and a clean ride earn a $75 tip. Four fares make a shift.
 
@@ -59,7 +61,7 @@ Prefer cargo? Honk at five postboxes in the red van or serve four pink bays in t
 
 Hit a wall hard enough and you can lose a wheel. Hold **Space** between the blue posts at **Rear End Repairs** for a service.
 
-If you roll the car, you stay in your seat. Press **C** to climb out through a clear door once the car settles. Both doors blocked? Press **T** when the tow is offered.
+If you roll the car, you stay in your seat. Hold **E** to climb out through a clear door once the car settles. Both doors blocked? Press **T** when the tow is offered.
 
 ## A day out
 
@@ -82,9 +84,10 @@ Pick up whatever you like. The hints on screen change to match, and menus work w
 | Tantrum (goes bang) | F | RB / R1 | **Tantrum** |
 | Grab and hang on | Shift or left button | RT / R2 | **Grab** |
 | Strike a pose for style money | 1 2 3 4 | D-pad | **Pose** |
-| Finish now | Enter | X / Square | **Finish** |
-| Start again (Five flings and Bowling: end this fling) | R | Y / Triangle | From pause |
-| Get off the sling, or back on | E | X / Square | **Get off**, **Sling** |
+| Finish a fling | Enter | X / Square | **Finish** |
+| Start again or end the current fling | R | Y / Triangle | From pause |
+| Step off the sling | E | X / Square | **Get off** |
+| End a walk or drive | Enter, then confirm | X / Square, then confirm | **Sling**, then confirm |
 | Walk | WASD or arrows | Left stick | Left thumb |
 | Look around | Mouse or IJKL | Right stick | Drag |
 | Street map or floor plan | M | View / Share | Tap the map |
@@ -93,8 +96,9 @@ Pick up whatever you like. The hints on screen change to match, and menus work w
 | Get up after a punch | Move or tap Space | Left stick or A / Cross | **Get up** |
 | Smack | Q or left button | LB / L1 | **Smack** |
 | Dive | F | RB / R1 | **Dive** |
-| Open or close a door | C or right button | B / Circle | **Open** or **Close** |
-| Enter or leave a parked vehicle | C or right button | B / Circle | **Get in** or **Exit** |
+| Open or close a door | E | B / Circle | **Open** or **Close** |
+| Take or release the mower | E | B / Circle | **Mow** or **Let go** |
+| Enter or leave a vehicle | Hold E or tap twice | Hold B / Circle or tap twice | Hold or double-tap **Get in** or **Exit** |
 | Drive and reverse | W and S | RT and LT / R2 and L2 | Hold **Gas** or drag down on the steering pad |
 | Steer | A and D | Left stick | Left thumb |
 | Look back | Hold Shift | LB / L1 | **Rear** |
@@ -103,9 +107,13 @@ Pick up whatever you like. The hints on screen change to match, and menus work w
 | Headlights | H | Click left stick | **Lights** |
 | Recover a stranded car | T | Map → Call tow | **Call a tow** |
 | Brake | Space | A / Cross | **Brake** |
-| Pause | Esc | Start / Options | Pause button |
+| Pause | Esc or P | Start / Options | Pause button |
 
-Pause and pick Controls to see your keyboard, controller or phone drawn out. Press a button and it lights up and says what it does. While paused, dial the number shown on an option to pick it.
+**C** and the right mouse button also work on doors, mowers and vehicles. Use the same button for both taps.
+
+Press **?** or pick **Controls** from pause to try the buttons on a drawing of your keyboard, controller or phone. While paused, dial the number shown on an option to pick it.
+
+Ending a walk, restarting Free roam and quitting from pause all ask first. **Keep playing** or **Cancel** starts selected. Use the arrows or **Tab** to change your choice and **Enter** to select it. **Esc** or **B / Circle** backs out.
 
 Phones work either way up. On an iPhone, Share, then Add to Home Screen, gets rid of the address bar. Settings has look speed, upside-down look and controller rumble.
 

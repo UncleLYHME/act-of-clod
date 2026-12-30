@@ -117,7 +117,7 @@ try {
     step(5, 1 / 60, false)
     const t = g.town.tower
     if (!g.state.fling?.foot || !t.standing || t.bell.knocked || t.board.unlocked || t.hinge.rotation.z !== 0 || g.guide.target) return false
-    input.press('KeyE'); input.release('KeyE'); step(3, 1 / 60, false)
+    bot.endWalk(); step(3, 1 / 60, false)
     return g.state.kind === 'aim' && g.mode.id === 'single'
   }), 'Tower did not reset')
   // Repeat the last few paces with an early press and from the end of the

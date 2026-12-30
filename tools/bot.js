@@ -121,14 +121,36 @@ bot.pictures = async () => {
 }
 /** Whoever is in the chair. */
 bot.me = () => clod.save.people[clod.save.outfit]
-/** After tapping Drive or Exit, step through braking, approaching and
- * handling the door. Fail if we never made it across the sill. */
+/** Follow the safe default with a deliberate choice. */
+bot.confirm = action => {
+  const dialog = document.querySelector('[role="alertdialog"]')
+  const leave = dialog?.querySelector('[data-confirm="' + action + '"]')
+  if (!leave || !dialog.querySelector('[data-back]')?.matches(':focus')) throw Error('Expected confirmation for ' + action + ' with cancel focused')
+  leave.click()
+}
+bot.endWalk = (code = 'Enter') => {
+  const { input, step } = clod
+  input.press(code)
+  input.release(code)
+  step(1, 1 / 60, false)
+  bot.confirm(code === 'Enter' ? 'sling' : 'restart')
+}
+/** Give a pending keyboard request its second tap, then step through
+ * braking, approaching and handling the door. A hold runs its own course.
+ * Real mouse, controller and touch cases must confirm with that device. */
 bot.transfer = driving => {
-  const { game, step } = clod
+  const { game, input, step } = clod
+  let confirmed = false
   for (let frame = 0; frame < 320; frame++) {
     const d = game.state.fling?.foot?.drive
-    if (!d || d.blocked) break
+    if (!d || d.blocked && !d.intent.pending) break
     if (!d.transfer && !!d.car === driving) return frame
+    const p = d.intent.pending
+    if (p && !p.holding && !confirmed && p.leaving !== driving && (p.key === 'KeyC' || p.key === 'KeyE')) {
+      input.press(p.key)
+      input.release(p.key)
+      confirmed = true
+    }
     step(1, 1 / 60, false)
   }
   throw new Error(driving ? 'failed to board' : 'failed to step out')

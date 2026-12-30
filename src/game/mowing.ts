@@ -78,11 +78,11 @@ export class Mowing {
         this.braking = false
         return this.stop()
       }
-      if (c.cancel) {
+      if (c.use) {
         this.dropping = true
         this.braking = c.y > .1
       }
-    } else if (this.nearby && c.cancel) {
+    } else if (this.nearby && c.use) {
       this.held = this.nearby
       this.braking = false
       this.nearby = undefined

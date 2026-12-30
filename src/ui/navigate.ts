@@ -11,6 +11,7 @@ export class Navigator {
   private readonly back: () => void
   private readonly held = new Set<number>()
   private way: Way | null = null
+  private centreStick = false
   private wait = 0
   /** Somebody mashing the flop button should not sign the form by accident. */
   private page: Element | null = null
@@ -20,6 +21,16 @@ export class Navigator {
     this.root = root
     this.back = back
     addEventListener('keydown', (e) => {
+      const decision = this.root.firstElementChild?.classList.contains('decision')
+      // A key held to steer, jump or brake belongs to the street. It must
+      // neither move the choice to Quit nor activate a newly focused button.
+      if (decision && e.repeat) { e.preventDefault(); return }
+      if (decision && e.key === 'Tab') {
+        e.preventDefault()
+        const choices = [...this.root.querySelectorAll<HTMLButtonElement>('button')]
+        choices.find(b => b !== this.focused)?.focus()
+        return
+      }
       const way = ARROWS[e.code]
       // on the controls page they are being tried out, like everything else
       if (!way || !this.open || e.target instanceof HTMLSelectElement || this.trying) return
@@ -52,7 +63,10 @@ export class Navigator {
       }
     })
     const page = this.root.firstElementChild
-    if (page !== this.page) this.grace = page?.classList.contains('claim') ? 0.7 : 0
+    if (page !== this.page) {
+      this.grace = page?.classList.contains('claim') ? 0.7 : 0
+      this.centreStick = !!page?.classList.contains('decision')
+    }
     this.page = page
     this.grace -= dt
     if (!this.open || this.grace > 0) return
@@ -64,9 +78,15 @@ export class Navigator {
     const [x = 0, y = 0] = pad.axes, far = Math.max(Math.abs(x), Math.abs(y)) > 0.55, down = (i: number): boolean => pad.buttons[i]?.pressed ?? false
     const way: Way | null = down(PAD.up) ? 'up' : down(PAD.down) ? 'down' : down(PAD.left) ? 'left' : down(PAD.right) ? 'right' : !far ? null : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up'
     this.wait -= dt
-    if (way && (way !== this.way || this.wait <= 0)) {
+    if (!way) this.centreStick = false
+    if (way && !this.centreStick && (way !== this.way || this.wait <= 0)) {
       this.wait = way === this.way ? 0.12 : 0.38
       this.go(way)
+      if (page?.classList.contains('decision')) {
+        this.centreStick = true
+        // Pressing A while moving the stick is not a separate confirmation.
+        return
+      }
     }
     this.way = way
     this.root.querySelectorAll('.shop-list, .sheet').forEach((e) => { e.scrollTop += (Math.abs(pad.axes[3] ?? 0) > 0.2 ? (pad.axes[3] ?? 0) : 0) * 900 * dt })
@@ -75,7 +95,7 @@ export class Navigator {
       else if (b === PAD.b) this.back()
       else if (b === PAD.start) this.root.querySelector<HTMLElement>('.btn.main:not(:disabled, .shop-page *)')?.click()
       else if (b === PAD.lb || b === PAD.rb) this.tab(b === PAD.rb ? 1 : -1)
-      if (!this.open) return
+      if (this.root.firstElementChild !== page) return
     }
   }
 

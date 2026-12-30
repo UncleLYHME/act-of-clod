@@ -14,12 +14,22 @@ function crash(hz = 60, front = true, speed = 22) {
   physics.add(car)
   car.sync()
   physics.world.step()
-  const intent = { lookX: 0, lookY: 0, x: 0, y: 0, changeView: false, grab: false, cancel: false, file: false }
+  const intent: Parameters<WreckView['frame']>[2] = { lookX: 0, lookY: 0, x: 0, y: 0, changeView: false, grab: false, file: false }
   const frame = (cab = false) => view.frame(physics, car, intent, cab, 1.6, 1 / hz)
   assert.equal(frame(), false)
   wear.strike(1, speed, -.9, front ? 1 : -1)
   return { car, physics, view, frame, intent, wear }
 }
+
+test('pressing the handle returns control of the view immediately', () => {
+  const { frame, intent } = crash()
+  for (let i = 0; i < 36; i++) frame()
+  assert.ok(frame())
+  intent.use = 'KeyE'
+  assert.equal(frame(), false)
+  intent.use = undefined
+  assert.equal(frame(), false)
+})
 
 test('the lens shows the damaged wheel, gives control back immediately and never cuts twice', () => {
   for (const hz of [30, 60, 120]) for (const front of [true, false]) {

@@ -263,7 +263,7 @@ try {
   await keyboard.up('Space')
   assert.deepEqual(await engaged(), [])
   // The orbiting receipt must keep the occupant in the moving seat.
-  for (const key of ['e', 'r']) {
+  for (const key of ['Enter', 'r']) {
     await start('clear')
     const car = await page.evaluateHandle(() => {
       const { game: g } = clod
@@ -272,6 +272,7 @@ try {
       return g.state.fling.foot.drive.car
     })
     await tap(key)
+    await page.evaluate(key => bot.confirm(key === 'Enter' ? 'sling' : 'restart'), key)
     await step(45)
     const filed = await car.evaluate(car => {
       const { game: g, THREE: T } = clod

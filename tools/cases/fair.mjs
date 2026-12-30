@@ -51,7 +51,7 @@ export default [
       input.press('Space'); step(30, 1 / 60, false); need(game.sling.pull > 0.2, 'did not pull')
       click(); step(20, 1 / 60, false); need(game.state.kind === 'aim' && game.sling.pull < 0.2, 'did not let go: ' + game.sling.pull)
       input.release('Space'); step(2, 1 / 60, false); need(game.state.kind === 'aim', 'flung anyway')
-      need(!input.lit().has('RightMouse'), 'still held down')
+      need(!input.lit().has('MouseRight'), 'still held down')
       return true
     })()`,
   },

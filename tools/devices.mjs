@@ -1,6 +1,6 @@
 // Plays a fling from the title screen with only a controller, and again with only fingers. node tools/devices.mjs [keys|pad|touch|upright]
 import { launch, ready } from './browser.mjs'
-import { bindings, pointerLock } from './device-input.mjs'
+import { bindings, pointerLock, confirmWithKeys, confirmWithPad, touchHandle } from './device-input.mjs'
 
 const need = (ok, what) => { if (!ok) throw new Error(`expected ${what}`) }
 async function start(browser, o) {
@@ -80,7 +80,7 @@ const runs = {
     need(await page.evaluate("document.querySelector('.lcd output').textContent === '00:08'"), 'the clock to run')
     await shot('keys-hold')
     need((await hit('3')).title === 'Controls', '3 for the controls')
-    for (const [key, id, does] of [['f', 'KeyF', 'tantrum'], ['q', 'KeyQ', 'smack'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['j', 'KeyJ', 'look round'], ['v', 'KeyV', 'switch driving view'], ['h', 'KeyH', 'headlights'], ['g', 'KeyG', 'G does nothing']]) {
+    for (const [key, id, does] of [['e', 'KeyE', 'get in or out'], ['f', 'KeyF', 'tantrum'], ['q', 'KeyQ', 'smack'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['j', 'KeyJ', 'look round'], ['v', 'KeyV', 'switch driving view'], ['h', 'KeyH', 'headlights'], ['g', 'KeyG', 'G does nothing']]) {
       await page.keyboard.down(key)
       await step(30)
       need(await lit(page) === id && (await says(page)).includes(does), `${key} to light up, got ${await lit(page)}: ${await says(page)}`)
@@ -114,7 +114,7 @@ const runs = {
     need(await view() === before, 'the camera to go back to where it was')
     need((await step()).title === undefined, '1 to carry on')
     await hit('p')
-    need((await hit('2')).kind === 'aim', '2 to start again')
+    await confirmWithKeys(hit, '2', 'Start again', 'aim')
     const pitch = () => page.evaluate(() => clod.game.sling.pitch)
     const aim = await pitch()
     await page.keyboard.down('i'); await step(10); await page.keyboard.up('i')
@@ -126,8 +126,8 @@ const runs = {
     need((await hit('p')).title === 'On hold', 'P to pause on the sling')
     await step(200)
     await shot('keys-hold-sling')
-    need((await hit('5')).kind === 'menu', '5 to quit')
-    await frontDoor(t, 'keys', () => hit('c'), async () => {
+    await confirmWithKeys(hit, '5', 'Quit to menu', 'menu')
+    await frontDoor(t, 'keys', () => hit('e'), async () => {
       await page.mouse.click(640, 360, { button: 'right' })
       await step()
     })
@@ -232,7 +232,7 @@ const runs = {
     await tap(0)
     need(await page.evaluate('clod.game.walker.vel.y') > 2, 'A to jump')
     await step(70)
-    await tap(2)
+    await confirmWithPad(stick, tap, step)
     const off = await step(2)
     need(off.kind === 'aim', `X to go back to the sling, not to ${off.kind}`)
     await page.evaluate("clod.game.town.life.wild = false; clod.game.toMenu(); clod.game.play('roam')")
@@ -245,6 +245,8 @@ const runs = {
     await tap(12)
     await tap(0)
     need(await page.evaluate('!!clod.game.guide.target'), 'A to pin an address')
+    await tap(1)
+    need(await page.locator('.car-handle').isVisible() && !await page.evaluate(() => clod.game.state.fling.foot.drive.busy), 'B to ask first')
     await tap(1)
     need(await page.evaluate('!!clod.game.state.fling.foot?.drive.transfer?.approaching'), 'to be walking to the car door')
     await tap(4)
@@ -289,7 +291,9 @@ const runs = {
     await set(0, true)
     await step(18)
     await set(0, false)
-    await tap(1)
+    await set(1, true)
+    await step(25)
+    await set(1, false)
     await page.evaluate(() => bot.transfer(false))
     need(await page.evaluate('!clod.game.state.fling.foot.drive.car'), 'B to leave the car')
     await frontDoor(t, 'pad', () => tap(1))
@@ -389,7 +393,9 @@ async function thumbs(browser, viewport, name) {
   await tap('.thumb.flop')
   need(await page.evaluate('clod.game.walker.vel.y') > 2, 'Jump to jump')
   await step(70)
-  need((await tap('.thumb.finish')).kind === 'aim', 'to go back to the sling')
+  need((await tap('.thumb.finish')).focus === 'Keep playing', 'Sling to ask before ending the walk')
+  await shot(name + '-confirm')
+  need((await tap('[data-confirm=sling]')).kind === 'aim', 'to go back to the sling')
   await page.evaluate('clod.game.toMenu(); clod.game.menus.shop(clod.save, "hat"); clod.step(60, 1 / 60, false); bot.pictures()')
   await shot(`${name}-store`)
   await page.evaluate('clod.game.browse(null); clod.game.town.life.wild = false; clod.game.toMenu()')
@@ -405,7 +411,7 @@ async function thumbs(browser, viewport, name) {
   await tap('.directory button')
   need(await page.evaluate('!!clod.game.guide.target'), 'a tap to pin an address')
   await down(5, viewport.width * 0.2, viewport.height * 0.74)
-  await tap('.thumb.board')
+  await touchHandle(t, tap, name, 'Get in')
   need(await page.locator('.stick:not(.rest)').isVisible(), 'the held stick to stay visible while boarding')
   await page.evaluate(() => bot.transfer(true))
   need(await page.evaluate('!!clod.game.state.fling.foot.drive.car'), 'Get in to board')
@@ -433,7 +439,7 @@ async function thumbs(browser, viewport, name) {
   await tap('.thumb.rage')
   need(await page.evaluate('clod.game.rig.driverView.active'), 'releasing Rear to return to the driver')
   need(await page.evaluate('clod.game.state.fling.foot.drive.horn > 0'), 'Horn to honk')
-  await tap('.thumb.board')
+  await touchHandle(t, tap, name, 'Exit')
   await page.evaluate(() => bot.transfer(false))
   need(await page.evaluate('!clod.game.state.fling.foot.drive.car && !clod.game.rig.driverView.active'), 'Exit to get out')
   need(await lights.isHidden(), 'headlight button hidden on foot')

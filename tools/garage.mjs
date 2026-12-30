@@ -25,6 +25,7 @@ try {
     const wait = seconds => step(Math.max(1, Math.round(seconds * hz)), 1 / hz, false)
     const tick = () => wait(0)
     const tap = key => { input.press(key); input.release(key); tick() }
+    const exit = () => { tap('KeyE'); tap('KeyE') }
     const ready = () => lift.hint(g.walker.pos, true)
     const broken = () => rig.windows.some(w => w.broken)
     const debris = () => physics.things.filter(o => o.state !== 'gone' && ['Loose wheel', 'Front bumper'].includes(o.name)).length
@@ -235,7 +236,7 @@ try {
     need(vertex >= 0 && Math.abs((panel.array[vertex] - panel.crushed[vertex]) / delta - lift.feeder.progress) < .001,
       'bodywork did not travel with the jig')
     input.release('Space')
-    tap('KeyC')
+    exit()
     wait(1.04)
     lift.draw()
     need(!bumpers().length && !feeds().length && brokenLamp.frame.position.distanceTo(before) < .001 &&
@@ -263,7 +264,7 @@ try {
     tap('KeyV')
     wait(.6)
     input.release('Space')
-    tap('KeyC')
+    exit()
     wait(.18)
     need(lift.busy && drive.car && !drive.transfer, 'got out in midair')
     bot.transfer(false)
@@ -276,7 +277,7 @@ try {
       wait(delay)
       input.release('Space')
       const y = lift.raised
-      tap('KeyC')
+      exit()
       need(lift.raised <= y + .03, 'jump up on cancel')
       if (delay < 1.8) need(!feeds().length, 'cancel left a spare on standby')
       bot.transfer(false)

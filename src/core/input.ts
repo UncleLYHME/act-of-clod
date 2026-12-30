@@ -2,9 +2,13 @@ import { clamp } from './math.ts'
 
 /** What somebody is holding. The hints and buttons on screen follow the last one that was touched. */
 export type Device = 'keys' | 'pad' | 'touch'
+const USE = ['KeyE', 'KeyC', 'MouseRight', 'TouchUse'] as const
+export type UseKey = typeof USE[number] | 'Pad1'
 
 export interface Controls {
   device: Device
+  /** Time between input samples, before slow motion and the physics step limit. */
+  elapsed: number
   /** Steering, camera relative: x right, y forward. */
   x: number
   y: number
@@ -28,6 +32,10 @@ export interface Controls {
   /** Once per fling: everything at once. */
   tantrum: boolean
   retry: boolean
+  /** A fresh interaction and the button still down, if any. Never a request to end a walk. */
+  use?: UseKey
+  useHeld?: UseKey
+  useCancelled?: boolean
   file: boolean
   cancel: boolean
   pause: boolean
@@ -99,7 +107,10 @@ export class Input {
         return this.press('Slash')
       }
       if (e.code === 'Slash') return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) if (this.wantLock) e.preventDefault()
+      // Holding Enter through a page change must not accept the next focused button.
+      if (e.repeat && e.code === 'Enter') e.preventDefault()
       if (e.repeat) return
       this.press(e.code)
     })
@@ -108,7 +119,7 @@ export class Input {
         if (!helpKeys.size) this.release('Slash')
       } else if (e.code !== 'Slash') this.release(e.code)
     })
-    addEventListener('blur', () => { helpKeys.clear(); this.keys.clear(); this.button = false })
+    addEventListener('blur', () => { helpKeys.clear(); this.flush(); this.clicks = 0 })
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.use('touch') }, true)
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' || !this.wantLock) return
@@ -118,8 +129,11 @@ export class Input {
       if (e.button === 0) this.button = true
     })
     // a second button going down while the first is held is not a new pointer
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.wantLock && this.device === 'keys') this.tapped.add('RightMouse') })
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.button = false })
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.wantLock && this.device === 'keys') this.press('MouseRight') })
+    addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.button = false
+      if (e.button === 2) this.release('MouseRight')
+    })
     for (const kind of ['pointerdown', 'pointerup', 'pointermove', 'pointercancel'] as const) addEventListener(kind, (e) => {
       if (e.pointerType === 'touch') return
       this.clicks = e.buttons
@@ -158,6 +172,12 @@ export class Input {
   }
   release(code: string): void {
     this.keys.delete(code)
+  }
+  /** A phone can take a finger back before its first press has even been read. */
+  cancelTouchUse(): void {
+    this.release('TouchUse')
+    this.tapped.delete('TouchUse')
+    this.tapped.add('CancelUse')
   }
   look(dx: number, dy: number): void {
     this.dx += dx
@@ -219,14 +239,14 @@ export class Input {
     else if (this.device === 'touch' && k > 0.35) navigator.vibrate?.(Math.round(12 + k * 40))
   }
 
-  read(dt: number, driving = false, walking = false): Controls {
+  read(dt: number, driving = false, walking = false, elapsed = dt): Controls {
     const k = this.keys, hit = (...c: string[]): boolean => c.some((x) => this.tapped.has(x)), held = (...c: string[]): boolean => c.some((x) => k.has(x))
     const turn = 0.0022 * this.sensitivity
     // Independent aim and movement for keyboards and browsers without pointer lock.
     const look = (positive: string, negative: string) =>
       (Number(k.has(positive) || hit(positive)) - Number(k.has(negative) || hit(negative))) * dt * this.sensitivity
     const c: Controls = {
-      device: this.device,
+      device: this.device, elapsed,
       sprint: this.stick.sprint,
       x: clamp((held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0) + this.stick.x, -1, 1),
       y: clamp((held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0) + this.stick.y, -1, 1),
@@ -237,7 +257,8 @@ export class Input {
       smack: walking && hit('KeyQ', 'MouseLeft'),
       changeView: driving && hit('KeyV'),
       headlights: driving && hit('KeyH'),
-      flop: hit('Space'), jumpHeld: held('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter', 'KeyE'), cancel: hit('RightMouse', 'KeyC'), pause: hit('Escape', 'KeyP'),
+      use: USE.find(code => this.tapped.has(code)), useHeld: USE.find(code => k.has(code)), useCancelled: hit('CancelUse'),
+      flop: hit('Space'), jumpHeld: held('Space'), tantrum: hit('KeyF'), retry: hit('KeyR'), file: hit('Enter'), cancel: hit('MouseRight', 'KeyC'), pause: hit('Escape', 'KeyP'),
       stunt: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex((d) => k.has(d)),
       tow: hit('KeyT'), map: hit('KeyM'), help: hit('Slash'),
     }
@@ -288,7 +309,8 @@ export class Input {
     }
     c.flop = tap(PAD.a) || c.flop
     c.jumpHeld ||= down(PAD.a)
-    c.cancel = tap(PAD.b) || c.cancel
+    if (tap(PAD.b)) { c.use = 'Pad1'; c.cancel = true }
+    if (down(PAD.b)) c.useHeld = 'Pad1'
     c.retry = tap(PAD.y) || c.retry
     c.file = tap(PAD.x) || c.file
     c.pause = tap(PAD.start) || c.pause

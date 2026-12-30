@@ -2,8 +2,17 @@ import type { Input } from '../core/input.ts'
 import { money } from '../core/math.ts'
 import { h, replay, svg } from './dom.ts'
 
+/** Name the outcome before a player commits to it, on the phone and in play. */
+export const ENDINGS = {
+  menu: ['Quit to menu', 'You’ll lose any unpaid claim. You keep your earnings and stamps.'],
+  roam: ['Restart free roam', 'The insurers will settle your claim. You’ll start on the street in a rebuilt town, with your stamps and earnings.'],
+  sling: ['Back to the sling', 'Your walk will end and the insurers will settle your claim.'],
+  settle: ['End this fling', 'The insurers will settle this fling. The damage stays for the next one.'],
+  aim: ['Reset sling', 'You’ll keep this turn, the damage and your score so far.'],
+  retry: ['Start again', 'You’ll start again with a fresh town and lose any unpaid claim.'],
+} as const
 /** What the game is being held in the middle of. */
-export interface Limbo { doing: 'sitting' | 'flying' | 'walking'; height: number; total: number; again: string }
+export interface Limbo { doing: 'sitting' | 'flying' | 'walking'; height: number; total: number; again: Exclude<keyof typeof ENDINGS, 'menu'> }
 export interface HoldActions { resume(): void; restart(): void; controls(): void; settings(): void; menu(): void; map?: () => void; dial(digit: number): void; talk(): void }
 /** A page that moves while everything else does not. */
 export interface LivePage {
@@ -57,7 +66,7 @@ export function holdPage(limbo: Limbo, act: HoldActions, first: (b: HTMLButtonEl
     h('div', { class: 'line' }, said, handset()),
     h('div', { class: 'base' },
       h('div', { class: 'lcd' }, h('h2', {}, 'On hold'), clock, h('span', {}, { sitting: 'Held in the sling, owed nothing', flying: `Held at ${limbo.height.toFixed(0)} m, owed ${money(limbo.total)}`, walking: `Held on foot, owed ${money(limbo.total)}` }[limbo.doing]), queue),
-      h('div', { class: 'keypad' }, on, key(2, limbo.again, act.restart), key(3, 'Controls', act.controls), key(4, 'Settings', act.settings), key(5, 'Quit to menu', act.menu), act.map && key(6, 'Street map', act.map))))
+      h('div', { class: 'keypad' }, on, key(2, ENDINGS[limbo.again][0], act.restart), key(3, 'Controls', act.controls), key(4, 'Settings', act.settings), key(5, ENDINGS.menu[0], act.menu), act.map && key(6, 'Street map', act.map))))
   first(on)
   let time = 0, next = PATIENCE, place = 4000 + Math.floor(Math.random() * 900), move = 2, n = 0
   const show = (): void => { queue.textContent = `You are number ${place.toLocaleString('en-US')}` }

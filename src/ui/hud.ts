@@ -42,6 +42,11 @@ export class Hud {
   private readonly pull = h('i')
   private readonly pullBox = h('div', { class: 'meter pull' }, h('span', {}, 'Red tape'), h('div', {}, this.pull))
   private readonly keys = h('div', { class: 'keys' })
+  private readonly action = h('strong')
+  private readonly button = h('b')
+  private readonly meter = h('i', { 'aria-hidden': 'true' })
+  private readonly handle = h('div', { class: 'car-handle', role: 'status', hidden: true },
+    this.action, h('span', {}, 'Hold ', this.button, ' or tap again'), this.meter)
   private readonly note = h('div', { class: 'note' })
   private readonly grab = h('div', { class: 'grab', hidden: true }, 'Click to take hold of the mouse')
   private readonly tally = h('div', { class: 'tally' })
@@ -73,7 +78,7 @@ export class Hud {
     new ResizeObserver(() => this.root.style.setProperty('--jobs', `${jobs.offsetHeight}px`)).observe(jobs)
     new ResizeObserver(() => this.root.style.setProperty('--headline', `${this.live.offsetHeight}px`)).observe(this.live)
     this.root.append(h('div', { class: 'corner' }, h('div', { class: 'claim-slip' }, this.total, this.slip), h('div', { class: 'meters' }, this.nerveBox, this.pullBox, this.directory.node)), jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
-    this.root.prepend(this.directory.marker, this.tow)
+    this.root.prepend(this.directory.marker, this.tow, this.handle)
     parent.append(this.root)
   }
 
@@ -114,6 +119,7 @@ export class Hud {
   }
   begin(tally: string): void {
     this.directory.reset()
+    this.handle.hidden = true
     this.tow.hidden = true
     this.root.classList.remove('flying', 'roaming', 'printed')
     this.paper = 0
@@ -136,7 +142,10 @@ export class Hud {
     this.tally.hidden = !tally
   }
   setTally(text: string): void {
-    if (this.tally.textContent !== text) this.tally.textContent = text
+    if (this.tally.textContent !== text) {
+      this.tally.textContent = text
+      this.tally.hidden = !text
+    }
   }
   inspected(stamp: Stamp): void {
     this.directory.file(`✓ ${stamp.mark}` + (stamp.fee ? ` +${money(stamp.fee)}` : ''))
@@ -144,6 +153,7 @@ export class Hud {
 
   street(dt: number, guide: Guide, drive?: Drive, highDive = false, tip?: string): void {
     this.driving = !!drive?.car
+    this.offerDoor(drive)
     this.tow.hidden = !drive || !guide.canTow
     if (!this.tow.hidden) {
       const shortcut = document.documentElement.dataset.device === 'pad' ? (isPlayStation() ? 'Share · Map' : 'View · Map') : 'T'
@@ -155,10 +165,25 @@ export class Hud {
     const where = tip ?? place
     const progress = drive ? guide.progress : ''
     this.root.classList.toggle('car-name', !!drive?.car && !progress && !guide.trial && where === drive.car.name)
-    this.setTally(progress ? (guide.trial ? `${progress}\n${where}` : progress) : where)
+    this.setTally(progress ? (guide.trial && where ? `${progress}\n${where}` : progress) : where)
     this.root.classList.toggle('roaming', !!drive)
     this.paper = this.fresh.length ? 4.5 : Math.max(0, this.paper - dt)
     this.root.classList.toggle('printed', this.paper > 0)
+  }
+
+  /** Always show a pending choice, including with teaching hints disabled. */
+  private offerDoor(drive?: Drive): void {
+    const request = drive?.intent.pending
+    this.handle.hidden = !request
+    if (!drive || !request) return
+    const { car, leaving, key } = request
+    const label = leaving ? drive.overturned ? 'Climb out' : 'Get out' : 'Get in'
+    const title = key === 'TouchUse' && !drive.overturned ? car.name : label + ' · ' + car.name
+    const press = key === 'TouchUse' ? leaving ? 'Exit' : 'Get in'
+      : key === 'MouseRight' ? 'right mouse' : key === 'Pad1' ? isPlayStation() ? '○' : 'B' : key.slice(3)
+    if (this.action.textContent !== title) this.action.textContent = title
+    if (this.button.textContent !== press) this.button.textContent = press
+    this.meter.style.transform = 'scaleX(' + drive.intent.progress + ')'
   }
 
   line(l: Line): void {
@@ -327,7 +352,7 @@ export class Hud {
     const mode = device + (this.driving ? '-drive' : '-walk')
     const moving = moment?.kind === 'foot' && this.directory.glance
     if (moving) this.practised.add(mode)
-    const list = moment ? hints(device, moment, moving ? 'moving' : this.practised.has(mode) ? 'rest' : 'first') : []
+    const list = moment && this.handle.hidden ? hints(device, moment, moving ? 'moving' : this.practised.has(mode) ? 'rest' : 'first') : []
     const text = list.map((k) => k.join()).join()
     if (text === this.keyText) return
     this.keyText = text

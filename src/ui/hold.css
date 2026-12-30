@@ -27,6 +27,12 @@
 .btn.key.main { grid-column: 1 / -1; min-height: 66px; background: var(--marker); color: var(--ink); font: 26px/1.1 var(--shout); }
 .btn.key.main:hover { background: #ffe07a; }
 
+.decision { display: grid; background: rgb(19 27 56 / .42); }
+.decision .panel { position: relative; max-width: 470px; }
+.decision h2 { font-size: clamp(23px, 4.6cqw, 32px); line-height: 1.14; text-wrap: balance; }
+.decision .row { padding-bottom: 8px; }
+.decision .btn { flex: auto; min-height: 44px; }
+
 /* ---- what the buttons do */
 .manual { display: grid; padding: 16px; }
 .controls { display: flex; flex-direction: column; margin: auto; width: min(960px, 100%); padding: 16px 26px 12px; background: var(--paper); border: 4px solid var(--ink); border-radius: 12px; box-shadow: 0 10px 0 rgb(28 36 68 / .5); }

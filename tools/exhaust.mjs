@@ -51,6 +51,7 @@ try {
       input.release('KeyW')
       need(idle.start.equals(old) && car.spec.object.position.distanceTo(old) > 2.25, 'cloud glued to the moving car')
       tap('KeyC')
+      tap('KeyC')
       for (let i = 0; i < hz * 4 && g.state.fling.foot.drive.car; i++) advance()
       advance(2 * hz)
       need(!plume.mesh.visible && !active().length, 'exhaust continued after leaving')

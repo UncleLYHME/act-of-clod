@@ -563,7 +563,8 @@ export class Game {
       slow = s.fling.slow
     } else if (s.kind === 'menu') this.seat(dt)
     if (s.kind === 'flight' || s.kind === 'claim') this.sling.update(dt * slow, false)
-    if (c.retry) this.retry()
+    // A confirmed return can be awaiting settlement between two frames.
+    if (c.retry && !(s.kind === 'flight' && s.fling.done)) this.retry()
 
     const fling = this.state.kind === 'flight' ? this.state.fling : null
     this.paid = false
@@ -655,7 +656,7 @@ export class Game {
   }
   private updateAim(dt: number, c: Controls): void {
     const s = this.sling
-    if (c.file && this.mayLeave) return this.hopOff()
+    if ((c.use === 'KeyE' || c.file) && this.mayLeave) return this.hopOff()
     s.turn(c.lookX * 0.55 + c.x * dt * 0.7, c.lookY * 0.55 - c.y * dt * 0.6)
     if (!c.pull) this.refused = false
     if (c.cancel && this.charging) {

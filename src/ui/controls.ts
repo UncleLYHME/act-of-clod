@@ -10,9 +10,10 @@ interface Sheet { sling: readonly Row[]; air: readonly Row[]; foot: readonly Row
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], WASD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', ...ARROWS], CROSS = ['Pad12', 'Pad13', 'Pad14', 'Pad15']
 const LOOK = ['MouseMove', 'KeyI', 'KeyJ', 'KeyK', 'KeyL']
 const KEYS: Sheet = {
-  sling: [['Aim', 'Mouse / WASD', [...LOOK, ...WASD], 'move'], ['Hold to fling', 'Left click / Space', ['MouseLeft', 'Space'], 'act'], ['Think again', 'Right click / C', ['MouseRight', 'KeyC'], 'menu'], ['Get off and walk', 'E', ['KeyE'], 'menu']],
-  air: [['Steer', 'W A S D', WASD, 'move'], ['Look round', 'Mouse / IJKL', LOOK, 'move'], ['Flop', 'Space', ['Space'], 'act'], ['Hold to grab', 'Shift / Left click', ['ShiftLeft', 'ShiftRight', 'MouseLeft'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Tantrum', 'F', ['KeyF'], 'bang'], ['Finish now', 'Enter or E', ['Enter', 'KeyE'], 'menu']],
-  foot: [['Use doors or cars', 'C', ['KeyC'], 'act'], ['Smack', 'Q / Left click', ['KeyQ', 'MouseLeft'], 'bang'], ['Walk or drive', 'W A S D', WASD, 'move'], ['Look round', 'Mouse / IJKL', LOOK, 'move'], ['Run or look back', 'Hold Shift', ['ShiftLeft', 'ShiftRight'], 'act'], ['Jump or brake', 'Space', ['Space'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Dive or sound horn', 'F', ['KeyF'], 'bang'], ['Switch driving view', 'V', ['KeyV'], 'move'], ['Headlights', 'H', ['KeyH'], 'act'], ['Street map', 'M', ['KeyM'], 'menu'], ['Call a tow', 'T', ['KeyT'], 'act'], ['Back to the sling', 'Enter or E', ['Enter', 'KeyE'], 'menu']],
+  sling: [['Aim', 'Mouse / WASD', [...LOOK, ...WASD], 'move'], ['Hold to fling', 'Left click / Space', ['MouseLeft', 'Space'], 'act'], ['Think again', 'Right click / C', ['MouseRight', 'KeyC'], 'menu'], ['Get off and walk', 'E', ['KeyE'], 'act']],
+  air: [['Steer', 'W A S D', WASD, 'move'], ['Look round', 'Mouse / IJKL', LOOK, 'move'], ['Flop', 'Space', ['Space'], 'act'], ['Hold to grab', 'Shift / Left click', ['ShiftLeft', 'ShiftRight', 'MouseLeft'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Tantrum', 'F', ['KeyF'], 'bang'], ['Finish now', 'Enter', ['Enter'], 'menu']],
+  foot: [['Doors or mower', 'E / C / Right click', ['KeyE', 'KeyC', 'MouseRight'], 'act'],
+    ['Get in or out', 'Hold E or tap twice', ['KeyE', 'KeyC', 'MouseRight'], 'act'], ['Smack', 'Q / Left click', ['KeyQ', 'MouseLeft'], 'bang'], ['Walk or drive', 'W A S D', WASD, 'move'], ['Look round', 'Mouse / IJKL', LOOK, 'move'], ['Run or look back', 'Hold Shift', ['ShiftLeft', 'ShiftRight'], 'act'], ['Jump or brake', 'Space', ['Space'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Dive or sound horn', 'F', ['KeyF'], 'bang'], ['Switch driving view', 'V', ['KeyV'], 'move'], ['Headlights', 'H', ['KeyH'], 'act'], ['Street map', 'M', ['KeyM'], 'menu'], ['Call a tow', 'T', ['KeyT'], 'act'], ['Back to the sling', 'Enter', ['Enter'], 'menu']],
   always: [['Start again or end fling', 'R', ['KeyR'], 'menu'], ['Pause', 'Esc or P', ['Escape', 'KeyP'], 'menu'], ['Show controls', '? or /', ['Slash'], 'menu']],
 }
 const padSheet = (ps: boolean): Sheet => {
@@ -20,14 +21,15 @@ const padSheet = (ps: boolean): Sheet => {
   return {
     sling: [['Aim', 'Either stick', ['StickL', 'StickR'], 'move'], ['Pull back, let go to fling', `Hold ${n('RT or A', 'R2 or ✕')}`, ['Pad7', 'Pad0'], 'act'], ['Think again', n('B', '○'), ['Pad1'], 'menu'], ['Get off and walk', n('X', '□'), ['Pad2'], 'menu']],
     air: [['Steer', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Flop', n('A', '✕'), ['Pad0'], 'act'], ['Grab and hang on', `Hold ${n('RT or LT', 'R2 or L2')}`, ['Pad7', 'Pad6'], 'act'], ['Strike a pose', 'D-pad', CROSS, 'act'], ['Tantrum', n('RB or LB', 'R1 or L1'), ['Pad5', 'Pad4'], 'bang'], ['Finish now', n('X', '□'), ['Pad2'], 'menu']],
-    foot: [['Use doors or cars', n('B', '○'), ['Pad1'], 'act'], ['Walk or steer', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Run or drive / reverse', n('RT / LT', 'R2 / L2'), ['Pad7', 'Pad6'], 'act'], ['Smack or look back', n('LB', 'L1'), ['Pad4'], 'bang'], ['Jump or brake', n('A', '✕'), ['Pad0'], 'act'], ['Strike a pose', 'D-pad', CROSS, 'act'], ['Dive or sound horn', n('RB', 'R1'), ['Pad5'], 'bang'], ['Switch driving view', n('Click RS', 'R3'), ['Pad11'], 'move'], ['Headlights', n('Click LS', 'L3'), ['Pad10'], 'act'], ['Street map', n('View', 'Share'), ['Pad8'], 'menu'], ['Back to the sling', n('X', '□'), ['Pad2'], 'menu']],
+    foot: [['Doors or mower', n('B', '○'), ['Pad1'], 'act'],
+      ['Get in or out', `Hold ${n('B', '○')} or tap twice`, ['Pad1'], 'act'], ['Walk or steer', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Run or drive / reverse', n('RT / LT', 'R2 / L2'), ['Pad7', 'Pad6'], 'act'], ['Smack or look back', n('LB', 'L1'), ['Pad4'], 'bang'], ['Jump or brake', n('A', '✕'), ['Pad0'], 'act'], ['Strike a pose', 'D-pad', CROSS, 'act'], ['Dive or sound horn', n('RB', 'R1'), ['Pad5'], 'bang'], ['Switch driving view', n('Click RS', 'R3'), ['Pad11'], 'move'], ['Headlights', n('Click LS', 'L3'), ['Pad10'], 'act'], ['Street map', n('View', 'Share'), ['Pad8'], 'menu'], ['Back to the sling', n('X', '□'), ['Pad2'], 'menu']],
     always: [['Start again or end fling', n('Y', '△'), ['Pad3'], 'menu'], ['Pause', n('Menu', 'Options'), ['Pad9'], 'menu']],
   }
 }
 const TOUCH: Sheet = {
   sling: [['Aim', 'Drag anywhere', ['Drag'], 'move'], ['Pull back, let go to fling', 'Hold Pull', ['Pull'], 'act'], ['Change your mind', 'Think again', ['Cancel'], 'menu'], ['Get off and walk', 'Get off', ['Finish'], 'menu']],
   air: [['Steer', 'Left thumb', ['Stick'], 'move'], ['Look round', 'Right thumb', ['Look'], 'move'], ['Flop', 'Flop', ['Flop'], 'act'], ['Grab and hang on', 'Hold Grab', ['Grab'], 'act'], ['Strike a pose', 'Pose', ['Pose'], 'act'], ['Tantrum', 'Tantrum', ['Rage'], 'bang'], ['Finish now', 'Finish', ['Finish'], 'menu']],
-  foot: [['Use doors or cars', 'Open / Get in', ['Grab', 'Exit'], 'act'], ['Smack or switch view', 'Smack / View', ['Smack'], 'bang'], ['Walk. Push further to run', 'Left thumb', ['Stick'], 'move'],
+  foot: [['Doors or mower', 'Tap the action', ['Grab'], 'act'], ['Get in or out', 'Hold or tap twice', ['Exit'], 'act'], ['Smack or switch view', 'Smack / View', ['Smack'], 'bang'], ['Walk. Push further to run', 'Left thumb', ['Stick'], 'move'],
     ['Steer or reverse', 'Drag sideways or down', ['Steer'], 'move'], ['Accelerate', 'Hold Gas', ['Gas'], 'act'], ['Look round', 'Right thumb', ['Look'], 'move'], ['Jump or brake', 'Jump / Brake', ['Flop', 'Brake'], 'act'], ['Pose or look back', 'Pose / Rear', ['Pose'], 'act'], ['Dive or sound horn', 'Dive / Horn', ['Rage'], 'bang'], ['Headlights', 'Lights', ['Lights'], 'act'], ['Recover a wreck', 'Call a tow', ['Tow'], 'menu'], ['Street or floor map', 'Tap the map', ['Map'], 'menu'], ['Back to the sling', 'Sling', ['Finish'], 'menu']],
   always: [['Pause, or start again', 'II', ['Pause'], 'menu']],
 }
@@ -57,17 +59,19 @@ export function controlsPage(device: Device, back: HTMLButtonElement, pick: () =
     }
     for (const r of rows) r.li.classList.toggle('lit', only ? r === only : r.row[2].some((id) => id !== 'MouseMove' && ids.has(id)))
   }
+  const action = (row: Row): string => row[0] === 'Get in or out'
+    ? 'hold or tap twice to get in or out' : row[0].toLowerCase()
   /** What these do, in words. */
   const explain = (ids: ReadonlySet<string>): string => {
     const found = rows.filter((r) => r.row[2].some((id) => ids.has(id)))
-    if (found.length) return ORDER.map((w) => [w, found.filter((r) => r.when === w).map((r) => r.row[0].toLowerCase()).join(' and ')] as const).filter(([, does]) => does).map(([w, does]) => `${WHEN[w]}: ${does}.`).join(' ')
+    if (found.length) return ORDER.map((w) => [w, found.filter((r) => r.when === w).map((r) => action(r.row)).join(' and ')] as const).filter(([, does]) => does).map(([w, does]) => `${WHEN[w]}: ${does}.`).join(' ')
     const name = [...ids][0]?.replace(/^(Key|Digit|Pad)/, '') ?? ''
     return shown === 'keys' && name ? `${name} does nothing. It never has.` : 'That one does nothing. It never has.'
   }
   /** Nothing pressed: back to whatever is being pointed at. */
   const rest = (): void => {
     light(over?.ids ?? new Set(), over?.use)
-    if (over) says.textContent = over.use ? `${WHEN[over.use.when]}: ${over.use.row[0].toLowerCase()}.` : explain(over.ids)
+    if (over) says.textContent = over.use ? `${WHEN[over.use.when]}: ${action(over.use.row)}.` : explain(over.ids)
   }
   const point = (at: typeof over): void => {
     over = at

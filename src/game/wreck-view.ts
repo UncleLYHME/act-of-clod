@@ -5,7 +5,7 @@ import { RAPIER, type Physics } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import { GROUPS } from './overlook.ts'
 
-type Intent = Pick<Controls, 'lookX' | 'lookY' | 'grab' | 'changeView' | 'cancel' | 'file' | 'x' | 'y'>
+type Intent = Pick<Controls, 'lookX' | 'lookY' | 'grab' | 'changeView' | 'use' | 'file' | 'x' | 'y'>
 
 /** A one-off look at the corner that took the blow. Keep the normal
  * chase running underneath so looking round or driving away wins at once. */
@@ -49,7 +49,7 @@ export class WreckView {
     this.front = front
     this.rear = rear
     if (this.time === Infinity) return false
-    if (c.lookX || c.lookY || c.grab || c.changeView || c.cancel || c.file || !disabled && cab) {
+    if (c.lookX || c.lookY || c.grab || c.changeView || c.use || c.file || !disabled && cab) {
       this.time = Infinity
       return false
     }

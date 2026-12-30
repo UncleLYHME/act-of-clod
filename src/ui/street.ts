@@ -227,9 +227,10 @@ export class Street {
       }
       if (drive.car === post.van && (!g.target || symbol === 'post') && post.current) return 'Air Mail · ' + post.progress + ' collected'
       if (drive.car === ices.van && (!g.target || symbol === 'ices') && ices.current) return 'Split Second Ices · ' + ices.progress + ' served'
-      return drive.car.name
+      return drive.intent.pending ? '' : drive.car.name
     }
     if (drive.nearby) {
+      if (drive.intent.pending) return ''
       const { name, spec: { motor, axles } } = drive.nearby
       if (axles?.wear.damaged) return `Get in · ${name} · Damaged`
       return motor ? `Get in · ${name} · ${Math.round(motor.top * 3.6)}\u00a0km/h` : `Get in · ${name}`

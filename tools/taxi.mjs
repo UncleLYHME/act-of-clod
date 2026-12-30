@@ -103,6 +103,7 @@ try {
     const clearLeft = wall(-1)
     const latch = []
     tap('KeyC')
+    tap('KeyC')
     for (let i = 0; i < 220; i++) {
       wait()
       if (passenger.angle > .35) latch.push(driver.transfer ? 'driver' : 'rider')
@@ -140,6 +141,7 @@ try {
     g.stroll(door, Math.atan2(normal.x, -normal.z), false, () => {})
     wait(22)
     tap('KeyC')
+    tap('KeyC')
     // At one physics step per frame the driver sits down one whole
     // frame before the town cancels the fare in the previous cab.
     for (let i = 0; i < 650 && !g.state.fling.foot.drive.car; ++i) step(1, 1 / 120, false)
@@ -156,7 +158,7 @@ try {
     wait(47)
     need(passenger.angle > .1, 'no open door before filing')
     g.state.fling.claim.feat('Already earned', 200)
-    tap('KeyE')
+    bot.endWalk()
     wait(16)
     need(g.state.kind === 'claim' && shut() && !taxi.hired && !seat.who, 'filed with the door open')
     fresh()

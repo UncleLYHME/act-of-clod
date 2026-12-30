@@ -128,16 +128,18 @@ try {
   const cars = await page.evaluate(() => window.cars)
   console.log(JSON.stringify({ width, height, quality, weather, load, gpu, cars }))
   await report('start', 'walk')
-  await page.keyboard.press('c')
-  await wait(() => clod.game.state.fling?.foot?.drive.car)
+  await page.keyboard.down('e')
+  await wait(() => clod.game.state.fling?.foot?.drive.car && !clod.game.state.fling.foot.drive.busy)
+  await page.keyboard.up('e')
   await page.evaluate(() => window.begin('accelerate'))
   await page.keyboard.down('w')
   try { await wait(() => sample.at(-1)?.stage === 'stopped') } finally { await page.keyboard.up('w') }
   const road = await report('drive', 'car')
   for (const stage of ['left', 'right', 'brake']) assert.ok(road.some(x => x.stage === stage), stage)
   assert.ok(road.at(-1).speed < 1 && road.some(x => x.speed >= 44))
-  await page.keyboard.press('c')
-  await wait(() => clod.game.state.fling?.foot && !clod.game.state.fling.foot.drive.car && clod.game.walker.grounded)
+  await page.keyboard.down('e')
+  await wait(() => clod.game.state.fling?.foot && !clod.game.state.fling.foot.drive.car && !clod.game.state.fling.foot.drive.busy && clod.game.walker.grounded)
+  await page.keyboard.up('e')
   // A driver can stop against a shop window. Start the foot race on the same
   // clear stretch of pavement regardless of traffic and the braking distance.
   await page.evaluate(() => clod.game.play('roam'))

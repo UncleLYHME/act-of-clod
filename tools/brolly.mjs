@@ -91,6 +91,9 @@ try {
     at(x + 1.68, .18, start + .43, -Math.PI / 2)
     const drive = g.state.fling.foot.drive
     tap('KeyC')
+    wait()
+    need(drive.intent.pending && b.opening === 1, 'folded before confirming entry')
+    tap('KeyC')
     let folded = 0, shut = 0
     for (let n = 1; n <= 212; ++n) {
       wait()

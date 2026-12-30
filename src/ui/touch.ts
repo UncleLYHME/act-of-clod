@@ -52,7 +52,8 @@ export class TouchPad {
       for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(kind, e => {
         if (!fingers.delete(e.pointerId) || fingers.size) return
         b.classList.remove('on')
-        up()
+        if (b === this.buttons.car && kind !== 'pointerup') input.cancelTouchUse()
+        else up()
       })
       return b
     }
@@ -66,7 +67,7 @@ export class TouchPad {
       }, () => input.release('Gas')),
       // one thumb does it all: hold to pull, slide to aim, let go to fling
       tow: make('tow', 'Call a tow', tap('KeyT')),
-      car: make('board', 'Get in', tap('KeyC')),
+      car: make('board', 'Get in', ...hold('TouchUse')),
       lights: make('lights', 'Lights', tap('KeyH')),
       pull: make('pull', 'Pull', ...hold('Pull'), true), cancel: make('cancel', 'Think again', tap('KeyC')),
       smack: make('smack', 'Smack', () => tap(this.driving ? 'KeyV' : 'KeyQ')()),

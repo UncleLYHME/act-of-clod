@@ -21,6 +21,12 @@ const FULL = `(() => { const { game } = clod, c = game.hud
 const fling = "clod.game.toMenu(); clod.save.settings; bot.fling({ yaw: 0.05, pitch: 0.4 }); clod.step(40, 1 / 60, false); clod.game.town.life.notices; "
 const roam = "clod.game.toMenu(); clod.game.play('roam'); clod.step(12, 1 / 60, false); "
 const drive = roam + "clod.input.press('KeyC'); clod.input.release('KeyC'); bot.transfer(true); clod.step(32, 1 / 60, false); clod.game.guide.target = clod.game.guide.addresses[0]"
+const handle = `;(() => {
+  const { game, input } = clod, code = input.device === 'touch' ? 'TouchUse' : 'KeyE'
+  game.guide.target = game.guide.addresses[0]
+  input.press(code)
+  input.release(code)
+})()`
 // A room payment can start a chain while the news and map are visible.
 const linked = `(() => {
   const g = clod.game
@@ -48,6 +54,9 @@ const PAGES = {
   preferences: "clod.game.toMenu(); clod.game.menus.settings(clod.save, () => {}, true); document.querySelector('.radio footer button:last-child').click()", aim: "clod.game.toMenu(); clod.game.play('annual'); clod.step(4, 1 / 60, false)",
   walk: "clod.game.toMenu(); clod.game.play('single'); clod.step(3, 1 / 60, false); clod.input.press('KeyE'); clod.input.release('KeyE'); clod.step(20, 1 / 60, false)",
   roam,
+  boarding: roam + handle,
+  leaving: drive + handle,
+  decision: roam + "clod.input.press('KeyR'); clod.input.release('KeyR')",
   indoor,
   linked: indoor + ';' + linked,
   floorplan: indoor + "; clod.input.press('KeyM'); clod.input.release('KeyM')",
@@ -98,7 +107,7 @@ const AUDIT = (touch) => {
     }
     if (touch && control && !e.closest('.part')) { const t = e.closest('label') ?? e, b = t.getBoundingClientRect(); if (Math.min(b.width, b.height) < 40) bad.add(`hard to hit ${b.width.toFixed(0)}x${b.height.toFixed(0)}: ${say(e)}`) }
   }
-  const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .meters:not(:has(.street:not([hidden]))), .street, .pin, .dials, .keys, .chain, .strip, .thumb, .stick.rest, .rest span, .fps')].filter(seen)
+  const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .meters:not(:has(.street:not([hidden]))), .street, .pin, .dials, .keys, .chain, .strip, .thumb, .stick.rest, .rest span, .fps, .car-handle')].filter(seen)
   for (const [i, a] of hud.entries()) for (const b of hud.slice(i + 1)) { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); const round = (e) => e.matches('.thumb') && getComputedStyle(e).borderRadius === '50%', apart = Math.hypot((p.left + p.right - q.left - q.right) / 2, (p.top + p.bottom - q.top - q.bottom) / 2); if (w > 3 && h > 3 && !(round(a) && round(b) && apart > (p.width + q.width) / 2 - 2)) bad.add(`${name(a)} on top of ${name(b)}`) }
   const controls = [...root.querySelectorAll('.menus button')].filter(seen), corner = controls.find((e) => e.matches('.version'))
   if (corner) {
@@ -116,7 +125,7 @@ const AUDIT = (touch) => {
     if (touch) dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }))
   }
   // what most people came for should not have to be looked for
-  for (const e of root.querySelectorAll('.menus .main:not(.ware *), .menus [data-back]')) { const r = e.getBoundingClientRect(); if (seen(e) && (r.bottom > H + 1 || r.top < -1)) bad.add(`has to be scrolled to: ${say(e)}`) }
+  for (const e of root.querySelectorAll('.menus .main:not(.ware *), .menus [data-back], .decision [data-confirm]')) { const r = e.getBoundingClientRect(); if (seen(e) && (r.bottom > H + 1 || r.top < -1)) bad.add(`has to be scrolled to: ${say(e)}`) }
   for (const s of root.querySelectorAll('.sheet, .sheet *')) if (s.scrollWidth > s.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(s).overflowX) && !s.matches('.shop-page .shop-tabs')) bad.add(`scrolls sideways: ${name(s)}`)
   return [...bad]
 }
@@ -128,6 +137,7 @@ let wrong = 0
 const THERE = {
   title: '.menus .logo', play: '.setup-page', goals: '.clause-list', secrets: '.clause-list', news: '.sheet.panel', store: '.shop-page', settings: '.radio', preferences: '.preferences', hold: '.phone', controls: '.uses', claim: '.form',
   roam: '.hud .street', indoor: '.street.indoors canvas', floorplan: '.floor-plan', driving: '.street .dials', map: '.atlas', places: '.atlas .map-symbol', routes: '.routes',
+  boarding: '.car-handle', leaving: '.car-handle', decision: '.decision [data-confirm]',
   linked: '.hud.roaming .chain.on ~ .live.on',
   traffic: '.hud.roaming:has(.street.filed .dials:not([hidden]) + .pin:not([hidden])) .chain.on ~ .live.on',
   aim: () => clod.game.state.kind === 'aim', walk: () => clod.game.state.kind === 'flight' && !!clod.game.state.fling.foot, flight: () => clod.game.state.kind === 'flight' && !document.querySelector('.menus .sheet'),
@@ -179,7 +189,7 @@ await Promise.all(Array.from({ length: Math.min(Number(process.env.WORKERS ?? 5)
       await page.setViewportSize({ width, height })
       await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height])
       // off the phone first, or the town stays on hold
-      await page.evaluate(`document.querySelector('.menus [data-back]')?.click(); document.querySelector('[data-digit="5"]')?.click(); clod.step(2, 1 / 60, false); 0`)
+      await page.evaluate(`document.querySelector('.menus [data-back]')?.click(); document.querySelector('[data-digit="5"]')?.click(); document.querySelector('[data-confirm=menu]')?.click(); clod.step(2, 1 / 60, false); 0`)
       // nobody has been here before, on any size
       await page.evaluate('localStorage.clear();asFramed();clod.game.toMenu();Object.assign(clod.save, JSON.parse(asNew));bot.clean();clod.save.people.gary.cash=1284500;clod.save.lifetime=640000;localStorage.setItem("act-of-clod.upright", 1);0')
       // the pages are what matters: a big picture takes a computer without a graphics card for ever
@@ -197,6 +207,7 @@ await Promise.all(Array.from({ length: Math.min(Number(process.env.WORKERS ?? 5)
         if (bad.length) console.log(`${size} ${name}\n   ${bad.slice(0, 9).join('\n   ')}${bad.length > 9 ? `\n   and ${bad.length - 9} more` : ''}`)
         await page.screenshot({ path: `shots/sizes/${name}-${size}.png` })
         await page.evaluate('for (const a of held) a.play()')
+        if (name === 'decision') await page.evaluate("document.querySelector('.decision [data-back]').click(); clod.step(2, 1 / 60, false)")
         if (['map', 'places', 'floorplan', 'routes'].includes(name)) await page.evaluate("document.querySelector('.atlas [data-back]').click(); clod.step(2, 1 / 60, false)")
       }
     } catch (e) {

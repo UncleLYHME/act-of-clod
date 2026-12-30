@@ -72,7 +72,7 @@ export class Transfer {
     path.start.y = climb ? (path.door.van ? -.82 : -.66) : at.y - origin.y
     const start = this.look(1).clone()
     this.angles = frameDoor(w.physics, start, this.look(0), this.yaw, climb?.side ?? path.door.side)
-    // Come round the bumper first if C was pressed from behind or in front.
+    // Come round the bumper first if approached from behind or in front.
     const local = delta.copy(w.walker.pos).sub(origin).applyAxisAngle(axis, -this.yaw)
     if (!exit && path.door.side * local.x < jamb(path.door.van).width + .25) {
       this.waypoint = new THREE.Vector3(path.start.x, 0, local.z).applyQuaternion(flat).add(origin)

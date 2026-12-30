@@ -102,8 +102,8 @@ try {
       tap('KeyF')
       advance()
       const sounds = heard
-      tap('KeyC')
-      advance()
+      tap('KeyC'); advance()
+      tap('KeyC'); advance()
       check(drive.busy && !drive.transfer && wear.flinch > 0 && drive.release === wear.flinch, 'exit jumped over the returning palm')
       advance(Math.ceil(hz * .36))
       check(drive.transfer?.leaving && !drive.release, 'exit input lost')
@@ -115,8 +115,8 @@ try {
       const before = heard
       tap('KeyF')
       advance(Math.round(hz * .08))
-      tap('KeyC')
-      advance()
+      tap('KeyC'); advance()
+      tap('KeyC'); advance()
       bot.transfer(false)
       check(!drive.car && !button.position.z && heard === before, 'cancelled tap sounded after exit')
 

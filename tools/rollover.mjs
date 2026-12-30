@@ -12,6 +12,7 @@ try {
     let hz = 60, drive, car, body, axles
     const tick = (n = 1) => step(n, 1 / hz, false), wait = s => tick(Math.round(s * hz))
     const tap = code => { input.press(code); input.release(code); tick() }
+    const useDoor = () => { tap('KeyE'); tap('KeyE') }
     const need = (ok, why) => {
       if (!ok) throw Error(why + ' ' + JSON.stringify({ hz, car: car?.name, p: body?.translation(), q: body?.rotation() }))
     }
@@ -28,7 +29,7 @@ try {
         g.stroll(v(-1.68, 0, .72).applyQuaternion(home.q).add(home.p), Math.atan2(dir.x, -dir.z), false, () => {})
       }
       wait(.3)
-      tap('KeyC')
+      useDoor()
       bot.transfer(true)
       drive = g.state.fling.foot.drive
       car = drive.car
@@ -94,7 +95,7 @@ try {
       input.release('KeyW')
       need(guide.recovery.offer === car && Math.abs(body.translation().z + 113) < .3, 'drove away while inverted')
       need(document.body.innerText.includes('Overturned') && document.body.innerText.includes('Get out'), 'missing exit hint')
-      tap('KeyC')
+      useDoor()
       climb(angle === Math.PI / 2 ? 1 : -1)
     }
     // The car can be nearly stationary at the top of a bounce. Even
@@ -102,7 +103,7 @@ try {
     seat(false, 60)
     wait(.6)
     flip(Math.PI, 1.65)
-    tap('KeyC')
+    useDoor()
     seated()
     need(!guide.recovery.offer, 'called a tow at the top of a bounce')
     for (let i = 0; !drive.transfer && i < 240; ++i) tick()
@@ -115,7 +116,7 @@ try {
     need(!drive.car && walker.body.isEnabled() && walker.pos.distanceTo(landing) < 1, 'pulled back inside after landing')
     seat(false, 60)
     flip(Math.PI * .56, 3.8, 4)
-    tap('KeyC')
+    useDoor()
     wait(.31)
     seated()
     need(!guide.recovery.offer, 'called a tow in the air')
@@ -134,14 +135,14 @@ try {
     wait(2)
     barrier(80.6)
     tick(4)
-    tap('KeyC')
+    useDoor()
     climb(1)
     seat(false, 60)
     flip(Math.PI)
     wait(2)
     barrier(77.4)
     tick(4)
-    tap('KeyC')
+    useDoor()
     seated()
     need(drive.blocked && guide.recovery.offer === car && document.body.innerText.includes('No room to get out'), 'blocked both doors without help')
     tap('KeyT')

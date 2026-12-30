@@ -13,7 +13,8 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
   if (m.kind === 'pulling') return [['Let go', 'Fling'], [key('Right mouse', 'B', '○'), 'Think again']]
   if (m.kind === 'aim') return [[key('Mouse', 'Stick'), 'Aim'], [key('Hold left mouse', 'Hold RT', 'Hold R2'), 'Pull back'], ...(m.off ? [[key('E', 'X', '□'), 'Get off and walk'] as const] : []), [key('Esc', 'Menu', 'Options'), 'Pause']]
   if (m.kind === 'foot') {
-    const act = (label: string): Hint => [key('C', 'B', '○'), label, true]
+    const act = (label: string): Hint => [key('E', 'B', '○'), label, true]
+    const handle = (label: string): Hint => [key('Hold E', 'Hold B', 'Hold ○'), label, true]
     const map: Hint = [key('M', 'View', 'Share'), m.inside ? 'Floor plan' : 'Street map', true]
     const jump: Hint = [key('Space', 'A', '✕'), 'Jump', true]
     const help: Hint = pad ? [key('', 'Menu', 'Options'), 'Pause', true] : ['?', 'Controls', true]
@@ -24,8 +25,8 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
     if (m.car === 'Exit') {
       const view: Hint = [key('V', 'Click RS', 'R3'), 'View', true]
       if (phase === 'moving') return [[key('Space', 'A', '✕'), 'Brake', true], view, map]
-      if (phase === 'rest') return [act('Get out'), map, help]
-      return [[key('W S', 'RT LT', 'R2 L2'), 'Drive / reverse', true], steer, view, act('Get out'), help]
+      if (phase === 'rest') return [handle('Get out'), map, help]
+      return [[key('W S', 'RT LT', 'R2 L2'), 'Drive / reverse', true], steer, view, handle('Get out'), help]
     }
     if (m.ride) {
       const { exit, action } = m.ride
@@ -33,7 +34,7 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       const move: Hint = [key(exit ?? 'W A S D', 'Left stick'), exit ? 'Walk out' : 'Move', true]
       return [action ? [key('Q', 'LB', 'L1'), action, true] : look, move, jump]
     }
-    const use = m.car ? act(m.car) : jump
+    const use = m.car === 'Get in' ? handle(m.car) : m.car ? act(m.car) : jump
     if (phase === 'first') return [[key('W A S D', 'Left stick'), 'Walk', true], [key('Shift', 'RT', 'R2'), 'Run'], use, smack, help]
     return [use, smack, map]
   }

@@ -119,7 +119,7 @@ try {
       const lines = f.claim.lines.filter(l => l.text === name).map(l => l.amount)
       const time = JSON.parse(localStorage.getItem('act-of-clod.v1')).times?.[id]
       const progress = g.guide.progress, before = save.lifetime
-      input.press('KeyE'); input.release('KeyE'); step(2, 1 / 60, false)
+      bot.endWalk(); step(2, 1 / 60, false)
       return { progress, lines, time, state: g.state.kind, paid: save.lifetime - before, due: f.claim.total - f.advance }
     }, { id, name })
     assert.match(result.progress, /^(New best|Finished) · \d+:\d\d\.\d\d$/)

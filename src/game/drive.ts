@@ -16,6 +16,7 @@ import { paved } from '../world/ground.ts'
 import { handleCost } from './doorway.ts'
 import type { FlingWorld } from './fling.ts'
 import { Transfer } from './transfer.ts'
+import { VehicleUse } from './vehicle-use.ts'
 import type { Encounters, Footfall } from './walker.ts'
 import { clear } from './overlook.ts'
 import { scrape } from './scrape.ts'
@@ -27,6 +28,7 @@ export class Drive {
   car: Thing | null = null
   transfer: Transfer | null = null
   private leaving = false
+  readonly intent = new VehicleUse()
   get busy(): boolean { return this.leaving || !!this.transfer }
   private warning = 0
   get blocked(): boolean { return this.warning > 0 }
@@ -116,6 +118,7 @@ export class Drive {
   }
 
   private seat(car: Thing): void {
+    this.intent.clear()
     this.honk.reset()
     this.kerb = this.hung = this.horn = this.resting = 0
     this.car = car
@@ -152,7 +155,7 @@ export class Drive {
     const { walker, town, physics, sound } = this.world
     this.warning -= dt
     if (this.transfer) {
-      if (this.transfer.approaching && (c.cancel || c.flop || c.tantrum)) {
+      if (this.transfer.approaching && (c.use || c.flop || c.tantrum)) {
         this.stop()
         return false
       }
@@ -173,7 +176,7 @@ export class Drive {
           if (cost < best) { this.nearby = t; best = cost }
         }
       }
-      if (!c.cancel || !this.nearby) return false
+      if (!this.intent.accept(this.nearby, false, c) || !this.nearby) return false
       this.angle = this.nearby.spec.axles?.steer ?? 0
       this.transfer = Transfer.choose(this.world, this.nearby, false, this.angle)
       if (!this.transfer) {
@@ -185,7 +188,7 @@ export class Drive {
       this.nearby = null
       return true
     }
-    if (c.cancel) {
+    if (!this.leaving && this.intent.accept(this.car, true, c)) {
       this.warning = this.delivered = 0
       this.leaving = true
     }
@@ -250,6 +253,7 @@ export class Drive {
   }
 
   stop(): void {
+    this.intent.clear()
     if (this.car?.spec.axles?.meter) this.world.town.districts.taxi.abandon(this.car)
     this.honk.reset()
     this.transfer?.stop()

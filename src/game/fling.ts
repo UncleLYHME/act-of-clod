@@ -154,6 +154,7 @@ export class Fling implements Shaken {
 
   /** Once per rendered frame, before physics. `dt` is real time. */
   control(c: Controls, dt: number): void {
+    if (this.done) return
     const { ragdoll: r, rig, sound } = this.w, game = dt * this.slow
     this.time += game
     this.claim.tick(game)
@@ -176,13 +177,10 @@ export class Fling implements Shaken {
     if (this.strolling) this.rise.control(c, this.w, !!this.foot, game)
     if (this.foot) {
       this.nerve = Math.min(100, this.nerve + game * REST)
-      if (c.file) this.finish()
-      else {
-        // Finish planting both feet before a second tap can start a
-        // jump or a nearby handle can take control of the walker.
-        const onFoot = this.rise.punched ? { ...c, flop: false, cancel: false, tantrum: false } : c
-        this.foot.control(onFoot, rig.heading, game)
-      }
+      // Finish planting both feet before a second tap can start a
+      // jump or a nearby handle can take control of the walker.
+      const onFoot = this.rise.punched ? { ...c, flop: false, use: undefined, tantrum: false } : c
+      this.foot.control(onFoot, rig.heading, game)
       return
     }
     const speed = r.velocity(W).length()
@@ -222,12 +220,9 @@ export class Fling implements Shaken {
     this.quiet = this.claim.lines.length !== this.lines || r.gripping || this.waiting ? 0 : this.quiet + game
     this.lines = this.claim.lines.length
     if (this.strolling) {
-      if (c.file) this.finish()
-      else {
-        const at = this.rise.find(this.w, this.blasts, this.settled, this.quiet, keen)
-        if (at) this.up(at, Math.PI - rig.yaw, true)
-        else if (at === null) this.quiet = 0
-      }
+      const at = this.rise.find(this.w, this.blasts, this.settled, this.quiet, keen)
+      if (at) this.up(at, Math.PI - rig.yaw, true)
+      else if (at === null) this.quiet = 0
       return
     }
     if (this.settled > 1.7 || (this.quiet > PATIENCE && this.air < 6) || this.quiet > PATIENCE * 2 || this.time > TIME_LIMIT || c.file) this.finish()
