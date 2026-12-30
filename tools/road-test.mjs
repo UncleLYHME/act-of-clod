@@ -18,9 +18,13 @@ try {
       bot.clean()
       g.setting({ mode: 'roam', weather, time: 'day' })
       g.play('roam')
-      const traffic = g.town.life.traffic
+      const { traffic, streets } = g.town.life
       traffic.most = 0
       for (const d of traffic.drivers) d.car.leave()
+      // A pedestrian crossing the bonnet changes the measured stopping
+      // distance and can look like reverse input on a sideways drag.
+      streets.tick = Infinity
+      for (const { actor } of streets.people) actor.leave()
       step(10, 1 / 60, false)
     }, weather)
     await tap('c')
@@ -162,6 +166,7 @@ try {
       Object.assign(input.stick, { x: 0.65, y })
       step(12, 1 / 60, false)
       input.stick.x = input.stick.y = 0
+      if (g.state.fling.claim.total) throw Error('impact during steering check')
       return Math.hypot(g.walker.vel.x, g.walker.vel.z)
     }, y))
   }
