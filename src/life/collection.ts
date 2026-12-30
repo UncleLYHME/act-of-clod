@@ -6,9 +6,11 @@ import type { Doors } from '../world/doors.ts'
 import { type Bay, type Glassworks, THRESHOLD } from '../world/glassworks.ts'
 import { handle } from '../world/handles.ts'
 import { GLASSWORKS as SHOP } from '../world/layout.ts'
-import { gap, type Point, towards } from './errand.ts'
+import type { Act } from './acts.ts'
+import { gap, kerb, type Point, towards } from './errand.ts'
 import { roomToOpen, toStreet, type Waypoint } from './exit.ts'
 import { grip } from './grip.ts'
+import { onRoad } from './pavement.ts'
 import type { Post } from './post.ts'
 import type { Streets } from './streets.ts'
 
@@ -46,6 +48,26 @@ function distance(person: Post, path: Point[]): number {
   return path.reduce((total, p, i) => total + gap(path[i - 1] ?? person.actor.at, p), 0)
 }
 
+/** A path from a verge can continue well past the far side of the
+ * road. Look along the next stride, then check traffic in both lanes. */
+function trafficAhead(streets: Streets, at: Point, to: Point): boolean {
+  const d = gap(at, to)
+  if (!d || onRoad(at.x, at.z)) return false
+  const dx = (to.x - at.x) / d, dz = (to.z - at.z) / d
+  const road = (s: number) => onRoad(at.x + s * dx, at.z + s * dz)
+  const coming = (s: number) => streets.coming(at.x + s * dx, at.z + s * dz)
+  const step = Math.min(d, 1.8) / 3
+  for (let i = 1; i <= 3; i++) {
+    const near = step * i
+    if (!road(near)) continue
+    let far = near
+    while (far + 1 <= Math.min(d, 16) && road(far + 1)) far++
+    const lane = (far - near) / 4
+    return coming(near + lane) || lane > 0 && coming(far - lane)
+  }
+  return false
+}
+
 /** An errand ends when two people are standing at the ends of the same
  * unbroken sheet. The shop, its doors and its stock belong to the town. */
 export class Collection {
@@ -58,6 +80,7 @@ export class Collection {
   private trips: Journey[] = []
   private retry = 0
   private readonly avoid = new Map<Thing, number>()
+  private readonly stops = new Map<Post, { point?: Point; retry: number }>()
 
   constructor(site: Site, streets: Streets, shop: Glassworks, doors: Doors, crew: readonly [Post, Post]) {
     this.site = site
@@ -71,7 +94,40 @@ export class Collection {
     this.order = undefined
     this.trips = []
     this.avoid.clear()
+    this.stops.clear()
     this.retry = 0
+  }
+
+  /** Get off the road before arguing, waiting for a partner to get up
+   * or taking a break. A moving vehicle can cut off the first choice. */
+  wait(person: Post, act: Act, h: number, face?: Point): void {
+    const { actor } = person, { at } = actor
+    let stop = this.stops.get(person)
+    if (!stop && onRoad(at.x, at.z)) {
+      stop = { retry: 0 }
+      this.stops.set(person, stop)
+    }
+    if (stop) {
+      if (!stop.point && (stop.retry -= h) <= 0) {
+        const other = this.crew[0] === person ? this.crew[1] : this.crew[0]
+        stop.point = kerb(this.site, this.streets.map, at, this.stops.get(other)?.point ?? other.actor.at)
+        stop.retry = .35
+      }
+      if (stop.point) {
+        const state = towards(this.site, person, stop.point, h, 2.65)
+        if (state === 'there') this.stops.delete(person)
+        if (state === 'blocked') stop.point = undefined
+        return
+      }
+    }
+    if (face) actor.turn(Math.atan2(face.x - at.x, face.z - at.z), 6, h)
+    person.wait(act, h)
+  }
+
+  /** A second impact can land someone on a different pavement entirely. */
+  fallen(person: Post): void {
+    if (this.order || this.retry || this.avoid.size) this.reset()
+    else this.stops.delete(person)
   }
 
   private plan(): void {
@@ -104,6 +160,7 @@ export class Collection {
         return trip(p, path, inside)
       }
       this.trips = [journey(back), journey(front)]
+      this.stops.clear()
       this.order = { bay, entry, pane: bay.next!, front, back }
       return
     }
@@ -116,7 +173,7 @@ export class Collection {
     if (!this.order && (this.retry -= h) <= 0) this.plan()
     const job = this.order
     if (!job) {
-      for (const p of this.crew) p.wait('scratch', h)
+      for (const p of this.crew) this.wait(p, 'scratch', h)
       return
     }
     for (const trip of this.trips) {
@@ -178,6 +235,10 @@ export class Collection {
     const waitingTurn = t.phase === 'street' && path.length === 1 &&
       (leader.phase === 'street' || leader.phase === 'knob' || back.actor.at.z >= THRESHOLD - .6)
     if (!first && (waitingTurn || gap(at, back.actor.at) < .81 && gap(point, back.actor.at) < gap(point, at))) return waiting()
+    if (t.phase === 'street' && !point.via && trafficAhead(this.streets, at, point)) {
+      actor.turn(Math.atan2(point.x - at.x, point.z - at.z), 6, h)
+      return person.wait('lookout', h)
+    }
     const speed = t.phase === 'street' ? 1.57 + Math.min(.6, actor.who.gait.walk * .36) : 1.25
     const state = towards(this.site, person, point, h, speed)
     t.blocked = state === 'blocked' ? t.blocked + h : 0

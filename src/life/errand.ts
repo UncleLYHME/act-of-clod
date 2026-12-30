@@ -3,7 +3,8 @@ import { damp } from '../core/math.ts'
 import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
-import type { Pavement } from './pavement.ts'
+import { reach } from '../world/layout.ts'
+import { onRoad, type Pavement } from './pavement.ts'
 import type { Post } from './post.ts'
 
 export interface Point { x: number; z: number }
@@ -38,6 +39,28 @@ function join(site: Site, map: Pavement, p: Point): number {
     if (next < d2 && clear(site, p, c)) { best = i; d2 = next }
   })
   return best
+}
+
+/** When the errand is interrupted in traffic, look for a clear stretch
+ * of pavement nearby. Include cars and keep the two workers apart. */
+export function kerb(site: Site, map: Pavement, at: Point, partner: Point): Point | undefined {
+  let best: Point | undefined, limit = 12 ** 2
+  for (const c of map.corners) {
+    const d = (at.x - c.x) ** 2 + (at.z - c.z) ** 2
+    if (d >= limit || onRoad(c.x, c.z) || gap(c, partner) < .78 || !clear(site, at, c, true)) continue
+    best = c
+    limit = d
+  }
+  if (best) return best
+  // The ring road has verges but no pavement network. Leave room for
+  // both shoes, even on a bend. Don't step beyond the town boundary.
+  for (let d = 1; d <= 12; d++) for (let i = 0; i < 16; i++) {
+    const angle = i * Math.PI / 8
+    const x = at.x + d * Math.cos(angle), z = at.z + d * Math.sin(angle)
+    if (onRoad(x, z) || reach(x, z) >= .99 || gap({ x, z }, partner) < .78) continue
+    if (onRoad(x + .4, z) || onRoad(x - .4, z) || onRoad(x, z + .4) || onRoad(x, z - .4)) continue
+    if (clear(site, at, { x, z }, true)) return { x, z }
+  }
 }
 
 /** Join the network from behind a building, or get round furniture

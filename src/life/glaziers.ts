@@ -296,6 +296,7 @@ export class Glaziers {
     let ready = true
     for (const [i, p] of crew.entries()) {
       if (!p.recover()) {
+        this.collection.fallen(p)
         // On the stride they stand up, leave the cause of the old fall
         // with the broken sheet. A new accident has its own cause.
         if (p.actor.up) this.site.physics.freed(p.actor.thing)
@@ -304,8 +305,7 @@ export class Glaziers {
       }
       const other = crew[1 - i]!.actor.at
       if (job.kind === 'fetch') continue
-      p.actor.turn(Math.atan2(other.x - p.actor.at.x, other.z - p.actor.at.z), 6, h)
-      p.wait(job.kind === 'row' ? i ? 'sulk' : 'argue' : i ? 'scratch' : 'stand', h)
+      this.collection.wait(p, job.kind === 'row' ? i ? 'sulk' : 'argue' : i ? 'scratch' : 'stand', h, other)
     }
     if (job.kind === 'rest') return
     if (job.kind === 'row') {
@@ -317,8 +317,7 @@ export class Glaziers {
       return
     }
     if (!ready) {
-      this.collection.reset()
-      for (const p of crew) if (p.actor.up) p.wait('gawp', h)
+      for (const p of crew) if (p.actor.up) this.collection.wait(p, 'gawp', h)
       return
     }
     const order = this.collection.step(h)
