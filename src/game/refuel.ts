@@ -3,6 +3,7 @@ import { HAND_DROP, Reach } from '../actor/reach.ts'
 import type { Controls } from '../core/input.ts'
 import { wrap } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
+import { Breakaway } from '../world/fuel/breakaway.ts'
 import { LENGTH } from '../world/fuel/hose.ts'
 import type { Pump } from '../world/fuel/pump.ts'
 import type { FlingWorld } from './fling.ts'
@@ -28,6 +29,7 @@ export type PumpAction = 'Nozzle' | 'Return' | 'Fill' | 'Stop' | 'Cancel'
 export class Refuel {
   private readonly w: FlingWorld
   private readonly hand = new Reach()
+  private readonly pull = new Breakaway()
   readonly tricks: FuelTricks
   private readonly orientation = new THREE.Quaternion()
   private nearby?: Pump
@@ -42,6 +44,8 @@ export class Refuel {
   private approach = 0
   private time = 0
   private canWalkAway = false
+  private tug = 0
+  private glance = 0
   private message = ''
   private left = 0
 
@@ -70,12 +74,13 @@ export class Refuel {
     const lighting = this.tricks.hint
     if (lighting) return lighting
     if (!p) {
-      if (this.tricks.canLight) return 'Fuel trail · Use lighter'
       if (this.left > 0) return this.message
+      if (this.tricks.canLight) return 'Fuel trail · Use lighter'
       if (this.nearby) return 'Pump ' + this.nearby.number + ' · Take the nozzle'
     } else if (this.state === 'take') return 'Pump ' + p.number
     else if (this.state === 'fill' && tank) return 'Filling · ' + tank.percent + '% · ' + p.reading
     else if (this.state === 'hang') return 'Pump ' + p.number + ' · Returning nozzle'
+    else if (this.pull.load > .48) return 'Hose taut · Keep pulling to snap'
     else if (this.tricks.pouring) return 'Pouring · ' + p.reading + ' · Stop to light'
     else if (this.left > 0) return this.message
     else if (this.tricks.canLight) return 'Fuel trail · Back to pump ' + p.number
@@ -93,6 +98,7 @@ export class Refuel {
    * A normal gesture pan can start behind a post and find no clear arc. */
   side(yaw: number): number | undefined {
     const p = this.pump
+    if (this.glance > 0) return this.tug
     if (!p || this.state === 'carry') return
     const across = Math.sin(yaw) * p.side
     if (Math.abs(across) < .06) return 0
@@ -112,11 +118,13 @@ export class Refuel {
   control(c: Controls, free: boolean, heading: number, dt: number): boolean {
     const { walker } = this.w
     this.left -= dt
+    this.glance -= dt
     this.nearby = undefined
     const { tricks } = this
     if (tricks.striking) return true
     tricks.aim(this.pump ? this.state === 'carry' : free, !!this.pump, heading)
     if (tricks.canLight && c.kick && !c.use && !c.smack && !c.flop && !c.tantrum && !c.tow) {
+      this.pull.reset()
       tricks.strike(this.pump ? this.hand : undefined, this.pump && { from: this.pump.outlet, length: LEASH })
       return true
     }
@@ -160,6 +168,7 @@ export class Refuel {
           return true
         }
         tricks.stop()
+        this.pull.reset()
         this.time = this.approach = this.left = 0
         this.canWalkAway = !moving
       }
@@ -208,6 +217,9 @@ export class Refuel {
   }
 
   stop(): void {
+    this.glance = 0
+    this.hand.brace = false
+    this.pull.reset()
     this.tricks.stop()
     this.pump?.release()
     this.nearby = this.pump = this.target = undefined
@@ -221,6 +233,15 @@ export class Refuel {
     const tilt = smooth(this.tricks.tilt, 0, 1)
     const low = this.tricks.lighter?.squat ?? 0
     this.hand.at.set((.346 + .09 * tilt + .081 * low) * sign, .186 - .175 * tilt - .19 * low, .322 - .135 * tilt - .098 * low).applyAxisAngle(up, yaw).add(pos)
+    // The shoulder draws back in two small tugs before the joint gives.
+    const load = this.pull.load
+    this.hand.brace = load > 0
+    this.hand.lean = .08 + smooth(load, 0, .79) * (.39 + .062 * Math.sin(15 * load))
+    if (load) {
+      const strain = smooth(load, 0, .64) * (.49 + .064 * Math.sin(15 * load))
+      this.hand.at.addScaledVector(proposed.subVectors(this.pump!.outlet, pos).setY(0).normalize(), strain)
+      this.hand.at.y += .139 * load
+    }
     this.orientation.setFromAxisAngle(up, yaw + Math.PI + sign * (.31 + .46 * low))
       .multiply(roll.setFromAxisAngle(side, .12 - 1.49 * tilt - .35 * low))
   }
@@ -255,8 +276,29 @@ export class Refuel {
       const delta = proposed.subVectors(me.pos, p.outlet).setY(0)
       const outward = Math.max(0, move.x * delta.x + move.z * delta.z)
       const tension = smooth(me.pos.distanceTo(p.outlet), LEASH - .22, LEASH - .02)
+      const effort = me.grounded ? outward / Math.max(.01, delta.length()) : 0
+      const before = this.pull.load
+      this.pull.step(h, effort, tension)
+      if (!before && this.pull.load) {
+        // At full stretch the opposite pump often fills the chase view.
+        // Look down the lane past the hand until the end springs free.
+        const back = Math.atan2(-delta.x, delta.z)
+        this.tug = wrap(back + p.side * 1.13 - this.w.rig.yaw)
+      }
+      if (this.pull.load) this.glance = .24
+      if (this.pull.broken) {
+        p.tear()
+        this.stop()
+        this.glance = 1.08
+        this.say('Hose snapped · Pump ' + p.number)
+        this.w.rig.kick(.27)
+        me.recoil(delta.normalize().multiplyScalar(2.37).setY(0), .137)
+        return move
+      }
+      if (before < .41 && this.pull.load >= .41) sound.play('tick', { at: hand.at, k: .85 })
       const pull = outward * tension / Math.max(.01, delta.lengthSq())
-      return { ...move, x: (move.x - pull * delta.x) * .62, z: (move.z - pull * delta.z) * .62 }
+      return { ...move, x: (move.x - pull * delta.x) * .62, z: (move.z - pull * delta.z) * .62,
+        squat: this.pull.load * .62, facing: this.pull.load > .15 ? Math.atan2(delta.x, delta.z) : undefined }
     }
 
     const rack = state === 'take' || state === 'hang'

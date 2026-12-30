@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { FreeEnd } from './breakaway.ts'
 import { Batch, prototype } from '../../gfx/batch.ts'
 import { LOOK, surface } from '../../gfx/surface.ts'
 
@@ -34,8 +35,9 @@ export class Hoses extends THREE.InstancedMesh {
     this.castShadow = this.receiveShadow = true
   }
 
-  span(start: THREE.Vector3, handle: THREE.Mesh, side: number): void {
-    end.set(0, -.17, .064).applyQuaternion(handle.quaternion).add(handle.position)
+  span(start: THREE.Vector3, handle: THREE.Mesh, side: number, loose?: FreeEnd): void {
+    if (loose) end.copy(loose.tip)
+    else end.set(0, -.17, .064).applyQuaternion(handle.quaternion).add(handle.position)
     const distance = start.distanceTo(end)
     const droop = Math.min(1, Math.sqrt(Math.max(0, LENGTH - distance)) * .56)
     const bow = side * (.11 + .21 * (1 - THREE.MathUtils.smoothstep(distance, .4, 2)))
@@ -43,9 +45,19 @@ export class Hoses extends THREE.InstancedMesh {
     for (let i = 1; i <= SPANS; i++) {
       const t = i / SPANS, loop = 4 * t * (1 - t)
       b.lerpVectors(start, end, t)
-      b.y = Math.max(.19, b.y - droop * loop)
-      b.x += bow * loop * droop
-      b.z += .12 * Math.sin(t * 2 * Math.PI) * droop
+      if (loose) {
+        // Hermite curve from the reel to the direction of the jet.
+        const inwards = t * (1 - t) ** 2, outwards = t * t * (t - 1)
+        b.lerpVectors(start, end, t * t * (3 - 2 * t))
+        b.x += side * inwards * 3
+        b.y -= inwards * 4.26
+        b.addScaledVector(loose.velocity, outwards * .39)
+        b.y = Math.max(.19, b.y)
+      } else {
+        b.y = Math.max(.19, b.y - droop * loop)
+        b.x += bow * loop * droop
+        b.z += .12 * Math.sin(t * 2 * Math.PI) * droop
+      }
       dir.subVectors(b, a)
       const length = dir.length()
       q.setFromUnitVectors(up, dir.normalize())

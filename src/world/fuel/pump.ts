@@ -7,6 +7,8 @@ import { where } from '../bangs.ts'
 import type { Tank } from '../cars/tank.ts'
 import type { Site } from '../context.ts'
 import { nozzle } from './hose.ts'
+import { Rupture } from './rupture.ts'
+import type { FuelTrail } from './trail.ts'
 
 const RED = 0xcb3629, IVORY = 0xffefcb, INK = 0x262936, BRASS = 0xf9bb35
 const side = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3(0, 1, 0)
@@ -21,6 +23,7 @@ export class Pump {
   readonly frame: THREE.Quaternion
   readonly outlet: THREE.Vector3
   readonly nozzle = nozzle()
+  readonly leak: Rupture
   private readonly meter = notice(['0.0 L'], .734, .304, { bg: '#213836', ink: '#eeffce', font: 'form', res: 174, backlit: true })
   private readonly from = new THREE.Vector3()
   private readonly turn = new THREE.Quaternion()
@@ -78,20 +81,23 @@ export class Pump {
         s.later(.45 + s.rng() * .4, () => { s.events.explode(where(t), .85); t.remove() })
       },
     })
+    this.leak = new Rupture(s, this.outlet, inward, this.nozzle)
     s.scene.add(this.nozzle)
     this.reset()
   }
 
   get intact(): boolean { return this.thing.state === 'home' && !this.thing.knocked }
-  get ready(): boolean { return this.intact && !this.held && !this.reel }
+  get ready(): boolean { return this.intact && !this.leak.active && !this.held && !this.reel }
 
   private hide(): void {
+    this.leak.stop()
     this.nozzle.visible = this.held = false
     this.reel = 0
     this.dirty = true
   }
 
   private reset(): void {
+    this.leak.stop()
     this.sold = 0
     this.hang()
   }
@@ -118,6 +124,12 @@ export class Pump {
     if (this.held && this.intact) this.sold += 1.8 * h
   }
 
+  tear(): void {
+    if (!this.held || !this.intact) return
+    this.held = false
+    this.leak.snap()
+  }
+
   /** Emergency reel for losing one's footing or ending a walk. */
   release(): void {
     if (!this.held) return
@@ -127,9 +139,15 @@ export class Pump {
     this.reel = this.duration = .2 + this.from.distanceTo(this.rack) * .125
   }
 
-  step(h: number): void {
+  step(h: number, trail: FuelTrail): void {
     if (!this.intact) {
       if (this.nozzle.visible) this.hide()
+      return
+    }
+    if (this.leak.active) {
+      this.dirty = true
+      this.sold += h * 3.6
+      this.leak.step(h, trail)
       return
     }
     if (!this.reel) return
@@ -141,9 +159,10 @@ export class Pump {
   }
 
   draw(dt: number): void {
+    if (this.leak.active) this.leak.draw()
     this.last -= dt
     const measure = Math.round(this.sold * 10)
-    if (this.held && this.last > 0 && measure) return
+    if ((this.held || this.leak.active) && this.last > 0 && measure) return
     const reading = (measure / 10).toFixed(1) + ' L'
     if (this.reading === reading) return
     this.meter.write([reading])

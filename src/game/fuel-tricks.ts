@@ -58,8 +58,13 @@ export class FuelTricks {
   stop(): void {
     if (this.streaming) this.w.town.station.trail.jet()
     this.streaming = this.pouring = this.retry = false
-    this.lighter = this.spot = undefined
+    this.putAway()
     this.tilt = 0
+  }
+
+  private putAway(): void {
+    if (this.lighter) this.w.town.station.trail.fuel.target = undefined
+    this.lighter = this.spot = undefined
   }
 
   aim(available: boolean, holding: boolean, heading: number): void {
@@ -74,6 +79,7 @@ export class FuelTricks {
     if (!this.spot) return
     const { pos, yaw } = this.w.walker
     const x = this.spot.at.x - pos.x, z = this.spot.at.z - pos.z
+    this.w.town.station.trail.fuel.target = this.spot
     const l = this.lighter = new Lighter(roll, this.retry)
     l.hand.side = (nozzle ? nozzle.side === 'L' : this.w.doll.carryingLeft) ? 'R' : 'L'
     l.hand.other = nozzle
@@ -117,7 +123,7 @@ export class FuelTricks {
       }
       if (miss > .31) {
         this.w.say('Make room beside the trail')
-        this.lighter = this.spot = undefined
+        this.putAway()
         return still
       }
     }
@@ -131,7 +137,7 @@ export class FuelTricks {
     }
     if (l.done) {
       this.retry = !l.catches
-      this.lighter = this.spot = undefined
+      this.putAway()
     }
     return { ...still, squat: l.squat }
   }

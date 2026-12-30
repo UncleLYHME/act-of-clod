@@ -78,10 +78,10 @@ export class Station {
     s.scene.add(this.hoses)
   }
 
-  get open(): boolean { return this.pumps.some(p => p.intact) }
+  get open(): boolean { return this.pumps.some(p => p.intact && !p.leak.active) }
 
   step(h: number): void {
-    for (const p of this.pumps) p.step(h)
+    for (const p of this.pumps) p.step(h, this.trail)
     this.trail.step(h)
   }
 
@@ -93,7 +93,7 @@ export class Station {
       pump.dirty = false
       if (!pump.intact) continue
       pump.draw(dt)
-      this.hoses.span(pump.outlet, pump.nozzle, pump.side)
+      this.hoses.span(pump.outlet, pump.nozzle, pump.side, pump.leak.active ? pump.leak.end : undefined)
     }
     this.hoses.instanceMatrix.needsUpdate = true
   }

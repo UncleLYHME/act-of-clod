@@ -99,6 +99,8 @@ Open **M → Fuel** and follow the line to **Pump & Circumstance**. Park between
 
 With the nozzle in hand, tap **Q** and walk to draw a trail. Tap **Q** again to stop. Stand beside the wet trail and tap **X** to crouch and flick your lighter. If it won’t catch, tap **X** again. You can hang up the nozzle first. Fire follows every fork, stops at gaps and leaves a black mark. The pump counts every litre, even the ones that missed the car.
 
+Ease off when the hose goes taut. Keep pulling and the nozzle snaps off. The loose hose whips around, spraying more fuel until the pump breaks or the town resets. You can still use the other pumps.
+
 Run dry and the car coasts. You can still steer and brake. Get out and tap **E** behind the car to push. Use **W/S** to push or pull, **A/D** to steer, **Space** to brake and **E** to let go. Too far to push or missing a wheel? Call a tow from the seat or beside the car. Rear End Repairs puts a quarter tank in an empty car.
 
 ## A day out
@@ -237,6 +239,7 @@ node tools/fuel.mjs 60           # run dry, brake, get out and take the flatbed
 node tools/fuel-map.mjs 60       # pin Fuel and follow the compass in from either direction
 node tools/push-car.mjs 60       # push over the kerb, fill up and drive away
 node tools/refuel.mjs 60         # check all four pumps, the hose, partial fills and damage
+node tools/breakaway.mjs 60      # tug, snap, spray and ignite a leak
 node tools/fuel-trail.mjs 60     # pour, stop, strike a spark and watch for a passing car
 node tools/rollover.mjs          # stay seated in a roll, climb out or call a tow
 node tools/get-up.mjs            # take a punch, get up and escape a second swing

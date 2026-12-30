@@ -75,7 +75,9 @@ Run `node tools/steal.mjs 60` at 30, 60 and 120 Hz. Check moving and reversing c
 
 Tap **Q** with the nozzle to start or stop pouring. Press **X** beside wet fuel to crouch and try the pocket lighter. A failed draw leaves the trail wet for another try. Fire follows connected trails, including forks, until it reaches a gap or a spent patch. A pump or car in its path can start a chain reaction. The trail stays on the ground after hang-up until the town resets.
 
-Check `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push-car.mjs`, `tools/refuel.mjs` and `tools/fuel-trail.mjs` at 30, 60 and 120 Hz. Try hills, broken pumps, a taut hose, a car moving mid-fill and another crossing a burning trail.
+Pulling outwards against a taut hose snaps the nozzle off. The loose hose sprays fuel until its pump breaks or the town resets. An intact pump can still fill a car beside a broken one.
+
+Check `tools/breakaway.mjs`, `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push-car.mjs`, `tools/refuel.mjs` and `tools/fuel-trail.mjs` at 30, 60 and 120 Hz. Try hills, broken pumps, a taut hose, a car moving mid-fill and another crossing a burning trail.
 
 ## Later vehicle ideas
 

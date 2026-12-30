@@ -5,6 +5,7 @@ import type { Vector3 } from 'three'
 export const MAX_PATCHES = 160
 export const BURN_TIME = 1.48
 const STEP = .182, SPEED = 2.65, POOL = .435
+const MIN_SPRAY = 24, MAX_SPRAY = MAX_PATCHES - 48
 
 export interface Patch {
   readonly at: Vector3
@@ -15,12 +16,15 @@ export interface Patch {
   until: number
   started: boolean
   mine: boolean
+  spray?: boolean
 }
 
 type Clear = (from: Vector3, to: Vector3) => boolean
 
 export class Spill {
   readonly patches: Patch[] = []
+  /** A jet must not evict the very spot the player is reaching for. */
+  target?: Patch
   private readonly clear: Clear
   private until = 0
   time = 0
@@ -32,6 +36,7 @@ export class Spill {
 
   reset(): void {
     this.patches.length = 0
+    this.target = undefined
     this.until = this.time = 0
     this.dirty = true
   }
@@ -53,23 +58,32 @@ export class Spill {
     return found
   }
 
-  pour(at: Vector3, h: number): Patch | undefined {
-    let patch = this.find(at, STEP, true)
+  pour(at: Vector3, h: number, spray = false): Patch | undefined {
+    let patch = this.find(at, spray ? .362 : STEP, true)
     if (!patch) {
-      if (this.patches.length === MAX_PATCHES) {
-        // Reuse a cold scorch mark first. Never steal the active front.
-        let i = this.patches.findIndex(p => this.time >= p.until)
-        if (i < 0) i = this.patches.findIndex(p => p.lit === Infinity)
+      // Reserve space for both sources. A long trail must still allow a
+      // new leak to pool, even if the player has filled every slot.
+      let splashes = 0
+      if (spray) for (const p of this.patches) if (p.spray) splashes++
+      if (this.patches.length >= MAX_PATCHES || splashes >= MAX_SPRAY) {
+        let i = this.patches.findIndex(p => this.time >= p.until && (splashes < MAX_SPRAY || p.spray))
+        if (i < 0 && (!spray || splashes >= MIN_SPRAY)) {
+          i = this.patches.findIndex(p => p !== this.target && p.spray && p.lit === Infinity)
+        }
+        if (i < 0 && (!spray || splashes < MIN_SPRAY)) {
+          i = this.patches.findIndex(p => p !== this.target && p.lit === Infinity)
+        }
         if (i < 0) return
         this.patches.splice(i, 1)
       }
-      patch = { at: at.clone(), radius: .183, lit: Infinity, until: Infinity, started: false, mine: true }
+      patch = { at: at.clone(), spray, radius: spray ? .272 : .183, lit: Infinity, until: Infinity, started: false, mine: true }
       this.patches.push(patch)
     } else if (patch.started) {
       // Do not keep sparking or stacking flames under a stationary jet.
       patch.until = this.time + BURN_TIME
       this.until = Math.max(this.until, patch.until)
     }
+    if (!spray) patch.spray = false
     if (patch.radius >= POOL) return patch
     patch.radius = Math.min(POOL, patch.radius + h * .147)
     this.dirty = true

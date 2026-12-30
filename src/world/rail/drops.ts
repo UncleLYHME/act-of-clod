@@ -12,7 +12,7 @@ interface Parcel {
 /** Loft a round jet between successive parcels. Each cross section
  * belongs to one parcel, so adjacent pieces meet even on a bend. As
  * the flow breaks up the same rings close into individual droplets. */
-export function beads(limit: number) {
+export function beads(limit: number, tint = new THREE.Color(0xffffff)) {
   const sleeve = new THREE.CylinderGeometry(1, 1, 2, 8, 4, true)
   const g = new THREE.InstancedBufferGeometry()
   g.setIndex(sleeve.getIndex())
@@ -26,7 +26,7 @@ export function beads(limit: number) {
   const { uLit, uHorizon, uMid, uTop } = surfaceUniforms
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: true,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uLit, uHorizon, uMid, uTop, sun: { value: SUN } },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uLit, uHorizon, uMid, uTop, tint: { value: tint }, sun: { value: SUN } },
     vertexShader: /* glsl */ `
       #include <fog_pars_vertex>
       attribute vec4 origin, target, launch, arrive;
@@ -62,7 +62,7 @@ export function beads(limit: number) {
       #include <fog_pars_fragment>
       varying vec3 n, eye;
       varying float fade;
-      uniform vec3 uTop, uHorizon, uMid, sun;
+      uniform vec3 uTop, uHorizon, uMid, sun, tint;
       uniform float uLit;
       void main() {
         vec3 v = normalize(eye), normal = normalize(n);
@@ -78,7 +78,7 @@ export function beads(limit: number) {
         float rim = smoothstep(.38,.91,edge);
         float shine = pow(light,26.) * 3.4 + pow(light,4.) * .31 + .82 * line + .55 * rim;
         vec3 c = water * .84 + bright * vec3(.078,.158,.19) + shine * bright;
-        gl_FragColor = vec4(c,fade * clamp(.52 + .29 * edge + shine * .46,0.,1.));
+        gl_FragColor = vec4(c * tint,fade * clamp(.52 + .29 * edge + shine * .46,0.,1.));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

@@ -111,3 +111,43 @@ test('a wall blocks ignition, spread and the search for a reachable wet patch', 
   assert.equal(s.nearest(point(-.28), 1), undefined)
   assert.equal(s.nearest(point(.1), 1), east)
 })
+
+test('unattended spray leaves room for hand-painted trails, which can still catch fire', () => {
+  const s = new Spill()
+  const first = lay(s, 0)
+  const samples = () => {
+    for (let j = 1; j < 400; j++) {
+      s.pour(point((j % 20) * .48, 1 + Math.floor(j / 20) * .48), .25, true)
+    }
+  }
+  samples()
+  assert.ok(s.patches.includes(first))
+  assert.ok(s.patches.length < MAX_PATCHES)
+  const second = lay(s, .22)
+  s.target = s.patches.find(p => p.spray)
+  assert.ok(s.target)
+  samples()
+  assert.ok(s.patches.includes(s.target))
+  assert.ok(s.patches.includes(second))
+  assert.ok(s.light(first))
+  s.step(.28, () => {})
+  assert.ok(second.started)
+})
+
+test('a long hand-poured trail still leaves a live jet somewhere to land and ignite', () => {
+  for (const length of [112, MAX_PATCHES]) {
+    const s = new Spill()
+    const line = Array.from({ length }, (_, i) => lay(s, i * .2))
+    s.target = line[0]
+    const last = line.at(-1)!
+    s.light(last)
+    for (let i = 0; i < 210; i++) assert.ok(s.pour(point(i * .44, 2), .25, true))
+    assert.ok(s.patches.length <= MAX_PATCHES)
+    assert.ok(s.patches.includes(s.target!) && s.patches.includes(last))
+    const wet = s.patches.filter(p => p.spray)
+    assert.ok(wet.length >= 20)
+    assert.ok(s.light(wet.at(-1)!))
+    s.step(.01, () => {})
+    assert.ok(wet.at(-1)!.started)
+  }
+})
