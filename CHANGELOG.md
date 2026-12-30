@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30
+
+- Stay and watch after you break a pane. The glaziers walk round you, wait on the kerb for each other and check both lanes on the way to the shop.
+- The bakery crossing is clear from kerb to kerb. Even the ducklings use the stripes.
+
 ## 2026-12-29
 
 - Version 0.7, **Handle with care**, puts the piano rope in all six hands outside Plaice Holder. The lift slows as each mover lets go.
