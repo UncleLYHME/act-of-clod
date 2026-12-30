@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { clamp, lerp } from '../core/math.ts'
 import { jamb, tray, VAN_STEP, type CarDoor } from '../world/car-door.ts'
 import { Reach } from './reach.ts'
-import { driving, DRIVER_SIZE, SEAT_DROP } from './steering.ts'
+import { driving, riding, DRIVER_SIZE, SEAT_DROP } from './steering.ts'
 import type { Pose } from './pose.ts'
 
 const ease = THREE.MathUtils.smoothstep, up = new THREE.Vector3(0, 1, 0)
@@ -73,13 +73,14 @@ export class CaseSlot {
     const well = tray(van)
     this.down = down
     const at = lerp(seat[1] - .011, well.y + .434 * DRIVER_SIZE, down)
-    this.offset.set(-x, at - y, well.z - z).divideScalar(DRIVER_SIZE)
+    const centre = lerp(well.z, -.464, ease(-z, .149, .681))
+    this.offset.set(-x, at - y, centre - z).divideScalar(DRIVER_SIZE)
     return this
   }
 }
 
 /** Travel distances in the sprung frame. 0 stands on the kerb, 1 sits
- * behind the wheel. A passenger-side approach adds a slide across the seats. */
+ * in the chosen seat. An obstructed exit can add a slide across the row. */
 export class Boarding {
   readonly pelvis = new THREE.Vector3()
   readonly facing = new THREE.Quaternion()
@@ -132,7 +133,7 @@ export class Boarding {
   sample(t: number, p: THREE.Vector3, rotation: THREE.Quaternion, steer: number, extra = 0, aside = 0): Pose {
     const { door, start, seat, reach } = this, s = door.side
     const { width, low } = door.jamb, floor = start.y
-    const drive = driving(steer, seat, door.van)
+    const drive = seat[0] < 0 && door.seat < 2 ? driving(steer, seat, door.van) : riding(door.seat > 1)
     const lower = ease(t, .02, .113) * (1 - ease(t, .254, .387)), step = ease(t, .163, .32)
     // Keep the shoulders back until the hips are past the trailing edge.
     const tight = ease(1.32 - this.arc, 0, .564)
@@ -315,7 +316,7 @@ export class Boarding {
       const store = this.carrying ? ease(t, .73, .902) : 0
       const x = lerp(lerp(side, van ? .477 : .384, inwards), van ? .006 : .003, store)
       const y = lerp(lerp(carry, van ? .724 : .373, tuck), seat[1] - .003, lower)
-      const z = lerp(ahead, tray(van).z - .012, store) + (van ? .037 : .012) * lift(t, .364, .604)
+      const z = lerp(ahead, (door.seat > 1 ? -.464 : tray(van).z) - .012, store) + (van ? .037 : .012) * lift(t, .364, .604)
         + (this.carrying ? .118 * lift(t, .735, .929) : 0)
       free.at.set(s * x, y, z).applyQuaternion(rotation).add(p)
       free.side = s > 0 ? 'R' : 'L'

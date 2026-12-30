@@ -225,10 +225,14 @@
   }
   .touch.driving .thumb.tow { left: 36%; }
 }
+/* Leave a slot for Seat alongside Rear and View on a stranded car. */
+@container (940px <= width < 1100px) {
+  .touch.driving .thumb.tow { left: 44%; }
+}
 @container (width < 740px) {
   .touch .thumb.tow svg { display: none; }
 }
-@container (width < 640px) {
+@container (width < 700px) {
   /* The camera buttons have moved below. Use their space next to Sling. */
   .touch.driving .thumb.tow { left: auto; right: var(--view); transform: none; }
 }

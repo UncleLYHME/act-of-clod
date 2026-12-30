@@ -35,10 +35,10 @@ try {
     const fleet = g.town.parked
     need(fleet.some(t => t.spec.motor?.electric) && fleet.every(t => !!t.spec.axles.tank === !t.spec.motor?.electric), 'wrong power source')
     const other = fleet.find(t => t !== car && t.spec.axles.tank)
-    const start = tank.litres, untouched = other.spec.axles.tank.litres
+    const start = tank.initial, before = tank.litres, untouched = other.spec.axles.tank.litres
     input.press('KeyW')
     wait(.7)
-    need(tank.litres < start && other.spec.axles.tank.litres === untouched, 'driving drained the wrong tank')
+    need(tank.litres < before && other.spec.axles.tank.litres === untouched, 'driving drained the wrong tank')
     tank.litres = .005
     const speed = () => Math.hypot(car.body.linvel().x, car.body.linvel().z)
     const v = speed()
@@ -76,11 +76,18 @@ try {
     bot.transfer(false)
     wait(.3)
     need(!drive.car && tank.empty && g.guide.recovery.offer === car, 'empty car lost after stepping out')
+    // A blocked driver's exit can put us beside the passenger door.
+    const seat = drive.nearSeat
     tap('KeyE')
     bot.transfer(true)
     wait(.3)
-    need(drive.car === car && tank.empty && !drive.engine, 'boarding refilled tank')
-    need(g.guide.requestTow(car), 'tow refused')
+    need(drive.car === car && drive.seatIndex === seat && tank.empty && !drive.engine, 'boarding refilled tank or changed seats')
+    if (seat) {
+      need(!g.guide.requestTow(car), 'passenger ordered a tow')
+      tap('Digit1')
+      wait(1.1)
+    }
+    need(!drive.passenger && g.guide.requestTow(car), 'tow refused')
     wait(10)
     need(drive.car === car && !tank.empty && tank.low === false && tank.litres < tank.capacity / 2, 'no emergency fuel at repairs')
   })

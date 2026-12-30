@@ -80,6 +80,17 @@ try {
     need(!door.angle && a.parked, 'driver left the door open')
   })
 
+  await page.evaluate(() => {
+    const { start, need, until, both, wait } = trip
+    const { a, drive, t, drivers } = start()
+    const rear = a.doors[3]
+    rear.pose(1.36)
+    wait(.13)
+    both()
+    until(() => drive.car === t, 6.5, 'open rear door blocked driver exchange')
+    need(!rear.angle && !drive.passenger && a.parked && drivers().length === 1, 'bad handoff past rear door')
+  })
+
   // Start on an open street with the tram approaching the same door.
   await page.evaluate(() => {
     const { g, town, traffic, wait, until, need, start } = trip, { input } = clod

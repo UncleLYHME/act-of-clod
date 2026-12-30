@@ -34,6 +34,7 @@ export class Rig {
   private lens = 56
   private idle = 0
   private atDoor = false
+  private windowSeat = false
   private viewAge = Infinity
   private rear = false
   cutToDriver = false
@@ -461,8 +462,9 @@ export class Rig {
 
   /** Ease into the orbit from rest at a vehicle door and back into
    * the chase view. Input and the rear-view cut always take priority. */
-  private easeView(door: boolean, dt: number, immediate: boolean): number {
-    if (door !== this.atDoor) this.viewAge = 0
+  private easeView(door: boolean, dt: number, immediate: boolean, seated = false): number {
+    if (door !== this.atDoor || seated !== this.windowSeat) this.viewAge = 0
+    this.windowSeat = seated
     this.atDoor = door
     this.viewAge = immediate ? Infinity : this.viewAge + dt
     return dt * THREE.MathUtils.smoothstep(this.viewAge - dt * .5, 0, .15)
@@ -470,24 +472,25 @@ export class Rig {
 
   /** Keep the door, sill and both shoes in view until the latch clicks.
    * A deliberate turn of the camera still takes priority. */
-  boarding(at: THREE.Vector3, yaw: number, offset: number, x: number, y: number, dt: number, walker: THREE.Vector3): void {
+  boarding(at: THREE.Vector3, yaw: number, offset: number, x: number, y: number, dt: number, walker: THREE.Vector3, seated = false): void {
     const close = this.reveal < 1
     this.idle = x || y ? 0 : this.idle + dt
     if (!this.atDoor) this.forget()
-    dt = this.easeView(true, dt, !!(x || y))
+    dt = this.easeView(true, dt, !!(x || y), seated)
     this.yaw += x
     this.pitch = clamp(this.pitch - y, -1.21, .5)
-    if (!this.calm && this.idle > .16) {
+    if (!this.calm && this.idle > (seated ? .86 : .16)) {
       const turn = wrap(Math.PI - yaw + offset - this.yaw)
       // Bring the long chase camera in before sweeping it under the shops.
       const cap = dt * (4.76 - 3.85 * THREE.MathUtils.smoothstep(this.dist, 3.8, 6.3))
       this.yaw += clamp(turn * (1 - Math.exp(-8 * dt)), -cap, cap)
-      this.pitch = damp(this.pitch, -.166, this.dist > 4.6 ? 12 : 5, dt)
+      this.pitch = damp(this.pitch, seated ? -.017 : -.166, this.dist > 4.6 ? 12 : 5, dt)
     }
     this.focus.lerp(at, 1 - Math.exp(-8 * dt))
     behind(D, this.yaw, this.pitch)
-    this.dist = this.shoulder.boarding(this.cam.position, this.focus, D, this.dist, this.calm ? 4.6 : 3.55, dt)
-    this.finish(this.calm ? 58 : clamp(48 + (3.34 - this.dist) * 16, 48, 74), dt, close ? this.backOut(walker) : 0)
+    this.dist = this.shoulder.boarding(this.cam.position, this.focus, D, this.dist, this.calm ? 4.6 : seated ? 2.74 : 3.55, dt)
+    const lens = seated ? clamp(41 + (2.74 - this.dist) * 21, 41, 78) : clamp(48 + (3.34 - this.dist) * 16, 48, 74)
+    this.finish(this.calm ? 58 : lens, dt, close ? this.backOut(walker) : 0)
   }
 
   portrait(view: ClaimView, at: THREE.Vector3, dt: number): void {
@@ -524,7 +527,7 @@ export class Rig {
 
   /** Put this shot aside, whatever it was of. Call what comes back to return to it. */
   bookmark(): () => void {
-    const { cam, yaw, pitch, dist, lens, view, share, idle, rear, peep, shake, atDoor, viewAge } = this
+    const { cam, yaw, pitch, dist, lens, view, share, idle, rear, peep, shake, atDoor, windowSeat, viewAge } = this
     const { cramped, dip } = this.bounds, air = { ...this.air }, t = this.t
     const { eyes, indoors, threshold, incline, reveal } = this, lift = this.shoulder.lift
     const at = cam.position.clone(), look = this.focus.clone(), q = cam.quaternion.clone(), fov = cam.fov
@@ -537,7 +540,7 @@ export class Rig {
       this.bounds.dip = dip
       Object.assign(this.air, air)
       this.t = t
-      Object.assign(this, { yaw, pitch, dist, lens, view, idle, rear, peep, shake, atDoor, viewAge, eyes, indoors, threshold, incline, reveal })
+      Object.assign(this, { yaw, pitch, dist, lens, view, idle, rear, peep, shake, atDoor, windowSeat, viewAge, eyes, indoors, threshold, incline, reveal })
       // Resume can draw once before simulating another frame. Restore the
       // lens, rotation and cutaway now, including after a window resize.
       cam.quaternion.copy(q)

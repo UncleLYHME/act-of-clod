@@ -1,6 +1,7 @@
 import type { Moment } from '../ui/hints.ts'
 import type { Fling } from './fling.ts'
 import type { Game } from './game.ts'
+import { seatName } from './seat-change.ts'
 import { rideCue } from './ride.ts'
 
 /** Choose actions for the same frame on every device. Being near a car
@@ -12,10 +13,11 @@ export function playMoment(game: Game, f: Fling): Moment {
   if (foot && !recover) {
     const { drive, doorway, mowing } = foot
     if (drive.car) {
-      const inverted = drive.inverted
+      const inverted = drive.inverted, next = drive.next
       return {
         kind: 'driving', car: 'Exit', headlights: !!drive.car.spec.axles?.headlights,
-        view: !!game.rig.driverView.cabin(drive), horn: !inverted,
+        passenger: drive.passenger, nextSeat: next === undefined ? undefined : seatName(next),
+        view: !!game.rig.driverView.cabin(drive), horn: !inverted && !drive.passenger,
         pedals: inverted || guide.recovery.offer && drive.overturned ? 'held' : drive.pedals,
       }
     }

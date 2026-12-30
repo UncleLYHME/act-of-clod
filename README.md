@@ -75,9 +75,11 @@ Press **Z** to put the hook away. Finished pairs stay connected. Equip the hook 
 
 ## A first drive
 
-Stand beside a parked car or van and **hold E** until the bar fills. Or tap **E** twice within two seconds. The first tap shows the vehicle’s name. If you change your mind, walk away or let the bar run out. Once you confirm, Gary opens the door, climbs in and pulls it shut. Try the other side if the door is blocked.
+Stand beside a parked car or van and **hold E** until the bar fills. Or tap **E** twice within two seconds. The first tap confirms which car or seat you’re about to take. If you change your mind, walk away or let the bar run out. Once you confirm, Gary opens the door, climbs in and pulls it shut. Try the other side if the door is blocked.
 
 Tap **B** beside a handle to open or close just that door. Try it at the front to check the engine or round the back to lift the trunk. Panel vans have a service flap and two separate cargo doors. You can leave a door open and walk away. Pulling away swings the panels shut.
+
+Choose a door to choose your seat. The front passenger door puts Gary beside the driver. A hatchback also has two places in back. At a stop, tap **B** to move to the next empty seat. Or press **1** for the wheel, **2** for the front passenger seat, **3** for rear right or **4** for rear left. Only the driver gets the pedals.
 
 Wait for traffic to stop and walk up to the driver’s door. When **Steal** appears, hold **E** or tap it twice. Gary steps aside for the driver, then climbs in. You get the same car, dents, broken windows, passengers and all. If you park it and come back, use **Get in**.
 
@@ -159,6 +161,7 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Open or close a door | E | B / Circle | **Open** or **Close** |
 | Take or release the mower | E | B / Circle | **Mow** or **Let go** |
 | Open or close a car door, hood or trunk | B | Tap D-pad right | **Open** or **Close** |
+| Change seats at a stop | B or 1–4 | Tap D-pad right | **Seat** |
 | Enter, steal or leave a vehicle | Hold E or tap twice | Hold B / Circle or tap twice | Hold or double-tap **Get in**, **Steal** or **Exit** |
 | Take the nozzle, fill, stop or hang it up | E | B / Circle | **Nozzle**, **Fill**, **Stop** or **Return** |
 | Start or stop pouring | Q or left button | LB / L1 | **Pour** or **Stop** |

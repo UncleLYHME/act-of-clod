@@ -32,6 +32,7 @@ export interface Controls {
   lift: boolean
   hook: boolean
   panel?: boolean
+  seat?: number
   changeView: boolean
   headlights: boolean
   /** Once per fling: everything at once. */
@@ -269,6 +270,7 @@ export class Input {
       lift: walking && hit('KeyG'),
       hook: walking && hit('KeyZ'),
       panel: (walking || driving) && hit('KeyB'),
+      seat: driving ? ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex(d => hit(d)) : undefined,
       changeView: driving && hit('KeyV'),
       headlights: driving && hit('KeyH'),
       use: USE.find(code => this.tapped.has(code)), useHeld: USE.find(code => k.has(code)), useCancelled: hit('CancelUse'),

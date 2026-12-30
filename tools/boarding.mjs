@@ -146,7 +146,8 @@ try {
             }
           }
         }
-        assert(!d.busy && !d.blocked && !!d.car !== leaving && axles.occupied !== leaving, 'unfinished trip')
+        assert(!d.busy && !d.blocked && !!d.car !== leaving && axles.occupied === (!leaving && side < 0) &&
+          axles.riding === (!leaving && side > 0), 'unfinished trip')
         assert(w.body.isEnabled() === leaving && g.doll.grasp.visible === leaving && !!g.doll.slot !== leaving && g.doll.bag.visible, 'walker or bag missing')
         assert(pocket >= 2, 'never put the case down')
         if (axles.truck) assert(braced >= 11 && tread >= 6, 'missed grab rail or step')
@@ -162,12 +163,13 @@ try {
             aim.copy(camera.quaternion)
             next()
             velocity.subVectors(camera.position, prior).multiplyScalar(60)
-            assert(camera.position.distanceTo(w.pos) > 3, 'roof hid the road after latching on frame ' + k)
+            assert(camera.position.distanceTo(w.pos) > (side < 0 ? 3 : 1.85), 'roof hid the road after latching on frame ' + k)
             assert(velocity.length() < 18.1 && aim.angleTo(camera.quaternion) < .09, 'cut to chase view')
             assert(velocity.distanceTo(last) < 6, 'chase camera jerked on frame ' + k)
             last.copy(velocity)
           }
-          assert(camera.position.distanceTo(w.pos) > 5, 'chase view stayed beside the car')
+          if (side < 0) assert(camera.position.distanceTo(w.pos) > 5, 'chase view stayed beside the car')
+          else assert(camera.position.distanceTo(w.pos) < 4.2, 'passenger left behind')
         }
         next(6)
       }

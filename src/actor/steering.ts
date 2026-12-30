@@ -38,6 +38,15 @@ function reach(turn: number, side: number, up: number, ahead: number, waist: Pos
   return { arm: [E.x, E.y, E.z], elbow: -bend }
 }
 
+/** Sit with both hands on the lap. Rear passengers draw their heels in
+ * to keep their feet out of the seat back in front. */
+export function riding(rear: boolean): Pose {
+  return {
+    ...POSES.sit, arm: [-.21, -.22, .152], elbow: -1.42,
+    thigh: [rear ? -1.54 : -1.59, 0, .12], knee: rear ? 1.49 : 1.19,
+  }
+}
+
 export function driving(angle: number, seat: readonly [number, number, number], van: boolean, horn?: HornPress,
   impact?: Impact, release = horn?.gripping ? 0 : impact?.flinch): Pose {
   const [, y, z] = column(van), up = y - seat[1] + SEAT_DROP, ahead = z - seat[2], turn = steering(angle)

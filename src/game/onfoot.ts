@@ -195,7 +195,7 @@ export class OnFoot implements Encounters {
     }
     const free = !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active
     const door = free && !this.carry ? this.doorway.offer(heading) : 0
-    if (!this.carry && !this.mowing.busy && this.drive.control(c, dt, heading, door)) {
+    if (!this.carry && !this.mowing.busy && this.drive.control(c, dt, heading, door, this.panels.preferred)) {
       this.exitWalk.stop()
       this.doorway.stop()
       this.mowing.stop()
@@ -279,7 +279,12 @@ export class OnFoot implements Encounters {
     }
   }
   step(h: number): void {
-    if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
+    if (this.drive.car || this.drive.transfer) {
+      const exit = this.drive.transfer
+      this.drive.step(h, this)
+      if (exit?.leaving && !this.drive.car && this.me.on) this.panels.remember(exit.car, exit.path.door)
+      return
+    }
     const wish = this.hook.active ? this.walk : this.carry?.wish(this.walk) ??
       this.panels.step(h) ?? this.pushCar.step(h) ?? this.fuel.step(h, this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.stopGestures()

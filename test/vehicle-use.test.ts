@@ -81,3 +81,11 @@ test('a second tap has to come from the same control and device', () => {
   assert.equal(reach.accept(car, true, frame(tap, dt)), false)
   assert.equal(reach.accept(car, true, frame({ ...held, flop: true }, dt)), true, 'braking is compatible with getting out')
 })
+
+test('moving to another door on the same car requires its own confirmation', () => {
+  const reach = new VehicleUse()
+  assert.equal(reach.accept(car, false, frame(tap, dt), 1), false)
+  assert.equal(reach.accept(car, false, frame(tap, dt), 2), false)
+  assert.equal(reach.pending?.seat, 2)
+  assert.equal(reach.accept(car, false, frame(tap, dt), 2), true)
+})

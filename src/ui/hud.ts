@@ -198,7 +198,8 @@ export class Hud {
     if (!drive || !request) return
     const { car, leaving, key } = request
     const label = leaving ? drive.overturned ? 'Climb out' : 'Get out' : drive.entry ?? 'Get in'
-    const title = key === 'TouchUse' && !drive.overturned ? car.name : label + ' · ' + car.name
+    const target = !leaving && drive.entry === 'Get in' && request.seat ? drive.place : car.name
+    const title = key === 'TouchUse' && !drive.overturned ? target : label + ' · ' + target
     const press = key === 'TouchUse' ? leaving ? 'Exit' : label
       : key === 'MouseRight' ? 'right mouse' : key === 'Pad1' ? isPlayStation() ? '○' : 'B' : key.slice(3)
     if (this.action.textContent !== title) this.action.textContent = title

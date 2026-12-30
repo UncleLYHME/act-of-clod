@@ -54,9 +54,9 @@ function inside(b: Batch, o: { floor: number; from: number; to: number; w: numbe
   else b.box(1.438, .027, .063, 0, .951, .35, TRIM, LOOK.rubber, .01)
   if (!van) {
     b.box(o.w, .039, .736, 0, bottom, -.71, DARK, LOOK.rubber, .006)
-    b.box(1.316, .247, .354, 0, -.065, -.862, DARK, LOOK.rubber, .033)
-    b.box(1.32, .11, .488, 0, .076, -.814, SEAT, LOOK.matte, .037)
-    for (const s of [-1, 1]) b.box(.487, .075, .455, s * .346, .108, -.812, 0x948096, LOOK.matte, .033)
+    b.box(1.316, .126, .354, 0, -.156, -.862, DARK, LOOK.rubber, .033)
+    b.box(1.32, .11, .488, 0, -.059, -.814, SEAT, LOOK.matte, .037)
+    for (const s of [-1, 1]) b.box(.487, .075, .455, s * .346, -.02, -.812, 0x948096, LOOK.matte, .033)
   }
   b.box(o.w, .015, van ? .846 : 1, 0, bottom, van ? 1.225 : .162, 0x302e43, LOOK.rubber, .004)
   b.box(.176, .014, .402, 0, well.y - .007, well.z, TRIM, LOOK.rubber, .005)

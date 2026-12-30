@@ -55,7 +55,7 @@ export class DriverView {
 
   cabin(drive: Drive | undefined): Axles | null {
     const car = drive?.car
-    if (!car?.spec.axles || drive?.transfer || car.state !== 'home' ||
+    if (!car?.spec.axles || drive?.passenger || drive?.transfer || car.state !== 'home' ||
       UP.set(0, 1, 0).applyQuaternion(car.spec.axles.root.quaternion).y < .55) return null
     return car.spec.axles
   }

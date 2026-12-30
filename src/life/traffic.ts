@@ -83,7 +83,7 @@ export class Traffic {
     this.until = this.site.time + .18
   }
 
-  passenger(t: Thing): boolean { return !!this.site.cabins.occupant(t, 1) }
+  passenger(t: Thing, index = 1): boolean { return !!this.site.cabins.occupant(t, index) }
 
   /** Reverse uses a separate velocity. Check the actual chassis too,
    * including the last step of braking or a turn at a junction. */

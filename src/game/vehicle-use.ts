@@ -7,6 +7,7 @@ type Intent = Pick<Controls, 'elapsed' | 'device' | 'use' | 'useHeld' | 'useCanc
 type Request = {
   car: Thing
   appearance: number
+  seat: number
   leaving: boolean
   key: UseKey
   device: Device
@@ -23,13 +24,13 @@ export class VehicleUse {
     this.pending = undefined
   }
 
-  accept(car: Thing | null, leaving: boolean, c: Intent): boolean {
+  accept(car: Thing | null, leaving: boolean, c: Intent, seat = 0): boolean {
     if (!car || c.useCancelled || c.tow || !leaving && (c.flop || c.smack || c.wave || c.kick || c.lift || c.tantrum)) {
       this.clear()
       return false
     }
     const p = this.pending
-    if (p && p.car === car && p.appearance === car.appearance && p.leaving === leaving && p.device === c.device && (p.age += c.elapsed) < AGAIN) {
+    if (p && p.car === car && p.seat === seat && p.appearance === car.appearance && p.leaving === leaving && p.device === c.device && (p.age += c.elapsed) < AGAIN) {
       p.holding &&= p.key === c.useHeld
       if (c.use === p.key || p.holding && p.age >= HOLD) {
         this.clear()
@@ -37,7 +38,7 @@ export class VehicleUse {
       }
       if (!c.use) return false
     }
-    this.pending = c.use ? { car, appearance: car.appearance, leaving, key: c.use, device: c.device, age: 0, holding: c.useHeld === c.use } : undefined
+    this.pending = c.use ? { car, seat, appearance: car.appearance, leaving, key: c.use, device: c.device, age: 0, holding: c.useHeld === c.use } : undefined
     return false
   }
 

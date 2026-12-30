@@ -78,17 +78,18 @@
   --brake: clamp(62px, 17cqw, 90px);
   --foot: clamp(14px, 2.7cqh, 28px);
   --pedals: calc(var(--margin) + var(--gas) + var(--gap) + var(--brake));
-  .thumb:is(.smack, .pose, .board, .lights, .rage) {
+  .thumb:is(.smack, .pose, .car-part, .board, .lights, .rage) {
     width: var(--key); height: var(--key); font-size: 12px;
     border: 3px solid var(--ink); border-radius: 12px;
   }
-  .thumb:is(.smack, .pose) {
+  .thumb:is(.smack, .pose, .car-part) {
     top: var(--pad); bottom: auto;
     background: var(--ink); color: var(--paper);
     border-color: var(--paper); box-shadow: 0 3px 0 var(--ink);
   }
   .thumb.smack { right: var(--view); }
-  .thumb.pose { right: calc(var(--view) + var(--key) + var(--gap)); bottom: auto; }
+  .thumb.pose { right: calc(var(--view) + var(--key) + var(--gap)); }
+  .thumb.car-part { right: calc(var(--view) + 2 * (var(--key) + var(--gap))); }
   .thumb.gas, .thumb.flop {
     align-content: center; bottom: var(--foot); border-radius: 16px;
     box-shadow: 0 4px 0 var(--ink), inset 0 -4px 0 #1c244425;
@@ -161,13 +162,14 @@
     .thumb.cancel { width: 60px; height: 60px; right: 115px; bottom: 22px; font-size: 12px; }
   }
 }
-@container (width < 640px) {
-  /* Stack the two camera controls above the pedals on narrow phones. */
+@container (width < 700px) {
+  /* Stack the camera and seat controls above the pedals on narrow phones. */
   [data-device='touch'] .touch.driving {
-    .thumb.smack, .thumb.pose {
+    .thumb.smack, .thumb.pose, .thumb.car-part {
       top: auto; bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--gap));
       right: var(--margin);
     }
-    .thumb.pose { bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--key) + 2 * var(--gap)); }
+    .thumb.pose, .thumb.car-part { bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--key) + 2 * var(--gap)); }
+    .thumb.car-part { right: calc(var(--margin) + var(--key) + var(--gap)); }
   }
 }

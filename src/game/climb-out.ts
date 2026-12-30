@@ -3,7 +3,6 @@ import type { Boarding } from '../actor/boarding.ts'
 import type { Pose } from '../actor/pose.ts'
 import { FEET, RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
-import { jamb } from '../world/car-door.ts'
 import type { FlingWorld } from './fling.ts'
 import { HEIGHT } from './stride.ts'
 
@@ -41,7 +40,7 @@ export class ClimbOut {
   }
 
   static plan(w: FlingWorld, car: Thing, path: Boarding, yaw: number, origin: THREE.Vector3, angle: THREE.Quaternion): ClimbOut | null {
-    const { door, seat } = path, { width, bar } = jamb(door.van)
+    const { door, seat } = path, { width, bar } = door.jamb
     const side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw))
     const out = new THREE.Vector3(door.side, 0, 0).applyQuaternion(angle)
     if (out.y < -.32) return null

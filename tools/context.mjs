@@ -67,7 +67,12 @@ try {
     expect('.thumb:not(.stop), .dials, .car-handle', false)
     bot.transfer(true)
     tick()
-    has('Exit', 'Gas', 'Brake', 'Horn', 'Rear', 'View')
+    has('Exit', 'Gas', 'Brake', 'Horn', 'Rear', 'View', 'Seat')
+    const seat = visible('.car-part')[0].getBoundingClientRect()
+    for (const b of visible('.thumb:not(.car-part)')) {
+      const r = b.getBoundingClientRect()
+      if (seat.left < r.right && seat.right > r.left && seat.top < r.bottom && seat.bottom > r.top) throw Error('Seat covers ' + b.textContent)
+    }
     no('Flop', 'Smack', 'Jump', 'Open', 'Get in')
     expect('.dials', true)
     expect('.stick.rest', false)

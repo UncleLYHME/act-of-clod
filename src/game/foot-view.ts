@@ -57,6 +57,17 @@ export function followFlight(game: Game, fling: Fling, camera: PerspectiveCamera
   const { rig, walker, town } = game, { foot } = fling, change = foot?.drive.transfer
   const seat = rig.driverView.choose(foot?.drive, c)
   if (change) return rig.boarding(change.focus, change.yaw, change.view, c.lookX, c.lookY, dt, walker.pos)
+  // Stay by the window instead of pulling out to the chase camera
+  // while sitting in the back or climbing across the console.
+  if (foot?.drive.passenger && !foot.drive.overturned && !rig.calm) {
+    const { car, seatIndex, changing } = foot.drive
+    const index = changing?.to ?? seatIndex
+    const [x, y, z] = car!.spec.cabin!.seats[index]!.at
+    at.set(x, y + .29, z).applyQuaternion(car!.body.rotation()).add(walker.pos)
+    const side = Math.sign(x) * (car!.spec.axles?.truck ? 1.53 : index > 1 ? 1.81 : 1.98)
+    rig.driverView.wreck.reset()
+    return rig.boarding(at, walker.yaw, side, c.lookX, c.lookY, dt, walker.pos, true)
+  }
   if (foot?.hook.active) return rig.hook(walker.pos, c.lookX, c.lookY, dt, foot.hook.winch)
   // The chest goes round the hips. Follow the jump without circling with it.
   if (foot && walker.flips.active) {
@@ -98,7 +109,7 @@ export function followFlight(game: Game, fling: Fling, camera: PerspectiveCamera
     bumper: walker.pos.y, pullIn, wash: wash + .58 * Math.abs(show), slow: fling.slow }, dt,
     foot ? null : cabin ?? town.outlook(at), car ? walker.yaw - .982 * show - .2 * boarding : null, walk)
   const { wreck } = rig.driverView
-  if (!car?.spec.axles || car.state !== 'home' || rig.calm || game.guide.trial || town.lift.busy || foot?.drive.busy || rig.filming) wreck.reset()
+  if (!car?.spec.axles || foot?.drive.passenger || car.state !== 'home' || rig.calm || game.guide.trial || town.lift.busy || foot?.drive.busy || rig.filming) wreck.reset()
   else if (wreck.frame(game.physics, car, c, !!seat, camera.aspect, dt)) return rig.driverView.draw(camera, null, c, false, dt)
   if (seat) rig.driverView.draw(camera, seat, c, rig.calm, dt)
 }

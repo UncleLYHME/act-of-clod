@@ -127,6 +127,28 @@ try {
     tick(3)
     seated()
     need(!drive.busy && axles.doors.every(d => !d.angle && !d.contact.isEnabled()), 'second impact left a loose door')
+    // Both rear exits are unusable when we land on the left door
+    // and another passenger is in the way on the high side.
+    seat(false, 60)
+    const cabins = town.site.cabins
+    cabins.empty(car)
+    tap('Digit4')
+    wait(1.2)
+    need(drive.seatIndex === 3, 'could not reach rear left')
+    const riders = cabins.rigs.get(car).riders
+    riders[2].who = cabins.rigs.get(town.life.traffic.tram).riders[0].who
+    need(!!riders[2].who, 'missing passenger fixture')
+    flip(Math.PI / 2, 1.03)
+    wait(2)
+    useDoor()
+    need(drive.blocked && drive.passenger && guide.recovery.offer === car, 'passenger trapped without tow')
+    wait(1.8)
+    need(document.body.innerText.includes('Climb out or call a tow'), 'passenger label hid recovery')
+    tap('KeyT')
+    need(guide.recovery.active, 'passenger tow refused')
+    wait(4)
+    seated()
+    need(!drive.passenger && riders[2].who, 'lost the rider on recovery')
     // On its roof the driver's door is on the right of this shot.
     const barrier = x => town.site.add({ name: 'Wall', nature: 'fixed', cover: 'street',
       at: [x, 1.5, -113], value: 0, shapes: [{ kind: 'box', half: [.15, 1.5, 2.6] }] })

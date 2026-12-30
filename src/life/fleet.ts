@@ -41,7 +41,7 @@ export class Fleet {
       // A driver can nudge an abandoned car along the road, but cannot
       // appear on top of it or push it while either person is boarding.
       const a = v.thing.spec.axles
-      if (use === 'drive' && a?.parked && !a.occupied && !a.boarding) continue
+      if (use === 'drive' && a?.parked && !a.occupied && !a.boarding && !a.riding) continue
       const p = spotOf(v)
       if (Math.abs(p.x - x) > 12 || Math.abs(p.z - z) > 12) continue
       if (overlap(mine, { x: p.x, z: p.z, yaw: p.yaw, wide: v.wide, long: v.long })) return v

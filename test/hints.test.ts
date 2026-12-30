@@ -99,6 +99,8 @@ test('pedal prompts follow the actual car, lift and axle state', () => {
     const labels = (m: Moment) => hints(device, m).map(([, text]) => text)
     assert.ok(!labels({ kind: 'foot', car: 'Get in' }).includes('Drive / reverse'))
     assert.ok(labels(driving).includes('Drive / reverse'))
+    assert.deepEqual(labels({ ...driving, passenger: true, pedals: 'held', nextSeat: 'Rear right' }),
+      ['Seat · Rear right', 'Get out', 'Street map'])
     assert.deepEqual(labels({ ...driving, pedals: 'held' }), ['Get out', 'View', 'Street map'])
     assert.deepEqual(labels({ ...driving, pedals: 'held', view: false, horn: false }), ['Get out', 'Street map'])
     assert.deepEqual(labels({ ...driving, pedals: 'brake' }), ['Brake', 'Get out', 'Street map'])

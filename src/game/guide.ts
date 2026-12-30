@@ -384,8 +384,8 @@ export class Guide {
     const drive = fling.foot?.drive
     this.kph = Math.hypot(walker.vel.x, walker.vel.z) * 3.6
     const previous = this.vehicle
-    this.vehicle = drive?.car ?? null
-    this.gear = drive?.car ? drive.gear : ''
+    this.vehicle = drive?.passenger ? null : drive?.car ?? null
+    this.gear = drive?.car && !drive.passenger ? drive.gear : ''
     // Board once to start the round. Honour a different pin, a timed
     // route or a driver who clears the pin to explore independently.
     const { post, ices, taxi } = this.town.districts
@@ -438,6 +438,7 @@ export class Guide {
       return null
     }
     if (drive?.car) {
+      if (drive.passenger) return null
       // Allow a lane beside the parked car, which may still be at its mark.
       if (this.target === this.garage) {
         const p = this.garage.front

@@ -15,7 +15,8 @@ import type { Wish } from './walker.ts'
 type Panel = CarDoor | Cover
 interface Pick { car: Thing; panel: Panel; appearance: number }
 interface Pull extends Pick {
-  elapsed: number
+  closest: number
+  stalled: number
   t: number
   arc: number
   closing: boolean
@@ -74,6 +75,19 @@ export class OpenPanel {
   constructor(w: FlingWorld) { this.w = w }
 
   get busy(): boolean { return !!this.active }
+  /** Opening and exiting both end a step behind the latch, sometimes
+   * alongside the next handle. Keep this one until the player moves. */
+  remember(car: Thing, panel: Panel): void {
+    this.last = this.near = { car, panel, appearance: car.appearance }
+    this.here.copy(this.w.walker.pos)
+  }
+
+  get preferred(): CarDoor | undefined {
+    const selected = this.last
+    if (selected && this.near?.panel === selected.panel && selected.panel instanceof CarDoor &&
+        selected.appearance === selected.car.appearance && this.w.walker.pos.distanceTo(this.here) < .24) return selected.panel
+  }
+
   get reach(): Reach | undefined { return this.active && this.hand.weight ? this.hand : undefined }
   get tip(): string | undefined { return this.blocked > 0 ? 'No room to swing' : undefined }
   get action(): string | undefined {
@@ -180,7 +194,7 @@ export class OpenPanel {
     }
     local.copy(this.w.walker.pos).sub(car.body.translation()).applyQuaternion(q.copy(car.body.rotation()).invert())
     const route = panel instanceof CarDoor ? roundDoor(panel, local, stand) : []
-    this.active = { ...this.near, stand, route, arc, closing, t: 0, elapsed: 0 }
+    this.active = { ...this.near, stand, route, arc, closing, t: 0, closest: Infinity, stalled: 0 }
     this.blocked = 0
     this.studying = !closing
     return true
@@ -202,9 +216,12 @@ export class OpenPanel {
     bar.copy(handle(panel)).applyQuaternion(q).add(p)
     const facing = Math.atan2(bar.x - walker.pos.x, bar.z - walker.pos.z)
     point.copy(a.route[0] ?? a.stand).applyQuaternion(q).add(p).sub(walker.pos).setY(0)
-    a.elapsed += h
-    if (!a.t && point.length() > .092) {
-      if (a.elapsed > 1.04) {
+    const gap = point.length()
+    if (!a.t && gap > .092) {
+      // The long leg around a swung door takes longer with an injured
+      // leg. Only give up when an obstruction stops forward progress.
+      if (gap < a.closest - .025) { a.closest = gap; a.stalled = 0 }
+      else if ((a.stalled += h) > 1) {
         this.blocked = 1.28
         this.stop()
         sound.play('denied')
@@ -215,7 +232,7 @@ export class OpenPanel {
     }
     if (a.route.length) {
       a.route.shift()
-      a.elapsed = 0
+      a.closest = Infinity
       return { x: 0, z: 0, facing, run: 0, pose: null, jump: false }
     }
     const before = a.t, t = a.t += h
@@ -236,8 +253,7 @@ export class OpenPanel {
     hand.frame.premultiply(q)
     if (t >= .76) {
       sound.play(closing ? 'carShut' : 'thud', { at: bar, k: closing ? .92 : .19 })
-      this.last = this.near = a
-      this.here.copy(walker.pos)
+      this.remember(car, panel)
       this.active = undefined
     }
     return { x: 0, z: 0, facing, run: 0, pose: null, jump: false }

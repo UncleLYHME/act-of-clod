@@ -176,6 +176,8 @@ export class Street {
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
     if (drive.securing) return 'Securing the car'
     if (drive.blocked) return drive.car ? 'No room to get out' : 'Door blocked · Try the other side'
+    if (drive.changing) return ''
+    if (drive.passenger && !g.recovery.offer) return drive.place + ' · ' + drive.car!.name
     if (g.pump) {
       return drive.car ? 'Get out to refuel · Pump ' + g.pump : 'Take the nozzle at pump ' + g.pump
     }
@@ -285,6 +287,7 @@ export class Street {
     if (drive.nearby) {
       if (drive.intent.pending) return ''
       const { name, spec: { motor, axles } } = drive.nearby
+      if (drive.nearSeat) return name + ' · ' + drive.place
       if (axles?.tank?.empty) return name + ' · Empty'
       if (axles?.wear.damaged) return `${name} · Damaged`
       return motor ? `${name} · ${speedText(motor.top, g.mph)}` : name

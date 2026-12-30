@@ -5,7 +5,7 @@ import type { Stance } from '../actor/stance.ts'
 import { wrap } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
 import { paved } from '../world/ground.ts'
-import { canEnter } from './car-handle.ts'
+import { taken } from './seat-change.ts'
 import { ClimbOut } from './climb-out.ts'
 import { DriverExit } from './driver-exit.ts'
 import type { FlingWorld } from './fling.ts'
@@ -15,7 +15,6 @@ import type { Encounters } from './walker.ts'
 
 const origin = new THREE.Vector3(), angle = new THREE.Quaternion(), flat = new THREE.Quaternion()
 const point = new THREE.Vector3(), delta = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0)
-const face = new THREE.Quaternion()
 
 function frame(car: Thing): number {
   origin.copy(car.body.translation() as THREE.Vector3)
@@ -84,27 +83,27 @@ export class Transfer {
     this.route = exit ? [] : roundDoor(path.door, local, path.start).map(p => p.applyQuaternion(flat).add(origin))
   }
 
-  static choose(w: FlingWorld, car: Thing, exit: boolean, steering: number): Transfer | null {
-    const { axles, cabin } = car.spec, seat = cabin?.seats[0]
+  static choose(w: FlingWorld, car: Thing, exit: boolean, steering: number, index: number): Transfer | null {
+    const { axles, cabin } = car.spec, seat = cabin?.seats[index]
     if (!axles || !seat) return null
     const yaw = frame(car)
     const tipped = point.copy(axis).applyQuaternion(angle).y < BOARD_UP
     if (tipped && !exit) return null
-    const local = delta.copy(w.walker.pos).sub(origin).applyQuaternion(face.copy(flat).invert())
     const hired = w.town.districts.taxi.hired === car
-    const passenger = hired || w.town.life.traffic.passenger(car)
     const options: { path: Boarding; at: THREE.Vector3; cost: number; climb?: ClimbOut }[] = []
-    for (const door of axles.doors.slice(0, 2)) {
-      // A seated passenger leaves the driver's door free. Sliding across
-      // from the other side would put two people in the same seat.
-      if (!exit && !canEnter(local.x, door.side, !axles.parked || passenger)) continue
-      const taken = door.side > 0 && passenger
-      if (taken && !hired) continue
+    for (const door of axles.doors) {
+      // Enter through the selected latch. Only cross on exit, and only
+      // into a vacant place in the same row or after a fare steps out.
+      const other = door.seat !== index
+      if (other && (!exit || (index < 2) !== (door.seat < 2))) continue
+      if (!exit && !axles.parked && index !== 0) continue
+      const occupied = (axles.parked || exit) && taken(w, car, door.seat)
+      if (occupied && !(exit && hired && door.seat === 1)) continue
       const path = new Boarding(door, seat.at, 0, w.doll.carrying, exit)
       const climb = tipped ? ClimbOut.plan(w, car, path, yaw, origin, angle) : null
       const at = tipped ? climb?.at : landing(w, car, path)
       if (!at || !clears(w.physics, car, path)) continue
-      const cost = exit ? (taken ? 4 : paved(at.x, at.z) ? 0 : 2) + (door.side === Math.sign(seat.at[0]) ? 0 : 1) : at.distanceToSquared(w.walker.pos)
+      const cost = (occupied ? 4 : 0) + (other ? 2 : 0) + (paved(at.x, at.z) ? 0 : 1)
       options.push({ at, path, cost, climb: climb ?? undefined })
     }
     const best = options.sort((a, b) => a.cost - b.cost)[0]

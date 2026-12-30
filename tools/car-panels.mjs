@@ -97,6 +97,19 @@ await forecourt(hz, async (page, shot) => {
     until(() => g.walker.pos.x < 52.96 && foot.drive.transfer?.approaching, 2, 'walked into door')
     until(() => foot.drive.car === car, 5, 'could not board round open door')
   })
+  await page.evaluate(() => {
+    const { start, stand, wait, need, tap, until, g } = bay
+    const { car } = start({ model: 'Hot hatch', z: -13, yaw: 0, fuel: 15 })
+    const front = car.spec.axles.doors[0]
+    const foot = stand(53.8, -11.8, Math.PI / 2)
+    front.pose(1.36)
+    wait(.16)
+    need(g.moment.panel === 'Close door', 'could not reach door from hinge side')
+    tap('KeyB')
+    until(() => g.walker.pos.x < 52.96 && foot.panels.busy, 2, 'did not walk round open panel')
+    until(() => !front.angle && !foot.panels.busy, 4, 'could not close from the wing')
+    need(!foot.drive.busy && !foot.drive.car, 'closing also boarded')
+  })
   for (const [model, count] of [['Hot hatch', 6], ["Plumber's van", 5]]) {
     for (let i = 0; i < count; i++) {
       await page.evaluate(([model, index]) => bay.visit(model, index, index === 1 ? 'pad' : 'keys'), [model, i])

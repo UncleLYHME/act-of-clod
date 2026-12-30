@@ -9,8 +9,8 @@ import type { Site } from './context.ts'
 
 export const KERB = 0.14
 const PLAZA_EDGE = -40, APRON = 1.12
-/** The patch of pavement beside the purple hatchback, kept clear on the first frame. */
-export const STREET_START = { x: 5.93, z: 38.55, heading: 0.145 }
+/** Start by the purple hatchback’s driver handle, clear of the rear door. */
+export const STREET_START = { x: 5.93, z: 38.12, heading: 0.145 }
 
 type Slab = readonly [name: string, x0: number, x1: number, z0: number, z1: number, color: number]
 /** Everything that is paved. */

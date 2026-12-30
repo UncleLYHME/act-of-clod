@@ -186,7 +186,9 @@ export class TouchPad {
     const lit = m?.kind === 'driving' && m.headlights
     const view = m?.kind === 'driving' && m.view
     const horn = m?.kind === 'driving' && m.horn
-    const panel = m?.kind === 'foot' ? m.panel : undefined
+    const passenger = m?.kind === 'driving' && m.passenger
+    const nextSeat = m?.kind === 'driving' && m.nextSeat
+    const panel = m?.kind === 'foot' ? m.panel : nextSeat ? 'Seat' : undefined
     const ride = m?.kind === 'foot' ? m.ride : undefined
     const flip = m?.kind === 'foot' ? m.flip : undefined, turning = flip === 'turning'
     const wave = m?.kind === 'foot' && m.wave, kick = m?.kind === 'foot' && m.kick
@@ -200,7 +202,7 @@ export class TouchPad {
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
     b.tow.hidden = !!hook || !tow || !ground
-    const key = [moment, car, panel, lit, pedals, view, horn, hints, pump, pour, light, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
+    const key = [moment, car, panel, passenger, nextSeat, lit, pedals, view, horn, hints, pump, pour, light, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key
@@ -210,7 +212,7 @@ export class TouchPad {
     b.pull.textContent = moment === 'pulling' ? 'Let go' : 'Pull'
     b.cancel.hidden = moment !== 'pulling'
     b.car.hidden = !car && (!hook || mode === 'cast' || mode === 'vault')
-    b.lights.hidden = !driving
+    b.lights.hidden = !driving || !!passenger
     b.gas.hidden = pedals !== 'ready'
     // A roll can hide Gas for a few frames. Keep the captured finger
     // and its steering partner until release or a change of driver.
@@ -236,7 +238,8 @@ export class TouchPad {
     b.panel.hidden = !panel
     b.panel.textContent = panel?.replace('rear door', 'rear').replace('cargo door', 'cargo') ?? ''
     b.panel.classList.toggle('crowded', !!lift)
-    b.pose.hidden = ground ? !!panel || !!hook || !!pump || mowing || !!ride?.cabin || turning || !!lift : !air?.pose
+    b.panel.setAttribute('aria-label', nextSeat ? 'Move to ' + nextSeat : panel ?? '')
+    b.pose.hidden = ground ? !!passenger || !driving && !!panel || !!hook || !!pump || mowing || !!ride?.cabin || turning || !!lift : !air?.pose
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     b.grab.hidden = !air?.grab
     b.smack.hidden = turning || !this.walking && !view && !carrying && !pour

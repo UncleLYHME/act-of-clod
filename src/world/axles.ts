@@ -34,6 +34,8 @@ export class Axles {
   parked = false
   /** Reserve the lane during entry without starting a parked engine. */
   boarding = false
+  /** A seated player without the ignition still occupies the traffic lane. */
+  riding = false
   fit(paint: number, cap = paint, taxi = false, tag = 'L8', round = false, cargo = false): this {
     for (const s of [-1, 1]) this.doors.push(new CarDoor(this.chassis, this.root, s, this.truck, paint, cap, taxi))
     if (!this.truck) {
@@ -169,7 +171,7 @@ export class Axles {
   }
 
   reset(): void {
-    this.boarding = false
+    this.boarding = this.riding = false
     if (this.tank) this.tank.litres = this.tank.initial
     this.manual = null
     this.illuminate(false)
