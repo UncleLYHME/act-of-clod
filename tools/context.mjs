@@ -112,7 +112,12 @@ try {
 
     // Follow an entrance across the camera edge. Its marker must never
     // reserve space in the column holding the total and the directions.
-    game.guide.pin(game.guide.addresses.find(a => a.name === 'Crumbs'))
+    // Stand on the bakery pavement. In the middle of the road the route
+    // can still point to a detour, so the door pin is correctly hidden.
+    const bakery = game.guide.addresses.find(a => a.name === 'Crumbs')
+    game.stroll(new THREE.Vector3(bakery.front.x + 2.3, .2, bakery.front.z - 3.4), 0, false, () => {})
+    tick(18)
+    game.guide.pin(bakery)
     tick(4)
     const total = () => document.querySelector('.claim-slip').getBoundingClientRect().top
     game.hud.follow(0, () => null)
