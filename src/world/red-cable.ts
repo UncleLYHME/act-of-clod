@@ -32,15 +32,17 @@ function lay(pins: readonly Point[]): THREE.CatmullRomCurve3 {
 
 /** Light scattered around the moving tip. The smoke and metal sparks
  * still pass behind the kerb or a passing car. */
-export function fuseGlow(): THREE.Mesh {
+export function fuseGlow(radius = .69): THREE.Mesh {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { radius: { value: radius } },
     vertexShader: `
+      uniform float radius;
       varying vec2 p;
       void main() {
         p = position.xy;
         vec4 centre = vec4(0., 0., 0., 1.);
-        float size = .69;
+        float size = radius;
         #ifdef USE_INSTANCING
           centre = instanceMatrix * centre;
           size *= instanceMatrix[0].x;

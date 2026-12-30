@@ -26,14 +26,15 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   const flip = walker.flips.attempted ? -1.26 * MathUtils.smoothstep(Math.hypot(walker.vel.x, walker.vel.z), 1, 3) : undefined
   const { boot } = foot.smack
   const pushing = foot.mowing.busy || foot.pushCar.busy
+  const lighter = foot.fuel.tricks.lighter
   const gesture = foot.carry ? foot.carry.side : boot?.kind === 'kick' ? (boot.left ? 1.02 : -1.02) : foot.wave.side
   return {
     at: pos, orbit, field: Math.max(orbit?.weight ?? 0, pushing && !rig.calm ? .26 : 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
     striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
     valve: town.railway.valve(pos, yaw),
-    gesture: walker.grounded ? gesture : undefined,
+    gesture: walker.grounded ? gesture : undefined, lighting: lighter?.hand.weight,
     carrying: foot.carry?.reach?.weight, nozzle: foot.fuel.busy,
-    sidestep: flip ?? foot.fuel.side(yaw) ?? foot.mowing.side(yaw) ?? town.stunts.stand.view(pos, yaw)
+    sidestep: lighter ? foot.fuel.tricks.angle : flip ?? foot.fuel.side(yaw) ?? foot.mowing.side(yaw) ?? town.stunts.stand.view(pos, yaw)
       ?? town.wash.pump.side(pos, yaw) ?? town.carts.side(pos, yaw) ?? town.railway.sprinkler.side(pos, yaw)
       ?? town.districts.post.side(pos, yaw) ?? town.districts.works.side(pos, yaw)
       ?? boat?.side ?? ice?.side ?? town.districts.picnic.side(pos, yaw, rig.calm || !walker.grounded ? undefined : target),

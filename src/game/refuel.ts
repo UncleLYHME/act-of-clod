@@ -67,9 +67,10 @@ export class Refuel {
 
   get hint(): string | undefined {
     const p = this.pump, tank = this.target?.spec.axles?.tank
-    if (this.tricks.striking) return 'Mind your shoes!'
+    const lighting = this.tricks.hint
+    if (lighting) return lighting
     if (!p) {
-      if (this.tricks.canLight) return 'Fuel trail · Kick up a spark'
+      if (this.tricks.canLight) return 'Fuel trail · Use lighter'
       if (this.left > 0) return this.message
       if (this.nearby) return 'Pump ' + this.nearby.number + ' · Take the nozzle'
     } else if (this.state === 'take') return 'Pump ' + p.number
@@ -84,7 +85,9 @@ export class Refuel {
     else return 'Pump ' + p.number + ' · Find the gold cap'
   }
 
-  get reach(): Reach | undefined { return this.pump && this.hand.weight ? this.hand : undefined }
+  get reach(): Reach | undefined {
+    return this.tricks.lighter?.hand ?? (this.pump && this.hand.weight ? this.hand : undefined)
+  }
 
   /** Look down the gap between the pump and car from the nearer end.
    * A normal gesture pan can start behind a post and find no clear arc. */
@@ -114,7 +117,7 @@ export class Refuel {
     if (tricks.striking) return true
     tricks.aim(this.pump ? this.state === 'carry' : free, !!this.pump, heading)
     if (tricks.canLight && c.kick && !c.use && !c.smack && !c.flop && !c.tantrum && !c.tow) {
-      tricks.strike()
+      tricks.strike(this.pump ? this.hand : undefined, this.pump && { from: this.pump.outlet, length: LEASH })
       return true
     }
     if (!this.pump) {
@@ -216,14 +219,15 @@ export class Refuel {
     const { pos, yaw } = this.w.walker
     const sign = this.hand.side === 'L' ? 1 : -1
     const tilt = smooth(this.tricks.tilt, 0, 1)
-    this.hand.at.set((.346 + .09 * tilt) * sign, .186 - .175 * tilt, .322 - .135 * tilt).applyAxisAngle(up, yaw).add(pos)
-    this.orientation.setFromAxisAngle(up, yaw + Math.PI + sign * .31)
-      .multiply(roll.setFromAxisAngle(side, .12 - 1.49 * tilt))
+    const low = this.tricks.lighter?.squat ?? 0
+    this.hand.at.set((.346 + .09 * tilt + .081 * low) * sign, .186 - .175 * tilt - .19 * low, .322 - .135 * tilt - .098 * low).applyAxisAngle(up, yaw).add(pos)
+    this.orientation.setFromAxisAngle(up, yaw + Math.PI + sign * (.31 + .46 * low))
+      .multiply(roll.setFromAxisAngle(side, .12 - 1.49 * tilt - .35 * low))
   }
 
   step(h: number, move: Wish): Wish | undefined {
-    const p = this.pump, kick = this.tricks.swing(h)
-    if (!p) return kick
+    const p = this.pump
+    if (!p) return this.tricks.swing(h)
     const { walker: me, sound } = this.w, { hand, state, target } = this
     if (!p.held || !p.intact || me.recovering || !me.grounded && me.vel.y > 1) {
       if (!p.intact) this.say('Pump out of order')
@@ -231,6 +235,7 @@ export class Refuel {
       return
     }
     if (state === 'carry' || state === 'withdraw') {
+      const lighting = this.tricks.swing(h)
       hand.weight = hand.align = hand.curl = 1
       this.tricks.tip(h)
       this.carry()
@@ -242,7 +247,7 @@ export class Refuel {
         if (!this.time) this.state = 'carry'
       }
       hand.frame.copy(this.orientation)
-      if (kick) return kick
+      if (lighting) return lighting
       if (!this.tricks.pour(p, hand.at, this.orientation, h)) this.say('Aim at clear paving')
       if (state === 'withdraw') return { ...move, x: 0, z: 0 }
       // Lose the outward part of a stride, but let the player walk

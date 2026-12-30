@@ -6,9 +6,17 @@ await forecourt(hz, async (page, shot) => {
   await page.evaluate(() => {
     const { start, tap, wait, move, need, g, input, town } = bay
     const trail = town.station.trail
+    // Make only the flint deterministic. The reach, collision sweep,
+    // flame and fire propagation still come from the normal game loop.
+    bay.flint = (f, roll = .62) => {
+      const { tricks } = f, strike = Object.getPrototypeOf(tricks).strike
+      tricks.strike = (hand, leash) => strike.call(tricks, hand, leash, roll)
+    }
+    bay.light = () => bay.until(() => trail.fuel.burning, 3.4, 'no fire at contact')
     const take = (options = {}, use = tap) => {
       const stop = start({ z: -13, ...options })
       need(!trail.fuel.patches.length && !trail.fuel.burning && !trail.view.paint.mesh.visible, 'town reset left fuel')
+      bay.flint(stop.f)
       use()
       wait(1.25)
       need(stop.f.pour === 'Pour' && !stop.f.tricks.canLight, 'cannot pour or offered to light dry ground')
@@ -59,8 +67,37 @@ await forecourt(hz, async (page, shot) => {
     wait(.15)
     need(close.mind.kind === 'idle' && far.mind.kind === 'idle', 'panic before ignition')
     tap('KeyX')
-    need(f.tricks.striking && !fuel.burning, 'lit before the boot arrived')
-    wait(.83)
+    need(f.tricks.striking && !fuel.burning, 'lit before the lighter arrived')
+    const l = f.tricks.lighter
+    bay.until(() => l.clicks === 2, 1.9, 'no second click')
+    wait(.056)
+    need(town.station.pocket.body.visible && !l.burning && !fuel.burning && !f.action && !f.pour, 'flint or premature ignition')
+    const image = town.station.pocket.body.position.clone().project(g.camera)
+    need(g.rig.reveal > .94 && Math.abs(image.x) < .94 && Math.abs(image.y) < .94 && image.z < 1, 'lighter out of shot')
+    need(g.ragdoll.limbs.pelvis.body.translation().y < g.walker.pos.y - .12, 'no crouch')
+  })
+  await shot('lighter-flint')
+  await page.evaluate(() => {
+    const { wait, until, need, test: { f } } = bay
+    until(() => f.tricks.lighter.burning, .4, 'wick never caught')
+    wait(.13)
+    need(!bay.town.station.trail.fuel.burning, 'lit before the lean')
+  })
+  await shot('lighter-wick')
+  await page.evaluate(() => {
+    const { wait, until, test: { f } } = bay
+    until(() => f.tricks.lighter.dip > .98, .65, 'no reach')
+  })
+  await shot('lighter-reach')
+  await page.evaluate(() => {
+    const { need, wait, town, test: { f }, T, g } = bay
+    const { fuel, view } = town.station.trail
+    const { body } = town.station.pocket
+    const tip = new T.Vector3(0, .156, 0).applyQuaternion(body.quaternion).add(body.position)
+    need(tip.distanceTo(f.tricks.spot.at) < .17, 'wick missed the trail by ' + tip.distanceTo(f.tricks.spot.at))
+    bay.light()
+    wait(.31)
+    const [close, far] = town.life.streets.people
     need(fuel.burning && view.fire.visible && view.glow.visible && town.busy, 'no fire in the world')
     need(close.mind.kind === 'flee' && far.mind.kind === 'idle', 'bystanders ignored a fire or fled too soon')
   })
@@ -77,7 +114,8 @@ await forecourt(hz, async (page, shot) => {
     wait(.28)
     need(f.tricks.canLight, 'cannot come back for a separate stroke')
     tap('KeyX')
-    wait(.6)
+    bay.light()
+    wait(.21)
     need(fuel.burning && first.some(p => p.started), 'did not start from other end')
     g.play('roam')
     wait(.23)
@@ -86,6 +124,7 @@ await forecourt(hz, async (page, shot) => {
     // Pour some, fill a little and hang the handle back up. The sale
     // includes both. The amount added to the tank must count only one.
     const current = bay.mixed = start()
+    bay.flint(current.f)
     tap()
     wait(1.25)
     tap('KeyQ')
@@ -107,7 +146,8 @@ await forecourt(hz, async (page, shot) => {
     wait(1.25)
     need(current.p.ready && !current.f.busy && current.f.tricks.canLight && fuel.patches.length > 0, 'hang-up erased spill')
     tap('KeyX')
-    wait(.66)
+    bay.light()
+    wait(.38)
     const fling = g.state.fling
     need(!current.p.intact && fling.claim.touched.has(current.p.thing.id) && fling.claim.total > 0, 'no credit for pump')
     wait(1.36)
@@ -132,7 +172,8 @@ await forecourt(hz, async (page, shot) => {
     wait(.24)
     need(gamepad.f.tricks.canLight && gamepad.p.held && !gamepad.foot.smack.busy, 'pad LB')
     press(11)
-    wait(.73)
+    bay.light()
+    wait(.28)
     need(fuel.burning && !gamepad.foot.smack.busy, 'pad RS did not light')
     // Roll a braked hatchback towards the same line twice. At the
     // lower speed it stops short. At the higher speed a wheel crosses.
@@ -146,7 +187,8 @@ await forecourt(hz, async (page, shot) => {
       tap('KeyQ')
       wait(.32)
       tap('KeyX')
-      wait(.79)
+      bay.light()
+      wait(.77)
       bay.input.press('KeyS')
       wait(.22)
       need(fuel.burning && !car.spec.burning() && !fling.claim.touched.has(car.id), 'car lit before contact')
@@ -159,6 +201,48 @@ await forecourt(hz, async (page, shot) => {
       wait(1.53)
       need(!!fling.blasted === (speed > 8), 'wrong car exploded')
     }
+    // A spot under the shoes would normally mean shuffling backwards
+    // into the driver's door. Make the player find space alongside it.
+    const hemmed = bay.start({ z: -24 })
+    const blocked = bay.stand(56.23, -24, Math.PI / 2)
+    bay.flint(blocked.fuel)
+    const here = g.walker.pos.clone()
+    here.y = .167
+    const underneath = fuel.pour(here, .6)
+    wait(.05)
+    need(blocked.fuel.tricks.canLight, 'lost the patch underfoot')
+    tap('KeyX')
+    bay.light()
+    need(g.camera.position.x > 56.07 && g.rig.reveal > .92, 'looking through a parked car')
+    bay.until(() => underneath.started, .065, 'missed the patch')
+    need(g.walker.pos.x > 56.1 && Math.abs(g.walker.pos.z + 24) > .38 && hemmed.car.state === 'home', 'backed into the car')
+    const bad = take()
+    move('KeyS', .65)
+    tap('KeyQ')
+    wait(.39)
+    tap('KeyQ')
+    wait(.28)
+    const { tricks } = bad.f
+    bay.flint(bad.f, .997)
+    tap('KeyX')
+    const dry = tricks.lighter
+    wait(3.1)
+    need(dry?.clicks === 4 && !fuel.burning && tricks.canLight && bad.f.hint.includes('again') &&
+      !town.station.pocket.body.visible && bad.p.held, 'a failed draw lit fuel or lost the retry')
+    tap('KeyX')
+    bay.light()
+    need(tricks.lighter?.clicks === 4 && bad.p.held, 'retry failed')
+    const knocked = take()
+    move('KeyS', .73)
+    tap('KeyQ')
+    wait(.42)
+    tap('KeyQ')
+    tap('KeyX')
+    wait(1.3)
+    need(town.station.pocket.body.visible, 'no lighter before interruption')
+    g.state.fling.flatten()
+    wait(1.9)
+    need(!fuel.burning && !town.station.pocket.body.visible && !knocked.p.held, 'fall left a lit wick')
     const lost = take()
     tap('KeyQ')
     wait(.4)
@@ -206,6 +290,7 @@ await forecourt(hz, async (page, shot) => {
     await page.evaluate(() => {
       const { start, buttons, need } = bay
       bay.phone = start({ device: 'touch', z: -13 })
+      bay.flint(bay.phone.f)
       need(!buttons().some(b => ['Pour', 'Light'].includes(b)), 'dry touch action')
     })
     await button('board').tap()
@@ -231,7 +316,8 @@ await forecourt(hz, async (page, shot) => {
     await shot('trail-ready-' + width)
     await button('kick').tap()
     await page.evaluate(() => {
-      bay.wait(1.17)
+      bay.light()
+      bay.wait(.55)
       bay.need(bay.town.station.trail.fuel.burning && bay.phone.p.held, 'touch did not ignite')
     })
     await shot('trail-burning-' + width)

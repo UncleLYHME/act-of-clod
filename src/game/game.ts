@@ -610,7 +610,7 @@ export class Game {
     // A dive can cut the handoff short. The case stays on that wrist
     // through the tumble, until impact or the next handoff.
     const left = boarding?.left ?? doorway?.pass.left ?? (!!fling && this.doll.carryingLeft)
-    this.doll.stow(driver?.stowed ?? fling?.foot?.carry?.slot ?? fling?.foot?.pushCar.slot, left, boarding?.caseTurn ?? doorway?.caseTurn)
+    this.doll.stow(driver?.stowed ?? fling?.foot?.carry?.slot ?? fling?.foot?.pushCar.slot ?? fling?.foot?.fuel.tricks.slot, left, boarding?.caseTurn ?? doorway?.caseTurn)
     this.doll.steer(driver?.wheel, driver?.honk.reach, driver?.release)
     this.doll.root.scale.setScalar(scale)
     if (scale !== 1) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)
@@ -632,6 +632,7 @@ export class Game {
     // Culling, reflection patches and contact shadows use the camera we are about to draw.
     fling?.hook.sight(this.camera)
     this.grapnel.draw(fling?.hook, this.ragdoll, this.rig.reveal)
+    this.town.station.pocket.draw(this.ragdoll, fling?.foot?.fuel.tricks.lighter)
     fling?.foot?.fuel.draw()
     const watch = driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor)
     const swing = !!driver?.transfer || this.rig.leavingDoor || !!doorway?.busy

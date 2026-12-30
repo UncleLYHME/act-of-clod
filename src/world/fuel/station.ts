@@ -8,6 +8,7 @@ import { KERB } from '../ground.ts'
 import { PETROL } from '../layout.ts'
 import { board } from '../signage.ts'
 import { Hoses } from './hose.ts'
+import { Pocket } from './pocket.ts'
 import { Pump } from './pump.ts'
 import { FuelTrail } from './trail.ts'
 
@@ -45,10 +46,12 @@ function roof(s: Site, x: number, z: number): void {
 export class Station {
   readonly pumps: Pump[] = []
   readonly trail: FuelTrail
+  readonly pocket: Pocket
   private readonly hoses = new Hoses()
 
   constructor(s: Site) {
     this.trail = new FuelTrail(s)
+    this.pocket = new Pocket(s.scene)
     const { x, z } = PETROL, b = s.scenery, y = KERB + .017
     b.box(17, .09, 13, x, y - .05, z, 0x88828a, LOOK.asphalt, 0)
     for (const e of [-1, 1]) {

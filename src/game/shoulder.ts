@@ -30,6 +30,7 @@ export interface FootView {
   valve?: number
   sidestep?: number
   nozzle?: boolean
+  lighting?: number
   gesture?: number
   carrying?: number
   panorama?: boolean

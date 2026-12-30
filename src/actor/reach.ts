@@ -109,9 +109,11 @@ export function prepareReach(pose: Pose, hips: THREE.Vector3, yaw: number, tuck:
   const k = reach.weight, side = reach.side === 'L' ? 1 : -1
   if (reach.waving) return greet(pose, k)
   if (reach.brace) {
+    const keep = reach.blendFromOther && reach.other
+    if (keep && k < 1) prepareReach(pose, hips, yaw, 0, keep)
     const lean = reach.lean ?? .27
     pose.waist = [ease(pose.waist[0], lean, k), pose.waist[1] * (1 - k), pose.waist[2] * (1 - k)]
-    pose.neck = [ease(pose.neck[0], .025 - .67 * (lean - .27), k), pose.neck[1], pose.neck[2]]
+    pose.neck = [ease(pose.neck[0], .025 - .67 * (lean - .27), k), keep ? pose.neck[1] * (1 - k) : pose.neck[1], pose.neck[2]]
     return
   }
   if (reach.sweep !== undefined) {
@@ -157,6 +159,8 @@ export class Reach {
   waving = false
   /** Square both shoulders behind a moving handle. */
   brace = false
+  /** Continue the other hand’s existing grip through a change of lead. */
+  blendFromOther = false
   lean?: number
   /** A swinging latch can move beyond the span of a straight arm. */
   follow = false

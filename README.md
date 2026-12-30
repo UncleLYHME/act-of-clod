@@ -97,7 +97,7 @@ Each petrol car and van has its own tank. The gauge beside the speedometer warns
 
 Open **M → Fuel** and follow the line to **Pump & Circumstance**. Park between the pumps, get out and walk up to the number shown. Tap **E** to take the nozzle. Walk it over to the gold cap above the driver’s rear wheel and tap **E** to fill. The pump counts litres and shuts off when full. Tap **E** again or walk away to stop early. You keep what went in. Walk the nozzle back to the same numbered pump and tap **E** to hang it up before you get back in.
 
-With the nozzle in hand, tap **Q** and walk to draw a trail. Tap **Q** again to stop. Stand beside the wet trail and tap **X** to strike a spark with your shoe. You can hang up the nozzle first. Fire follows every fork, stops at gaps and leaves a black mark. The pump counts every litre, even the ones that missed the car.
+With the nozzle in hand, tap **Q** and walk to draw a trail. Tap **Q** again to stop. Stand beside the wet trail and tap **X** to crouch and flick your lighter. If it won’t catch, tap **X** again. You can hang up the nozzle first. Fire follows every fork, stops at gaps and leaves a black mark. The pump counts every litre, even the ones that missed the car.
 
 Run dry and the car coasts. You can still steer and brake. Get out and tap **E** behind the car to push. Use **W/S** to push or pull, **A/D** to steer, **Space** to brake and **E** to let go. Too far to push or missing a wheel? Call a tow from the seat or beside the car. Rear End Repairs puts a quarter tank in an empty car.
 

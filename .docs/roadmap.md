@@ -73,7 +73,7 @@ Run `node tools/steal.mjs 60` at 30, 60 and 120 Hz. Check moving and reversing c
 
 **M → Fuel** marks the centre lane at Pump & Circumstance. Cars and vans can run dry, coast and be pushed over the kerb. Get out and take the nozzle from the suggested pump to the driver’s rear wing. The hose has a limited reach. Shutoff leaves the nozzle in hand until you walk back to its rack and tap **E**. Partial fills stay with the car, including after theft. A flatbed gives a stranded driver another way out.
 
-Tap **Q** with the nozzle to start or stop pouring. A spark from **X** beside wet fuel follows connected trails, including forks, until it reaches a gap or a spent patch. A pump or car in its path can start a chain reaction. The trail stays on the ground after hang-up until the town resets.
+Tap **Q** with the nozzle to start or stop pouring. Press **X** beside wet fuel to crouch and try the pocket lighter. A failed draw leaves the trail wet for another try. Fire follows connected trails, including forks, until it reaches a gap or a spent patch. A pump or car in its path can start a chain reaction. The trail stays on the ground after hang-up until the town resets.
 
 Check `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push-car.mjs`, `tools/refuel.mjs` and `tools/fuel-trail.mjs` at 30, 60 and 120 Hz. Try hills, broken pumps, a taut hose, a car moving mid-fill and another crossing a burning trail.
 

@@ -67,8 +67,8 @@ export class FuelTrail {
   jet(from?: THREE.Vector3, to?: THREE.Vector3): void { this.view.jet(from, to, this.fuel.time) }
 
   light(p: Patch, pos: THREE.Vector3): boolean {
-    // Don't switch to an adjacent patch if a stride finishes while
-    // the leg is winding up. Still check the original patch at contact.
+    // Check the original patch again when the wrist dips. A passing
+    // car may have crossed the player's reach since they crouched.
     const toe = high.copy(pos)
     toe.y -= .75
     if (toe.distanceToSquared(p.at) > 1.22 ** 2 || !this.clear(toe, p.at) || !this.fuel.light(p)) return false
