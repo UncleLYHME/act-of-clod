@@ -15,6 +15,9 @@ try {
       }
     }
     g.play('roam')
+    // Reserve the three striking positions. Otherwise a passing pedestrian
+    // can occupy Gary's spot and the swing correctly misses the mover.
+    for (const { actor } of life.streets.people) actor.leave()
     tick(15)
     const heard = [], play = g.sound.play.bind(g.sound)
     g.sound.play = (name, o) => {
@@ -27,6 +30,7 @@ try {
     await page.evaluate(i => {
       const { g, a, tick, T } = mover
       const { x, z } = a.crew[i], spot = g.walker.find(new T.Vector3(x - .87, .29, z), 1.4)
+      if (!spot || Math.hypot(spot.x - x + .87, spot.z - z) > .05) throw Error('no clear footing beside mover ' + i)
       g.walker.start(spot, Math.PI / 2, false)
       g.rig.onFoot(g.walker.pos, Math.PI / 2)
       tick(16)
