@@ -6,7 +6,7 @@ import type { Thing } from '../physics/thing.ts'
 import { LENGTH } from '../world/fuel/hose.ts'
 import type { Pump } from '../world/fuel/pump.ts'
 import type { FlingWorld } from './fling.ts'
-import { besideFiller, besidePump, canFill, inlet, withinReach } from './fuel-stop.ts'
+import { atRack, besideFiller, besidePump, canFill, inlet, withinReach } from './fuel-stop.ts'
 import { JOG } from './stride.ts'
 import type { Wish } from './walker.ts'
 
@@ -15,6 +15,10 @@ const angle = new THREE.Quaternion().setFromAxisAngle(side, -.52)
 const grip = new THREE.Vector3(), normal = new THREE.Vector3(), tip = new THREE.Vector3()
 const rotation = new THREE.Quaternion(), roll = new THREE.Quaternion()
 const smooth = THREE.MathUtils.smoothstep
+const INSERT = .39, REACH = .6, GRASP = .31
+// Reserve the last hand's breadth for the swivel as the walker turns.
+const LEASH = LENGTH - .46
+const proposed = new THREE.Vector3()
 
 export type PumpAction = 'Nozzle' | 'Return' | 'Fill' | 'Stop' | 'Cancel'
 
@@ -28,7 +32,11 @@ export class Refuel {
   private pump?: Pump
   private target?: Thing
   private trip = 0
-  private state: 'take' | 'carry' | 'insert' | 'fill' = 'take'
+  private state: 'take' | 'carry' | 'insert' | 'fill' | 'withdraw' | 'hang' = 'take'
+  private returning = false
+  private readonly socket = new THREE.Vector3()
+  private readonly seated = new THREE.Quaternion()
+  private saleAtCap = 0
   private approach = 0
   private time = 0
   private canWalkAway = false
@@ -41,8 +49,11 @@ export class Refuel {
   get action(): PumpAction | undefined {
     if (!this.pump) return this.nearby ? 'Nozzle' : undefined
     if (this.state === 'fill') return 'Stop'
+    if (this.state === 'withdraw' || this.state === 'hang' && this.time > 0 ||
+      this.state === 'take' && this.time >= GRASP) return
     if (this.state !== 'carry') return 'Cancel'
-    return this.target?.spec.axles?.tank?.canTopUp ? 'Fill' : 'Return'
+    if (this.target?.spec.axles?.tank?.canTopUp) return 'Fill'
+    if (atRack(this.w, this.pump)) return 'Return'
   }
 
   get hint(): string | undefined {
@@ -52,9 +63,12 @@ export class Refuel {
       if (this.nearby) return 'Pump ' + this.nearby.number + ' · Take the nozzle'
     } else if (this.state === 'take') return 'Pump ' + p.number
     else if (this.state === 'fill' && tank) return 'Filling · ' + tank.percent + '% · ' + p.reading
-    else if (tank) return !tank.canTopUp ? 'Tank full' : this.target!.name + ' · ' + tank.percent + '%'
-    else if (p.outlet.distanceTo(this.w.walker.pos) > LENGTH - .98) return 'Hose nearly taut'
-    else return 'Find the gold cap · Driver’s side'
+    else if (this.state === 'hang') return 'Pump ' + p.number + ' · Returning nozzle'
+    else if (this.left > 0) return this.message
+    else if (tank?.canTopUp) return this.target!.name + ' · ' + tank.percent + '%'
+    else if (p.outlet.distanceTo(this.w.walker.pos) > LEASH - .37) return 'Hose taut · Back to pump ' + p.number
+    else if (this.returning || tank) return (tank ? 'Tank full · ' : '') + 'Return to pump ' + p.number
+    else return 'Pump ' + p.number + ' · Find the gold cap'
   }
 
   get reach(): Reach | undefined { return this.pump && this.hand.weight ? this.hand : undefined }
@@ -66,6 +80,11 @@ export class Refuel {
     if (!p || this.state === 'carry') return
     const across = Math.sin(yaw) * p.side
     if (Math.abs(across) < .06) return 0
+    // Looking straight into the rack, either end of the lane is as
+    // close. Swing to the hand holding the nozzle, clear of the case.
+    if (across < 0 && Math.abs(Math.cos(yaw)) < .19 && (this.state === 'take' || this.state === 'hang')) {
+      return this.hand.side === 'L' ? 1.33 : -1.33
+    }
     const lane = p.rack.x + p.side
     const lean = Math.asin(THREE.MathUtils.clamp((this.w.walker.pos.x - lane) / 4.4, -.23, .23))
     const turn = wrap((Math.cos(yaw) >= 0 ? lean : Math.PI - lean) - yaw)
@@ -75,7 +94,7 @@ export class Refuel {
   }
 
   control(c: Controls, free: boolean, heading: number, dt: number): boolean {
-    const { walker, sound } = this.w
+    const { walker } = this.w
     this.left -= dt
     this.nearby = undefined
     if (!this.pump) {
@@ -85,33 +104,73 @@ export class Refuel {
       this.pump = this.nearby
       this.pump.take()
       this.state = 'take'
+      this.returning = false
       this.hand.side = this.w.doll.carryingLeft ? 'R' : 'L'
       this.time = this.approach = this.left = 0
       this.canWalkAway = Math.hypot(c.x, c.y) < .2
       return true
     }
-    if (c.flop || c.tantrum || c.tow) { this.stop(); return true }
     const moving = Math.hypot(c.x, c.y) > .28
     if (!moving) this.canWalkAway = true
     if (this.state === 'carry') {
-      this.target = besideFiller(this.w, this.pump)
+      this.target = this.returning ? undefined : besideFiller(this.w, this.pump)
+      // A closely parked car can put both handles within reach.
+      if (this.target && atRack(this.w, this.pump)) {
+        inlet(this.target, grip, normal)
+        if (walker.pos.distanceToSquared(grip) > walker.pos.distanceToSquared(this.pump.rack)) this.target = undefined
+      }
       if (c.use) {
-        if (!this.target?.spec.axles?.tank?.canTopUp) this.stop()
-        else {
+        if (this.target?.spec.axles?.tank?.canTopUp) {
           this.trip = this.target.appearance
+          this.saleAtCap = this.pump.sold
           this.state = 'insert'
-          this.time = this.approach = 0
-          this.canWalkAway = !moving
+        } else if (atRack(this.w, this.pump)) {
+          this.state = 'hang'
+          this.target = undefined
+        } else {
+          this.say('Return to pump ' + this.pump.number)
+          return true
         }
+        this.time = this.approach = this.left = 0
+        this.canWalkAway = !moving
       }
     } else if (c.use || moving && this.canWalkAway) {
-      if (this.state === 'fill') {
-        this.say(this.pump.sold.toFixed(1) + ' L added')
-        sound.play('tick', { at: walker.pos })
-      }
-      this.stop()
+      if (this.state === 'fill' || this.state === 'insert') this.withdraw()
+      else if (this.state === 'hang' && !this.time) this.state = 'carry'
+      else if (this.state === 'take' && this.time < GRASP) this.stop()
     }
     return true
+  }
+
+  /** Stop the meter immediately. Retrace the reach from the last good
+   * grip even if the car has rolled away or respawned in another bay. */
+  private withdraw(interrupted = false): void {
+    const p = this.pump!, tank = this.target?.spec.axles?.tank
+    this.returning = interrupted || this.state === 'fill'
+    if (this.returning) {
+      const result = interrupted ? 'Fill interrupted' : tank?.full ? 'Tank full' : (p.sold - this.saleAtCap).toFixed(1) + ' L added'
+      this.say(result + ' · Back to pump ' + p.number)
+      this.w.sound.play(tank?.full ? 'ding' : 'tick', { at: this.w.walker.pos })
+    }
+    this.target = undefined
+    this.time = Math.min(this.time, INSERT)
+    this.state = this.time ? 'withdraw' : 'carry'
+  }
+
+  /** Constrain the swept displacement, so an ordinary stride, a post
+   * or the end of the hose can't make the nozzle fly out of the hand. */
+  limit(move: { x: number; y: number; z: number }): void {
+    const p = this.pump
+    if (!p || this.state !== 'carry' || !move.x && !move.z) return
+    const { pos, vel } = this.w.walker
+    proposed.copy(pos).add(move)
+    const far = proposed.distanceToSquared(p.outlet)
+    const taut = far > LEASH ** 2 && far > pos.distanceToSquared(p.outlet)
+    const snag = !withinReach(this.w, p.outlet, proposed) && withinReach(this.w, p.outlet, pos)
+    if (taut || snag) {
+      move.x = move.z = vel.x = vel.z = 0
+      if (snag) this.say('Hose caught · Back to pump ' + p.number)
+    }
   }
 
   private say(text: string): void {
@@ -138,31 +197,40 @@ export class Refuel {
     const p = this.pump
     if (!p) return
     const { walker: me, sound } = this.w, { hand, state, target } = this
-    if (!p.held || !p.intact || !me.grounded || me.recovering) {
+    if (!p.held || !p.intact || me.recovering || !me.grounded && me.vel.y > 1) {
       if (!p.intact) this.say('Pump out of order')
       this.stop()
       return
     }
-    if (state === 'carry') {
-      if (p.outlet.distanceToSquared(me.pos) > LENGTH ** 2 || !withinReach(this.w, p.outlet, me.pos)) {
-        this.say('Hose pulled free')
-        sound.play('snap', { at: me.pos, k: .38 })
-        this.stop()
-        return move
-      }
+    if (state === 'carry' || state === 'withdraw') {
+      hand.weight = hand.align = hand.curl = 1
       this.carry()
+      if (state === 'withdraw') {
+        this.time = Math.max(0, this.time - h)
+        const amount = smooth(this.time, 0, INSERT)
+        hand.at.lerp(this.socket, amount)
+        this.orientation.slerp(this.seated, amount)
+        if (!this.time) this.state = 'carry'
+      }
       hand.frame.copy(this.orientation)
-      return { ...move, x: move.x * .62, z: move.z * .62 }
+      if (state === 'withdraw') return { ...move, x: 0, z: 0 }
+      // Lose the outward part of a stride, but let the player walk
+      // around the edge of the hose's reach or straight back in.
+      const delta = proposed.subVectors(me.pos, p.outlet).setY(0)
+      const outward = Math.max(0, move.x * delta.x + move.z * delta.z)
+      const tension = smooth(me.pos.distanceTo(p.outlet), LEASH - .22, LEASH - .02)
+      const pull = outward * tension / Math.max(.01, delta.lengthSq())
+      return { ...move, x: (move.x - pull * delta.x) * .62, z: (move.z - pull * delta.z) * .62 }
     }
 
-    if (state === 'take') {
+    const rack = state === 'take' || state === 'hang'
+    if (rack) {
       grip.copy(p.rack)
       rotation.copy(p.frame)
       normal.set(p.side, 0, 0)
     } else {
       if (!target || target.appearance !== this.trip || !canFill(this.w, p, target)) {
-        this.say('Fill interrupted')
-        this.stop()
+        this.withdraw(true)
         return
       }
       inlet(target, grip, normal)
@@ -172,7 +240,7 @@ export class Refuel {
     // Line up the free shoulder with the handle without clipping the
     // walker through a door, the island or another parked car.
     const across = hand.side === 'L' ? .255 : -.255
-    const stand = state === 'take' ? .407 : .319
+    const stand = rack ? .407 : .319
     const dx = grip.x + normal.x * stand + normal.z * across - me.pos.x
     const dz = grip.z + normal.z * stand - normal.x * across - me.pos.z
     const miss = Math.hypot(dx, dz), facing = Math.atan2(-normal.x, -normal.z)
@@ -180,39 +248,49 @@ export class Refuel {
     const wish = { x: dx * follow, z: dz * follow, facing, jump: false, run: 0, pose: null }
     this.approach += h
     if (!this.time && this.approach > 1.45 || this.time && miss > .27) {
+      if (!rack) this.withdraw(true)
+      else if (state === 'take' && this.time < GRASP) this.stop()
+      else this.state = 'carry'
       this.say('No room to reach')
-      this.stop()
       return
     }
-    if (state !== 'take') this.carry()
+    if (state !== 'take') {
+      this.carry()
+      hand.frame.copy(this.orientation)
+    }
     if (!this.time && (miss > .085 || Math.abs(wrap(me.yaw - facing)) > .19)) return wish
     this.time += h
-    if (state === 'take') {
-      hand.weight = hand.align = smooth(this.time, 0, .27)
-      hand.curl = smooth(this.time, .19, .31)
+    if (rack) {
+      const t = state === 'take' ? this.time : REACH - this.time
+      hand.weight = hand.align = smooth(t, 0, .27)
+      hand.curl = smooth(t, .19, GRASP)
       this.carry()
-      const rack = 1 - smooth(this.time, .31, .6)
-      hand.at.lerp(grip, rack)
-      this.orientation.slerp(rotation, rack)
-      if (this.time >= .6) {
-        this.state = 'carry'
+      const amount = 1 - smooth(t, GRASP, REACH)
+      hand.at.lerp(grip, amount)
+      this.orientation.slerp(rotation, amount)
+      if (this.time >= REACH) {
+        if (state === 'take') this.state = 'carry'
+        else {
+          p.hang()
+          this.stop()
+          this.left = 0
+        }
         sound.play('tick', { at: me.pos })
       }
     } else {
-      const insert = smooth(this.time, 0, .39)
+      this.socket.copy(grip)
+      this.seated.copy(rotation)
+      const insert = smooth(this.time, 0, INSERT)
       hand.at.lerp(grip, insert)
       this.orientation.slerp(rotation, insert)
-      if (state === 'insert' && this.time >= .39) {
+      if (state === 'insert' && this.time >= INSERT) {
         this.state = 'fill'
         sound.play('tick', { at: me.pos })
       } else if (state === 'fill' && target) {
         const tank = target.spec.axles!.tank!, last = Math.floor(p.sold / 3)
         p.deliver(tank, h)
-        if (tank.full) {
-          sound.play('ding', { at: me.pos })
-          this.say('Tank full · ' + p.sold.toFixed(1) + ' L added')
-          this.stop()
-        } else if (last !== Math.floor(p.sold / 3)) sound.play('tick', { at: me.pos, k: .3 })
+        if (tank.full) this.withdraw()
+        else if (last !== Math.floor(p.sold / 3)) sound.play('tick', { at: me.pos, k: .3 })
       }
     }
     hand.frame.copy(this.orientation)
@@ -222,8 +300,13 @@ export class Refuel {
   /** After the gait and the IK solve, follow the real hand. Once
    * seated in the cap, the spout stays still even as the body idles. */
   draw(): void {
-    if (!this.pump || this.state === 'take' && this.time < .31) return
+    if (!this.pump || this.state === 'take' && this.time < GRASP) return
     const { nozzle } = this.pump
+    if (this.state === 'hang' && this.time >= REACH - GRASP) {
+      nozzle.position.copy(this.pump.rack)
+      nozzle.quaternion.copy(this.pump.frame)
+      return
+    }
     if (this.state === 'fill') nozzle.position.copy(this.hand.at)
     else {
       const arm = this.w.ragdoll.limbs[`fore${this.hand.side}`].body

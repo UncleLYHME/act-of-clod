@@ -95,7 +95,7 @@ If you roll the car, you stay in your seat. Hold **E** to climb out through a cl
 
 Each petrol car and van has its own tank. The gauge beside the speedometer warns you at 20%. The electric milk float skips the pumps.
 
-Open **M → Fuel** and follow the line to **Pump & Circumstance**. Park between the pumps, get out and walk up to the number shown. Tap **E** to take the nozzle. Walk it over to the gold cap above the driver’s rear wheel and tap **E** to fill. The pump counts litres and shuts off when full. Tap **E** again or walk away to stop early. You keep what went in.
+Open **M → Fuel** and follow the line to **Pump & Circumstance**. Park between the pumps, get out and walk up to the number shown. Tap **E** to take the nozzle. Walk it over to the gold cap above the driver’s rear wheel and tap **E** to fill. The pump counts litres and shuts off when full. Tap **E** again or walk away to stop early. You keep what went in. Walk the nozzle back to the same numbered pump and tap **E** to hang it up before you get back in.
 
 Run dry and the car coasts. You can still steer and brake. Get out and tap **E** behind the car to push. Use **W/S** to push or pull, **A/D** to steer, **Space** to brake and **E** to let go. Too far to push or missing a wheel? Call a tow from the seat or beside the car. Rear End Repairs puts a quarter tank in an empty car.
 
@@ -153,7 +153,7 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Open or close a door | E | B / Circle | **Open** or **Close** |
 | Take or release the mower | E | B / Circle | **Mow** or **Let go** |
 | Enter, steal or leave a vehicle | Hold E or tap twice | Hold B / Circle or tap twice | Hold or double-tap **Get in**, **Steal** or **Exit** |
-| Take the nozzle, fill or stop | E | B / Circle | **Nozzle**, **Fill** or **Stop** |
+| Take the nozzle, fill, stop or hang it up | E | B / Circle | **Nozzle**, **Fill**, **Stop** or **Return** |
 | Take hold of an empty car or release it | E behind the car | B / Circle | **Push** or **Let go** |
 | Push, pull and steer | W S A D | Left stick | Left thumb |
 | Drive and reverse | W and S | RT and LT / R2 and L2 | Hold **Gas** or drag down on the steering pad |

@@ -317,6 +317,7 @@ export class OnFoot implements Encounters {
 
   limit(move: { x: number; y: number; z: number }): void {
     this.carry?.limit(move)
+    this.fuel.limit(move)
   }
 
   pull(h: number): boolean {

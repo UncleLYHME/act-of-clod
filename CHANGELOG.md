@@ -2,7 +2,7 @@
 
 ## 2026-12-30
 
-- **M → Fuel** leads to four pumps at Pump & Circumstance. Park between them, get out and tap **E** at the nozzle, then at the gold cap. Stop early to keep a partial fill or let the pump shut itself off.
+- **M → Fuel** leads to four pumps at Pump & Circumstance. Park between them, get out and tap **E** at the nozzle, then at the gold cap. Stop early to keep a partial fill or let the pump shut itself off. Walk the nozzle back to its pump and tap **E** to return it.
 - Petrol cars and vans keep their own fuel levels. The gauge warns you at 20%. Run dry and you can coast, get out and press **E** behind the car to push. A tow gets you a quarter tank at Rear End Repairs.
 
 - Wait for a car to stop, walk up to the driver’s door and hold **E** or tap twice to steal it. The driver gets out and gives you an earful. Any passengers come along for the ride.

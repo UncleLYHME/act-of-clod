@@ -72,7 +72,14 @@ await forecourt(hz, async (page, shot) => {
   await page.evaluate(() => {
     const { tap, wait, need, roadTrip, town, g } = bay
     wait(5)
-    need(roadTrip.tank.full && town.station.pumps.find(p => p.number === 2).ready, 'no shut-off')
+    const pump = town.station.pumps.find(p => p.number === 2)
+    need(roadTrip.tank.full && pump.held, 'no shut-off')
+    bay.move('KeyD', .37)
+    need(roadTrip.foot.fuel.action === 'Return', 'could not walk back to pump 2')
+    tap()
+    wait(1.55)
+    need(pump.ready && !roadTrip.foot.servicing, 'failed to stow')
+    bay.move('KeyA', .26)
     tap()
     bot.transfer(true)
     need(roadTrip.foot.drive.car === roadTrip.car && roadTrip.tank.litres > 41, 'failed to reboard')

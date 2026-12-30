@@ -197,7 +197,7 @@ export class TouchPad {
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
     b.tow.hidden = !!hook || !tow || !ground
-    const key = [moment, car, lit, pedals, view, horn, hints, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
+    const key = [moment, car, lit, pedals, view, horn, hints, pump, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key

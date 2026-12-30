@@ -52,7 +52,8 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
     if (m.flip === 'turning') return []
     if (m.flip === 'ready') return [[key('Space', 'A', '✕'), 'Flip', true], [key('S + Space', '↓ + A', '↓ + ✕'), 'Backflip', true]]
     if (m.highDive) return [[key('F', 'RB', 'R1'), 'High dive', true], smack, map]
-    if (m.usingPump && m.car) {
+    if (m.usingPump) {
+      if (!m.car) return [[key('W A S D', 'Left stick'), 'Walk', true]]
       const use = act(m.car === 'Fill' ? 'Fill tank' : m.car === 'Return' ? 'Return nozzle' : m.car)
       return m.car === 'Fill' || m.car === 'Return' ? [use, [key('W A S D', 'Left stick'), 'Walk', true]] : [use]
     }

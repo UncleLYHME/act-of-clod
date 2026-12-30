@@ -71,7 +71,7 @@ Run `node tools/steal.mjs 60` at 30, 60 and 120 Hz. Check moving and reversing c
 
 ## Cars and fuel stations in 0.7
 
-**M → Fuel** marks the centre lane at Pump & Circumstance. Cars and vans can run dry, coast and be pushed over the kerb. Get out and take the nozzle from the suggested pump to the driver’s rear wing. The hose has a limited reach. Partial fills stay with the car, including after theft. A flatbed gives a stranded driver another way out.
+**M → Fuel** marks the centre lane at Pump & Circumstance. Cars and vans can run dry, coast and be pushed over the kerb. Get out and take the nozzle from the suggested pump to the driver’s rear wing. The hose has a limited reach. Shutoff leaves the nozzle in hand until you walk back to its rack and tap **E**. Partial fills stay with the car, including after theft. A flatbed gives a stranded driver another way out.
 
 Check `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push-car.mjs` and `tools/refuel.mjs` at 30, 60 and 120 Hz. Try hills, broken pumps, a taut hose, moving the car mid-fill and abandoning a fill.
 

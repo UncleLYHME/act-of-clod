@@ -31,12 +31,18 @@ export function petrolCar(t: Thing): boolean {
   return t.state === 'home' && !!a?.tank && a.parked && !a.occupied && !a.boarding && !t.spec.burning?.() && upright(t)
 }
 
+/** Only the open side of this particular rack accepts its handle. */
+export function atRack(w: FlingWorld, p: Pump): boolean {
+  const at = w.walker.pos
+  return Math.abs(at.y - p.rack.y) <= .68 && (at.x - p.rack.x) * p.side >= -.32 &&
+    at.distanceToSquared(p.rack) <= 1.36 ** 2 && withinReach(w, at, p.rack)
+}
+
 export function besidePump(w: FlingWorld, heading: number): Pump | undefined {
   const at = w.walker.pos
   if (Math.abs(at.x - PETROL.x) > 5 || Math.abs(at.z - PETROL.z) > 4.2) return
   for (const p of w.town.station.pumps) {
-    if (!p.ready || Math.abs(at.y - p.rack.y) > .68 || (at.x - p.rack.x) * p.side < -.32 ||
-      at.distanceToSquared(p.rack) > 1.36 ** 2 || !withinReach(w, at, p.rack)) continue
+    if (!p.ready || !atRack(w, p)) continue
     // In a tight bay a nearby door and nozzle share a key. Let the
     // player choose by looking at one or stepping closer to it.
     if (!carHandle(w, heading, handleCost(at, p.rack, heading))) return p

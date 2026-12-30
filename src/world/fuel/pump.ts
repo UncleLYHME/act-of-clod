@@ -93,6 +93,11 @@ export class Pump {
 
   private reset(): void {
     this.sold = 0
+    this.hang()
+  }
+
+  /** Latch the handle without clearing the last sale. */
+  hang(): void {
     this.held = false
     this.reel = 0
     this.nozzle.visible = this.dirty = true
@@ -109,6 +114,7 @@ export class Pump {
     if (this.held && this.intact) this.sold += tank.fill(9 * h)
   }
 
+  /** Emergency reel for losing one's footing or ending a walk. */
   release(): void {
     if (!this.held) return
     this.held = false
