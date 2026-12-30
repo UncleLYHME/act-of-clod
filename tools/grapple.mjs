@@ -233,6 +233,28 @@ try {
     if (f.hook.active || f.hook.winch) throw Error('Still on the line after a fall')
   })
   assert.ok(!(await wait(.1)).sight)
+
+  // Board from the quay and hook the starboard rail while under way.
+  // Kicking off sideways must preserve the speed along the channel.
+  await start(0, -154, 0)
+  await page.keyboard.down('w')
+  await wait(152 / 60)
+  await page.keyboard.up('w')
+  await wait(227 / 60)
+  await press('z', .15)
+  const ferry = () => page.evaluate(() => {
+    const { boat } = hookTest.g.town.harbour.ferry
+    const { y, z } = boat.body.translation()
+    return { y, z, name: boat.name, speed: boat.before.z }
+  })
+  const boat = await ferry()
+  assert.equal((await aim(1.61, boat.y + .64, boat.z)).target, boat.name)
+  assert.equal((await press('q', .1)).mode, 'pull')
+  const aboard = await press('e', .22)
+  const deck = await ferry()
+  assert.ok(aboard.mode === 'swing' && aboard.floor === deck.name && deck.speed < -4, JSON.stringify({ aboard, deck }))
+  const leap = await press('Space', .05)
+  assert.ok(!leap.grounded && leap.v[1] > 4 && Math.abs(leap.v[2] - deck.speed) < .25, JSON.stringify({ leap, deck }))
   assert.deepEqual(errors, [])
-  console.log('PASS', hz, 'Hz — climb, swing, release, low wall, glass, tram, two cars, cut, fall, keys, mouse, pad and touch')
+  console.log('PASS', hz, 'Hz — climb, swing, release, low wall, glass, tram, two cars, cut, fall, ferry, keys, mouse, pad and touch')
 } finally { await browser.close() }

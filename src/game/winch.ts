@@ -42,7 +42,11 @@ export class Winch {
   /** The walking controller adds the deck's motion after the pull.
    * Compare both velocities in that same frame, including mid-jump. */
   private anchorSpeed(me: Walker): Vector3 {
-    const { pin } = this, deck = me.deckVelocity
+    const { pin } = this, floor = me.underfoot
+    // The rider and a rail on the same turntable rotate together.
+    // For an outside anchor only subtract the motion under the rider.
+    if (floor?.spec.pivot && floor === pin.thing) return speed.setScalar(0)
+    const deck = floor?.spec.pivot ? floor.body.velocityAtPoint(me.pos) : me.deckVelocity
     speed.copy(pin.thing.body.velocityAtPoint(pin.at))
     return deck ? speed.sub(deck) : speed
   }

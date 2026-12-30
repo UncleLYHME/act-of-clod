@@ -37,6 +37,7 @@ export class Grapple {
   first?: Pin
   shot?: Shot
   winch?: Winch
+  private takeoff?: Vector3
   private label = ''
   private linkError?: string
   private feedback = ''
@@ -99,6 +100,7 @@ export class Grapple {
 
   stow(): void {
     this.drop()
+    this.takeoff = undefined
     this.active = false
     this.target = undefined
     this.hand.weight = 0
@@ -136,10 +138,9 @@ export class Grapple {
       return false
     }
     if (this.winch && c.flop) {
-      // Kick away from a wall at rest, keep the run-up in mid-swing.
-      if (me.vel.lengthSq() < 12) me.vel.addScaledVector(this.winch.pin.out, 4)
-      me.vel.y = Math.max(me.vel.y, 5.7)
-      me.grounded = false
+      // Keep both feet on the deck until the walking step has recorded
+      // the boat or roundabout that will supply the launch momentum.
+      this.takeoff = this.winch.pin.out
       this.drop()
       sound.play('hop', { at: me.pos })
       return true
@@ -232,8 +233,15 @@ export class Grapple {
   }
 
   haul(h: number, wish: Wish): boolean {
-    if (!this.winch) return false
     const { physics, walker, sound } = this.fling.w
+    if (this.takeoff) {
+      // Kick away from a wall at rest, keep the run-up in mid-swing.
+      if (walker.vel.lengthSq() < 12) walker.vel.addScaledVector(this.takeoff, 4)
+      walker.vel.y = Math.max(walker.vel.y, 5.7)
+      this.takeoff = undefined
+      return true
+    }
+    if (!this.winch) return false
     const result = this.winch.step(h, physics, walker, wish, this.yank)
     if (result === 'pull') return true
     if (result === 'snap') this.snap()

@@ -188,6 +188,38 @@ test('a pin aboard the same train adds no train speed to a swing or a pull', t =
   assert.ok(walker.vel.x > .4, 'after stepping off, the same pin must pull forward')
 })
 
+test('a roundabout rail only has tangential speed once the rider leaves the plate', t => {
+  const { physics, block, world } = street(t)
+  const plate = block([0, 0, 0], [2, .1, 2], { nature: 'moved', pivot: true, grip: Infinity, shapes: [
+    { kind: 'box', half: [2, .1, 2] }, { kind: 'box', half: [.05, .6, .05], at: [0, .7, 1.95] },
+  ] })
+  const turn = new Quaternion().setFromAxisAngle(UP, 3 * STEP)
+  physics.meet()
+  plate.body.setNextKinematicRotation(turn)
+  world.step()
+  const pin = new Pin(plate, new Vector3(0, 1.14, 1.9).applyQuaternion(turn),
+    new Vector3(0, 0, -1).applyQuaternion(turn), plate.colliders[1]!)
+  const side = new Vector3(-1.3, 1.14, .7).applyQuaternion(turn)
+  const pos = side.clone(), vel = new Vector3()
+  const me = { pos, vel, grounded: true, underfoot: plate as Thing | null, deckVelocity: plate.before }
+  const line = new Winch(physics, pin)
+  const step = () => line.step(STEP, physics, me as Walker, still, () => assert.fail('unbolted the plate'))
+  line.toggle(pos)
+  assert.equal(step(), 'pull')
+  assert.ok(vel.length() < .01, 'a rotating rail dragged the stationary rider')
+  line.toggle(pos)
+  pos.copy(pin.at).addScaledVector(pin.out, 1.6)
+  assert.equal(step(), 'pull')
+  assert.ok(vel.dot(pin.out) < -.4 && vel.clone().cross(pin.out).length() < .01, 'pulled sideways')
+  me.underfoot = null
+  me.grounded = false
+  pos.copy(side)
+  vel.setScalar(0)
+  line.toggle(pos)
+  assert.equal(step(), 'pull')
+  assert.ok(vel.x > .4, 'an airborne rider should feel the moving rail')
+})
+
 test('a hanging line holds the radius, preserves lateral motion and can resume winching', t => {
   const { physics, box, block } = street(t)
   const wall = block([0, 12, -.1], [8, 3, .1])
