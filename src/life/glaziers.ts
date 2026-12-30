@@ -12,13 +12,17 @@ import { APART, Collection, passage, type Pickup } from './collection.ts'
 import { slabAt } from './exit.ts'
 import type { Fleet } from './fleet.ts'
 import { grip } from './grip.ts'
-import { groundAt } from './pavement.ts'
+import { groundAt, onRoad } from './pavement.ts'
 import { Post } from './post.ts'
 import type { Streets } from './streets.ts'
 import { plantFeet } from './stride.ts'
 
 type P = readonly [number, number]
+type Waypoint = { x: number; z: number; s: number }
 const Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), target = new THREE.Vector3(), fist = new THREE.Vector3()
+// At the start of a job allow enough room to carry a pane past its
+// own length before the workers have to negotiate their first turn.
+const OPENING = 2.5 * APART, space = new RAPIER.Cuboid(OPENING / 2 + .28, 1.1, .28)
 const CRASH = ['I said LEFT!', 'It is supposed to do that. No it is not.', 'Do you know what that COST?', 'Safety glass, they said!', 'You drove through it!'] as const
 const CHAT = ['Mind the glass!', 'To me. To YOU.', 'Do not sneeze.', 'Coming through! Very carefully!', 'Who is walking backwards?'] as const
 type Load = { kind: 'load'; bay: Bay; age: number; x: number; z: number; blocked: number }
@@ -36,7 +40,7 @@ export class Glaziers {
   private readonly crew: readonly [Post, Post]
   private readonly collection: Collection
   private readonly box = new RAPIER.Cuboid(APART / 2 + .28, 1.1, .28)
-  private trail: { x: number; z: number; s: number }[] = []
+  private trail: Waypoint[] = []
   private s = 0
   private front: P = [0, 0]
   private back: P = [0, 0]
@@ -73,16 +77,20 @@ export class Glaziers {
     this.swapped = this.reversed = false
     this.talk = r.range(2, 8)
     if (wild) {
-      // Start with enough pavement for the whole load, clear of the hatch.
+      // A pair can fit between a lamp and a shopfront without either
+      // worker having room to take a step. Check the whole first leg.
       const { map } = this.streets, first = map.any(r)
       for (let i = 0; i < map.corners.length && !this.trail.length; i++) {
         const a = map.corner((first + i) % map.corners.length)
-        if (Math.hypot(a.x - STREET_START.x, a.z - STREET_START.z) < 17) continue
+        if (onRoad(a.x, a.z) || Math.hypot(a.x - STREET_START.x, a.z - STREET_START.z) < 17) continue
         for (const j of a.next) {
           const b = map.corner(j), d = Math.hypot(b.x - a.x, b.z - a.z) || 1
           const x = (b.x - a.x) / d, z = (b.z - a.z) / d
-          const end: P = [a.x + x * (APART + .2), a.z + z * (APART + .2)]
-          if (this.tight(end, [a.x, a.z])) continue
+          if (onRoad(a.x + x * (APART + .1), a.z + z * (APART + .1))) continue
+          const end: P = [a.x + x * OPENING, a.z + z * OPENING]
+          if (this.tight(end, [a.x, a.z], space)) continue
+          if (this.fleet.touching({ x: a.x + x * OPENING / 2, z: a.z + z * OPENING / 2,
+            yaw: Math.atan2(x, z), long: OPENING / 2 + .28, wide: .28 })) continue
           this.push(a.x, a.z)
           this.push(...end)
           break
@@ -175,15 +183,23 @@ export class Glaziers {
     // A pair wedged between kerb and wall may need to move straight
     // ahead or at a shallow angle before either can reach a corner.
     const [x, z] = this.front, { map } = this.streets
-    const bearing = Math.atan2(z - this.back[1], x - this.back[0])
+    const bearing = Math.atan2(z - this.back[1], x - this.back[0]), start = this.end
+    let best: Waypoint | undefined
     for (const i of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
       const a = bearing + i * Math.PI / 12, u = x + 6 * Math.cos(a), v = z + 6 * Math.sin(a)
       const goal = map.corner(map.nearest(u, v))
       if (Math.hypot(goal.x - u, goal.z - v) > 6) continue
-      this.extend(u, v, 3.6)
-      if (this.end > this.s + .001) return
+      this.extend(u, v, .4)
+      if (this.end - start >= 3.6 - .001) return
+      // Keep the longest shuffle in reserve. A single step can free
+      // the back end of the pane to turn around a lamp post.
+      if (this.end > start) {
+        const step = this.trail.pop()!
+        if (!best || step.s > best.s) best = step
+      }
     }
-    this.about()
+    if (best) this.trail.push(best)
+    else this.about()
   }
 
   private about(): void {
@@ -202,10 +218,10 @@ export class Glaziers {
     this.say(['Other way!', 'No, the OTHER other way!', 'Back up. Back UP.'])
   }
 
-  private tight(a: P, b: P): boolean {
+  private tight(a: P, b: P, box = this.box): boolean {
     Q.setFromAxisAngle(UP, Math.atan2(-(a[1] - b[1]), a[0] - b[0]))
     const pos = { x: (a[0] + b[0]) / 2, y: 1.55, z: (a[1] + b[1]) / 2 }
-    return this.site.physics.world.intersectionWithShape(pos, Q, this.box, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS) !== null
+    return this.site.physics.world.intersectionWithShape(pos, Q, box, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS) !== null
   }
 
   private ahead(a: P, b: P) {

@@ -1,9 +1,9 @@
 // Follow the same two people and the same physical sheet, including
 // when a door, a player or an empty rack changes the way home.
 import assert from 'node:assert/strict'
-import { makeRng } from '../src/core/math.ts'
-import { GLASSWORKS as shop, LOOP } from '../src/world/layout.ts'
+import { GLASSWORKS as shop } from '../src/world/layout.ts'
 import { open } from './browser.mjs'
+import { streetChecks } from './glass-streets.mjs'
 
 const { browser, page, errors } = await open('?manual&q=low&blank')
 try {
@@ -371,130 +371,6 @@ try {
   assert.deepEqual(indoors, [front, front, ['Back door', 2], ['Back door', 3], ['Back door', 3]])
   console.log('PASS kept their feet on the floor, escaped the shopfront strip, tried the rear, crossed a bank and skirted a sofa')
 
-  // A wreck interrupted the errand on the zebra crossing. Hold the rest
-  // of the town still to separate the worker's decision from the next car.
-  const crossing = await page.evaluate(() => {
-    const { b, town, square, breakIt } = works
-    const { streets } = town.life
-    const step = () => { b.site.time += .05; b.step(.05) }
-    square()
-    breakIt()
-    for (let i = 0; i < 160 && b.job.kind !== 'fetch'; i++) step()
-    if (b.job.kind !== 'fetch') throw Error('road errand')
-    const [first, second] = b.crew.map(p => p.actor)
-    first.at.set(3.18, .88, -1.62)
-    second.at.set(-.96, .88, -2)
-    first.place()
-    second.place()
-    second.thing.loosen()
-    const last = first.at.clone()
-    let stride = 0
-    for (let i = 0; i < 65; i++) {
-      step()
-      stride = Math.max(stride, first.at.distanceTo(last))
-      last.copy(first.at)
-    }
-    const clear = first.at.x > 5.3 && !second.up && stride < .17
-    second.down = 16
-    step()
-    // Both entrances are unavailable. The second worker still needs
-    // to leave the road before waiting for the shop to reopen.
-    for (const bay of town.glassworks.bays) b.collection.avoid.set(bay.door, b.site.time + 12)
-    for (let i = 0; i < 80; i++) step()
-    const both = first.at.x > 5.3 && second.at.x < -5.3
-    const coming = streets.coming
-    let looked = false, waited = true, crossed = false
-    try {
-      streets.coming = () => { looked = true; return true }
-      for (let i = 0; i < 245; i++) {
-        step()
-        if (first.at.x < 4.95 || second.at.x > -4.95 || Math.min(first.at.z, second.at.z) < -3.95) waited = false
-      }
-      streets.coming = () => false
-      for (let i = 0; i < 360 && !crossed; i++) { step(); crossed = Math.max(first.at.z, second.at.z) < -12.1 }
-    } finally { streets.coming = coming }
-    return { clear, both, looked, waited, crossed }
-  })
-  assert.deepEqual(crossing, { clear: true, both: true, looked: true, waited: true, crossed: true })
-  console.log('PASS step out of traffic after a knock, wait on the kerb, cross when clear')
-
-  const secondHit = await page.evaluate(loop => {
-    const { b, square, breakIt } = works
-    square()
-    breakIt()
-    const [a, c] = b.crew.map(p => p.actor)
-    a.at.set(3.18, .88, -1.62)
-    c.at.set(loop.x, .88, 27)
-    a.place()
-    c.place()
-    const step = () => { b.site.time += .05; b.step(.05) }
-    for (let i = 0; i < 6; i++) step()
-    // One worker was heading east but landed on the west pavement.
-    a.thing.loosen()
-    step()
-    a.thing.body.setTranslation({ x: -5.55, y: 1, z: -2 }, true)
-    a.down = 16
-    for (let i = 0; i < 47; i++) step()
-    const safe = a.up && a.at.x < -5.3 && c.at.x > loop.x + loop.half + .28
-    const { streets } = b, coming = streets.coming
-    let looked = false, waited = true
-    try {
-      streets.coming = x => { if (Math.abs(x - loop.x) < loop.half) looked = true; return true }
-      for (let i = 0; i < 170; i++) { step(); if (c.at.x < loop.x + loop.half) waited = false }
-      streets.coming = () => false
-      for (let i = 0; i < 260 && c.at.x >= loop.x - loop.half; i++) step()
-    } finally { streets.coming = coming }
-    return [safe, looked, waited, c.at.x < loop.x - loop.half]
-  }, LOOP)
-  assert.deepEqual(secondHit, [true, true, true, true])
-  console.log('PASS stay on the new pavement after a second hit and look before crossing the ring road')
-
-  // Throw one carrier clear of the pavement network. Leave the town
-  // still while they negotiate the service lane behind the buildings.
-  const stranded = await page.evaluate(() => {
-    const { b, town, fresh, breakIt } = works
-    fresh()
-    breakIt()
-    const { actor } = b.crew[0], { map } = town.life.streets
-    const distance = () => {
-      const { x, z } = actor.at, c = map.corner(map.nearest(x, z))
-      return Math.hypot(c.x - x, c.z - z)
-    }
-    actor.at.set(33, 1, 28)
-    actor.place()
-    if (distance() <= 16) throw Error('not far enough from a corner')
-    let longest = 0
-    const last = actor.at.clone()
-    for (let k = 0; k < 900 && distance() > 1.3; k++) {
-      b.site.time += .05
-      b.step(.05)
-      longest = Math.max(longest, last.distanceTo(actor.at))
-      last.copy(actor.at)
-    }
-    return [distance() <= 1.3, longest < .17, b.job.kind]
-  })
-  assert.deepEqual(stranded, [true, true, 'fetch'])
-  console.log('PASS a carrier stranded beyond the gardens walked back onto the pavement')
-
-  // The default street is live in the tests above. Here hold everything
-  // else still to repeat tight starting angles beside the kerb and walls.
-  const escaped = await page.evaluate(`(() => {
-    const { fresh, b } = works
-    fresh()
-    const { site } = b, before = site.rng, distance = []
-    try {
-      for (const i of [12, 23, 37, 47, 55]) {
-        site.rng = (${makeRng})(i * 39281)
-        b.cast(site.rng, true)
-        const start = b.at.clone()
-        for (let j = 0; j < 500 && b.at.distanceTo(start) < 5; j++) b.step(.05)
-        distance.push(b.at.distanceTo(start))
-      }
-      return distance
-    } finally { site.rng = before }
-  })()`)
-  assert.ok(escaped.every(d => d >= 5), 'boxed in or turning on the spot ' + escaped)
-  console.log('PASS each tight start travelled at least five metres')
-
+  await streetChecks(page)
   assert.deepEqual(errors, [])
 } finally { await browser.close() }

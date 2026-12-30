@@ -48,12 +48,16 @@ export class Frontages {
 
 interface Corner { x: number; z: number; next: number[] }
 
-/** Where there is pavement: x from and to, z from and to, and how far apart to try. */
-const PATCHES: readonly (readonly [number, number, number, number, number])[] = [
+/** Look a shoulder's width apart across the avenue pavements. A longer
+ * stride along them is fine, but could miss the way between a bench
+ * and a lamp post and send the whole street to the opposite kerb. */
+type Patch = readonly [x0: number, x1: number, z0: number, z1: number, dx: number, dz: number]
+const PATCHES: readonly Patch[] = [
   ...([-1, 1] as const).flatMap((e) => [
-    [e * 5.55, e * 8.6, -2, 45, 1.5], [e * 5.55, e * 8.7, -39.5, -12.6, 1.5], [e * 9, e * 30, -12.5, -13.9, 1.4],
+    [e * 5.55, e * 8.6, -2, 45, .8, 1.5], [e * 5.55, e * 8.7, -39.5, -12.6, .8, 1.5],
+    [e * 9, e * 30, -12.5, -13.9, 1.4, 1.4],
   ] as const),
-  [-34, 34, -96, -41, 3.6],
+  [-34, 34, -96, -41, 3.6, 3.6],
 ]
 /** Painted on the road, for all the good it does. */
 const ZEBRAS: readonly (readonly [number, number, number, number])[] = [[-6.2, 31, 6.2, 31], [-6.4, -2, 6.4, -2], [-6.4, -3, -6.8, -12.7], [6.4, -3, 6.8, -12.7]]
@@ -73,8 +77,8 @@ export class Pavement {
     this.physics = physics
     const all: Corner[] = [], add = (x: number, z: number): number => all.push({ x, z, next: [] }) - 1
     const join = (i: number, j: number): void => { all[i]?.next.push(j); all[j]?.next.push(i) }
-    for (const [x0, x1, z0, z1, gap] of PATCHES) {
-      const nx = Math.max(1, Math.round(Math.abs(x1 - x0) / gap)), nz = Math.max(1, Math.round(Math.abs(z1 - z0) / gap))
+    for (const [x0, x1, z0, z1, dx, dz] of PATCHES) {
+      const nx = Math.max(1, Math.round(Math.abs(x1 - x0) / dx)), nz = Math.max(1, Math.round(Math.abs(z1 - z0) / dz))
       for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
         const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz
         if (!physics.world.intersectionWithShape({ x, y: WAIST, z }, DOWN, this.ball, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS)) add(x, z)
