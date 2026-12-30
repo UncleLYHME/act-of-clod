@@ -1,6 +1,7 @@
 // Follow the same two people and the same physical sheet, including
 // when a door, a player or an empty rack changes the way home.
 import assert from 'node:assert/strict'
+import { makeRng } from '../src/core/math.ts'
 import { GLASSWORKS as shop } from '../src/world/layout.ts'
 import { open } from './browser.mjs'
 import { streetChecks } from './glass-streets.mjs'
@@ -318,7 +319,7 @@ try {
   assert.deepEqual(turns, ['aim', 1, true, true])
   console.log('PASS the same gap stays on the rack between turns in Five flings')
 
-  const indoors = await page.evaluate(() => {
+  const indoors = await page.evaluate(`(() => {
     const { b, doors, town, wait, stand, square, breakIt } = works
     const leave = (x, z, block = false) => {
       square()
@@ -337,9 +338,12 @@ try {
       const before = actor.at.clone()
       const inside = () => building.near(actor.at.x, actor.at.z, 0)
       const bank = building.spec.name === 'The Old Bank'
-      let outside, stepped = false
+      let outside, order, stepped = false
       wait(() => outside && !inside() && actor.at.distanceTo(outside.home.p) > 2, 23, 'stuck in ' + building.spec.name, () => {
         if (before.distanceTo(actor.at) > .25) throw Error('jumped to the exit')
+        // The back yard is empty. Turning into their own open door used
+        // to send the partner at the workshop off to a different rack.
+        if (outside?.name === 'Back door' && b.collection.order !== order) throw Error('abandoned the pickup in the doorway')
         // 15 cm of slab, 85 cm to the actor's centre and 1 cm clearance.
         if (inside() && Math.abs(actor.at.y - 1.01) > .035) throw Error('off the floor at ' + actor.at.y)
         if (bank && outside) {
@@ -357,19 +361,35 @@ try {
           if (Math.abs(here.x) > thing.spec.shapes[0].half[0] || (here.z < 0) === (inFrame(before).z < 0)) continue
           if (!swing || swing.progress < .96) throw Error('crossed the shut ' + thing.name)
           used.add(thing)
-          if (street) outside = thing
+          if (street) {
+            outside = thing
+            order = b.collection.order
+          }
         }
         before.copy(actor.at)
       })
       if (bank && !stepped) throw Error('never crossed the back step')
       return [outside.name, used.size]
     }
-    // The sofa at Flatpack Court blocks the direct path to the handle.
-    return [leave(31, -.78), leave(31, 2.55), leave(31, 2.55, true), leave(39, -72), leave(-27.875, -16.95)]
-  })
+    // Replay the fall that led round the display into a bedroom. Move
+    // the landing by a few centimetres and check the same two doors.
+    const random = Math.random, rng = town.site.rng
+    try {
+      Math.random = (${makeRng})(311)
+      town.site.rng = (${makeRng})(1)
+      // The alley behind Side Effects, the gap beside a bath at 5
+      // Backlash Lane, the bank and a sofa at Flatpack Court.
+      return [leave(31, -.78), leave(31, 2.55), leave(31, 2.55, true), leave(30.98, 2.53, true),
+        leave(16.4, 51.6), leave(10.61, 72.96), leave(39, -72), leave(-27.875, -16.95)]
+    } finally {
+      Math.random = random
+      town.site.rng = rng
+    }
+  })()`)
   const front = ['Knock Off Shop, front door', 1]
-  assert.deepEqual(indoors, [front, front, ['Back door', 2], ['Back door', 3], ['Back door', 3]])
-  console.log('PASS kept their feet on the floor, escaped the shopfront strip, tried the rear, crossed a bank and skirted a sofa')
+  const back = n => ['Back door', n]
+  assert.deepEqual(indoors, [front, front, back(2), back(2), back(1), back(3), back(3), back(3)])
+  console.log('PASS kept their feet on the floor, cleared the doors and walked round the bath and sofa')
 
   await streetChecks(page)
   assert.deepEqual(errors, [])

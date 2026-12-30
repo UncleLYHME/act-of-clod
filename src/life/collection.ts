@@ -7,7 +7,7 @@ import { type Bay, type Glassworks, THRESHOLD } from '../world/glassworks.ts'
 import { handle } from '../world/handles.ts'
 import { GLASSWORKS as SHOP } from '../world/layout.ts'
 import type { Act } from './acts.ts'
-import { gap, kerb, type Point, towards } from './errand.ts'
+import { errand, gap, kerb, type Point, towards } from './errand.ts'
 import { roomToOpen, toStreet, type Waypoint } from './exit.ts'
 import { grip } from './grip.ts'
 import { onRoad } from './pavement.ts'
@@ -46,6 +46,11 @@ function trip(person: Post, path: Waypoint[], inside: boolean): Journey {
 
 function distance(person: Post, path: Point[]): number {
   return path.reduce((total, p, i) => total + gap(path[i - 1] ?? person.actor.at, p), 0)
+}
+
+/** Leave space at the handle for the worker who goes in first. */
+function queueAtShop(path: Waypoint[], entry: Bay, first: boolean): void {
+  if (!first) path.splice(-1, 0, { x: entry.x, z: THRESHOLD + 1.62 })
 }
 
 /** A path from a verge can continue well past the far side of the
@@ -156,7 +161,7 @@ export class Collection {
           // Get clear of either rack before crossing between the aisles.
           const { x, z } = p.actor.at
           if (Math.abs(x - SHOP.x) > SHOP.aisle) path.push({ x: SHOP.x + Math.sign(x - SHOP.x) * SHOP.aisle, z })
-        } else if (p === front) path.splice(-1, 0, { x: entry.x, z: THRESHOLD + 1.62 })
+        } else queueAtShop(path, entry, p === back)
         return trip(p, path, inside)
       }
       this.trips = [journey(back), journey(front)]
@@ -245,6 +250,15 @@ export class Collection {
     if (state !== 'there') return
     path.shift()
     t.delay = 0
+    // The street route was planned with the door shut. Now the panel
+    // is across the pavement, try shorter steps round it to the same rack.
+    if (point.via?.outside && path.length) {
+      const route = errand(this.site, this.streets.map, at, path.at(-1)!, 2)
+      if (route) {
+        queueAtShop(route, entry, first)
+        t.path = route
+      }
+    }
     if (path.length) return
     if (t.phase === 'street') t.phase = 'knob'
     else if (t.phase === 'inside') {

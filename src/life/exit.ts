@@ -5,13 +5,13 @@ import type { Thing } from '../physics/thing.ts'
 import type { Building } from '../world/building.ts'
 import type { Site } from '../world/context.ts'
 import type { Leaf } from '../world/panels.ts'
-import { approach, clear, errand, gap, type Point } from './errand.ts'
+import { approach, clear, errand, gap, type Point, sidesteps } from './errand.ts'
 import type { Streets } from './streets.ts'
 
 type Face = -1 | 1
-export interface Crossing { door: Thing; face: Face }
+export interface Crossing { door: Thing; face: Face; outside: boolean }
 export interface Waypoint extends Point { via?: Crossing }
-interface Link { near: Point; far: Waypoint; outside: boolean }
+interface Link { near: Point; far: Waypoint }
 
 const origin = new THREE.Vector3(), down = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 })
 // A standing resident is fixed too. Look past their ankles to the floor.
@@ -42,7 +42,7 @@ function link({ thing: door, outside }: Leaf, face: Face): Link {
   const pull = door.spec.inward && face > 0
   const near = point(half - .51, face * (pull ? half * 2 + .41 : .57))
   const end = point(0, -face * .96)
-  return { near, far: { x: end.x, z: end.z, via: { door, face } }, outside }
+  return { near, far: { x: end.x, z: end.z, via: { door, face, outside } } }
 }
 
 /** Room and hall doors face into their rooms. The other side of each
@@ -57,7 +57,7 @@ function links(site: Site, building: Building, avoid: ReadonlyMap<Thing, number>
       const way = link(leaf, face)
       if (face === 1) {
         const turn = { x: way.far.x, z: way.far.z }
-        ways.push({ near: turn, far: turn, outside: false })
+        ways.push({ near: turn, far: turn })
       }
       if ((avoid.get(door) ?? 0) > site.time) continue
       // The door can move. Furniture, rubble and fallen panels still count.
@@ -73,19 +73,22 @@ export function toStreet(site: Site, streets: Streets, start: THREE.Vector3, end
   const building = streets.groundFloor(start)
   if (!building) return errand(site, streets.map, start, end)
   const ways = links(site, building, avoid)
-  // One shoulder's width is fine enough to turn between shop displays.
-  const entry = approach(site, start, end, .3, at => ways.findIndex(w => gap(at, w.near) < 9 && clear(site, at, w.near)))
+  // Head for the open passage from the lobby to the hall. A bearing
+  // to the workshop across town can lead right round a shop display.
+  const lobby = [...building.shell.rooms.values()].find(room => room.through && room.front)?.at ?? start
+  const visible = (at: Point) => ways.findIndex(w => gap(at, w.near) < 9 && clear(site, at, w.near))
+  const entry = approach(site, start, lobby, .3, visible, sidesteps(site, start))
   if (!entry) return errand(site, streets.map, start, end)
   const { path: prefix } = entry
-  const queue: { at: Point; path: Waypoint[]; cost: number; outside: boolean }[] = [
-    { at: prefix.at(-1) ?? start, path: prefix, cost: 0, outside: false },
+  const queue: { at: Waypoint; path: Waypoint[]; cost: number }[] = [
+    { at: prefix.at(-1) ?? start, path: prefix, cost: 0 },
   ]
   const costs = new Map<Point, number>()
   while (queue.length) {
     queue.sort((a, b) => b.cost - a.cost)
-    const { at, path, cost, outside } = queue.pop()!
+    const { at, path, cost } = queue.pop()!
     if (cost > (costs.get(at) ?? Infinity)) continue
-    if (outside) {
+    if (at.via?.outside) {
       const route = errand(site, streets.map, at, end)
       if (route) return path.concat(route)
       continue
@@ -95,7 +98,7 @@ export function toStreet(site: Site, streets: Streets, start: THREE.Vector3, end
       const next = cost + gap(at, near) + gap(near, far) + (far.via ? 1 : 0)
       if (next >= (costs.get(far) ?? Infinity) || !clear(site, at, near)) continue
       costs.set(far, next)
-      queue.push({ at: far, path: near === far ? [...path, far] : [...path, near, far], cost: next, outside: way.outside })
+      queue.push({ at: far, path: near === far ? [...path, far] : [...path, near, far], cost: next })
     }
   }
   // A missing wall can be a perfectly good way home.

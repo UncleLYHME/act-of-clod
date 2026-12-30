@@ -3,6 +3,7 @@
 ## 2026-12-30
 
 - Stay and watch after you break a pane. The glaziers walk round you, wait on the kerb for each other and check both lanes on the way to the shop.
+- A glazier knocked indoors can squeeze past furniture and walk round an open door without sending their partner to a different rack.
 - The bakery crossing is clear from kerb to kerb. Even the ducklings use the stripes.
 
 ## 2026-12-29

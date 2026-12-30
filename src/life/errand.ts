@@ -70,13 +70,40 @@ export function kerb(site: Site, map: Pavement, at: Point, partner: Point): Poin
   }
 }
 
+/** A passage beside a cabinet can be just wide enough for a person
+ * but fall between two grid lines. Line a shoulder up with the wall
+ * and try walking along it. Never step through a spectator to do it. */
+export function* sidesteps(site: Site, start: Point): Generator<Point> {
+  const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC
+  for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    from.set(start.x, .995, start.z)
+    dir.set(x, 0, z)
+    const hit = site.physics.world.castShape(from, upright, dir, shoulders, 0, 1.6, false, flags)
+    if (!hit || hit.time_of_impact < .06) continue
+    const d = hit.time_of_impact - .02
+    const edge = { x: start.x + x * d, z: start.z + z * d }
+    if (clear(site, start, edge)) yield edge
+  }
+}
+
 /** Join the network from behind a building, or get round furniture
- * to a room's door. Bound the search if rubble has walled them in. */
-export function approach(site: Site, start: Point, end: Point, spacing: number, connect: (at: Point) => number): { path: Point[]; index: number } | null {
+ * to a room's door. Share the search budget across all starting points. */
+export function approach(site: Site, start: Point, end: Point, spacing: number, connect: (at: Point) => number,
+  alternatives?: Iterator<Point>): { path: Point[]; index: number } | null {
   interface Step extends Point { i: number; j: number; cost: number; rank: number; prev?: Step }
-  const open: Step[] = [{ x: start.x, z: start.z, i: 0, j: 0, cost: 0, rank: 0 }]
+  let base = start
+  const first: Step = { x: start.x, z: start.z, i: 0, j: 0, cost: 0, rank: 0 }
+  const open = [first]
   const seen = new Set(['0,0'])
-  for (let n = 0; n < 160 && open.length; n++) {
+  for (let n = 0; n < 160; n++) {
+    if (!open.length) {
+      const side = alternatives?.next()
+      if (!side || side.done) break
+      base = side.value
+      seen.clear()
+      seen.add('0,0')
+      open.push({ ...first, x: base.x, z: base.z, prev: first })
+    }
     const p = open.pop()!
     const index = connect(p)
     if (index >= 0) {
@@ -88,7 +115,7 @@ export function approach(site: Site, start: Point, end: Point, spacing: number, 
     for (let i = p.i - 1; i <= p.i + 1; i++) for (let j = p.j - 1; j <= p.j + 1; j++) {
       const key = i + ',' + j
       if (seen.has(key)) continue
-      const at = { x: start.x + spacing * i, z: start.z + spacing * j }
+      const at = { x: base.x + spacing * i, z: base.z + spacing * j }
       if (!clear(site, p, at)) continue
       seen.add(key)
       const cost = p.cost + gap(p, at)
@@ -101,11 +128,11 @@ export function approach(site: Site, start: Point, end: Point, spacing: number, 
   return null
 }
 
-export function errand(site: Site, map: Pavement, start: Point, end: Point): Point[] | null {
+export function errand(site: Site, map: Pavement, start: Point, end: Point, spacing = 3): Point[] | null {
   if (gap(start, end) < 14 && clear(site, start, end)) return [end]
   const b = join(site, map, end)
   if (b < 0) return null
-  const entry = approach(site, start, end, 3, p => join(site, map, p))
+  const entry = approach(site, start, end, spacing, p => join(site, map, p))
   if (!entry) return null
   const { path: points, index: a } = entry
   // Check the next few corners against the street as it is now. A

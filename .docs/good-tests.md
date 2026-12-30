@@ -35,7 +35,7 @@ These failed because the game was wrong, and the game was changed to make them p
 ## Follow a crew
 
 - `node tools/removals.mjs` checks the last grip, the pulley, the crash sound, the bill and what stays on the pavement after the movers get up and the next fling starts. Keep bystanders clear of all three strikes and check Gary’s actual footing before each swing. A blocked spot can shift him out of reach.
-- `node tools/glassworks.mjs` follows each sheet by identity, blocks a doorway and checks a second accident after the carriers recover. Keep the starts inside the shopfront, beside a sofa and in the bank. A route on paper can miss a handle or walk through a shut door. Check the shoes on the bank step with `test/stride.test.ts`.
+- `node tools/glassworks.mjs` follows each sheet by identity, blocks a doorway and checks a second accident after the carriers recover. Keep the landings inside the shopfront, beside the bath and sofa and in the bank. In the alley behind Side Effects, check that the worker clears the open door without making their partner abandon the pickup. Check the shoes on the bank step with `test/stride.test.ts`.
 - The same command runs `tools/glass-streets.mjs`. Leave Gary where he broke the glass and check that the workers can walk round him. Try a blocked crossing and a second hit that lands a worker on the opposite pavement.
 - `node tools/zebras.mjs` walks both ways along the centre and each edge of both avenue crossings. Keep parked cars and street furniture in place for all 12 walks.
 
