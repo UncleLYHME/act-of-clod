@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- **Street display** — Your total sits at the top left and the map at the top right. Gear and speed appear at the bottom left while driving. Switch between km/h and mph in **Settings → More → Speed**.
+- Smaller screens leave more room for the road. Touch buttons follow the action, driving controls wait until you’re seated and routine tips clear on their own.
 - **Controls** — Tap **E** for doors and mowers. Hold it or tap twice to get in and out of vehicles. Using a handle can no longer send you back to the sling.
 - Ending a walk or drive, restarting Free roam and quitting from pause ask first. The safe choice starts selected.
 - Version 0.6, **Fare game**, triples the area of Lower Premium. Open **Places** on the map to find 24 activities and collect stamps for finishing them.

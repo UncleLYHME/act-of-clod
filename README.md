@@ -53,6 +53,8 @@ If an angry driver knocks you down, tap **W**, **↑** or **Space**. You can pre
 
 Stand beside a parked car or van and **hold E** until the bar fills. Or tap **E** twice within two seconds. The first tap shows the vehicle’s name. If you change your mind, walk away or let the bar run out. Once you confirm, Gary opens the door, climbs in and pulls it shut. Try the other side if the door is blocked.
 
+Your total is at the top left and the map is at the top right. Once you’re in the driver’s seat, your gear and speed appear at the bottom left. Choose **Settings → More → Speed** to switch between **km/h** and **mph**. The dashboard needle, parked car details, speed dares and claim form all use your choice.
+
 Press **V** for the view from the driver’s seat and **H** for headlights. Hold **E** or tap it twice to brake and get out. A single tap lets you keep driving.
 
 Open **M → Places** and pin **Taxi shift**. Follow the solid line by car or the dots on foot. Get in a taxi, stop in a yellow bay facing the arrows and honk with **F**. Wait for the passenger to shut the door. Honk at the destination to let them out. Easy corners and a clean ride earn a $75 tip. Four fares make a shift.
@@ -72,6 +74,12 @@ Finish the activity for a stamp. Six stamps pay $2,500, twelve pay another $5,00
 ## Controls
 
 Pick up whatever you like. The hints on screen change to match, and menus work with all of them.
+
+On a phone, walk up to a handle for **Open**, **Close** or **Get in**. The pedals appear once you’re seated. The steering circle disappears after a full drag. Start your next drag anywhere on the left.
+
+If the car rolls, keep your thumb down on **Gas** to accelerate again when you land. Lift it to coast, even while the pedal is hidden. If the car loses two wheels, you can still brake as it coasts. Once the wreck settles, look for **Call a tow**.
+
+Routine keyboard and controller tips clear after a few seconds. Turn off **Control hints** in **Settings → More** to skip the lessons. You’ll still see requests to confirm an action.
 
 | | Mouse and keyboard | Controller | Touch |
 |---|---|---|---|
@@ -169,6 +177,8 @@ node tools/rollover.mjs          # stay seated in a roll, climb out or call a to
 node tools/get-up.mjs            # take a punch, get up and escape a second swing
 node tools/belfry.mjs            # climb, ring the bell, return, dive and reset
 node tools/tour.mjs              # check the activity map and stamps
+node tools/context.mjs           # check which controls appear through each transition
+node tools/speedometer.mjs       # compare the speed display, dashboard needle and claim
 node tools/taxi-shift.mjs        # pick up and drop off each fare
 node tools/kerbs.mjs             # cross kerbs and drains, then trip the gas valve
 node tools/fuses.mjs             # step over cables before and after ignition

@@ -4,6 +4,7 @@ read_when:
   - choosing the next activity, vehicle feature or change to the town
   - working on the piano, glaziers, street events or the sling roof
   - considering a different layout or importing map data
+  - planning vehicle upgrades, nitrous, a stunt ramp or a fuel station
 ---
 
 # After Fare game
@@ -37,6 +38,18 @@ Give each action a discoverable keyboard, controller and touch control. Keep the
 - **Fill up by hand.** Walk to a pump, lift the nozzle from its cradle and bring it to the car's filler. The hose follows and has a limited reach. Show fuel going into that car, stop when full and return the nozzle. Try walking away, switching cars and interrupting a fill.
 - **Make mischief.** Let a player draw a visible fuel trail on the ground with the nozzle. In the game, a spark can run along a connected trail and set off a chain reaction. Stop at gaps and spent patches. Reuse the fuse effects and damage attribution, cap the amount of active trail and clear it on town reset.
 
+## Stunts and a tuning shop
+
+**Roll off an edge.** Give the west stunt strip an optional raised edge alongside the straight jump. A driver who clips it with the wheels on one side can launch into a barrel roll. Keep the existing straight approach and distance challenge. Begin in `src/world/runway.ts` and `src/world/stunts.ts` near the lip at `x = -104.7, z = -57`.
+
+Track rotation about the car's own forward axis between takeoff and landing. Count a full turn in one direction and pay once for a controlled wheels-down landing. Compare the same approach at 30, 60 and 120 Hz. Try a half turn onto the roof, a flat spin, a kerb and a drain. Keep Gary in the seat through every roll and the climb-out option available after a wreck settles.
+
+**Build a car.** Try a separate tuning bay beside Rear End Repairs at `x = -30, z = 78.25`. Keep the blue service lift free for repairs and the tow truck. Roll into the tuning bay, park and choose to open the shop. Show the actual car, let the player turn the view and preview paint, rims, spoilers and engines. Compare acceleration, top speed and price with the fitted parts. Show the player's speed units and money left. Cancel restores the car. Confirm charges once.
+
+- Save purchases and fitted parts against a stable car identity. Two identical hatchbacks can have different engines. Leave the shared `MOTORS` definitions alone.
+- Check full door travel, wheel steering, detached rims, spoiler damage, repairs and save reload. A repair should restore the parts the player bought.
+- Start with optional nitrous on the Hot hatch and Stunt double. Give it a finite supply, a visible burst, a refill at the shop and a gauge only while driving an equipped car. Try a straight run, a mid-corner burst and a damaged engine. Keep steering, braking and the horn available on every device.
+
 ## The construction site
 
 Workers build during the day and down tools at night. Leave the partially built structure and equipment where the shift ended. Give the player a way into the crane, a view of the hook and controls to turn, lift and lower it. Hook a giant bowling ball, let it swing into the building and release it. The ball should keep its momentum. Let the struck wall give way where it was hit, with a sound and a visible consequence. Try a second swing through the new opening.
@@ -48,6 +61,8 @@ Workers build during the day and down tools at night. Leave the partially built 
 The library recommends roughly 40 × 40 m or less per static patch. Its moving field keeps a limited history of tracks. Check the look, phone frame time, load cost and offline file size before adopting it. If we ship it, include its Apache 2.0 licence and NOTICE credit. Its demo images and film have separate terms.
 
 ## A bigger city, later
+
+See [A first neighbourhood across the river](city.md) for the district sketch, traffic signals, police station, school and a trip the player can follow from home to work.
 
 Keep Lower Premium's scale, colours, road rules, trees, original buildings and destructible interiors. Explore importing street and block outlines from a suitably licensed source and generating a small playable district from them. Check crossings, traffic, door access, jobs, parks and places to go before adding more streets. Measure load time and frame time on a phone.
 
