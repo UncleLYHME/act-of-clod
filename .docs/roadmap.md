@@ -10,7 +10,7 @@ read_when:
 
 # After Fare game
 
-The two street jobs, the walk down from the sling, rooftop flips, waving, kicking, throwing people and the grappling hook are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
+The two street jobs, the walk down from the sling, rooftop flips, waving, kicking, throwing people, the grappling hook and stealing cars are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
 
 ## Order of work
 
@@ -63,10 +63,15 @@ Pin a parked car with **E**. Pin a second one to pull them together. The 48 metr
 
 Run `node tools/grapple.mjs 60` at 30, 60 and 120 Hz for keyboard, mouse, controller and touch. Check a low shot, a swinging release, a roof landing, a shop window, a ride on the tram, a knockdown and two linked cars. Use `test/grapple.test.ts` for falling slabs, rotating loads, moving anchors, clearance, slack and reuse of a body.
 
+## Stealing a car in 0.7
+
+Wait for traffic to stop. Stand at the driver’s handle and hold **E** or tap it twice. Gary opens the door and makes room for the driver to step out and protest. The same car keeps its passengers, broken glass, dents and lights. After you park, you can get back in until the town resets.
+
+Run `node tools/steal.mjs 60` at 30, 60 and 120 Hz. Check moving and reversing cars, blocked exits, cancellation, a crash during the exchange and a second drive. When fuel arrives, keep the level with the car through the handoff.
+
 ## Cars and fuel stations
 
 - **Severe frontal crashes.** In 0.6 a rollover keeps the driver seated. They can climb out of a clear door or call a tow. Explore a separate outcome for an exceptional head-on impact. Only let the driver go through the windscreen if the glass breaks and the body has a clear path. Show the whole movement from seat to landing and give the player a way to recover. Test gentle bumps, side impacts, rolls and obstructed exits to keep ordinary crashes predictable.
-- **Take an occupied car.** Approach the driver's handle when traffic has stopped. Show the driver leaving and reacting, then use the existing boarding animation. Transfer control of the same car with its damage, lamps and fuel intact. Keep moving traffic out of reach and prevent the old driver taking control back mid-drive.
 - **Run out of fuel.** Track fuel per vehicle, show a low gauge and let an empty car coast to a halt. The driver can get out, brace against the car and push it to a station. Check slopes, steering and braking. Mark pumps on the map and leave a way to recover a stranded vehicle.
 - **Fill up by hand.** Walk to a pump, lift the nozzle from its cradle and bring it to the car's filler. The hose follows and has a limited reach. Show fuel going into that car, stop when full and return the nozzle. Try walking away, switching cars and interrupting a fill.
 - **Make mischief.** Let a player draw a visible fuel trail on the ground with the nozzle. In the game, a spark can run along a connected trail and set off a chain reaction. Stop at gaps and spent patches. Reuse the fuse effects and damage attribution, cap the amount of active trail and clear it on town reset.

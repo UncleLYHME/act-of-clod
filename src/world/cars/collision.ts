@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Collider } from '@dimforge/rapier3d-compat'
 import { clamp } from '../../core/math.ts'
 import type { Strike, Thing } from '../../physics/thing.ts'
 import type { Axles } from '../axles.ts'
@@ -21,12 +22,19 @@ export class Collision {
   private readonly panels = new Panels()
   private straight = 0
   private sliding = false
+  private wheels: Collider[] = []
+  private bare = 0
 
   constructor(s: Site, axles: Axles, relieve: () => void, landing?: Landing) {
     this.s = s
     this.a = axles
     this.landing = landing
     this.relieve = relieve
+  }
+
+  /** Only road and parked cars have rounded contacts after the hull. */
+  fit(t: Thing): void {
+    this.wheels = t.colliders.slice(-this.a.contacts.length)
   }
 
   repair(t: Thing): void {
@@ -39,7 +47,11 @@ export class Collision {
   /** A dropped corner can slide up a kerb. Before a hard landing or
    * rollover the slab itself must take the blow, even after ejection. */
   support(t: Thing): void {
-    const slide = this.a.parked && this.a.wear.missing > 0 && t.before.y > -3.5 && t.spin < 3.5 && uprightOnStreet(t)
+    if (!this.wheels.length) return
+    // A scripted car can lose a wheel before being stolen or knocked
+    // loose. The first dynamic step puts the load on the exposed hub.
+    if (this.bare !== this.a.wear.missing) this.sag()
+    const slide = this.bare > 0 && t.before.y > -3.5 && t.spin < 3.5 && uprightOnStreet(t)
     if (this.sliding === slide) return
     this.sliding = slide
     skidPlate(t, slide)
@@ -49,7 +61,7 @@ export class Collision {
    * site intact. Only a fresh town or a new traffic car clears the lot. */
   refit(t: Thing): void {
     const a = this.a
-    if (a.wear.missing && a.parked) this.sag(t, true)
+    if (this.bare) this.sag(true)
     this.relieve()
     this.touched.clear()
     this.straight = 0
@@ -64,10 +76,7 @@ export class Collision {
     }
     for (const bar of a.bumpers) bar.fit(bar.front ? a.wear.front : a.wear.rear)
     a.tyres.forEach((mesh, i) => {
-      if (!mesh.visible) {
-        if (a.parked) t.colliders.at(i - 4)!.setRadius(a.radius)
-        mesh.visible = true
-      }
+      mesh.visible = true
       mesh.rotation.z = 0
       a.hubs[i]!.visible = false
     })
@@ -140,7 +149,7 @@ export class Collision {
    * height. Leave the live physics contacts alone during the winch. */
   springLoad(weight: number): void {
     const a = this.a
-    if (!a.parked || !a.wear.missing) return
+    if (!this.wheels.length || !a.wear.missing) return
     a.tyres.forEach((wheel, i) => {
       const point = a.contacts[i]!
       if (point.kind !== 'ball' || !point.at) return
@@ -149,11 +158,13 @@ export class Collision {
     a.root.userData.stir++
   }
 
-  private sag(t: Thing, reset = false): void {
+  private sag(reset = false): void {
     const a = this.a
+    this.bare = reset ? 0 : a.wear.missing
     a.tyres.forEach((wheel, i) => {
-      const contact = t.colliders.at(i - 4)!, point = a.contacts[i]!
+      const contact = this.wheels[i]!, point = a.contacts[i]!
       if (point.kind !== 'ball' || !point.at) return
+      contact.setRadius(!reset && a.wear.wheels[i] === 1 ? hubRadius(a.truck) : a.radius)
       const [x, y, z] = point.at
       const rest = reset ? { contact: 0, wheel: 0 }
         : suspension(a.wear.wheels, i, a.truck, a.radius, Math.abs(x), Math.abs(wheel.position.x))
@@ -187,15 +198,12 @@ export class Collision {
     }
     a.tyres.forEach((mesh, i) => {
       if (!mesh.visible || a.wear.wheels[i] !== 1) return
-      // Parked cars have four ball contacts after the body shapes.
-      // Scripted traffic rides directly on its hull.
-      if (a.parked) t.colliders.at(i - 4)!.setRadius(hubRadius(a.truck))
       this.s.parts.wheel(t, a, mesh)
-      if (a.parked) this.sag(t)
       warning = true
       mesh.visible = false
       a.hubs[i]!.visible = true
     })
+    if (a.wear.missing && t.body.isDynamic()) this.support(t)
     if (warning) a.distress()
     a.root.userData.stir++
   }

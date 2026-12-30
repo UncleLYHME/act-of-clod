@@ -26,8 +26,10 @@ export class Axles {
   readonly contacts: Shape[] = []
   readonly doors: CarDoor[] = []
   lid?: THREE.Mesh
-  /** Street cars keep the front seats clear for boarding from either side. */
+  /** A car with its own tyre physics, available to the player between drives. */
   parked = false
+  /** Reserve the lane during entry without starting a parked engine. */
+  boarding = false
   fit(paint: number, cap = paint, taxi = false): this {
     if (!this.truck) this.chassis.add(this.lid = bonnet(paint, taxi))
     for (const s of [-1, 1]) this.doors.push(new CarDoor(this.chassis, this.root, s, this.truck, paint, cap, taxi))
@@ -146,6 +148,7 @@ export class Axles {
   }
 
   reset(): void {
+    this.boarding = false
     this.manual = null
     this.illuminate(false)
     for (const door of this.doors) door.pose(0)

@@ -91,7 +91,6 @@ export class Cabins {
     const rig: Rig = { thing, cabin, windows, riders, dashboard, p: new THREE.Vector3(), axle: new THREE.Quaternion(), q: new THREE.Quaternion(), stale: true, shown: false }
     this.rigs.set(thing, rig)
     for (const door of thing.spec.axles?.doors ?? []) {
-      if (thing.spec.axles?.parked) door.fit(this.site.physics, thing)
       const window = windows.find(w => w.pane.door === door.side)
       if (!window) continue
       const closed = window.local.clone()
@@ -135,6 +134,10 @@ export class Cabins {
       const { look } = r.who, k = size * rng.range(0.95, 1.02)
       // nothing that would go through the roof
       r.fig.look = { ...look, tall: k, wide: size * Math.min(1.12, look.wide), cut: look.cut === 'afro' || look.cut === 'bun' || look.cut === 'quiff' ? 'short' : look.cut, garment: look.garment === 'rucksack' ? 'none' : look.garment }
+      if (r.seat.drives && thing.spec.axles) {
+        look.cut = r.fig.look.cut
+        look.garment = r.fig.look.garment
+      }
       r.fig.prop = r.act === 'text' || r.act === 'call' ? 'phone' : r.act === 'drink' ? 'mug' : 'none'
       r.fig.shade = 0.92
       // Keep the same random sequence for everyone else in town.
@@ -162,6 +165,10 @@ export class Cabins {
     r.fright = r.turn = r.t = 0
     r.fig.face.react(r.act, 0, 2)
     perform(r.fig.limbs, r.act, 0, who.gait, 'none', 11, 1)
+  }
+
+  occupant(thing: Thing, seat: number): Character | null {
+    return this.rigs.get(thing)?.riders[seat]?.who ?? null
   }
 
   /** The driver gets out, unless they are still going somewhere. */

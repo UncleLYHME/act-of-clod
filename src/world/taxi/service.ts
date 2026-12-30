@@ -66,7 +66,7 @@ export class Taxi {
   get showcase(): number { return THREE.MathUtils.smoothstep(this.view, 0, .76) }
 
   serves(car: Thing | null): boolean {
-    return !!car?.spec.axles?.meter && (!this.trip || this.trip.car === car)
+    return !!car?.spec.axles?.meter && (this.trip ? this.trip.car === car : car.spec.axles.meter.fare === null)
   }
 
   private rank(car: Thing): Rank | undefined {
@@ -104,6 +104,7 @@ export class Taxi {
   hint(car: Thing, active: boolean, shortcut: string): string | undefined {
     if (!car.spec.axles?.meter) return
     if (this.hired && car !== this.hired) return active ? 'Passenger waiting in the other taxi' : undefined
+    if (!this.serves(car)) return
     if (this.trip?.door) return this.trip.door.leaving ? 'Letting passenger out' : 'Passenger boarding'
     if (this.notice && this.notice.until > this.s.time) return this.notice.text
     if (!this.current || !active) return
@@ -245,7 +246,7 @@ export class Taxi {
 
   step(h: number, driven: Thing | null): void {
     if (this.trip && driven && driven !== this.trip.car) this.cancel(this.trip)
-    this.driver = driven?.spec.axles?.meter ? driven : null
+    this.driver = this.serves(driven) ? driven : null
     this.hold = Math.max(0, this.hold - h)
     this.view = THREE.MathUtils.clamp(this.view + (this.busy ? h : -h), 0, .76)
     const p = this.driver?.body.translation()

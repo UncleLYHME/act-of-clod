@@ -82,7 +82,7 @@ export function controlsPage(device: Device, back: HTMLButtonElement, pick: () =
     for (const r of rows) r.li.classList.toggle('lit', only ? r === only : r.row[2].some((id) => id !== 'MouseMove' && ids.has(id)))
   }
   const action = (row: Row): string => row[0] === 'Get in or out'
-    ? 'hold or tap twice to get in or out' : row[0] === 'Flip in midair' ? 'tap again to flip in midair'
+    ? 'hold or tap twice to get in or out, or steal a stopped car at the driver’s door' : row[0] === 'Flip in midair' ? 'tap again to flip in midair'
     : row[0] === 'Backflip' ? 'hold back for a backflip' : row[0].toLowerCase()
   /** What these do, in words. */
   const explain = (ids: ReadonlySet<string>): string => {

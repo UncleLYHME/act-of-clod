@@ -77,6 +77,8 @@ Press **Z** to put the hook away. Finished pairs stay connected. Equip the hook 
 
 Stand beside a parked car or van and **hold E** until the bar fills. Or tap **E** twice within two seconds. The first tap shows the vehicle’s name. If you change your mind, walk away or let the bar run out. Once you confirm, Gary opens the door, climbs in and pulls it shut. Try the other side if the door is blocked.
 
+Wait for traffic to stop and walk up to the driver’s door. When **Steal** appears, hold **E** or tap it twice. Gary steps aside for the driver, then climbs in. You get the same car, dents, broken windows, passengers and all. If you park it and come back, use **Get in**.
+
 Your total is at the top left and the map is at the top right. Once you’re in the driver’s seat, your gear and speed appear at the bottom left. Choose **Settings → More → Speed** to switch between **km/h** and **mph**. The dashboard needle, parked car details, speed dares and claim form all use your choice.
 
 Press **V** for the view from the driver’s seat and **H** for headlights. Hold **E** or tap it twice to brake and get out. A single tap lets you keep driving.
@@ -99,7 +101,7 @@ Finish the activity for a stamp. Six stamps pay $2,500, twelve pay another $5,00
 
 Pick up whatever you like. The hints on screen change to match, and menus work with all of them.
 
-On a phone, walk up to a handle for **Open**, **Close** or **Get in**. The pedals appear once you’re seated. The steering circle disappears after a full drag. Start your next drag anywhere on the left.
+On a phone, walk up to a handle for **Open**, **Close**, **Get in** or **Steal**. The pedals appear once you’re seated. The steering circle disappears after a full drag. Start your next drag anywhere on the left.
 
 If the car rolls, keep your thumb down on **Gas** to accelerate again when you land. Lift it to coast, even while the pedal is hidden. If the car loses two wheels, you can still brake as it coasts. Once the wreck settles, look for **Call a tow**.
 
@@ -142,7 +144,7 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Dive | F | RB / R1 | **Dive** |
 | Open or close a door | E | B / Circle | **Open** or **Close** |
 | Take or release the mower | E | B / Circle | **Mow** or **Let go** |
-| Enter or leave a vehicle | Hold E or tap twice | Hold B / Circle or tap twice | Hold or double-tap **Get in** or **Exit** |
+| Enter, steal or leave a vehicle | Hold E or tap twice | Hold B / Circle or tap twice | Hold or double-tap **Get in**, **Steal** or **Exit** |
 | Drive and reverse | W and S | RT and LT / R2 and L2 | Hold **Gas** or drag down on the steering pad |
 | Steer | A and D | Left stick | Left thumb |
 | Look back | Hold Shift | LB / L1 | **Rear** |
@@ -215,6 +217,7 @@ node tools/indoors.mjs           # check every room and staircase in a quiet tow
 node tools/handles.mjs           # check fingers, briefcase, lever and camera through a swing
 node tools/thresholds.mjs        # open, cross and close every door from both sides
 node tools/boarding.mjs          # drive, climb in and out, try blocked doors and broken windows
+node tools/steal.mjs 60          # stop traffic, take a car and get back in after parking
 node tools/rollover.mjs          # stay seated in a roll, climb out or call a tow
 node tools/get-up.mjs            # take a punch, get up and escape a second swing
 node tools/belfry.mjs            # climb, ring the bell, return, dive and reset

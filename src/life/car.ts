@@ -4,7 +4,7 @@ import { RAPIER } from '../physics/physics.ts'
 import type { Collider } from '@dimforge/rapier3d-compat'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
-import type { Fleet, Vehicle } from './fleet.ts'
+import { spotOf, type Fleet, type Vehicle } from './fleet.ts'
 import { beside, type Road } from './roads.ts'
 
 const Q = new THREE.Quaternion(), P = new THREE.Vector3(), FROM = new THREE.Vector3(), DIR = new THREE.Vector3()
@@ -51,7 +51,7 @@ export class Car implements Vehicle {
   /** Whether there is room to turn up `s` metres along a road. */
   fits(road: Road, s: number, pad = 2.5): boolean {
     const p = road.at(s)
-    return this.fleet.clash(this, p.x, p.z, p.yaw, pad) === null
+    return this.fleet.clash(this, p.x, p.z, p.yaw, pad, 'spawn') === null
   }
   /** Turn up `s` metres along a road. */
   enter(road: Road, s: number, v: number): void {
@@ -143,7 +143,7 @@ export class Car implements Vehicle {
     const there = this.fleet.clash(this, x, z, yaw)
     if (!there) return false
     this.ahead = there.thing
-    const at = this.spot, o = there.spot ?? there.thing.body.translation()
+    const at = this.spot, o = spotOf(there)
     if (Math.hypot(o.x - x, o.z - z) <= Math.hypot(o.x - at.x, o.z - at.z)) return true
     return this.fleet.clash(this, x, z, yaw, 0.03) !== null && this.fleet.clash(this, at.x, at.z, this.yaw, 0) === null
   }

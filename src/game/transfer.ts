@@ -6,7 +6,9 @@ import { wrap } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
 import { jamb } from '../world/car-door.ts'
 import { paved } from '../world/ground.ts'
+import { canEnter } from './car-handle.ts'
 import { ClimbOut } from './climb-out.ts'
+import { DriverExit } from './driver-exit.ts'
 import type { FlingWorld } from './fling.ts'
 import { clear } from './overlook.ts'
 import { frameDoor } from './shoulder.ts'
@@ -27,7 +29,7 @@ function frame(car: Thing): number {
 
 function landing(w: FlingWorld, car: Thing, path: Boarding): THREE.Vector3 | null {
   point.copy(path.start).setY(0).applyQuaternion(flat).add(origin)
-  if (clear(w.physics, origin, point) < 1) return null
+  if (clear(w.physics, origin, point, c => c.parent() !== car.body) < 1) return null
   const at = w.walker.find(point, origin.y - .18)
   if (!at || Math.hypot(at.x - point.x, at.z - point.z) > .13 || origin.y - at.y > 1.32) return null
   return at
@@ -46,6 +48,7 @@ export class Transfer {
   private readonly steering: number
   private readonly angles: readonly [number, number]
   private readonly climb?: ClimbOut
+  private readonly exchange?: DriverExit
   private elapsed = 0
   private progress: number
   private waypoint?: THREE.Vector3
@@ -69,9 +72,12 @@ export class Transfer {
     this.at.copy(at)
     this.start.copy(origin)
     this.climb = climb
+    if (!exit && !car.spec.axles!.parked) this.exchange = new DriverExit(w, car, path, at, this.yaw)
     path.start.y = climb ? (path.door.van ? -.82 : -.66) : at.y - origin.y
-    const start = this.look(1).clone()
-    this.angles = frameDoor(w.physics, start, this.look(0), this.yaw, climb?.side ?? path.door.side)
+    // Looking along the rear wing keeps the departing driver out of
+    // the line of sight to the player as they pass each other.
+    this.angles = this.exchange ? [1.61, .94]
+      : frameDoor(w.physics, this.look(1).clone(), this.look(0), this.yaw, climb?.side ?? path.door.side)
     // Come round the bumper first if approached from behind or in front.
     const local = delta.copy(w.walker.pos).sub(origin).applyAxisAngle(axis, -this.yaw)
     if (!exit && path.door.side * local.x < jamb(path.door.van).width + .25) {
@@ -86,14 +92,15 @@ export class Transfer {
     const tipped = point.copy(axis).applyQuaternion(angle).y < BOARD_UP
     if (tipped && !exit) return null
     const local = delta.copy(w.walker.pos).sub(origin).applyQuaternion(face.copy(flat).invert())
-    const side = Math.sign(local.x)
+    const hired = w.town.districts.taxi.hired === car
+    const passenger = hired || w.town.life.traffic.passenger(car)
     const options: { path: Boarding; at: THREE.Vector3; cost: number; climb?: ClimbOut }[] = []
     for (const door of axles.doors) {
       // A seated passenger leaves the driver's door free. Sliding across
       // from the other side would put two people in the same seat.
-      const taken = door.side > 0 && axles.meter && w.town.districts.taxi.hired === car
-      if (taken && !exit) continue
-      if (!exit && Math.abs(local.x) > .65 && door.side !== side) continue
+      if (!exit && !canEnter(local.x, door.side, !axles.parked || passenger)) continue
+      const taken = door.side > 0 && passenger
+      if (taken && !hired) continue
       const path = new Boarding(door, seat.at, 0, w.doll.carrying, exit)
       const climb = tipped ? ClimbOut.plan(w, car, path, yaw, origin, angle) : null
       const at = tipped ? climb?.at : landing(w, car, path)
@@ -102,14 +109,19 @@ export class Transfer {
       options.push({ at, path, cost, climb: climb ?? undefined })
     }
     const best = options.sort((a, b) => a.cost - b.cost)[0]
-    return best ? new Transfer(w, car, best.path, best.at, exit, steering, best.climb) : null
+    if (!best) return null
+    const change = new Transfer(w, car, best.path, best.at, exit, steering, best.climb)
+    if (change.exchange && (!change.exchange.room() || !change.exchange.hold())) return null
+    if (!exit) axles.boarding = true
+    return change
   }
 
   get view(): number {
     // Start over the hand on the outer catch, then follow the opening
     // around to the inside panel as the knees clear the frame.
     const [start, end] = this.angles
-    return (this.climb?.side ?? this.path.door.side) * THREE.MathUtils.lerp(start, end, THREE.MathUtils.smoothstep(this.progress, .172, .574))
+    const turn = this.exchange ? THREE.MathUtils.smoothstep(this.progress, .08, .31) : THREE.MathUtils.smoothstep(this.progress, .172, .574)
+    return (this.climb?.side ?? this.path.door.side) * THREE.MathUtils.lerp(start, end, turn)
   }
 
   get atWheel(): boolean {
@@ -128,7 +140,8 @@ export class Transfer {
       // Follow the climb above the high door before looking down at the landing.
       return point.setY(Math.max(point.y, this.path.pelvis.y + .21))
     }
-    return point.set(door.side * (1 + .23 * standing), door.van ? .55 - .236 * standing : .385, seat[2] + .02 - .34 * standing)
+    const aside = this.exchange?.aside ?? 0
+    return point.set(door.side * (1 + .23 * standing + .48 * aside), door.van ? .55 - .236 * standing : .385, seat[2] + .02 - .34 * standing - .53 * aside)
       .applyAxisAngle(axis, this.yaw).add(this.car.body.translation() as THREE.Vector3)
   }
 
@@ -187,9 +200,15 @@ export class Transfer {
       }
       return 'wreck'
     }
+    if (this.exchange && !this.exchange.hold()) return 'abort'
     if (this.approaching) return this.approach(h, meet, passing)
-    const t = this.progress = swingDoor(w.sound, car, path, this.progress, this.leaving, h)
-    if (!this.leaving && t === path.end) return 'driving'
+    const t = this.exchange ? this.exchange.step(this.progress, h) : swingDoor(w.sound, car, path, this.progress, this.leaving, h)
+    if (t === null) return 'abort'
+    this.progress = t
+    if (!this.leaving && t === path.end) {
+      car.spec.axles!.boarding = false
+      return 'driving'
+    }
     if (this.leaving && t === path.begin) {
       const floor = this.climb ? this.recheck() : landing(w, car, path)
       if (!floor) return 'wreck'
@@ -208,7 +227,8 @@ export class Transfer {
     if (car.spec.axles) angle.multiply(car.spec.axles.chassis.quaternion)
     const gear = w.walker.soles
     gear?.settle()
-    const pose = path.sample(this.progress, origin, angle, this.steering, gear?.sole)
+    this.exchange?.draw()
+    const pose = path.sample(this.progress, origin, angle, this.steering, gear?.sole, this.exchange?.aside)
     this.climb?.adjust(path, pose, this.progress)
     w.walker.pos.copy(path.pelvis)
     w.walker.vel.copy(car.body.linvel() as THREE.Vector3)
@@ -217,11 +237,13 @@ export class Transfer {
       from: this.stride, k: THREE.MathUtils.smoothstep(this.elapsed, 0, .17),
       floor: origin.y + path.start.y, sole: gear?.sole, ankles: path.ankles,
     } : undefined
-    w.ragdoll.place(path.pelvis, path.facing, pose, blend, path.reach.weight ? path.reach : undefined)
+    w.ragdoll.place(path.pelvis, path.facing, pose, blend, path.reach.weight || path.reach.other?.weight ? path.reach : undefined)
   }
 
   /** Interrupting a transfer must never leave a hidden, disabled walker. */
   stop(): void {
+    this.car.spec.axles!.boarding = false
+    this.exchange?.stop()
     this.path.door.pose(0)
     if (this.approaching || this.leaving) return
     this.w.walker.start(this.at, this.yaw - this.path.door.side * Math.PI / 2, false)

@@ -24,6 +24,23 @@ for (const van of [false, true]) {
   const ceiling = new THREE.Box3().setFromCenterAndSize(
     new THREE.Vector3(0, roof, van ? .99 : -.36), new THREE.Vector3(2 * (glass + .058), .09, van ? 1.04 : 1.592))
 
+  test(car.name + ' keeps a foot on the road while making room for the driver', () => {
+    const path = new Boarding(car.axles!.doors.find(d => d.side < 0)!, seat, -car.at[1])
+    const q = new THREE.Quaternion().setFromAxisAngle(up, Math.PI / 2)
+    path.swing(.4)
+    path.sample(.302, origin, q, 0)
+    const start = path.pelvis.clone()
+    for (let i = 0; i <= 120; i++) {
+      const aside = i / 120
+      const pose = path.sample(.302, origin, q, 0, 0, aside)
+      const body = stance(path.pelvis, path.facing, pose)
+      const above = lowest(body, path.ankles) - origin.y - path.start.y
+      assert.ok(above > -.012 && above < .016, 'shoe ' + above + ' above road at ' + aside)
+      if (aside > .35) assert.equal(path.reach.weight, 0)
+    }
+    assert.ok(start.x - path.pelvis.x > .8)
+  })
+
   for (const door of car.axles!.doors) {
     const name = car.name + (door.side < 0 ? ' driver side' : ' passenger side')
     const pane = new THREE.Box3().setFromCenterAndSize(

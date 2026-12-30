@@ -10,7 +10,7 @@ import type { Boarding } from './boarding.ts'
 const origin = new THREE.Vector3(), angle = new THREE.Quaternion()
 const point = new THREE.Vector3(), delta = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0)
 const face = new THREE.Quaternion(), spin = new THREE.Quaternion()
-const duration = 1.86
+export const BOARD_SECONDS = 1.86, OUTER_LATCH = .164
 /** Beyond this lean the step and hand holds no longer line up with the road. */
 export const BOARD_UP = .79
 
@@ -56,17 +56,17 @@ export function clears(physics: Physics, car: Thing, path: Boarding, passer?: Th
 
 /** Either seat uses the same catch and hinges. The sound follows the
  * panel and fires once as the hand crosses each mark, in either direction. */
-export function swingDoor(sound: Sound, car: Thing, path: Boarding, before: number, leaving: boolean, h: number): number {
+export function swingDoor(sound: Sound, car: Thing, path: Boarding, before: number, leaving: boolean, h: number, alreadyOpen = false): number {
   origin.copy(car.body.translation())
   angle.copy(car.body.rotation())
   // Once latched, settle the last heel and release the controls. The
   // case can change hands during the first stride on the pavement.
   const rate = leaving ? -1 - .52 * (1 - THREE.MathUtils.smoothstep(before, .06, .169)) : 1
-  const t = THREE.MathUtils.clamp(before + rate * h / duration, path.begin, path.end)
-  path.swing(t, leaving)
+  const t = THREE.MathUtils.clamp(before + rate * h / BOARD_SECONDS, path.begin, path.end)
+  path.swing(alreadyOpen ? Math.max(.4, t) : t, leaving)
   const crossed = (value: number) => leaving ? t <= value && before > value : before < value && t >= value
   const at = point.copy(t > .5 ? path.door.lever.position : path.door.handle.position).applyMatrix4(path.door.leaf.matrix).applyQuaternion(angle).add(origin)
-  if (crossed(leaving ? .948 : .164)) sound.play('latch', { at, k: .94 })
+  if (crossed(leaving ? .948 : OUTER_LATCH)) sound.play('latch', { at, k: .94 })
   const board = path.door.step
   if (board && (crossed(leaving ? .566 : .435) || crossed(leaving ? .516 : .54))) {
     sound.play('step', { at: delta.copy(board.position).applyQuaternion(angle).add(origin), k: .47, step: TREAD.metal })

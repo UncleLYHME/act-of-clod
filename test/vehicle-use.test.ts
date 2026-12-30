@@ -27,6 +27,14 @@ test('the first tap is only an offer, expires and must be repeated on the same c
   assert.equal(reach.progress, 0)
 })
 
+test('a new driver in the same pooled chassis needs a fresh confirmation', () => {
+  const reach = new VehicleUse(), traffic = { appearance: 8 } as Thing
+  assert.equal(reach.accept(traffic, false, frame(tap, dt)), false)
+  traffic.appearance++
+  assert.equal(reach.accept(traffic, false, frame(tap, .25)), false)
+  assert.equal(reach.accept(traffic, false, frame(tap, .25)), true)
+})
+
 test('a single hold takes the same time at different frame rates and can never trigger the return trip', () => {
   for (const hz of [30, 48, 60, 120]) for (const leaving of [false, true]) {
     const reach = new VehicleUse()

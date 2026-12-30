@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Wait for a car to stop, walk up to the driver’s door and hold **E** or tap twice to steal it. The driver gets out and gives you an earful. Any passengers come along for the ride.
 - Press **Z** on foot for the grappling hook. Aim for **Ledge** and press **Q** to climb. Tap **E** partway up to swing, then **Space** to jump off. On a controller tap D-pad Up to equip it. On a phone tap **Hook**.
 - Pin one thing with **E** and another with **E** to reel them together. Try two parked cars or hang one from a wall. You can leave three pairs attached and cut the newest with **X**.
 - Face a neighbour and press **G** to pick them up. Press **G** again to put them down or aim and press **Q** to throw. Some people are too heavy. On a controller use LT and LB, or L2 and L1. On touch, **Pick up** appears when someone’s within reach.

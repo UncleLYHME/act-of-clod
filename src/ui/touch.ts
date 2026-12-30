@@ -217,7 +217,7 @@ export class TouchPad {
     }
     b.lights.setAttribute('aria-pressed', String(lit))
     b.car.textContent = hook ? (mode === 'aim' ? 'Pin' : mode === 'link' ? 'Link' : mode === 'pull' ? 'Swing' : 'Reel') : car ?? ''
-    if (car === 'Get in') b.car.prepend(icon('motor'))
+    if (car === 'Get in' || car === 'Steal') b.car.prepend(icon('motor'))
     this.driving = driving
     this.root.classList.toggle('driving', driving)
     this.walking = moment === 'foot' && !mowing && !carrying

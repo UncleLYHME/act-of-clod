@@ -121,7 +121,7 @@ export class Boarding {
 
   /** After the cabin has moved or sprung back, take the grip in its new
    * world position. The same sample animates the step in or out. */
-  sample(t: number, p: THREE.Vector3, rotation: THREE.Quaternion, steer: number, extra = 0): Pose {
+  sample(t: number, p: THREE.Vector3, rotation: THREE.Quaternion, steer: number, extra = 0, aside = 0): Pose {
     const { door, start, seat, reach } = this, s = door.side
     const { width, low } = jamb(door.van), floor = start.y
     const drive = driving(steer, seat, door.van)
@@ -148,10 +148,10 @@ export class Boarding {
     const standing = floor + .916 - (door.van ? .029 : .185) * lower - .046 * lift(t, .135, .391)
     const rise = door.van ? ease(t, .358, .612) : enter
     const crouch = (door.van ? .032 : .136) * duck
-    const height = lerp(standing, seat[1] - SEAT_DROP, rise) - crouch + .11 * scoot
+    const height = lerp(lerp(standing, seat[1] - SEAT_DROP, rise) - crouch + .11 * scoot, floor + .867, aside)
     const back = ((door.van ? .21 : .25) + .018 * tight) * step
     const glide = door.van ? ease(t, .35 + .051 * tight, .623 + .023 * tight) : ease(t, .319 + .071 * tight, .586 + .029 * tight)
-    const forward = lerp(start.z - back, seat[2] + .048, glide) - .048 * close
+    const forward = lerp(start.z - back, seat[2] + .048, glide) - .048 * close - .87 * aside
     this.onStep = door.van && t > .32 && t < .846
     const hip = this.pelvis.set(lateral, height, forward)
     this.stowed = this.carrying && t >= .926 ? this.slot.place(door.van, seat, lateral, height, forward, ease(t, .926, 1.036)) : undefined
@@ -184,6 +184,16 @@ export class Boarding {
         const tread = VAN_STEP.y + this.scale * .074
         shoeY = lerp(lerp(floor + .071 + heel, tread, liftOn), low + .077, liftOff) + shift * .085 +
           .101 * (first ? lift(t, .312, .431) : lift(t, .431, .536)) + .026 * Math.sin(off * Math.PI)
+      }
+      // Shuffle towards the rear wheel to let the motorist pass. Each
+      // shoe stays planted while the other catches up, in both directions.
+      if (aside) {
+        const lead = sign > 0 ? 0 : .25
+        const stride = ease(aside, lead + .06, lead + .25) + ease(aside, lead + .5, lead + .75)
+        shoeZ -= .435 * stride
+        // Finish the step back first, leaving the outer edge of the
+        // trailing shoe on the road as the ankle rolls sideways.
+        shoeY += .092 * Math.abs(Math.sin(Math.PI * stride)) - shift * .055 * ease(aside, 0, .06)
       }
       ankle.set(shoeX, shoeY + extra * this.scale, shoeZ).sub(hip).applyAxisAngle(up, -yaw).divideScalar(this.scale)
       const roll = first ? 0 : ease(t, .336, .4) * (1 - (door.van ? ease(t, .421, .475) : ease(t, .54, .622)))
@@ -219,7 +229,7 @@ export class Boarding {
     const pose: Pose = {
       waist: mix([.03 + .19 * dip + bend + duck * ((door.van ? .137 : .34) - .35 * tight * ease(t, .439, .571)) + lean * .31,
         -.18 * s * lean, -.58 * dip + s * (.065 * lower - .28 * lean + (.085 - .21 * tight) * duck)], drive.waist, wheel),
-      neck: mix([.072 + .21 * dip + .11 * lower + .24 * duck, s * (.24 * lower + .56 * lean), s * .15 * duck], drive.neck, wheel),
+      neck: mix([.072 + .21 * dip + .11 * lower + .24 * duck, s * (.24 * lower + .56 * lean) - .83 * aside, s * .15 * duck], drive.neck, wheel),
       arm: mix([-.34 * turn + (s > 0 ? tuck * .65 : .21 * trail), .12, .156 + .05 * duck + (s < 0 ? spread - .42 * tight * tuck : 0)], drive.arm, brace),
       elbow: lerp(-.34 - .8 * turn + (s < 0 ? .11 * trail : 0), drive.elbow, brace), ...left,
       right: { ...right, arm: mix([-.3 * turn + (s < 0 ? tuck * .61 : .21 * trail), .06, .169 + .05 * duck + (s > 0 ? spread - .42 * tight * tuck : 0)], drive.right?.arm ?? drive.arm, wheel),
@@ -228,7 +238,7 @@ export class Boarding {
     this.pelvis.applyQuaternion(rotation).add(p)
     this.facing.copy(rotation).multiply(q.setFromAxisAngle(up, yaw))
     const inside = t > .5
-    reach.weight = ease(t, .008, .089) * (1 - ease(t, .991, 1.055))
+    reach.weight = ease(t, .008, .089) * (1 - ease(t, .991, 1.055)) * (1 - ease(aside, 0, .32))
     reach.align = ease(t, this.begin < 0 ? -.056 : .014, .077) * (1 - ease(t, .974, 1.055))
     reach.curl = ease(t, .073, .105) * (1 - ease(t, .971, 1.009))
     reach.trail = ease(t, .18, .245) * (1 - ease(t, .38, .5))
@@ -290,7 +300,7 @@ export class Boarding {
       const above = van ? .78 : .711
       const carry = lerp(floor + .658, above, raise)
       const side = lerp(width + .62, width + .116, raise)
-      const ahead = lerp(start.z - .536, seat[2] + .071, push)
+      const ahead = lerp(start.z - .536, seat[2] + .071, push) - .87 * aside
       const inwards = ease(t, .426, .583), tuck = ease(t, .456, .617)
       // With empty hands the arm can go directly to the steering wheel.
       const lower = this.carrying ? ease(t, .828, .926) : 0

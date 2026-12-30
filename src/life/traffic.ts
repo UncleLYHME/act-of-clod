@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { damp, type Rng } from '../core/math.ts'
-import type { Thing } from '../physics/thing.ts'
-import { combustible } from '../world/bangs.ts'
+import { RAPIER } from '../physics/physics.ts'
+import type { Thing, ThingSpec } from '../physics/thing.ts'
+import type { Figure } from './crowd.ts'
+import type { Character } from './looks.ts'
 import { MOTORS } from '../world/cars/motors.ts'
 import type { Site } from '../world/context.ts'
 import { CAR_COLORS, carSpec, vanSpec } from '../world/vehicles.ts'
@@ -26,6 +28,8 @@ interface Driver {
   due: number
   /** Seconds of backing up left. */
   back: number
+  /** Let a pedestrian finish walking round the bonnet, once per stop. */
+  pause: number
   /** Seconds spent at the stop line. */
   hold: number
   /** Could go, if it were their turn. */
@@ -49,7 +53,7 @@ export class Traffic {
   private readonly tram: Thing
   private rng: Rng
 
-  constructor(site: Site, tram: Thing, upset: (t: Thing) => void) {
+  constructor(site: Site, tram: Thing, vehicle: (spec: ThingSpec) => Thing) {
     this.site = site
     this.tram = tram
     this.flash = beacons(site)
@@ -62,9 +66,83 @@ export class Traffic {
       vanSpec([0, 0, 0], 0, { name: 'Bakery van', color: 0xf0d9b5, band: 0xb8713a, value: 1600 }), vanSpec([0, 0, 0], 0, { name: 'Ice cream van', color: 0xf7e3ea, band: 0x5fc0d0, value: 1900 }), vanSpec([0, 0, 0], 0, { name: 'Removals, careful', color: 0x5f7f3f, band: 0xf0e2c0, value: 1700 }),
     ]
     for (const spec of specs) {
-      const thing = site.add(combustible(site, { ...spec, nature: 'moved', offstage: true, at: [0, spec.at[1], -30], onKnock: (t) => site.sound.play('horn', { at: t.body.translation() }) }, upset))
+      const thing = vehicle({ ...spec, nature: 'moved', offstage: true, at: [0, spec.at[1], -30], onKnock: (t) => site.sound.play('horn', { at: t.body.translation() }) })
       if (!spec.axles?.truck && spec.motor !== MOTORS.taxi) thing.name = NAMES[this.drivers.length % NAMES.length] ?? NAMES[0]
-      this.drivers.push({ car: new Car(site, this.fleet, thing, (spec.mass ?? 0) > 400), pace: 8, patience: 5, waited: 0, due: 0, back: 0, hold: 0, ready: null })
+      this.drivers.push({ car: new Car(site, this.fleet, thing, (spec.mass ?? 0) > 400), pace: 8, patience: 5, waited: 0, due: 0, back: 0, pause: 0, hold: 0, ready: null })
+    }
+  }
+
+  private leaving?: Figure
+  private doorway?: THREE.Vector3
+  private until = 0
+
+  /** Two people and an open door can be on the tracks even when the
+   * car itself is safely in its lane. Renew only during the exchange. */
+  crossing(at: THREE.Vector3): void {
+    this.doorway = at
+    this.until = this.site.time + .18
+  }
+
+  passenger(t: Thing): boolean { return !!this.site.cabins.occupant(t, 1) }
+
+  /** Reverse uses a separate velocity. Check the actual chassis too,
+   * including the last step of braking or a turn at a junction. */
+  stopped({ car, back }: Driver): boolean {
+    const t = car.thing
+    if (!car.driving || car.over || car.v !== 0 || back > 0 || t.before.lengthSq() > .001 ||
+      !t.body.isKinematic() || t.spec.burning?.() || !this.site.cabins.occupant(t, 0)) return false
+    const v = t.body.linvel(), w = t.body.angvel()
+    return Math.hypot(v.x, v.y, v.z) < .03 && Math.hypot(w.x, w.y, w.z) < .08
+  }
+
+  /** A short, renewable pause. Cancelling, falling over or walking away
+   * releases the driver without a second owner for the traffic controls. */
+  wait(t: Thing, seconds: number): boolean {
+    const d = this.drivers.find(d => d.car.thing === t)
+    if (!d || !this.stopped(d)) return false
+    d.pause = Math.max(d.pause, seconds)
+    return true
+  }
+
+  /** Keep the same registered chassis, broken parts, lamps and riders.
+   * Only the old driver's route ends. The car can be parked and used again. */
+  take(t: Thing, parked: Thing[]): { who: Character; fig: Figure } | null {
+    const d = this.drivers.find(d => d.car.thing === t)
+    const a = t.spec.axles
+    if (!d || !a || !this.stopped(d)) return null
+    this.on.delete(d)
+    d.ready = d.car.road = null
+    d.pause = d.hold = d.waited = d.back = 0
+    t.spec.nature = 'loose'
+    t.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true)
+    t.before.set(0, 0, 0)
+    t.body.setLinvel(t.before, true)
+    t.body.setAngvel(t.before, true)
+    this.site.physics.free(t)
+    a.parked = true
+    a.signals.approach(0)
+    a.input(a.steer, true)
+    parked.push(t)
+    const who = this.site.cabins.out(t)!
+    const fig = this.leaving ??= this.site.crowd.add(who.look)
+    fig.look = { ...who.look }
+    fig.shown = true
+    fig.face.react('drive', 0, 2)
+    return { who, fig }
+  }
+
+  /** Only rebuilding town returns borrowed cars to the traffic pool. */
+  restore(parked: Thing[]): void {
+    this.doorway = undefined
+    if (this.leaving) this.leaving.shown = false
+    for (const { car: { thing: t } } of this.drivers) {
+      const a = t.spec.axles!
+      if (!a.parked) continue
+      a.parked = false
+      t.spec.nature = 'moved'
+      t.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, false)
+      const i = parked.indexOf(t)
+      if (i >= 0) parked.splice(i, 1)
     }
   }
 
@@ -74,10 +152,11 @@ export class Traffic {
     this.most = Math.max(2, Math.round(this.drivers.length * share))
     this.on.clear()
     for (const signal of this.crossings) signal.reset()
-    for (const c of [...this.drivers.map((d) => d.car), ...this.guests]) c.leave()
+    for (const c of [...this.drivers.map((d) => d.car), ...this.guests]) if (!c.thing.spec.axles?.parked) c.leave()
     this.guests.length = this.pulled = 0
     for (const d of this.drivers) {
-      Object.assign(d, { pace: r.range(6.5, 11.5) * (wet ? 0.8 : 1), patience: r.range(3, 8), waited: 0, back: 0, hold: 0, ready: null, due: r.range(1, 14) } satisfies Partial<Driver>)
+      if (d.car.thing.spec.axles?.parked) continue
+      Object.assign(d, { pace: r.range(6.5, 11.5) * (wet ? 0.8 : 1), patience: r.range(3, 8), waited: 0, back: 0, hold: 0, pause: 0, ready: null, due: r.range(1, 14) } satisfies Partial<Driver>)
       if (this.driving >= this.most || r.chance(0.35)) continue
       const road = r.pick(ROUTES), s = r.range(8, ROADS[road].length - 12), at = ROADS[road].at(s)
       // nobody starts the day on top of somebody else, or on the crossing
@@ -124,6 +203,7 @@ export class Traffic {
     for (const d of this.on.keys()) if (!d.car.driving) this.on.delete(d)
     for (const d of this.drivers) {
       const { car } = d
+      if (car.thing.spec.axles?.parked) continue
       if (!car.driving) {
         if (car.thing.state === 'gone' && (d.due -= h) < 0) this.arrive(d)
         continue
@@ -131,6 +211,15 @@ export class Traffic {
       if (car.over) {
         car.leave()
         d.due = this.rng.range(0.5, 9)
+        continue
+      }
+      if (car.v > 0 || d.back > 0) d.pause = 0
+      else if (!d.pause && walker && Math.hypot(walker.pos.x - car.spot.x, walker.pos.z - car.spot.z) < 5.2 &&
+        Math.abs(walker.pos.y - car.at.y) < 1 && this.stopped(d)) d.pause = 2.7
+      if (d.pause > 0) {
+        d.pause = d.pause > h ? d.pause - h : -1
+        car.thing.spec.axles?.signals.approach(car.road!.signal(car.s))
+        car.thing.spec.axles?.load(0, 0)
         continue
       }
       let want = this.pulled > 0 ? 2.5 : d.pace
@@ -177,6 +266,10 @@ export class Traffic {
 
   /** For the tram, which would rather not stop. `way` is 1 going east. */
   inTheWay(x: number, way: number): boolean {
+    if (this.doorway && this.until > this.site.time) {
+      const at = this.doorway, ahead = (at.x - x) * way
+      if (Math.abs(at.z + 8) < 2 && ahead > 0 && ahead < 10.4) return true
+    }
     const me = { thing: this.tram, wide: 1.2, long: 5.4 }
     return [0.2, 1, 3, 5].some((d) => this.fleet.clashes(me, x + way * d, -8, Math.PI / 2))
   }
@@ -271,7 +364,7 @@ export class Traffic {
       d.due = 1.5
       return
     }
-    d.waited = d.hold = 0
+    d.waited = d.hold = d.pause = 0
     d.car.enter(road, 0, d.pace)
   }
 }

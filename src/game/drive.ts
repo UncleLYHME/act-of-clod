@@ -13,7 +13,7 @@ import { guide, onBelt } from '../world/wash/cycle.ts'
 import { MOTORS, power, rpm, shift } from '../world/cars/motors.ts'
 import { settleKerb } from '../world/cars/kerb.ts'
 import { paved } from '../world/ground.ts'
-import { handleCost } from './doorway.ts'
+import { carHandle } from './car-handle.ts'
 import type { FlingWorld } from './fling.ts'
 import { Transfer } from './transfer.ts'
 import { VehicleUse } from './vehicle-use.ts'
@@ -49,8 +49,11 @@ export class Drive {
   get ankles() {
     return this.transfer && !this.transfer.approaching ? this.transfer.path.feet : this.car ? undefined : this.world.walker.ankles
   }
-  get action(): 'Exit' | 'Get in' | null {
-    return this.busy ? null : this.car ? 'Exit' : this.nearby ? 'Get in' : null
+  get entry(): 'Get in' | 'Steal' | null {
+    return !this.nearby ? null : this.nearby.spec.axles?.parked ? 'Get in' : 'Steal'
+  }
+  get action(): 'Exit' | 'Get in' | 'Steal' | null {
+    return this.busy ? null : this.car ? 'Exit' : this.entry
   }
   nearby: Thing | null = null
   private steer = 0
@@ -163,7 +166,7 @@ export class Drive {
   }
 
   control(c: Controls, dt: number, heading: number, best: number): boolean {
-    const { walker, town, physics, sound } = this.world
+    const { walker, town, sound } = this.world
     this.warning -= dt
     if (this.transfer) {
       if (this.transfer.approaching && (c.use || c.flop || c.tantrum)) {
@@ -173,21 +176,11 @@ export class Drive {
       return true
     }
     if (!this.car) {
-      this.nearby = null
-      if (walker.grounded && best > 0) for (const t of town.parked) {
-        if (t.state !== 'home' || t.body.linvel().y > 1) continue
-        p.copy(t.body.translation() as THREE.Vector3)
-        if (p.distanceToSquared(walker.pos) >= 2.55 ** 2 || Math.abs(p.y - walker.pos.y) > 1 || clear(physics, walker.pos, p) < 1) continue
-        q.copy(t.body.rotation() as THREE.Quaternion)
-        if (forward.set(0, 1, 0).applyQuaternion(q).y < BOARD_UP || t.before.lengthSq() > 4) continue
-        for (const door of t.spec.axles!.doors) {
-          if (door.side > 0 && t.spec.axles?.meter && t === town.districts.taxi.hired) continue
-          const bar = forward.copy(door.outer).applyQuaternion(q).add(p)
-          const cost = handleCost(walker.pos, bar, heading)
-          if (cost < best) { this.nearby = t; best = cost }
-        }
+      this.nearby = carHandle(this.world, heading, best)
+      if (!this.intent.accept(this.nearby, false, c) || !this.nearby) {
+        if (this.intent.pending && this.entry === 'Steal') town.life.traffic.wait(this.intent.pending.car, .18)
+        return false
       }
-      if (!this.intent.accept(this.nearby, false, c) || !this.nearby) return false
       this.angle = this.nearby.spec.axles?.steer ?? 0
       this.transfer = Transfer.choose(this.world, this.nearby, false, this.angle)
       if (!this.transfer) {

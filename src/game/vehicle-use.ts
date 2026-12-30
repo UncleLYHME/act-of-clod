@@ -6,6 +6,7 @@ type Intent = Pick<Controls, 'elapsed' | 'device' | 'use' | 'useHeld' | 'useCanc
 
 type Request = {
   car: Thing
+  appearance: number
   leaving: boolean
   key: UseKey
   device: Device
@@ -28,7 +29,7 @@ export class VehicleUse {
       return false
     }
     const p = this.pending
-    if (p && p.car === car && p.leaving === leaving && p.device === c.device && (p.age += c.elapsed) < AGAIN) {
+    if (p && p.car === car && p.appearance === car.appearance && p.leaving === leaving && p.device === c.device && (p.age += c.elapsed) < AGAIN) {
       p.holding &&= p.key === c.useHeld
       if (c.use === p.key || p.holding && p.age >= HOLD) {
         this.clear()
@@ -36,7 +37,7 @@ export class VehicleUse {
       }
       if (!c.use) return false
     }
-    this.pending = c.use ? { car, leaving, key: c.use, device: c.device, age: 0, holding: c.useHeld === c.use } : undefined
+    this.pending = c.use ? { car, appearance: car.appearance, leaving, key: c.use, device: c.device, age: 0, holding: c.useHeld === c.use } : undefined
     return false
   }
 

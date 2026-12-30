@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Collider } from '@dimforge/rapier3d-compat'
 import { atOnce } from '../core/breathe.ts'
 import { makeRng, type Rng } from '../core/math.ts'
-import type { Thing } from '../physics/thing.ts'
+import type { Thing, ThingSpec } from '../physics/thing.ts'
 import type { TimeId, WeatherId } from '../rules/conditions.ts'
 import type { Building } from '../world/building.ts'
 import type { Site } from '../world/context.ts'
@@ -61,10 +61,10 @@ export class Life {
     this.indoors = new Crowd(site.scene, 620, { shadow: false, far: 75, reflectClothes: true })
   }
   /** Nobody lives here until this is done. */
-  *moveIn(buildings: readonly Building[], tram: Thing, upset: (t: Thing) => void, shop: Glassworks, doors: Doors): Generator<void> {
+  *moveIn(buildings: readonly Building[], tram: Thing, vehicle: (spec: ThingSpec) => Thing, shop: Glassworks, doors: Doors): Generator<void> {
     const { site } = this, suites = buildings.flatMap((b) => [...b.shell.rooms.values()])
     this.streets = new Streets(site, 46, buildings, shop)
-    this.traffic = new Traffic(site, tram, upset)
+    this.traffic = new Traffic(site, tram, vehicle)
     this.streets.coming = (x, z) => this.traffic.coming(x, z)
     yield
     this.lights = new Switchboard(site, suites)

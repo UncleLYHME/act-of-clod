@@ -192,7 +192,7 @@ export class Town {
     await report(0.968, 'Moving everybody in')
     this.blinds = new Blinds(s.goods, this.buildings.flatMap((b) => [...b.shell.rooms.values()]))
     this.life = new Life(s)
-    await gradually(this.life.moveIn(this.buildings, this.movers.tram, t => this.upset(t), this.glassworks, this.doors))
+    await gradually(this.life.moveIn(this.buildings, this.movers.tram, spec => this.vehicle(spec), this.glassworks, this.doors))
     this.pitch.supporters()
     this.stunts.stand.fill(s)
     this.harbour.market.staff()
@@ -283,17 +283,28 @@ export class Town {
 
   private park(spec: ThingSpec): Thing {
     if (spec.axles) spec.axles.parked = true
-    const body = { ...spec, shapes: [...spec.shapes, ...spec.axles?.contacts ?? []] }
-    const parked = this.site.add(combustible(this.site, body, t => this.upset(t),
-      (car, ground, speed) => car === this.driven && this.stunts.landing(ground, speed)))
+    const parked = this.vehicle(spec)
     this.parked.push(parked)
     return parked
+  }
+
+  private vehicle(spec: ThingSpec): Thing {
+    const body = { ...spec, shapes: [...spec.shapes, ...spec.axles?.contacts ?? []] }
+    const car = this.site.add(combustible(this.site, body, t => this.upset(t),
+      (car, ground, speed) => car === this.driven && this.stunts.landing(ground, speed)))
+    car.spec.collision?.fit(car)
+    for (const door of spec.axles?.doors ?? []) door.fit(this.site.physics, car)
+    return car
   }
 
   /** Whoever was in the car would like a word. */
   private upset(t: Thing): void {
     const p = where(t), side = p.x > 0 ? 2.7 : -2.7
-    this.site.later(1.1, () => this.grudges.provoke(p.setX(p.x + side), 'motorist', this.site.cabins.out(t)))
+    const trip = t.appearance
+    this.site.later(1.1, () => {
+      if (t.appearance !== trip || t.spec.offstage && t.spec.axles?.parked) return
+      this.grudges.provoke(p.setX(p.x + side), 'motorist', this.site.cabins.out(t))
+    })
   }
 
   /** Everything here is within reach of something else that explodes. That is the idea. */
@@ -471,6 +482,7 @@ export class Town {
     this.fuses.reset()
     this.grudges.reset()
     for (const t of this.site.physics.things) t.reset()
+    this.life.traffic.restore(this.parked)
     yield
     // after the walls, so that pieces which fell go home as well
     for (const b of this.buildings) b.reset()

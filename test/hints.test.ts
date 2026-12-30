@@ -11,6 +11,8 @@ test('a nearby handle takes the jump slot and the map follows the player indoors
   assert.deepEqual(short({ car: 'Open' }), ['E Open', 'Q Smack', 'M Street map'])
   assert.deepEqual(short({ car: 'Close', inside: true }), ['E Close', 'Q Smack', 'M Floor plan'])
   assert.deepEqual(short({ car: 'Get in' }), ['Hold E Get in', 'Q Smack', 'M Street map'])
+  assert.deepEqual(short({ car: 'Steal' }), ['Hold E Steal', 'Q Smack', 'M Street map'])
+  assert.deepEqual(hints('pad', { kind: 'foot', car: 'Steal' }, 'moving')[0], ['Hold B', 'Steal', true])
   assert.ok(hints('keys', driving, 'rest').some(([k, v]) => k === 'Hold E' && v === 'Get out'))
 })
 

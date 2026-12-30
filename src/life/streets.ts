@@ -8,7 +8,7 @@ import { Actor } from './actor.ts'
 import type { Act } from './acts.ts'
 import type { Prop } from './body.ts'
 import { FEET } from './actor.ts'
-import { somebody, type Order } from './looks.ts'
+import { somebody, type Character, type Order } from './looks.ts'
 import { Frontages, groundAt, onRoad, Pavement } from './pavement.ts'
 import { rhythm, type Rhythm } from './rhythm.ts'
 import { Walker } from './walker.ts'
@@ -58,15 +58,39 @@ export class Streets {
   /** Set by whoever knows about the traffic. */
   coming: (x: number, z: number) => boolean = () => false
   private readonly site: Site
+  private readonly fronts: Frontages
+  private readonly population: number
 
   constructor(site: Site, n: number, buildings: readonly Building[], shop: { readonly standing: boolean }) {
     this.site = site
     this.buildings = buildings
-    const fronts = new Frontages(buildings, shop)
-    for (let i = 0; i < n; i++) {
-      const actor = new Actor(site, site.crowd, { indoors: false })
-      this.people.push({ actor, feet: new Walker(site, actor, fronts), mind: { kind: 'walk' }, route: [], from: 0, nosy: true, think: 0, aside: 0, kerb: 0, pace: 1, jog: false })
-    }
+    this.fronts = new Frontages(buildings, shop)
+    this.population = n
+    for (let i = 0; i < n; i++) this.add()
+  }
+
+  private add(): Citizen {
+    const actor = new Actor(this.site, this.site.crowd, { indoors: false })
+    const c: Citizen = { actor, feet: new Walker(this.site, actor, this.fronts), mind: { kind: 'walk' }, route: [], from: 0, nosy: true, think: 0, aside: 0, kerb: 0, pace: 1, jog: false }
+    this.people.push(c)
+    return c
+  }
+
+  /** The driver becomes an ordinary pedestrian. At rush hour every
+   * street actor may be visible, so never recast one in sight. */
+  motorist(who: Character, at: THREE.Vector3, yaw: number): Actor {
+    const c = this.people.find(c => !c.actor.shown) ?? this.add()
+    c.feet.reset()
+    c.jog = false
+    c.pace = this.day.hurry
+    c.aside = c.kerb = 0
+    const actor = c.actor.cast(who, at, yaw, 'Disgruntled driver')
+    this.rejoin(c)
+    c.mind = { kind: 'cross', left: 2 }
+    actor.do('argue', 0)
+    this.site.sound.play('oi', { at })
+    this.site.events.shout(this.site.rng.pick(['That’s my car!', 'I was using that!', 'Oi! My keys!']), at.clone().setY(at.y + 1.24))
+    return actor
   }
 
   /** Where people walk. The town has to have been standing for a moment first. */
@@ -96,7 +120,7 @@ export class Streets {
     this.order = o
     this.day = day
     this.age = this.tick = 0
-    const n = Math.max(3, Math.round(this.people.length * day.out))
+    const n = Math.max(3, Math.round(this.population * day.out))
     this.people.forEach((c, i) => { if (i < n) this.enter(c, r, false); else c.actor.leave() })
   }
   /** Somebody comes out, or was out already. `unseen` keeps them away from the camera. */
@@ -119,7 +143,7 @@ export class Streets {
     this.age += h
     if ((this.tick -= h) > 0) return
     this.tick = 1.6
-    const { day, people } = this, want = Math.max(3, Math.round(people.length * (day.out + (day.later - day.out) * Math.min(1, this.age / 110)))), out = people.filter((c) => c.actor.shown)
+    const { day, people } = this, want = Math.max(3, Math.round(this.population * (day.out + (day.later - day.out) * Math.min(1, this.age / 110)))), out = people.filter((c) => c.actor.shown)
     if (out.length < want) {
       const c = people.find((p) => !p.actor.shown)
       if (c) this.enter(c, this.site.rng, true)

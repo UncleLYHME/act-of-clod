@@ -18,7 +18,7 @@ export class Dashboard {
   private readonly parts = new THREE.Group()
   private readonly spokes: THREE.Mesh
   private readonly button: THREE.Mesh
-  private readonly instruments?: Instruments
+  private instruments?: Instruments
   private cushion?: Airbag
   private readonly blades: { glass: Window; arm: THREE.Mesh; rear: boolean }[] = []
   /** Keep the first pair of strokes distinct from later pairs so
@@ -45,11 +45,7 @@ export class Dashboard {
     this.spokes.rotation.x = TILT
     this.spokes.castShadow = false
     this.parts.add(this.spokes)
-    if (axles.parked) {
-      this.instruments = new Instruments(axles.truck)
-      axles.meter?.fit(this.instruments.group)
-      this.parts.add(this.instruments.group)
-    }
+    if (axles.parked) this.fit(axles)
     for (const glass of windows) {
       const { pane, local } = glass
       if (!pane.lean) continue
@@ -74,6 +70,12 @@ export class Dashboard {
     axles.chassis.add(this.parts)
   }
 
+  private fit(axles: Axles): void {
+    this.instruments = new Instruments(axles.truck)
+    axles.meter?.fit(this.instruments.group)
+    this.parts.add(this.instruments.group)
+  }
+
   reset(): void {
     this.phase = 0
     this.parked = 1
@@ -86,6 +88,10 @@ export class Dashboard {
     let changed = this.parts.visible !== show
     this.parts.visible = show
     if (show) {
+      if (axles.parked && !this.instruments) {
+        this.fit(axles)
+        changed = true
+      }
       if (axles.wear.airbag >= 0 && !this.cushion) {
         this.cushion = new Airbag(axles.truck)
         this.parts.add(this.cushion.bag)

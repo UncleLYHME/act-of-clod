@@ -13,6 +13,7 @@ export const RELEASES: readonly [Release, ...Release[]] = [
   {
     version: '0.7', date: '2026-12-30', title: 'Handle with care',
     notes: [
+      { kind: 'new', text: 'Wait for a car to stop. Hold E or tap twice at the driver’s door to steal it. The driver has a few things to say about that.' },
       { kind: 'new', text: 'Press Z on foot for the grappling hook. Aim for a ledge and press Q to climb. Tap E on the way up to swing, then Space to jump off.' },
       { kind: 'new', text: 'Aim at a parked car and press E to pin it. Aim at another and press E to pull them together. Press X to cut the last cable.' },
       { kind: 'new', text: 'Press G to pick someone up. Aim and press Q to throw, or press G again to set them down. Some neighbours are a little too heavy.' },

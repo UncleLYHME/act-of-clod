@@ -11,7 +11,11 @@ export interface Vehicle {
 export interface Box { x: number; z: number; yaw: number; wide: number; long: number }
 
 const yawOf = (t: Thing): number => { const q = t.body.rotation(); return Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)) }
-const spotOf = (v: Vehicle): { x: number; z: number; yaw: number } => { const p = v.thing.body.translation(); return v.spot ?? { x: p.x, z: p.z, yaw: yawOf(v.thing) } }
+export function spotOf(v: Vehicle): { x: number; z: number; yaw: number } {
+  if (v.spot && !v.thing.spec.axles?.parked) return v.spot
+  const p = v.thing.body.translation()
+  return { x: p.x, z: p.z, yaw: yawOf(v.thing) }
+}
 /** Whether two rectangles on the road overlap. */
 export function overlap(a: Box, b: Box): boolean {
   const dx = b.x - a.x, dz = b.z - a.z
@@ -30,10 +34,14 @@ export class Fleet {
     this.all.push(v)
   }
   /** Whoever is already where `me` would like to be, `pad` metres included. Wrecks do not count: they can be pushed. */
-  clash(me: Vehicle, x: number, z: number, yaw: number, pad = 0.12): Vehicle | null {
+  clash(me: Vehicle, x: number, z: number, yaw: number, pad = 0.12, use: 'drive' | 'spawn' = 'drive'): Vehicle | null {
     const mine: Box = { x, z, yaw, wide: me.wide + pad, long: me.long + pad }
     for (const v of this.all) {
       if (v.thing === me.thing || v.thing.state !== 'home') continue
+      // A driver can nudge an abandoned car along the road, but cannot
+      // appear on top of it or push it while either person is boarding.
+      const a = v.thing.spec.axles
+      if (use === 'drive' && a?.parked && !a.occupied && !a.boarding) continue
       const p = spotOf(v)
       if (Math.abs(p.x - x) > 12 || Math.abs(p.z - z) > 12) continue
       if (overlap(mine, { x: p.x, z: p.z, yaw: p.yaw, wide: v.wide, long: v.long })) return v
