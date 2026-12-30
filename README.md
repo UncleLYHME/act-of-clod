@@ -17,6 +17,7 @@ You work for an insurance company with one business model. Two giant pencils and
 |---|---|
 | ![Pulling back the sling](docs/aim.jpg) | ![The same town on a snowy night](docs/night.jpg) |
 | ![Free roam starts beside the purple hatchback](docs/walk.jpg) | ![The upstairs hall and staircase at Suits You](docs/stairs.jpg) |
+| ![The Skywheel at Folly Fair](docs/skywheel.jpg) | ![A hatchback in need of a tow](docs/wreck.jpg) |
 | ![The store, with four people to hire](docs/store.jpg) | ![The claim form after a good day](docs/claim.jpg) |
 
 ## Play
@@ -24,7 +25,7 @@ You work for an insurance company with one business model. Two giant pencils and
 - **One fling** gives you one shot at a fresh town. Try again as often as you like.
 - **Five flings** gives you five goes at the same town. Nothing gets mended in between.
 - **Bowling** puts ten protesters in the plaza. You get three flings to knock them over.
-- **Free roam** starts you beside a parked hatchback. Take the wheel, explore 24 addresses on foot or race a route.
+- **Free roam** starts you beside a parked hatchback. Take a job, collect 24 activity stamps, explore 24 addresses on foot or race a route.
 
 Link 5, 12 or 25 different mishaps in a fling for a bonus at each milestone. On the claim form, **Replay** shows a short clip of your hardest knock. Watching it again costs nothing and pays exactly as much.
 
@@ -42,9 +43,29 @@ Press **M** outside to pin a building, or inside for the floor plan. Pick a floo
 
 For a timed run, pick **Routes** on the street map. The first stop starts the clock. Beat your best time on four courses from Lunch rush to Corporate ladder.
 
-For a $4,000 high dive, climb the clock tower and walk into the red pull. When the rail drops, step onto the gold arrows and press **F** or tap **Dive**. Aim for the fountain.
+For a $4,000 high dive, climb the six flights of the clock tower. Smack the red pull with **Q** to ring the bell. When the rail drops, step onto the gold arrows and press **F** or tap **Dive**. Aim for the fountain.
 
-You can also walk straight off the sling in One fling or pick up where you landed after a claim. Damage on foot pays a quarter. Look for **Drive** beside a parked car or van. Press **C** to open the door, climb in and pull it shut. Try the other side if the door is blocked. Press **C** while driving to brake and get out.
+In One fling, press **E** to step off the sling onto the roof. You can also set out on foot where you landed after a claim. Damage on foot pays a quarter.
+
+If an angry driver knocks you down, tap **W**, **↑** or **Space**. You can press it while you're falling. You'll roll to your feet once you land and have a moment to get away. Hold a direction to keep moving.
+
+## A first drive
+
+Look for **Get in** beside a parked car or van. Press **C** to open the door, climb in and pull it shut. Try the other side if the door is blocked. Press **V** for the view from the driver's seat, **H** for headlights and **C** to brake and get out.
+
+Open **M → Places** and pin **Taxi shift**. Follow the solid line by car or the dots on foot. Get in a taxi, stop in a yellow bay facing the arrows and honk with **F**. Wait for the passenger to shut the door. Honk at the destination to let them out. Easy corners and a clean ride earn a $75 tip. Four fares make a shift.
+
+Prefer cargo? Honk at five postboxes in the red van or serve four pink bays in the mint ice cream van.
+
+Hit a wall hard enough and you can lose a wheel. Hold **Space** between the blue posts at **Rear End Repairs** for a service.
+
+If you roll the car, you stay in your seat. Press **C** to climb out through a clear door once the car settles. Both doors blocked? Press **T** when the tow is offered.
+
+## A day out
+
+Pick an activity under **Places** and follow its pin. Jump on the bouncy castle and hold **Space** to keep bouncing. At the harbour, smack the call button and walk onto the ferry. At Folly Fair, board the Skywheel and smack the red button for a ride.
+
+Finish the activity for a stamp. Six stamps pay $2,500, twelve pay another $5,000 and the full set of 24 pays another $10,000. You can pin a favourite and do it again.
 
 ## Controls
 
@@ -66,16 +87,21 @@ Pick up whatever you like. The hints on screen change to match, and menus work w
 | Get off the sling, or back on | E | X / Square | **Get off**, **Sling** |
 | Walk | WASD or arrows | Left stick | Left thumb |
 | Look around | Mouse or IJKL | Right stick | Drag |
-| Street map or floor plan | M | View / Share | Pause, then 6 |
+| Street map or floor plan | M | View / Share | Tap the map |
 | Run | Hold Shift | Hold RT / R2 | Push further |
 | Jump | Space | A / Cross | **Jump** |
+| Get up after a punch | Move or tap Space | Left stick or A / Cross | **Get up** |
+| Smack | Q or left button | LB / L1 | **Smack** |
 | Dive | F | RB / R1 | **Dive** |
 | Open or close a door | C or right button | B / Circle | **Open** or **Close** |
-| Enter or leave a parked vehicle | C or right button | B / Circle | **Drive** or **Exit** |
-| Drive and reverse | W and S | RT and LT / R2 and L2 | Left thumb |
+| Enter or leave a parked vehicle | C or right button | B / Circle | **Get in** or **Exit** |
+| Drive and reverse | W and S | RT and LT / R2 and L2 | Hold **Gas** or drag down on the steering pad |
 | Steer | A and D | Left stick | Left thumb |
 | Look back | Hold Shift | LB / L1 | **Rear** |
 | Sound the horn | F | RB / R1 | **Horn** |
+| Change driving view | V | Click right stick | **View** |
+| Headlights | H | Click left stick | **Lights** |
+| Recover a stranded car | T | Map → Call tow | **Call a tow** |
 | Brake | Space | A / Cross | **Brake** |
 | Pause | Esc | Start / Options | Pause button |
 
@@ -131,14 +157,21 @@ node tools/indoors.mjs           # check every room and staircase in a quiet tow
 node tools/handles.mjs           # check fingers, briefcase, lever and camera through a swing
 node tools/thresholds.mjs        # open, cross and close every door from both sides
 node tools/boarding.mjs          # drive, climb in and out, try blocked doors and broken windows
+node tools/rollover.mjs          # stay seated in a roll, climb out or call a tow
+node tools/get-up.mjs            # take a punch, get up and escape a second swing
 node tools/belfry.mjs            # climb, ring the bell, return, dive and reset
+node tools/tour.mjs              # check the activity map and stamps
+node tools/taxi-shift.mjs        # pick up and drop off each fare
+node tools/kerbs.mjs             # cross kerbs and drains, then trip the gas valve
+node tools/fuses.mjs             # step over cables before and after ignition
+node tools/glazing.mjs           # hit greenhouse glass, frames and sills
 node tools/routes.mjs            # finish the four timed routes
 node tools/adaptive.mjs          # check automatic detail changes and restoring the chosen setting
 node tools/offline-test.mjs      # play the single file with the network off
 pnpm e2e        # plays the real game in Chrome; needs `pnpm dev` running
 ```
 
-[The code map](.docs/architecture.md) says where everything lives, which rules keep the town honest and how it stays fast on phones. Bug reports and pull requests are welcome.
+[The code map](.docs/architecture.md) says where everything lives, which rules keep the town honest and how it stays fast on phones. The [ideas list](.docs/roadmap.md) collects possible activities for later versions. Bug reports and pull requests are welcome.
 
 ## Built with
 

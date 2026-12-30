@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-29
+
+- Version 0.6, **Fare game**, triples the area of Lower Premium. Open **Places** on the map to find 24 activities and collect stamps for finishing them.
+- Pick up a fare at a yellow taxi rank, deliver letters in the red van or take the ice cream van to four pink stops.
+- Ride the harbour ferry, launch a boat, mow a lawn, press apples, win a bear or take a turn on the Skywheel.
+- Smack a button with **Q** or a left click, ring the bell at the top of the tower and hold jump to bounce higher in the castle.
+- Cars have different engines, speeds and handling. Switch to the driver's seat with **V** and toggle the headlights with **H**. Watch the mirrors, indicators and exhaust on a cold morning.
+- A hard hit can crack glass, tear off a bumper or wheel and leave the engine smoking. Brake in the repair bay or call a tow when stranded.
+- Roll the car and you stay in your seat. Press **C** to climb out through a clear door once the car settles. If both doors are blocked, call a tow with **T**.
+- Angry motorists wind up before a punch. Step away or get behind cover. If you get knocked down, move or tap jump to get up faster. You have a moment to escape the next swing.
+- Tyres roll up kerbs more gently. Drain covers sit flush until the gas main goes off. Each cover flies up in turn.
+- Walkers step over the red TNT cables. Greenhouse panes break individually. A flying watermelon still has to get through the remaining glass and frame.
+- The camera holds steady as pedestrians pass the car. Map symbols and routes are easier to follow on small screens.
+- The airship takes wider turns around chimneys and the clock tower so it can keep moving.
+
 ## 2026-12-27
 
 - Version 0.5 gives Gary a free hand for the door. Walk to push through, or use Open and Close to work the lever from either side.
