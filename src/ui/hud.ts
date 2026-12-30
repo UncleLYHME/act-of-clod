@@ -216,6 +216,9 @@ export class Hud {
 
   /** Amount floating up from where it was earned. */
   pop(l: Line, x: number, y: number): void {
+    // The discovery carries its own amount. Later payments still update
+    // the total and receipt, without floating across the message.
+    if (this.captions.has(this.toastBox)) return
     const roaming = this.root.classList.contains('roaming')
     const pocket = roaming && (innerWidth < 780 || innerHeight < 540)
     if (pocket) {
@@ -276,8 +279,11 @@ export class Hud {
   }
 
   /** Something hidden turned up. */
-  toast(title: string, note: string): void {
-    this.toastBox.replaceChildren(h('small', {}, 'Found'), h('strong', {}, title), h('span', {}, note))
+  toast(title: string, note: string, paid = 0): void {
+    // The first payment arrives just before the discovery.
+    for (const p of this.pops.splice(0)) p.el.remove()
+    const label = paid ? `Found +${money(paid)}` : 'Found'
+    this.toastBox.replaceChildren(h('small', {}, label), h('strong', {}, title), h('span', {}, note))
     this.caption(this.toastBox)
     // news that has been up for long enough to read does not come back afterwards
     if (this.liveLeft < 2) this.liveLeft = 0

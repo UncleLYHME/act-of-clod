@@ -70,7 +70,7 @@ kbd { font: 700 13px var(--type); padding: 3px 7px 1px; border-radius: 5px; back
 .toast small { font: 700 14px var(--type); }
 .toast strong { font: 25px/1.1 var(--shout); }
 .toast.on { animation: toast 4.2s ease-out; }
-@keyframes toast { 0% { opacity: 0; transform: translateY(-90px); } 7%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes toast { 0% { opacity: 0; transform: translateY(var(--toast-from, -90px)); } 7%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .toast.on { animation-duration: 4.2s !important; animation-timing-function: step-end; }
   .note.on { animation-duration: 1.8s !important; animation-timing-function: step-end; }
@@ -334,7 +334,6 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
   .form aside span:not(.cash) + span:not(.cash) { display: none; }
   .form footer { gap: 8px; }
   .form footer .btn { padding-inline: 13px; font-size: 16px; }
-  .toast { width: calc(100% - 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

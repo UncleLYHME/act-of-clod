@@ -55,6 +55,34 @@ export default [
     })()`,
   },
   {
+    name: 'found-payments',
+    // The money room pays once before its notice and four times during it.
+    js: `(async () => {
+      const { game, step, THREE } = clod
+      game.play('roam')
+      step(16, 1 / 60, false)
+      const fling = game.state.fling, { claim } = fling
+      const before = claim.total
+      game.found('press', game.walker.pos.clone(), new THREE.Vector3())
+      const notice = document.querySelector('.toast.on')
+      if (!notice?.textContent.includes('+$2,500')) throw Error('missing discovery payment')
+      const [animation] = notice.getAnimations()
+      animation.pause()
+      animation.currentTime = 420
+      for (let i = 0; i < 150; i++) {
+        step(1, 1 / 60, false)
+        if (document.querySelector('.pop')) throw Error('payment over the discovery at frame ' + i)
+      }
+      const total = document.querySelector('.total').textContent
+      if (claim.total - before !== 7300 || total !== '$' + claim.total.toLocaleString('en-US')) throw Error('missing banknotes: ' + total)
+      animation.finish()
+      await animation.finished
+      fling.bonus('Next payment', 800)
+      if (document.querySelector('.pop')?.textContent !== '+$800') throw Error('payment missing after discovery')
+      return total
+    })()`,
+  },
+  {
     name: 'found-news',
     // something found and something on the news share the top of the screen, so they take turns
     js: `(() => {

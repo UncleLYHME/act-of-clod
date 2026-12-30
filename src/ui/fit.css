@@ -61,7 +61,6 @@
   .strip { bottom: auto; left: max(24%, 91px); top: calc(42cqh + 77px); }
   .strip svg:nth-last-child(n + 6) { display: none; }
   .note { width: 94cqw; text-align: center; font-size: min(32px, 8.5cqw); top: 34%; }
-  .toast { padding-inline: 12px; }
   .panel { padding: 18px 16px 0; }
   .panel > .row { margin-inline: -16px; padding-inline: 16px; }
   /* a way out, a thing to do and one more, on one line */
@@ -177,7 +176,6 @@
     /* between the money and the buttons */
     .live { left: calc(var(--edge) + var(--slip) + 10px); right: 182px; top: 5px !important; width: auto; max-width: none; transform: translate(0, -14px); font-size: 13px; }
     .live.on { transform: none; }
-    .toast { max-width: calc(100cqw - 24px); padding: 7px 18px 8px; }
   }
 }
 @media (max-height: 380px) and (orientation: landscape) {
@@ -213,6 +211,40 @@
   .choice { padding-block: 4px; }
   .hint { font-size: 13.5px; margin-top: 3px; }
   .setup-page footer { margin-top: 7px; padding-block: 7px 9px; }
+}
+
+/* On the street, discoveries take the place of the news below directions.
+   Fade in there without crossing the total or the camera buttons. */
+.hud.roaming .toast.on {
+  --toast-from: 0px;
+  position: static; translate: none; flex: none; max-width: var(--column);
+}
+.hud.roaming:has(.toast.on) .live { display: none; }
+@container (width < 1200px) or (height < 600px) {
+  .hud .toast {
+    width: fit-content; padding: 5px 8px;
+    border-width: 3px; font-size: clamp(12px, 2cqh, 14px); line-height: 1.2;
+    text-wrap: balance; overflow-wrap: anywhere;
+  }
+  .toast small { font-size: 12px; }
+  .toast strong { font-size: clamp(14px, 3.6cqw, 18px); }
+  /* In flight, borrow the tally's space below Pause. */
+  .hud:not(.roaming) .toast {
+    --toast-from: 0px;
+    translate: none; top: var(--tally-top); left: auto; right: 12px; max-width: min(44cqw, 290px);
+  }
+  .hud:not(.roaming):has(.toast.on) .right { visibility: hidden; }
+}
+/* Leave room for decisions and the clock. The full note is in Secrets. */
+@container (width < 940px) or (height < 600px) {
+  .hud.roaming:has(.tow:not([hidden]), .car-handle:not([hidden])) .toast {
+    padding: 2px 5px;
+    small, span { display: none; }
+    strong { font-size: 13px; }
+  }
+}
+@container (height < 380px) {
+  .hud.roaming:has(.toast.on) ~ .touch .stick.rest { visibility: hidden; }
 }
 
 /* Split-screen windows and phones using a keyboard or controller. */

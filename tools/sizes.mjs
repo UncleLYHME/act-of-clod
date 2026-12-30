@@ -2,6 +2,7 @@
 // node tools/sizes.mjs [part of a size or page name ...]   pictures go to shots/sizes
 import { mkdirSync } from 'node:fs'
 import { launch, ready } from './browser.mjs'
+import { SECRET_BONUS, SECRETS } from '../src/rules/secrets.ts'
 
 /** [width, height, fingers, notch] */
 const SIZES = {
@@ -21,6 +22,12 @@ const FULL = `(() => { const { game } = clod, c = game.hud
 const fling = "clod.game.toMenu(); clod.save.settings; bot.fling({ yaw: 0.05, pitch: 0.4 }); clod.step(40, 1 / 60, false); clod.game.town.life.notices; "
 const roam = "clod.game.toMenu(); clod.game.play('roam'); clod.step(12, 1 / 60, false); "
 const drive = roam + "clod.input.press('KeyC'); clod.input.release('KeyC'); bot.transfer(true); clod.step(32, 1 / 60, false); clod.game.guide.target = clod.game.guide.addresses[0]"
+// A discovery can arrive with the map and pedals up, or in mid-air.
+const longest = SECRETS.reduce((a, b) => a.title.length > b.title.length ? a : b)
+// Hold it before the first draw. A slow renderer can take longer than
+// the entire animation to reach SETTLE, which seeks to the visible frame.
+const found = `clod.game.hud.toast(${JSON.stringify(longest.title)}, ${JSON.stringify(longest.note)}, ${SECRET_BONUS});
+  document.querySelector('.toast.on').getAnimations()[0].pause()`
 const handle = `;(() => {
   const { game, input } = clod, code = input.device === 'touch' ? 'TouchUse' : 'KeyE'
   game.guide.target = game.guide.addresses[0]
@@ -63,6 +70,8 @@ const PAGES = {
   driving: drive,
   // Finishing the street directory adds a permanent line below the map.
   traffic: drive + ';clod.game.guide.count = clod.game.guide.addresses.length;' + linked,
+  roadside: drive + ';clod.game.guide.start(clod.game.guide.courses[0]);' + linked + ';' + found,
+  discovery: fling + FULL + ';' + found,
   places: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.atlas .places-button').click()",
   map: roam + "clod.input.press('KeyM'); clod.input.release('KeyM')",
   routes: roam + "clod.input.press('KeyM'); clod.input.release('KeyM'); clod.step(2, 1 / 60, false); document.querySelector('.routes-button').click()",
@@ -107,7 +116,7 @@ const AUDIT = (touch) => {
     }
     if (touch && control && !e.closest('.part')) { const t = e.closest('label') ?? e, b = t.getBoundingClientRect(); if (Math.min(b.width, b.height) < 40) bad.add(`hard to hit ${b.width.toFixed(0)}x${b.height.toFixed(0)}: ${say(e)}`) }
   }
-  const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .meters, .street, .pin, .dials, .keys, .chain, .strip, .thumb, .stick.rest, .rest span, .fps, .car-handle')].filter(seen)
+  const hud = [...root.querySelectorAll('.claim-slip, .right:not(.zone), .live, .toast.on, .meters, .street, .pin, .dials, .keys, .chain, .strip, .thumb, .stick.rest, .rest span, .fps, .car-handle')].filter(seen)
   const visible = selector => hud.find(e => e.matches(selector))
   const map = visible('.street'), speed = visible('.dials'), total = visible('.claim-slip')
   if (map) {
@@ -156,6 +165,8 @@ const THERE = {
   roam: '.hud .street', indoor: '.street.indoors canvas', floorplan: '.floor-plan', driving: '.hud.roaming .dials', map: '.atlas', places: '.atlas .map-symbol', routes: '.routes',
   boarding: '.car-handle', leaving: '.car-handle', decision: '.decision [data-confirm]',
   linked: '.hud.roaming .chain.on ~ .live.on',
+  roadside: '.hud.roaming:has(.dials:not([hidden])):has(.tally:not([hidden])) .toast.on',
+  discovery: '.hud.flying .toast.on',
   traffic: '.hud.roaming:has(.street.filed .pin:not([hidden])):has(.dials:not([hidden])) .chain.on ~ .live.on',
   aim: () => clod.game.state.kind === 'aim', walk: () => clod.game.state.kind === 'flight' && !!clod.game.state.fling.foot, flight: () => clod.game.state.kind === 'flight' && !document.querySelector('.menus .sheet'),
 }
@@ -219,6 +230,10 @@ await Promise.all(Array.from({ length: Math.min(Number(process.env.WORKERS ?? 5)
         if (!await page.evaluate(there(name))) throw new Error(`${name} did not open`)
         await page.evaluate('bot.pictures()')
         await page.evaluate(SETTLE)
+        if (name === 'roadside' || name === 'discovery') {
+          const shown = await page.evaluate(() => document.querySelector('.toast.on strong')?.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+          if (!shown) throw Error(`${name} hid the discovery`)
+        }
         const bad = await page.evaluate(`(${AUDIT})(${touch})`)
         wrong += bad.length
         if (bad.length) console.log(`${size} ${name}\n   ${bad.slice(0, 9).join('\n   ')}${bad.length > 9 ? `\n   and ${bad.length - 9} more` : ''}`)

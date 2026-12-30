@@ -479,7 +479,7 @@ export class Game {
       const paid = fling.find(s ? `Secret: ${s.title}` : `Missing gnome, ${have} of ${GNOMES}`, s ? SECRET_BONUS : 1000)
       this.me.cash += paid
       this.save.lifetime += paid
-      this.hud.toast(s ? s.title : `Gnome ${have} of ${GNOMES}`, s ? s.note : 'It does not look grateful.')
+      this.hud.toast(s ? s.title : `Gnome ${have} of ${GNOMES}`, s ? s.note : 'It does not look grateful.', paid)
       this.sound.play('found')
       storeSave(this.save)
     }
