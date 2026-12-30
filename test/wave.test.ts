@@ -4,9 +4,12 @@ import * as THREE from 'three'
 import type { FlingWorld } from '../src/game/fling.ts'
 import { Wave } from '../src/game/wave.ts'
 import type { Actor } from '../src/life/actor.ts'
+import type { Floor } from '../src/life/floor.ts'
+import { placeAt, type Stop } from '../src/life/furniture.ts'
 import { company } from '../src/life/greeting.ts'
 import { Physics, RAPIER, STEP } from '../src/physics/physics.ts'
 import { Thing } from '../src/physics/thing.ts'
+import type { Suite } from '../src/world/shell.ts'
 
 await RAPIER.init()
 const pos = new THREE.Vector3(0, .88, 0)
@@ -18,7 +21,7 @@ function street() {
       shapes: [{ kind: 'post', r: .27, h: 1.1, at: [0, -.28, 0] }, { kind: 'ball', r: .27, at: [0, .56, 0] }] })
     physics.add(thing)
     const a = { thing, up: true, at: new THREE.Vector3(x, .85, z), yaw: Math.PI, act: 'stand',
-      fig: { prop: 'none' }, eyes: { turn: 0 } } as unknown as Actor
+      fig: { prop: 'none', q: new THREE.Quaternion() }, eyes: { turn: 0 } } as unknown as Actor
     people.push(a)
     physics.meet()
     return a
@@ -85,6 +88,41 @@ test('the kick prompt goes away when the person moves beyond the toe', () => {
       assert.equal(see().wave, a)
       assert.equal(see().kick, false)
     }
+  } finally { physics.world.free() }
+})
+
+test('pick a standing neighbour in reach, including from behind but never through a pane', () => {
+  const { physics, neighbour, wall } = street()
+  try {
+    const near = neighbour(0, 1.03), far = neighbour(.52, 1.56)
+    const stops: Pick<Stop, 'job' | 'on'>[] = [{ on: null }]
+    const resident = { actor: near, walking: false, i: 0, stops }
+    const select = () => company(physics, pos, 0, [{ actor: far }], [resident], []).pickup
+    near.yaw = 0
+    assert.equal(select(), near)
+    near.fig.seated = true
+    assert.equal(select(), undefined)
+    near.fig.seated = false
+    near.act = 'cower'
+    assert.equal(select(), near, 'a startled resident still has both feet on the floor')
+    for (const key of ['desk', 'bath', 'treadmill'] as const) {
+      const furniture = { put: { x: 0, z: 2, lift: 0, turn: 0, key }, thing: near.thing }
+      const floor = { keep: (p: unknown) => p } as unknown as Floor
+      const stop = placeAt(floor, { yaw: 0 } as Suite, furniture as Suite['goods'][number], [5, 10])
+      assert.ok(stop)
+      stops[0] = stop
+      assert.equal(select(), undefined, 'still occupied at the ' + key)
+    }
+    stops[0] = { on: null }
+    assert.equal(company(physics, pos, 0, [], [], [near]).pickup, undefined, 'extras still belong to their own jobs')
+    near.act = 'haul'
+    assert.equal(select(), undefined)
+    near.act = 'stand'
+    near.gesture = () => {}
+    assert.equal(select(), undefined)
+    near.gesture = undefined
+    wall(true)
+    assert.equal(select(), undefined)
   } finally { physics.world.free() }
 })
 

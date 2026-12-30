@@ -8,7 +8,7 @@ export type Moment =
   | { kind: 'boarding' }
   | { kind: 'pulling' }
   | { kind: 'aim'; off: boolean }
-  | { kind: 'foot'; ride?: Ride; car?: 'Get in' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean }
+  | { kind: 'foot'; ride?: Ride; car?: 'Get in' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean }
   | { kind: 'driving'; car: 'Exit'; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
   | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
@@ -35,6 +35,8 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       if (phase === 'rest') return [handle('Get out'), map, help]
       return [[key('W S', 'RT LT', 'R2 L2'), 'Drive / reverse', true], steer, ...view, handle('Get out'), help]
     }
+    const lift = key('G', 'LT', 'L2')
+    if (m.carrying) return [[smack[0], 'Throw', true], [lift, 'Set down', true]]
     if (m.flip === 'turning') return []
     if (m.flip === 'ready') return [[key('Space', 'A', '✕'), 'Flip', true], [key('S + Space', '↓ + A', '↓ + ✕'), 'Backflip', true]]
     if (m.highDive) return [[key('F', 'RB', 'R1'), 'High dive', true], smack, map]
@@ -46,9 +48,16 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       return [action ? [key('Q', 'LB', 'L1'), action, true] : look, move, jump]
     }
     const use = m.car === 'Get in' ? handle(m.car) : m.car ? act(m.car) : jump
-    if (m.wave || m.kick) {
+    if (m.wave || m.kick || m.pickup) {
       const wave: Hint = [key('H', 'Click LS', 'L3'), 'Wave', true]
       const kick: Hint = [key('X', 'Click RS', 'R3'), 'Kick', true]
+      if (m.pickup) {
+        const options: Hint[] = [[lift, 'Pick up', true]]
+        if (m.car) options.unshift(use)
+        if (m.wave) options.push(wave)
+        if (m.kick) options.push(kick)
+        return options
+      }
       return [m.car ? use : smack, m.wave ? wave : kick, m.wave && m.kick ? kick : map]
     }
     if (m.car === 'Open' || m.car === 'Close') return [use, smack, map]

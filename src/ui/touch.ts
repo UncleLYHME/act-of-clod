@@ -26,7 +26,7 @@ export class TouchPad {
   private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
-  private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'wave' | 'kick' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
+  private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'wave' | 'kick' | 'lift' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
   private contextTip = false
   private steeringOnly = false
   private pose = 0
@@ -75,6 +75,7 @@ export class TouchPad {
       smack: make('smack', 'Smack', () => tap(this.driving ? 'KeyV' : 'KeyQ')()),
       wave: make('wave', 'Wave', tap('KeyH')),
       kick: make('kick', 'Kick', tap('KeyX')),
+      lift: make('lift', 'Pick up', tap('KeyG')),
       flop: make('flop', 'Flop', ...hold('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
       pose: make('pose', 'Pose', () => {
         this.posing = !this.driving
@@ -186,11 +187,12 @@ export class TouchPad {
     const ride = m?.kind === 'foot' ? m.ride : undefined
     const flip = m?.kind === 'foot' ? m.flip : undefined, turning = flip === 'turning'
     const wave = m?.kind === 'foot' && m.wave, kick = m?.kind === 'foot' && m.kick
+    const carrying = m?.kind === 'foot' && m.carrying, lift = carrying || m?.kind === 'foot' && m.pickup
     const air = m?.kind === 'flight' || m?.kind === 'down' ? m : null
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
     b.tow.hidden = !tow || !ground
-    const key = [moment, car, lit, pedals, view, horn, hints, off, flip, wave, kick, !!ride, ride?.cabin, ride?.exit, ride?.action,
+    const key = [moment, car, lit, pedals, view, horn, hints, off, flip, wave, kick, lift, carrying, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key
@@ -214,25 +216,27 @@ export class TouchPad {
     if (car === 'Get in') b.car.prepend(icon('motor'))
     this.driving = driving
     this.root.classList.toggle('driving', driving)
-    this.walking = moment === 'foot' && !mowing
+    this.walking = moment === 'foot' && !mowing && !carrying
     // The idle stick teaches each gesture once. The touch zone stays live.
     this.contextTip = !!ride || mowing
-    this.rest.hidden = !hints || !ground || (driving && pedals !== 'ready') ||
+    this.rest.hidden = !hints || !ground || !!carrying || (driving && pedals !== 'ready') ||
       (!this.contextTip && this.learned.has(driving ? 'drive' : 'walk'))
     this.action.textContent = driving || mowing ? 'Steer' : ride?.exit ? 'Exit' : 'Move'
     const out = ride?.exit === 'W' ? 'Up to exit' : ride?.exit === 'S' ? 'Down to exit' : 'Swipe to look'
     this.tip.textContent = driving ? '↓ Reverse' : mowing ? 'Drag up to mow' : ride ? out : 'Drag far to run'
     this.ring.classList.toggle('sprinting', this.walking && this.input.stick.sprint > 0.32)
-    b.pose.hidden = ground ? mowing || !!ride?.cabin || turning : !air?.pose
+    b.pose.hidden = ground ? mowing || !!ride?.cabin || turning || !!lift : !air?.pose
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     b.grab.hidden = !air?.grab
-    b.smack.hidden = turning || !this.walking && !view
+    b.smack.hidden = turning || !this.walking && !view && !carrying
+    b.lift.hidden = !lift
+    b.lift.textContent = carrying ? 'Set down' : 'Pick up'
     b.wave.hidden = !wave
     b.kick.hidden = !kick
-    b.smack.textContent = driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
+    b.smack.textContent = carrying ? 'Throw' : driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
     b.done.hidden = !ground && !air && !off
-    b.rage.hidden = driving ? !horn : !ground && !air?.tantrum
-    b.flop.hidden = ground ? pedals === 'held' || turning : !(air?.flop || air?.recover)
+    b.rage.hidden = driving ? !horn : !!carrying || !ground && !air?.tantrum
+    b.flop.hidden = ground ? pedals === 'held' || turning || !!carrying : !(air?.flop || air?.recover)
     b.flop.textContent = driving ? 'Brake' : flip === 'ready' ? 'Flip' : ground ? 'Jump' : air?.recover ? 'Get up' : 'Flop'
     b.rage.textContent = driving ? 'Horn' : ground ? 'Dive' : 'Tantrum'
     b.done.textContent = off ? 'Get off' : ground || air?.strolling ? 'Sling' : 'Finish'

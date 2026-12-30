@@ -369,11 +369,11 @@ export class Hud {
     if (moving) this.practised.add(mode)
     const phase = moving ? 'moving' : this.practised.has(mode) ? 'rest' : 'first'
     const general = moment?.kind === 'driving' ? moment.pedals === 'ready' && this.tow.hidden
-      : moment?.kind === 'foot' && !moment.car && !moment.ride && !moment.highDive
+      : moment?.kind === 'foot' && !moment.car && !moment.ride && !moment.highDive && !moment.carrying
     const lesson = general ? mode + phase : ''
     // Reaching somebody is a new opportunity even if the reminder
     // to wave has expired. Leaving them should not reteach walking.
-    const offers = general && moment?.kind === 'foot' ? (moment.wave ? 1 : 0) | (moment.kick ? 2 : 0) : 0
+    const offers = general && moment?.kind === 'foot' ? (moment.wave ? 1 : 0) | (moment.kick ? 2 : 0) | (moment.pickup ? 4 : 0) : 0
     if (offers && (device !== this.offerDevice || (offers & ~this.offers))) {
       this.offerDevice = device
       this.offerLeft = 5

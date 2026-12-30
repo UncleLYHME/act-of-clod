@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Collider } from '@dimforge/rapier3d-compat'
 import { atOnce } from '../core/breathe.ts'
 import { makeRng, type Rng } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
@@ -9,6 +10,8 @@ import type { Doors } from '../world/doors.ts'
 import type { Glassworks } from '../world/glassworks.ts'
 import type { FireAlarm } from '../world/fire-alarm.ts'
 import { Crowd } from './crowd.ts'
+import type { Actor } from './actor.ts'
+import { CarrySpace } from './carry-space.ts'
 import { company, type Company } from './greeting.ts'
 import { Appliances } from './appliances.ts'
 import { Displays } from './displays.ts'
@@ -45,6 +48,8 @@ export class Life {
   private appliances!: Appliances
   private displays!: Displays
   private alarms: FireAlarm[] = []
+  private readonly visitors = new Map<Actor, { floor?: Collider; rest: number }>()
+  private passenger?: Actor
   private bees!: Bees
   private fish!: Fish
   private readonly site: Site
@@ -97,8 +102,10 @@ export class Life {
 
   /** Before each physics step. */
   step(h: number, entrance?: Thing): void {
+    if (this.visitors.size) this.visit(h)
     for (const alarm of this.alarms) alarm.step(h, this.residents)
-    this.streets.step(h, entrance, this.glaziers.exiting)
+    if (!this.passenger?.held) this.passenger = undefined
+    this.streets.step(h, entrance, this.glaziers.exiting, this.passenger?.at)
     this.traffic.step(h)
     this.director.step(h)
     this.hoist.step(h)
@@ -117,6 +124,45 @@ export class Life {
 
   company(pos: THREE.Vector3, yaw: number): Company {
     return company(this.site.physics, pos, yaw, this.streets.people, this.residents.people, this.site.extras)
+  }
+
+  lift(actor: Actor): void {
+    this.passenger = actor
+    actor.lift()
+  }
+
+  dropped(actor: Actor): void {
+    this.streets.putDown(actor)
+    this.visitors.set(actor, { rest: 2.6 })
+  }
+
+  private visit(h: number): void {
+    for (const [a, stay] of this.visitors) {
+      if (a.held) continue
+      if (!a.shown) { this.visitors.delete(a); continue }
+      const { floor } = stay
+      if (a.up) {
+        if (floor?.isValid() && floor.isEnabled() && floor.parent()?.isEnabled()) continue
+        a.thing.loosen()
+      }
+      if ((stay.rest -= h) > 0) continue
+      stay.rest = .35
+      const v = a.thing.body.linvel()
+      if (Math.hypot(v.x, v.y, v.z) > .6) continue
+      const at = new THREE.Vector3()
+      const ground = new CarrySpace(this.site.physics, a).floor(null, at)
+      if (!ground) continue
+      a.standAt(at)
+      this.putDown(a, ground)
+    }
+  }
+
+  putDown(actor: Actor, floor: Collider): void {
+    // Off their route, they depend on the new floor even if the
+    // apartment they came from collapses across town.
+    const visiting = this.streets.putDown(actor) ?? this.residents.putDown(actor)
+    if (visiting) this.visitors.set(actor, { floor, rest: 2.6 })
+    else this.visitors.delete(actor)
   }
 
   /** Metres from which people indoors are worth drawing. */
@@ -158,6 +204,8 @@ export class Life {
     atOnce(this.deal())
   }
   *deal(): Generator<void> {
+    this.passenger = undefined
+    this.visitors.clear()
     this.director.stop()
     this.lights.reset()
     this.displays.reset()

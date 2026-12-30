@@ -18,6 +18,7 @@ export const TALL = 1.72, HEIGHT = TALL / 2 + .02
 export interface Wish {
   facing?: number
   boot?: Boot
+  squat?: number
   /** Which way, in the world. Longer than 1 is no faster. */
   x: number
   z: number
@@ -32,6 +33,7 @@ export interface Wish {
 interface Progress {
   t: number
   speed: number
+  squat?: number
   airborne: boolean
   mat: Rebound
   boot?: Boot
@@ -226,7 +228,7 @@ export class Stride {
     }
   }
 
-  move(w: Walker, dt: number, { speed, mat, airborne, adjust, boot, t }: Progress) {
+  move(w: Walker, dt: number, { speed, mat, airborne, adjust, boot, t, squat = 0 }: Progress) {
     const who = this.who(), pace = speed <= JOG ? speed / JOG : 1 + (speed - JOG) / (RUN - JOG)
     this.pace = damp(this.pace, Math.min(2, pace), 14, dt)
     this.squat = damp(this.squat, this.impact, this.squat < this.impact ? 21 : 10, dt)
@@ -288,7 +290,7 @@ export class Stride {
     }
     this.last.copy(w.pos)
     const motion = gait(who, { boot, grade, soles, phase: this.phase, pace: this.pace, travel: this.travel, rise: airborne ? w.vel.y : null,
-      air: this.air, rebound: mat.aloft, leftLead: this.leftLead, t, brace, squat: Math.max(this.squat, mat.bend, stress * .41), limp: w.limp })
+      air: this.air, rebound: mat.aloft, leftLead: this.leftLead, t, brace, squat: Math.max(this.squat, mat.bend, stress * .41, squat), limp: w.limp })
     if (adjust && w.pos.y < HEIGHT + .212 && w.underfoot?.spec.cover === 'street') {
       // Painted asphalt and kerb bevels sit a little above their collider.
       const lift = footing(w.pos.x, w.pos.z) + HEIGHT - w.pos.y

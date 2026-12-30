@@ -30,6 +30,7 @@ export interface FootView {
   valve?: number
   sidestep?: number
   gesture?: number
+  carrying?: number
   panorama?: boolean
   hand?: THREE.Vector3
   atLatch?: boolean
@@ -205,7 +206,11 @@ export class Shoulder {
     // could overpower a small turn, or swing sideways on a tilt.
     if (walk?.gesture === undefined || calm || walk.slope !== null) this.gesture = undefined
     else if (walk.gesture !== this.gesture?.request) {
-      const angle = gestureView(this.physics, walk.at, yaw, pitch, walk.gesture, this.scenery)
+      // Stay on the same side from pickup to set-down when both sides
+      // are clear. Crossing behind the player would hide the passenger.
+      const prefer = walk.carrying && this.gesture?.angle
+        ? Math.sign(this.gesture.angle) * Math.abs(walk.gesture) : walk.gesture
+      const angle = gestureView(this.physics, walk.at, yaw, pitch, prefer, this.scenery)
       this.gesture = { request: walk.gesture, angle }
     }
     const side = walk?.mowing && turn ? .475 : this.sidestep(walk, idle, calm, dt)
@@ -223,7 +228,7 @@ export class Shoulder {
   }
 
   private sidestep(walk: FootView | undefined, idle: number, calm: boolean, dt: number): number {
-    if (!walk || calm || walk.hand || walk.field || walk.striker || walk.slope !== null) {
+    if (!walk || calm || walk.hand || walk.field || walk.striker || walk.slope !== null || walk.carrying && !this.gesture) {
       this.holdSide = false
       return 0
     }

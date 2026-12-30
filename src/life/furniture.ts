@@ -9,6 +9,8 @@ import { JOBS } from './jobs.ts'
 /** Somewhere they go, and what they do when they get there. */
 export interface Stop extends Spot {
   act: Act
+  /** Keep a working position even if a visitor changes the pose. */
+  job?: boolean
   /** Seconds, at least and at most. */
   secs: readonly [number, number]
   prop: Prop
@@ -31,7 +33,7 @@ export function placeAt(floor: Floor, s: Suite, g: Suite['goods'][number], secs:
     const dx = put.x - stand.x, dz = stand.z - put.z
     const side = Math.abs(dx * cos - dz * sin) - hx, end = Math.abs(dx * sin + dz * cos) - hz
     if (Math.hypot(Math.max(0, side), Math.max(0, end)) > 1.1) return null
-    return { ...base, yaw: s.yaw + Math.atan2(dx, dz), on: null }
+    return { ...base, yaw: s.yaw + Math.atan2(dx, dz), on: null, job: true }
   }
   if (job.seat) {
     const [height, front] = job.seat, along = front - 0.197

@@ -34,6 +34,8 @@ const V = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(),
 
 /** What happens on the way. */
 export interface Encounters {
+  /** Keep a load in front of the player on this side of a wall. */
+  limit?(move: { x: number; y: number; z: number }): void
   /** Share of speed left after the impact, or null if there was no contact to act on. */
   bump(t: Thing, into: number): number | null
   /** Something drove, flew or fell into them. */
@@ -245,6 +247,7 @@ export class Walker {
     // Keep the feet planted on a solid stair. A shove or a lost floor still wins.
     if (was && this.grounded && this.onStairs && !vel.x && !vel.z && Math.hypot(m.x, m.y, m.z) < 0.001) m.x = m.y = m.z = 0
     this.jammed = far > 0.3 && !busy && Math.hypot(m.x, m.z) < 1e-4 && this.pressed() ? this.jammed + h : 0
+    meet.limit?.(m)
     // The solid base under the entire town ends at y = 0. Rapier's
     // ground cast can sink into this wide slab by a few cm each step.
     pos.set(pos.x + m.x, this.grounded ? Math.max(HEIGHT, pos.y + m.y) : pos.y + m.y, pos.z + m.z)
@@ -458,7 +461,7 @@ export class Walker {
     if (!this.on) return
     const v = Math.hypot(this.vel.x, this.vel.z)
     const moving = this.stride.move(this, dt, {
-      t: this.t, speed: v, airborne: !this.grounded && this.late <= 0, mat: this.bounce, boot: this.wish.boot,
+      t: this.t, speed: v, airborne: !this.grounded && this.late <= 0, mat: this.bounce, boot: this.wish.boot, squat: this.wish.squat,
       adjust: (this.grounded || this.late > 0 || this.vel.y < 0) && !this.lying && !this.wish.boot && (!reach || reach.brace || reach.waving || reach.sweep !== undefined) &&
         (this.onStairs || this.normal.y < .998 || this.underfoot?.spec.nature === 'fixed'),
     })

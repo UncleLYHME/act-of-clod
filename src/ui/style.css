@@ -250,7 +250,8 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
 .thumb.lights[aria-pressed='true'] { background: var(--ok); color: white; }
 .thumb.pose { right: 116px; bottom: 106px; }
 .thumb.smack:not([hidden]) ~ .rage { right: 134px; bottom: 106px; }
-.thumb.smack:not([hidden]) ~ .pose { right: 222px; bottom: 20px; }
+.thumb.smack:not([hidden]) ~ .pose, .thumb.lift { right: 222px; bottom: 20px; }
+.thumb.lift { background: var(--marker); }
 .thumb.rage { right: 24px; bottom: 134px; background: var(--stamp); color: #fff6e2; font-size: 12px; }
 .thumb.stop { right: 12px; top: 12px; width: 48px; height: 48px; border-radius: 12px; font-size: 18px; }
 .thumb.finish { right: 72px; top: 12px; width: auto; height: 48px; padding: 0 16px; border-radius: 12px; }

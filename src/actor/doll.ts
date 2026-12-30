@@ -337,6 +337,7 @@ export class Doll {
       const mount = this.bag.parent!, hips = r.limbs.pelvis.body
       mount.quaternion.copy(hips.rotation() as THREE.Quaternion)
       mount.position.copy(this.slot.offset).applyQuaternion(mount.quaternion).add(hips.translation() as THREE.Vector3)
+      if (this.slot.turn) mount.rotateY(this.slot.turn)
       this.bag.position.set(0, 0, 0)
       this.bag.quaternion.identity()
     } else if (carried) {

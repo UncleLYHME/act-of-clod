@@ -10,6 +10,7 @@ import { Doorway } from './doorway.ts'
 import { atFoot } from './kick.ts'
 import { Smack, type Contact } from './smack.ts'
 import { Wave } from './wave.ts'
+import { CarryPerson } from './carry-person.ts'
 import { Drive } from './drive.ts'
 import { Mowing } from './mowing.ts'
 import { STUNTS } from '../actor/pose.ts'
@@ -37,6 +38,7 @@ export interface Consequences {
   /** Something has been shoved out of the way. */
   push(t: Thing): void
   smack(target: Contact): void
+  thrown(t: Thing, speed: number): void
 }
 
 /** The part between getting off the sling and being hit by a tram. */
@@ -46,6 +48,7 @@ export class OnFoot implements Encounters {
   private readonly then: Consequences
   readonly smack = new Smack()
   readonly wave = new Wave()
+  carry?: CarryPerson
   readonly drive: Drive
   readonly mowing: Mowing
   readonly doorway: Doorway
@@ -62,43 +65,45 @@ export class OnFoot implements Encounters {
   private lastMat: Thing | null = null
   private hop?: { deck: Thing; drift: THREE.Vector3 }
   private checked = -Infinity
-  private nearby = { wave: false, kick: false }
+  private nearby = { wave: false, kick: false, pickup: false }
 
   /** Check the prompts a few times a second. The actual gesture always
    * checks again at the instant the hand or foot gets there. */
   get company(): typeof this.nearby | undefined {
     if (!this.me.grounded || !this.free) return
     const { physics, rig, town } = this.w
-    if (physics.turn - this.checked >= (this.nearby.kick || this.nearby.wave ? 3 : 9)) {
+    if (physics.turn - this.checked >= (this.nearby.kick || this.nearby.wave || this.nearby.pickup ? 3 : 9)) {
       this.checked = physics.turn
-      const { wave, kick } = town.life.company(this.me.pos, Math.PI - rig.heading)
-      this.nearby = { wave: !!wave, kick }
+      const { wave, kick, pickup } = town.life.company(this.me.pos, Math.PI - rig.heading)
+      this.nearby = { wave: !!wave, kick, pickup: !!pickup && !this.smack.busy }
     }
     return this.nearby
   }
 
   private get free(): boolean {
-    return !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active && !this.me.recovering &&
+    return !this.carry && !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active && !this.me.recovering &&
       !this.doorway.busy && !this.doorway.reach && !this.doorway.pass.moving
   }
 
   stopGestures(): void {
+    this.carry?.stop()
+    this.carry = undefined
     this.smack.stop()
     this.wave.stop()
   }
 
   get reach() {
-    return this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
+    return this.carry?.reach ?? this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
   }
 
   aim(heading: number): number | undefined {
-    if (this.drive.car || this.drive.busy || this.mowing.busy || this.me.recovering || this.me.flips.active || this.doorway.busy || this.smack.boot) return
+    if (!this.free || this.smack.boot) return
     const yaw = Math.PI - heading
     return atFoot(this.w, yaw) ? yaw : undefined
   }
 
   get canFlip(): boolean {
-    return this.me.flips.ready && !this.drive.car && !this.drive.busy && !this.doorway.busy && !this.mowing.busy &&
+    return this.me.flips.ready && !this.carry && !this.drive.car && !this.drive.busy && !this.doorway.busy && !this.mowing.busy &&
       !this.doorway.pass.moving && !this.smack.boot && !this.smack.reach && this.w.rig.reveal > .98
   }
 
@@ -134,8 +139,8 @@ export class OnFoot implements Encounters {
   control(c: Controls, heading: number, dt: number): void {
     this.stairHeading = undefined
     const free = !this.drive.car && !this.drive.busy && !this.mowing.busy && !this.me.flips.active
-    const door = free ? this.doorway.offer(heading) : 0
-    if (!this.mowing.busy && this.drive.control(c, dt, heading, door)) {
+    const door = free && !this.carry ? this.doorway.offer(heading) : 0
+    if (!this.carry && !this.mowing.busy && this.drive.control(c, dt, heading, door)) {
       this.exitWalk.stop()
       this.doorway.stop()
       this.mowing.stop()
@@ -158,13 +163,29 @@ export class OnFoot implements Encounters {
     if (free && !this.doorway.busy && !this.w.rig.calm && !this.looking &&
       Math.abs(c.x) < .17 && !c.lookX && !c.lookY && (this.me.grounded || Math.abs(this.me.vel.y) < 2.7)) {
       this.stairHeading = followStair(p, this.walk, c.y)
-      if (c.flop || c.smack || c.kick || c.wave || c.use || this.me.recovering) this.exitWalk.stop()
+      if (c.flop || c.smack || c.kick || c.wave || c.lift || c.use || this.me.recovering) this.exitWalk.stop()
       else this.stairHeading ??= this.exitWalk.follow(p, this.walk, c.y)
     } else this.exitWalk.stop()
     if (p.y < TIDE + .79 && shallows(p.x, p.z)) {
       this.walk.x *= .68
       this.walk.z *= .68
       this.walk.run *= .58
+    }
+    if (this.carry) this.carry.control(c)
+    else if (c.lift && this.free && this.me.grounded && !this.smack.busy && !c.use && !this.walk.jump && !c.tantrum && !c.tow) {
+      const actor = this.w.town.life.company(p, Math.PI - heading).pickup
+      if (actor) {
+        this.drive.nearby = null
+        this.doorway.stop()
+        this.stopGestures()
+        this.carry = new CarryPerson(this.w, actor, this.then.thrown)
+        this.checked = -Infinity
+      }
+    }
+    if (this.carry) {
+      this.walk.jump = this.pulling = false
+      this.w.doll.head.mood = 'bite'
+      return
     }
     this.mowing.control(c, free && !this.drive.nearby && !this.doorway.action && !this.doorway.busy && !this.doorway.pass.moving, this.walk)
     if (this.mowing.busy) {
@@ -205,13 +226,13 @@ export class OnFoot implements Encounters {
   }
   step(h: number): void {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
-    const wish = this.mowing.step(h) ?? this.doorway.step(h, this.walk)
+    const wish = this.carry?.wish(this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.stopGestures()
     const { wheel, railway, playground: { whirl } } = this.w.town
     const riding = this.me.underfoot === whirl.disc
     const carrier = railway.carrier(this.me.pos)
     const { boot } = this.smack
-    const facing = this.smack.facing ?? this.wave.facing ?? (carrier && !wish.x && !wish.z ? railway.van.yaw - Math.PI / 2 : wish.facing)
+    const facing = this.smack.facing ?? this.wave.facing ?? (carrier && !this.carry && !wish.x && !wish.z ? railway.van.yaw - Math.PI / 2 : wish.facing)
     const plant = boot && facing !== undefined
     this.me.want(boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
@@ -233,10 +254,17 @@ export class OnFoot implements Encounters {
       else this.smack.turn(whirl.sweep)
     }
     if (carrier && this.me.on && !railway.carrier(this.me.pos)) railway.disembark(this.me.vel)
-    if (this.me.on && !this.doorway.busy) {
+    if (this.carry) {
+      this.carry.step(h)
+      if (!this.carry.busy) this.carry = undefined
+    } else if (this.me.on && !this.doorway.busy) {
       this.smack.step(h, this.w, this.then.smack)
       this.wave.step(h, this.w, this.smack.reach)
     }
+  }
+
+  limit(move: { x: number; y: number; z: number }): void {
+    this.carry?.limit(move)
   }
 
   /** Include the gunwale, steps and seats outside the flat aisle. */
@@ -292,7 +320,7 @@ export class OnFoot implements Encounters {
         if (t.knocked) this.w.town.doors.splinter(t, this.me.vel, this.w.particles, this.w.sound)
         return keep
       }
-      if (this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
+      if (this.carry || this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
       return this.doorway.approach(t, this.walk) ? 1 : null
     }
     if (t.spec.mark === 'bell' && into > .45) {

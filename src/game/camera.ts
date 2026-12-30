@@ -232,6 +232,13 @@ export class Rig {
       this.indoors = true
     }
     this.shoulder.frameEye(walk, P, this.yaw, this.pitch, this.calm, dt)
+    if (walk.carrying) {
+      // Look past the passenger's left shoulder. Keep the same aim,
+      // including on stairs, and stop short of the door frame.
+      const side = .44 * clamp(this.cam.aspect, .78, 1)
+      P.addScaledVector(T.set(side, .215, .265).applyAxisAngle(D.set(0, 1, 0), -this.yaw), walk.carrying)
+      this.shoulder.clip(at, P)
+    }
     if (this.threshold < 1) {
       // Follow the moving eye line all the way through the doorway, without
       // snapping the last metre when the actor leaves the frame.
@@ -322,6 +329,14 @@ export class Rig {
     // slows down the action. Otherwise we overtake Gary at the impact.
     const air = this.air.mode === 'flight' && !this.walking ? this.air : undefined
     T.copy(target).addScaledVector(vel, (this.walking || inside ? .05 : .08) * (air ? look.slow ?? 1 : 1))
+    if (walk?.carrying && walk.gesture === undefined && !this.calm) {
+      // Leave the landing spot visible above the two heads, including
+      // while the player takes a running step into the throw.
+      const side = .48 * clamp(this.cam.aspect, .68, 1) * walk.carrying
+      T.x += Math.cos(this.yaw) * side
+      T.z += Math.sin(this.yaw) * side
+      T.y += .47 * walk.carrying
+    }
     if (driver !== null) T.y += 0.68
     const field = walk ? this.shoulder.field : 0
     const standBack = walk && (field || this.shoulder.striker > .001 || this.shoulder.railway > .001) ? this.shoulder.pitchView(T, this.cam.aspect, this.yaw, this.dist, walk.orbit) : 0

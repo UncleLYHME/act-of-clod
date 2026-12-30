@@ -399,6 +399,12 @@ export class Game {
       blame: this.blame,
       physics: this.physics, doll: this.doll, ragdoll: this.ragdoll, walker: this.walker, particles: this.particles, sound: this.sound, rig: this.rig, town: this.town,
       announce: (line, at) => this.announce(line, at),
+      say: text => {
+        const at = this.walker.pos.clone()
+        at.y += 1.17
+        if (this.rig.reveal < .96) this.hud.say(text)
+        else this.hud.shout(text, at)
+      },
       spectacle: (at, size, seconds) => this.rig.glance(() => at, seconds, null, size),
     }, { start, perks: this.perks, wear: this.me.wear, gear: this.gear, extras }) }
   }
@@ -599,7 +605,7 @@ export class Game {
     // A dive can cut the handoff short. The case stays on that wrist
     // through the tumble, until impact or the next handoff.
     const left = boarding?.left ?? doorway?.pass.left ?? (!!fling && this.doll.carryingLeft)
-    this.doll.stow(driver?.stowed, left, boarding?.caseTurn ?? doorway?.caseTurn)
+    this.doll.stow(driver?.stowed ?? fling?.foot?.carry?.slot, left, boarding?.caseTurn ?? doorway?.caseTurn)
     this.doll.steer(driver?.wheel, driver?.honk.reach, driver?.release)
     this.doll.root.scale.setScalar(scale)
     if (scale !== 1) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)

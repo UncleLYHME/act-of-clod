@@ -29,6 +29,7 @@ export interface Controls {
   smack: boolean
   wave: boolean
   kick: boolean
+  lift: boolean
   changeView: boolean
   headlights: boolean
   /** Once per fling: everything at once. */
@@ -259,6 +260,7 @@ export class Input {
       smack: walking && hit('KeyQ', 'MouseLeft'),
       wave: walking && hit('KeyH'),
       kick: walking && hit('KeyX'),
+      lift: walking && hit('KeyG'),
       changeView: driving && hit('KeyV'),
       headlights: driving && hit('KeyH'),
       use: USE.find(code => this.tapped.has(code)), useHeld: USE.find(code => k.has(code)), useCancelled: hit('CancelUse'),
@@ -295,7 +297,7 @@ export class Input {
     c.y = clamp(c.y - dead(axis(1)), -1, 1)
     c.lookX += ease(axis(2)) * 2.6 * this.sensitivity * dt
     c.lookY += ease(axis(3)) * 2 * this.sensitivity * dt
-    const right = tap(PAD.rb), left = tap(PAD.lb), view = tap(PAD.r3), lights = tap(PAD.l3)
+    const right = tap(PAD.rb), left = tap(PAD.lb), view = tap(PAD.r3), lights = tap(PAD.l3), lift = tap(PAD.lt)
     if (driving) {
       const trigger = (i: number): number => this.stale.has(i) ? 0 : (pad.buttons[i]?.value ?? 0)
       const throttle = trigger(PAD.rt) - trigger(PAD.lt)
@@ -307,7 +309,8 @@ export class Input {
       c.tantrum ||= right
     } else {
       c.pull ||= down(PAD.rt) || down(PAD.a)
-      c.grab ||= down(PAD.rt) || down(PAD.lt)
+      c.grab ||= down(PAD.rt) || (!walking && down(PAD.lt))
+      c.lift ||= walking && lift
       c.tantrum ||= right || (!walking && left)
       c.smack ||= walking && left
       c.wave ||= walking && lights

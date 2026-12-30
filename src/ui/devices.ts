@@ -82,7 +82,7 @@ export function drawPhones(tones: Tones): HTMLElement {
   return h('div', { class: 'phones' },
     phone('On the sling', swipe('Drag', 110, 120, 'Drag to aim'), thumb('Pull', 312, 168, 42, 'Pull', 21), thumb('Cancel', 234, 182, 26, 'Think|again', 12), thumb('Pause', 346, 64, 15, 'II', 12)),
     phone('On foot', ...navigation(), thumb('Stick', 84, 160, 36, 'Move'), swipe('Look', 157, 89, 'Drag to look'),
-      thumb('Flop', 328, 193, 25, 'Jump', 14), thumb('Grab', 264, 191, 23, 'Open', 12), thumb('Pose', 212, 192, 22, 'Pose', 12),
+      thumb('Flop', 328, 193, 25, 'Jump', 14), thumb('Grab', 264, 191, 23, 'Open', 12), thumb('Pose', 212, 192, 22, 'Pick|up', 11),
       thumb('Wave', 328, 112, 16, 'Wave', 10), thumb('Kick', 212, 143, 21, 'Kick', 12),
       thumb('Rage', 264, 143, 21, 'Dive', 12), thumb('Smack', 328, 148, 16, 'Smack', 9)),
     phone('At the wheel', ...navigation(), thumb('Steer', 77, 147, 36, 'Steer'), label(77, 207, 'Speed', 14),

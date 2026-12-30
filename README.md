@@ -45,6 +45,8 @@ For a timed run, pick **Routes** on the street map. The first stop starts the cl
 
 Face a passer-by and press **H** to wave. If they see you and have a hand free, they’ll wave back. Try it through a shop window. Press **X** for a front kick when you’re close enough to reach their shins. If they step aside during the wind-up, you’ll kick thin air.
 
+Walk up to a standing neighbour and press **G** to pick them up. Some are too heavy. Walk with them, look where you want to throw and press **Q** or left-click. Aim up for a higher arc. For a gentler landing, find solid ground and press **G** again. You need both hands, so open the door first.
+
 Pin **16** on the street map. Outside **Plaice Holder**, watch the three movers pull on the rope. Smack one with **Q** or a left click. The others take the strain. Get the last one while the piano is high up and see how many keys you can find afterwards.
 
 Spot two people carrying a big sheet of glass? Break it and follow them to **Pane & Simple** on the west side of Premium Plaza. Stand clear of the door to watch them back out with a replacement. There are four spares in the whole shop.
@@ -119,6 +121,8 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Smack | Q or left button | LB / L1 | **Smack** |
 | Wave on foot | H | Click left stick | **Wave** |
 | Kick on foot | X | Click right stick | **Kick** |
+| Pick up or set down | G | LT / L2 | **Pick up** or **Set down** |
+| Throw someone | Q or left button | LB / L1 | **Throw** |
 | Dive | F | RB / R1 | **Dive** |
 | Open or close a door | E | B / Circle | **Open** or **Close** |
 | Take or release the mower | E | B / Circle | **Mow** or **Let go** |
@@ -187,6 +191,8 @@ node tools/street-test.mjs       # walk through HQ and drive with the dev server
 node tools/roof.mjs              # walk down from the sling and return by the same stairs
 node tools/flips.mjs 60          # check flips, landings and missed turns at 60 FPS
 node tools/neighbours.mjs 60     # wave, walk up and kick using keys, controller and touch
+node tools/carry.mjs 60          # lift, set down and throw through a shop window
+node tools/carry.mjs 60 --stairs # carry a neighbour from the roof to the lobby
 node tools/indoors.mjs --street  # go from Free roam through 2 Excess Avenue
 node tools/indoors.mjs           # check every room and staircase in a quiet town
 node tools/handles.mjs           # check fingers, briefcase, lever and camera through a swing

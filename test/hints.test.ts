@@ -35,6 +35,14 @@ test('people prompt only the available interactions, leaving doors and vehicles 
   assert.deepEqual(short({ wave: true, kick: true, flip: 'ready' }), ['Space Flip', 'S + Space Backflip'])
 })
 
+test('one control for picking up and putting down, with only the two choices while carrying', () => {
+  assert.deepEqual(short({ pickup: true, kick: true, wave: true }), ['G Pick up', 'H Wave', 'X Kick'])
+  assert.ok(short({ pickup: true, car: 'Open' }).includes('E Open'))
+  assert.deepEqual(short({ carrying: true }), ['Q Throw', 'G Set down'])
+  assert.deepEqual(hints('pad', { kind: 'foot', carrying: true }).map(([k]) => k), ['LB', 'LT'])
+  assert.deepEqual(hints('touch', { kind: 'foot', carrying: true }), [])
+})
+
 test('only offer a second jump while there is room to flip', () => {
   const ready = { kind: 'foot', flip: 'ready' } as const
   assert.deepEqual(short(ready), ['Space Flip', 'S + Space Backflip'])

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { wrap, type Rng } from '../core/math.ts'
 import type { Shape, Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
-import { RESIDENTS } from '../physics/physics.ts'
+import { ORDINARY, RESIDENTS } from '../physics/physics.ts'
 import { ON_FOOT, perform, type Act } from './acts.ts'
 import { answering, type Reply } from './greeting.ts'
 import { type Floor, plantFeet, running, strideLength } from './stride.ts'
@@ -38,6 +38,8 @@ export class Actor {
   /** A hand pose timed to a moving prop, applied after the usual action. */
   gesture?: (pose: Limbs) => void
   reply?: Reply
+  /** Reserved during the reach, then carried clear of the pavement. */
+  held?: 'reach' | 'lifted' | 'landing'
   /** Seconds since they were knocked over. */
   down = 0
   private t = 0
@@ -77,10 +79,10 @@ export class Actor {
 
   /** On stage and on their own feet. */
   get up(): boolean {
-    return this.thing.state === 'home'
+    return !this.held && this.thing.state === 'home'
   }
   get shown(): boolean {
-    return this.thing.state !== 'gone'
+    return !!this.held || this.thing.state !== 'gone'
   }
 
   /** Enter. */
@@ -106,15 +108,24 @@ export class Actor {
     this.onHit = null
     this.gesture = undefined
     this.reply = undefined
+    this.held = undefined
+    this.appear()
+    return this
+  }
+
+  private appear(): void {
+    if (this.indoors && this.thing.colliders[0]?.collisionGroups() !== RESIDENTS) {
+      for (const c of this.thing.colliders) c.setCollisionGroups(RESIDENTS)
+    }
     this.thing.appear(this.at)
     this.was.x = NaN
     this.place()
-    return this
   }
   leave(): void {
+    if (this.shown) this.thing.remove()
     this.onHit = null
     this.reply = undefined
-    if (this.shown) this.thing.remove()
+    this.held = undefined
   }
   hold(prop: Prop): void {
     this.fig.prop = prop
@@ -188,6 +199,37 @@ export class Actor {
     this.down = 0
   }
 
+  /** A pedestrian resumes walking, a tenant goes back to being fixed. */
+  standAt(at: THREE.Vector3): void {
+    this.at.copy(at)
+    this.down = this.pitch = 0
+    this.do('scratch')
+    this.appear()
+  }
+
+  /** The skin keeps drawing while the moving arms replace the body.
+   * Invalidate the last foot placement even for a lift straight up. */
+  lift(): void {
+    this.held = 'lifted'
+    this.was.x = NaN
+    this.thing.ride()
+  }
+
+  release(falling = false): void {
+    if (this.held === 'lifted' || this.held === 'landing') {
+      this.thing.appear(this.at)
+      this.down = 0
+      this.do('scratch')
+    }
+    this.held = undefined
+    this.place()
+    if (falling) {
+      // Residents can sit on a chair. Once airborne they should hit it.
+      if (this.indoors) for (const c of this.thing.colliders) c.setCollisionGroups(ORDINARY)
+      this.thing.loosen()
+    }
+  }
+
   animate(dt: number): void {
     const { thing, fig, who } = this
     this.owed += dt
@@ -198,6 +240,13 @@ export class Actor {
     if (this.blink < -0.09) this.blink = 2.6 + (thing.id * 0.391 + this.t * 0.25) % 3
     const asleep = thing.state === 'home' && this.act === 'sleep'
     fig.blink = asleep ? Math.min(1, fig.blink + 4 * dt) : Math.max(0, fig.blink - 12 * dt, 1 - Math.abs(this.blink) * 11)
+    if (this.held && thing.state !== 'loose') {
+      this.t += dt
+      fig.plant = Math.max(0, fig.plant - dt * 12)
+      fig.face.react('fall', this.t, dt)
+      perform(fig.limbs, this.held === 'lifted' ? 'dangle' : 'gawp', this.t, who.gait, fig.prop, 15, dt)
+      return
+    }
     if (thing.state === 'loose') {
       this.reply = undefined
       fig.seated = false

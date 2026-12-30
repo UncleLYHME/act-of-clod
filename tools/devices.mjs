@@ -80,7 +80,11 @@ const runs = {
     need(await page.evaluate("document.querySelector('.lcd output').textContent === '00:08'"), 'the clock to run')
     await shot('keys-hold')
     need((await hit('3')).title === 'Controls', '3 for the controls')
-    for (const [key, id, does] of [['e', 'KeyE', 'get in or out'], ['f', 'KeyF', 'tantrum'], ['q', 'KeyQ', 'smack'], ['Shift', 'ShiftLeft', 'grab'], ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['j', 'KeyJ', 'look round'], ['v', 'KeyV', 'switch driving view'], ['h', 'KeyH', 'headlights'], ['g', 'KeyG', 'G does nothing']]) {
+    for (const [key, id, does] of [
+      ['e', 'KeyE', 'get in or out'], ['f', 'KeyF', 'tantrum'], ['q', 'KeyQ', 'smack or throw'], ['Shift', 'ShiftLeft', 'grab'],
+      ['r', 'KeyR', 'start again'], ['p', 'KeyP', 'pause'], ['j', 'KeyJ', 'look round'], ['v', 'KeyV', 'switch driving view'],
+      ['h', 'KeyH', 'headlights'], ['g', 'KeyG', 'pick up or set down'], ['n', 'KeyN', 'N does nothing'],
+    ]) {
       await page.keyboard.down(key)
       await step(30)
       need(await lit(page) === id && (await says(page)).includes(does), `${key} to light up, got ${await lit(page)}: ${await says(page)}`)

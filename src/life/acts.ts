@@ -88,6 +88,16 @@ export const ACTS = {
   cower: (l, t) => { squat(l, 1.05); l.armL = l.armR = 2.3; l.elbowL = l.elbowR = 1.7; l.lean = 0.3; l.nod = 0.4; l.roll = sin(t * 34) * 0.018 },
   puff: (l, t) => { squat(l, 0.35); l.lean = 0.75; l.armL = l.armR = 0.85; l.elbowL = l.elbowR = 0.35; l.nod = -0.2; l.up += sin(t * 7) * 0.02 },
   fall: (l, t) => { l.armL = 1.6 + sin(t * 13) * 1.2; l.armR = 1.6 + cos(t * 11) * 1.2; l.legL = sin(t * 12) * 0.9; l.legR = -sin(t * 10.3) * 0.9; l.kneeL = 0.7 + sin(t * 9) * 0.5; l.kneeR = 0.7 + cos(t * 9) * 0.5; l.outL = l.outR = 0.7; l.nod = sin(t * 8) * 0.3 },
+  dangle: (l, t) => {
+    const kick = sin(t * 9.6), twist = cos(t * 6.4)
+    l.legL = .48 + .38 * kick; l.legR = .48 - .38 * kick
+    l.kneeL = 1.04 + .47 * cos(t * 9.6); l.kneeR = 1.04 - .47 * cos(t * 9.6)
+    l.outL = 1.38 + .41 * twist; l.outR = 1.32 - .4 * twist
+    l.armL = .36 + .34 * kick; l.armR = .36 - .34 * kick
+    l.elbowL = .72 - .43 * kick; l.elbowR = .68 + .44 * kick
+    l.nod = .36 + .09 * twist; l.turn = .35 * sin(t * 4.8)
+    l.roll = .045 * twist; l.lean = -.12
+  },
   flat: (l, t) => { l.outL = 1.3; l.outR = 1.1; l.legL = 0.3; l.legR = -0.15; l.kneeR = 0.5; l.armR = 0.4 + now(t, 3, 0.2) * 0.4; l.turn = 0.4 },
   throw: (l, t) => { const k = (t / 2.2) % 1, a = k < 0.55 ? k / 0.55 : max(0, 1 - (k - 0.55) * 9); l.armL = l.armR = 0.7 + a * 2.3; l.elbowL = l.elbowR = 0.6 * a + 0.2; l.lean = 0.3 - a * 0.5; l.up = 0.03 * a },
   rob: (l, t) => { step(l, t, 0.95, 0.9, 1.6, 0.13); l.armR = 2.5; l.elbowR = 1.5; l.outR = 0.25; l.elbowL = 1.5; l.lean = 0.2; l.turn = sin(t * 0.23) > 0.6 ? 1.1 : 0 },

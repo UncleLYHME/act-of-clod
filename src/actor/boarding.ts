@@ -59,6 +59,7 @@ function plant(at: THREE.Vector3, sign: number, out: number, height: number, rol
  * centre pocket is fixed to the cab even during a passenger-side slide. */
 export class CaseSlot {
   readonly offset = new THREE.Vector3()
+  turn = 0
   down = 0
   place(van: boolean, seat: Triple, x: number, y: number, z: number, down = 1): this {
     const well = tray(van)

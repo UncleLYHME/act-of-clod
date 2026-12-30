@@ -46,6 +46,7 @@ export interface FlingWorld {
   town: Town
   /** Tell the player about a line on the claim. */
   announce: (line: Line, at: THREE.Vector3) => void
+  say: (text: string) => void
   /** Something worth stepping back for. */
   spectacle: (at: THREE.Vector3, size: number, seconds: number) => void
 }
@@ -235,7 +236,17 @@ export class Fling implements Shaken {
   private up(at: THREE.Vector3, yaw: number, lying: boolean): void {
     const { walker, sound } = this.w
     walker.start(at, yaw, lying)
-    this.foot = new OnFoot(this.w, this.gear, this.worn, { crash: (part, t, speed, v) => this.barge(part, t, speed, v), topple: (v, bruised) => this.topple(v, bruised), push: (t) => this.blame.push(t), smack: target => smack(this, this.w, target) })
+    this.foot = new OnFoot(this.w, this.gear, this.worn, {
+      crash: (part, t, speed, v) => this.barge(part, t, speed, v),
+      topple: (v, bruised) => this.topple(v, bruised),
+      push: (t) => this.blame.push(t),
+      smack: target => smack(this, this.w, target),
+      thrown: (t, speed) => {
+        this.blame.on(t, true)
+        this.first(t, speed)
+        this.write(this.claim.knockOn(t, speed, t.name), new THREE.Vector3().copy(t.body.translation()), speed)
+      },
+    })
     if (lying) this.foot.doorway.pass.resume(this.w.doll.carryingLeft)
     this.stunt = -1
     this.air = this.quiet = this.settled = 0
@@ -248,6 +259,7 @@ export class Fling implements Shaken {
     const { walker, ragdoll: r } = this.w
     if (this.foot.drive.car) this.w.town.takeWheel(null)
     this.foot.drive.stop()
+    this.foot.stopGestures()
     this.foot.mowing.stop()
     this.foot.doorway.stop()
     this.foot = null
@@ -468,6 +480,7 @@ export class Fling implements Shaken {
     if (this.stunt >= 0) this.cashStunt()
     this.w.ragdoll.release()
     this.foot?.drive.stop()
+    this.foot?.stopGestures()
     this.foot?.mowing.stop()
     this.foot?.doorway.stop()
     // The claim camera still sees the driver in the seat. Keep the limbs

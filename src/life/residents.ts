@@ -35,6 +35,7 @@ interface Resident {
   near: -1 | 0 | 1 | 2
   posed: number
   told: boolean
+  visiting?: boolean
   /** What they will do with the rest of the day, in a while: get up, or go to bed. */
   plan: { left: number; stops: Stop[]; mood: Mood } | null
   /** What they were doing before something came up at the window. */
@@ -286,7 +287,7 @@ export class Residents {
   toWindow(s: Suite, act: Act): void {
     const spots = [-0.45, 0.5]
     let n = 0
-    for (const p of this.people) if (p.suite === s) {
+    for (const p of this.people) if (!p.visiting && p.suite === s) {
       const x = spots[n++]
       if (x === undefined || !p.actor.up) continue
       p.before ??= { stops: p.stops, i: p.i, pace: p.pace }
@@ -308,11 +309,27 @@ export class Residents {
 
   /** Something went off, or somebody did. */
   scare(at: THREE.Vector3, radius: number): void {
-    for (const p of this.people) if (p.actor.up && p.actor.at.distanceToSquared(at) < radius ** 2) {
+    for (const p of this.people) if (!p.visiting && p.actor.up && p.actor.at.distanceToSquared(at) < radius ** 2) {
       p.scare = 2.5 + this.site.rng() * 4
       p.scared = this.site.rng.chance(0.75) ? 'cower' : 'gawp'
       if (this.site.rng.chance(0.35)) this.lights.trip(p.suite, p.scare)
     }
+  }
+
+  /** Only resume the walk to the old stop in the same room. */
+  putDown(actor: Actor): boolean {
+    const p = this.people.find(r => r.actor === actor)
+    if (!p) return false
+    const { suite: s } = p
+    const d = actor.at.clone().sub(s.spot(0, s.deep / 2)).applyAxisAngle(new THREE.Vector3(0, 1, 0), -s.yaw)
+    p.visiting = s.lost || Math.abs(d.y) > .25 || Math.abs(d.x) > s.w / 2 || Math.abs(d.z) > s.deep / 2
+    const i = s.people.indexOf(actor.thing)
+    if (p.visiting && i >= 0) s.people.splice(i, 1)
+    if (!p.visiting && i < 0) s.people.push(actor.thing)
+    p.walking = true
+    p.aside = null
+    actor.do(p.visiting ? 'lookout' : 'scratch')
+    return p.visiting
   }
 
   /** Once a frame. Whoever is too far away to see gets fewer frames, not less time, and whoever is not in the picture only gets to where they are going. */
@@ -335,7 +352,7 @@ export class Residents {
       } else if ((p.near === 0 || p.near === 1) && (frame + k) % (p.near ? 2 : 6)) continue
       const h = Math.min(UNSEEN + 0.1, now - p.last)
       p.last = now
-      if (actor.up) this.live(p, h, you, dt)
+      if (actor.up && !p.visiting) this.live(p, h, you, dt)
       else actor.fig.shade = 1
       // or that step may just have taken them into it
       if (!seen && !this.crowd.sees(actor.fig.p) && !this.crowd.inMirror(actor.fig.p)) continue
@@ -349,7 +366,7 @@ export class Residents {
 
   private life(dt: number): void {
     const r = this.site.rng
-    for (const p of this.people) if (p.plan && !p.before && p.actor.up && p.scare <= 0 && (p.plan.left -= dt) < 0) {
+    for (const p of this.people) if (p.plan && !p.visiting && !p.before && p.actor.up && p.scare <= 0 && (p.plan.left -= dt) < 0) {
       if (!p.suite.lost) this.lights.set(p.suite, p.plan.mood)
       p.stops = p.plan.stops
       p.i = 0
@@ -370,7 +387,7 @@ export class Residents {
       s.lit = !s.lit
       s.t = s.lit ? 4.5 : r.range(6, 14)
       this.lights.set(s.suite, s.lit ? 'party' : 'off')
-      for (const p of this.people) if (p.suite === s.suite) for (const stop of p.stops) {
+      for (const p of this.people) if (!p.visiting && p.suite === s.suite) for (const stop of p.stops) {
         stop.act = s.lit ? 'hail' : 'cower'
         p.actor.do(stop.act)
       }

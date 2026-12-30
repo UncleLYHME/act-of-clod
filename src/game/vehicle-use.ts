@@ -2,7 +2,7 @@ import type { Controls, Device, UseKey } from '../core/input.ts'
 import type { Thing } from '../physics/thing.ts'
 
 const HOLD = .36, AGAIN = 2
-type Intent = Pick<Controls, 'elapsed' | 'device' | 'use' | 'useHeld' | 'useCancelled' | 'tow' | 'flop' | 'smack' | 'wave' | 'kick' | 'tantrum'>
+type Intent = Pick<Controls, 'elapsed' | 'device' | 'use' | 'useHeld' | 'useCancelled' | 'tow' | 'flop' | 'smack' | 'wave' | 'kick' | 'lift' | 'tantrum'>
 
 type Request = {
   car: Thing
@@ -23,7 +23,7 @@ export class VehicleUse {
   }
 
   accept(car: Thing | null, leaving: boolean, c: Intent): boolean {
-    if (!car || c.useCancelled || c.tow || !leaving && (c.flop || c.smack || c.wave || c.kick || c.tantrum)) {
+    if (!car || c.useCancelled || c.tow || !leaving && (c.flop || c.smack || c.wave || c.kick || c.lift || c.tantrum)) {
       this.clear()
       return false
     }

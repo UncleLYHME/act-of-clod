@@ -138,7 +138,7 @@
     --jump: calc(var(--space) + 13px);
     --step: calc(var(--pad) + var(--jump) + 8px);
     .thumb:not(.tow, .finish, .stop) { border-width: 3px; box-shadow: 0 3px 0 var(--ink); }
-    .thumb:is(.board, .hang, .smack, .pose, .rage, .kick, .wave) {
+    .thumb:is(.board, .hang, .smack, .pose, .rage, .kick, .wave, .lift) {
       width: var(--space); height: var(--space); font-size: 12px;
     }
     .thumb.flop { width: var(--jump); height: var(--jump); font-size: 16px; right: var(--pad); bottom: calc(var(--pad) + 4px); }
@@ -147,7 +147,7 @@
     .thumb.wave { right: calc(var(--pad) + 6px); bottom: calc(var(--step) + var(--space) + 12px); }
     .thumb.kick { right: calc(var(--step) + var(--space) + 8px); bottom: calc(var(--pad) + var(--space) + 12px); }
     .thumb.smack:not([hidden]) ~ .rage, .thumb.pose { right: var(--step); bottom: calc(var(--pad) + var(--space) + 12px); }
-    .thumb.smack:not([hidden]) ~ .pose { right: calc(var(--step) + var(--space) + 8px); bottom: calc(var(--pad) + 4px); }
+    .thumb.smack:not([hidden]) ~ .pose, .thumb.lift { right: calc(var(--step) + var(--space) + 8px); bottom: calc(var(--pad) + 4px); }
     .thumb.rage { font: 900 12px/1 var(--say); }
     .thumb.pull { width: 88px; height: 88px; right: 16px; bottom: 16px; font-size: 20px; }
     .thumb.cancel { width: 60px; height: 60px; right: 115px; bottom: 22px; font-size: 12px; }

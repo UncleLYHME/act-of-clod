@@ -10,7 +10,7 @@ read_when:
 
 # After Fare game
 
-The two street jobs, the walk down from the sling, rooftop flips, waving and kicking are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
+The two street jobs, the walk down from the sling, rooftop flips, waving, kicking and throwing people are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
 
 ## Order of work
 
@@ -51,9 +51,12 @@ Get within a step and press **X** or click the right stick for a front kick. The
 
 Run `node tools/neighbours.mjs 60` at 30, 60 and 120 Hz. Check the greeting, a miss, an interruption, a walk-up and a single hit with the controller and touch buttons. Use `test/wave.test.ts` and `test/front-kick.test.ts` for sight lines, barriers and shoe contact.
 
+Approach a standing neighbour. **G** or the left trigger picks them up or sets them down. **Q**, left click or the left bumper throws them. On touch, **Pick up** changes to **Set down** and **Smack** becomes **Throw**. A heavy neighbour stays on the ground as the player strains. Leave seated passengers and workers on a job to their own routines.
+
+Run `node tools/carry.mjs 60` at 30, 60 and 120 Hz. Test the grip, a narrow door, a stumble, a safe set-down and a throw through the Suits You window. Run `node tools/carry.mjs 60 --stairs` for all four flights from the roof. Use `test/carry-person.test.ts` to check the physics of the throw and the space for both feet.
+
 ## Things to try on foot later
 
-- **Pick someone up.** Reach, lift, carry and set down a smaller person. Make the effort visible. Some people should be too heavy. They stay grounded while the player strains and lets go. Try stairs, a narrow doorway and a stumble while carrying.
 - **Grappling hook.** Aim at a visible anchor, cast a hook, feel the line take the weight, reel in, swing and release with momentum. Try a moving anchor and one that breaks away. Check corners so neither the line nor the player cuts through walls.
 
 Give each action a discoverable keyboard, controller and touch control. Keep the existing door, driving and smack controls usable in a crowd.

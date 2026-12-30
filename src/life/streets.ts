@@ -15,6 +15,7 @@ import { Walker } from './walker.ts'
 
 type Mind =
   | { kind: 'walk' }
+  | { kind: 'visiting' }
   | { kind: 'idle'; act: Act; left: number; prop: Prop | null }
   | { kind: 'chat'; with: Citizen; left: number }
   | { kind: 'flee'; from: THREE.Vector3; left: number; wind: number }
@@ -47,6 +48,7 @@ const IDLE: readonly [Act, ...Act[]] = ['text', 'text', 'call', 'stand', 'scratc
 const HANDS: Partial<Record<Act, Prop>> = { text: 'phone', call: 'phone', film: 'phone', drink: 'mug', read: 'paper' }
 const V = new THREE.Vector3()
 const OUTWARD = new THREE.Vector3(0, 0, 1.08)
+const pair = new THREE.Vector3()
 
 /** Everybody who is out. They know where they are going, and will run for it if you land there first. */
 export class Streets {
@@ -129,6 +131,7 @@ export class Streets {
     for (const c of this.people) if (c.actor.up && c.actor.at.distanceToSquared(at) < radius ** 2) this.run(c, at)
   }
   private run(c: Citizen, from: THREE.Vector3): void {
+    if (c.mind.kind === 'visiting') return
     if (c.mind.kind === 'flee') {
       c.mind.from.copy(from)
       c.mind.left = Math.max(c.mind.left, 2)
@@ -143,18 +146,26 @@ export class Streets {
     if (p) for (const c of this.people) if (c.actor.up && !onRoad(c.actor.at.x, c.actor.at.z) && c.nosy && (c.mind.kind === 'walk' || c.mind.kind === 'idle') && c.actor.at.distanceToSquared(p) < radius ** 2) c.mind = { kind: 'watch', at, act: this.site.rng.pick(acts), left: seconds * (0.6 + this.site.rng() * 0.6) }
   }
 
-  step(h: number, entrance?: Thing, exiting?: THREE.Vector3): void {
+  step(h: number, entrance?: Thing, exiting?: THREE.Vector3, passenger?: THREE.Vector3): void {
     // People make room for an ordinary shopper. A shoulder charge or a
     // runaway vehicle still causes a panic.
     const visitor = this.site.events.pedestrian()
     const walking = visitor && Math.hypot(visitor.vel.x, visitor.vel.z) < 5.3
+    // A passer-by can see the load even with its collider out of play.
+    const centre = visitor && passenger ? pair.copy(visitor.pos).lerp(passenger, .6) : visitor?.pos
     const door = walking && entrance && entrance.home.p.distanceToSquared(visitor.pos) < 11 ? entrance : null
     const you = walking ? null : this.site.events.claimant()
     this.drift(h)
     for (const c of this.people) {
       const { actor } = c
-      if (actor.thing.state === 'loose') this.fallen(c)
+      if (actor.thing.state === 'loose') {
+        if (c.mind.kind !== 'visiting') this.fallen(c)
+      }
       else if (actor.up) {
+        if (c.mind.kind === 'visiting') {
+          actor.do('lookout')
+          continue
+        }
         if (door && c.mind.kind !== 'flee' && c.feet.letThrough(door, visitor!.pos, h)) continue
         // Wait for a greeting on the pavement. Leave room to walk
         // past, and never hold up a crossing or a doorway.
@@ -165,7 +176,7 @@ export class Streets {
           c.feet.wait('stand', h)
           continue
         }
-        if (walking && c.mind.kind !== 'flee' && c.feet.giveWay(visitor.pos, visitor.vel, h)) {
+        if (walking && centre && c.mind.kind !== 'flee' && c.feet.giveWay(centre, visitor.vel, h)) {
           const next = c.route[0]
           if (next !== undefined && c.feet.passed(this.map.corner(next))) c.from = c.route.shift() ?? c.from
           continue
@@ -181,11 +192,28 @@ export class Streets {
     const { actor } = c, { body } = actor.thing, p = body.translation()
     if (actor.down < 2.6 || actor.thing.moving && Math.hypot(body.linvel().x, body.linvel().z) > 0.6 || p.y > groundAt(p.x, p.z) + 1.3) return
     actor.rise()
+    this.rejoin(c)
+    if (this.site.rng.chance(0.4)) this.site.events.shout(this.site.rng.pick(AFTER), actor.at.clone().setY(1.9))
+  }
+
+  /** A route belongs to the pavement where they landed. Never ease
+   * somebody on an upper storey down through the intervening floors. */
+  putDown(actor: Actor): boolean | undefined {
+    const c = this.people.find(c => c.actor === actor)
+    if (!c) return
+    const { x, y, z } = actor.at
+    c.feet.reset()
+    if (!actor.up || Math.abs(y - groundAt(x, z) - FEET) > .23 || this.groundFloor(actor.at)) c.mind = { kind: 'visiting' }
+    else this.rejoin(c)
+    return c.mind.kind === 'visiting'
+  }
+
+  private rejoin(c: Citizen): void {
+    const p = c.actor.at
     c.from = this.map.nearest(p.x, p.z)
     c.route = [c.from]
     c.feet.stuck = 0
     c.mind = { kind: 'cross', left: 3 }
-    if (this.site.rng.chance(0.4)) this.site.events.shout(this.site.rng.pick(AFTER), actor.at.clone().setY(1.9))
   }
 
   private live(c: Citizen, h: number, you: THREE.Vector3 | null): void {
@@ -194,6 +222,7 @@ export class Streets {
     if (you) this.notice(c, you, h)
     else actor.eyes.turn *= 0.97
     switch (mind.kind) {
+      case 'visiting': return
       case 'walk': return this.walk(c, h)
       case 'idle':
         actor.hold(mind.prop ?? actor.who.prop)

@@ -20,6 +20,7 @@ export function playMoment(game: Game, f: Fling): Moment {
       }
     }
     if ((doorway.busy && !drive.action) || (mowing.busy && !mowing.action)) return { kind: 'boarding' }
+    if (foot.carry) return foot.carry.ready ? { kind: 'foot', carrying: true } : { kind: 'boarding' }
     if (foot.canFlip) return { kind: 'foot', flip: 'ready' }
     // Between the last turn and touchdown the feet still can't push off.
     if (game.walker.flips.attempted) return { kind: 'foot', flip: 'turning' }

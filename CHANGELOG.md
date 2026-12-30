@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Face a neighbour and press **G** to pick them up. Press **G** again to put them down or aim and press **Q** to throw. Some people are too heavy. On a controller use LT and LB, or L2 and L1. On touch, **Pick up** appears when someone’s within reach.
 - Wave with **H** on foot. Someone who sees you can turn, wave back and carry on with their day. Even a shop window is fair game.
 - Step close and press **X** to kick. Your shoe stops at the first thing it hits. On a controller, click the left stick to wave or the right stick to kick. On a phone the buttons appear when there’s someone in sight or in reach.
 - Tap Jump again in the air to flip, or hold back as you tap for a backflip. Take a running jump off the roof and finish the turn over clear pavement to roll back onto your feet.
