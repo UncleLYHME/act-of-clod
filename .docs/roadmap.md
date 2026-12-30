@@ -5,11 +5,20 @@ read_when:
   - working on the piano, glaziers, street events or the sling roof
   - considering a different layout or importing map data
   - planning vehicle upgrades, nitrous, a stunt ramp or a fuel station
+  - deciding when to add rooftop tricks or simulate a resident's day
 ---
 
 # After Fare game
 
 These are ideas to choose from for 0.7 and later. Keep 0.6 as a playable stopping point. The game stays in the browser.
+
+## Order of work
+
+Keep the town the size it is while we get the everyday interactions right. A suggestion can stay on this list for several versions.
+
+- **0.7.** Follow the movers and the glaziers through one interrupted job. Make an ordinary street prop take a believable amount of force. A nudge can rattle a rack, a collision can topple it and a missing pane should stay missing.
+- **0.8 or later.** Try controlled flips off a roof, a roll on landing and a recovery you can steer. A small step off a kerb should feel like a step. On a long fall, let the takeoff, air time, rotation and landing surface decide whether Gary lands on his feet or tumbles. Keep ragdoll impacts for an uncontrolled landing.
+- **0.9, 0.10 and beyond.** Build up the [lives of residents](city.md#residents-with-plans-of-their-own) in the existing town. Follow a whole day before adding a district. Pick from the other ideas below as the basics become reliable.
 
 ## Make the street acts believable first
 

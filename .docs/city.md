@@ -4,6 +4,7 @@ read_when:
   - planning a bigger city, schools, suburbs, a police station or a jail
   - changing city traffic, pedestrian crossings, residents or duck routes
   - evaluating an imported street plan
+  - giving a resident a goal, a daily routine or a choice of routes
 ---
 
 # A first neighbourhood across the river
@@ -11,6 +12,18 @@ read_when:
 This is a possible direction after 0.6. The [activity list](roadmap.md) keeps the smaller jobs, including the piano and the glass workshop, ahead of this project.
 
 Start with one trip. Follow the baker from a house across the river to Crumbs at 3 Excess Avenue. Anyone who stays with the baker should see them come out of a front door, get into a particular car, stop at the lights, cross the bridge, park, enter the shop and get to work. Try the same trip after knocking down a signal or blocking the bridge.
+
+## Residents with plans of their own
+
+Try one resident in the current town before building the bridge. Give them a home upstairs, a bed, a workplace, a particular car and a reason to leave. Keep their identity, possessions, commitments and memories when the camera turns away. Let the player recognise the same neighbour by their face, clothes and habits.
+
+1. **Choose what matters now.** Sleep, work, errands, curiosity and trouble compete for time. A rested neighbour with time to spare might explore, visit a stall or stop to watch a piano fall. A late one takes the shortest safe route. Remember the distraction so the same crowd doesn't gather again every few seconds.
+2. **Plan a journey.** Look for passable paths between rooms, stairs, both sides of a doorway, pavement, parking bays and roads. Share doors, seats and supplies. Two people wanting one car must settle who gets it. Check the next step against the actual street, including a player standing in the way.
+3. **Let the player interfere.** Follow a neighbour down the stairs and close the door behind them. They can turn the handle, wait, try another entrance or change plans. Block the route to work or take their car. See the same person choose to walk, look for a ride or go back inside. Keep the old goal until there's a reason to change it.
+4. **Come home.** Park the same car, go upstairs, open the flat, close the door, reach the bed, put the light out and sleep. A blocked staircase, displaced bed or missing wall calls for a new decision. At night workers leave the crane where they stopped. The next shift inherits that site.
+5. **Vary the day.** Give each new town a seed and each resident their own preferences, starting conditions and choices among good options. Let decisions alter other people's options. Keep a way to replay a particular seed and inputs in tests. The same street should tell different stories on different visits without random jumps in the middle of a job.
+
+Use the existing street walkers, resident poses, clock, weather, traffic and physical doors. Let distant people take less frequent turns while keeping their progress. A trip should take the same time whether the player follows on foot or drives ahead. Compare a quiet run with a blocked door, then watch the first trip back after the blockage clears.
 
 ## A sketch of the streets
 
