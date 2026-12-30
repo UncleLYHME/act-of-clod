@@ -126,8 +126,11 @@ try {
     a.wear.strike(town.site.time, 10, .02, 1)
     const dent = a.wear.front.crease
     need(pane.broken === 1 && dent > 0, 'no damage to preserve')
+    const tank = a.tank
+    tank.litres = 6
     both()
     until(() => drive.car, 6, 'could not take taxi')
+    need(a.tank === tank && tank.litres > 5.9 && tank.litres <= 6, 'taking the taxi reset its fuel')
     need(a.headlights && !town.districts.taxi.serves(t) && drivers().length === 1, 'reset lights, fare or driver')
     tap('KeyV'); wait(.48)
     need(g.rig.driverView.active && cabin.dashboard.instruments, 'no working cockpit in the captured car')
@@ -144,8 +147,11 @@ try {
     both()
     until(() => !drive.car && drive.entry, 6, 'could not get back out')
     need(drive.entry === 'Get in' && !a.occupied && g.walker.on, 'asked to steal it twice')
+    const left = tank.litres
+    need(left < 5.95 && left > 5, 'trip did not use the taxi’s fuel')
     both()
     until(() => drive.car, 5, 'could not get back in')
+    need(a.tank === tank && tank.litres <= left && tank.litres > left - .1, 're-entry changed the fuel level')
     need(drive.car === t && t.body === body && t.appearance === appearance && pane.broken === 1 &&
       a.wear.front.crease === dent && passengers.every((r, i) => r.who === riders[i]), 'replaced the body, damage or passengers')
     need(town.parked.filter(v => v === t).length === 1, 'duplicate parked entry')

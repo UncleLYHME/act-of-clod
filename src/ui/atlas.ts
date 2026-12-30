@@ -1,4 +1,4 @@
-import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, GLASSWORKS, TRAMPOLINE, REPAIRS } from '../world/layout.ts'
+import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, GLASSWORKS, TRAMPOLINE, PETROL, REPAIRS } from '../world/layout.ts'
 import { NORTH, SOUTH, EAST, LIGHT, WHARF } from '../world/harbour/chart.ts'
 import { RAIL, WEST } from '../world/rail/line.ts'
 import { COURT } from '../world/park/balance.ts'
@@ -21,7 +21,7 @@ const bounds = ({ building: { spec } }: Address): [number, number] =>
 // Pull crowded symbols apart on the small-scale drawing. Each has a
 // short leader back to the approach used by the pin and the pocket map.
 const keyPoints: Record<Symbol, [number, number]> = {
-  ramp: [STUNT.x, STUNT.start], wash: [WASH.x, WASH.start],
+  ramp: [STUNT.x, STUNT.start], wash: [WASH.x, WASH.start], fuel: [PETROL.x, PETROL.z],
   spin: [-90, 91], duck: [-33, 91], mower: [-65, 60], repairs: [REPAIRS.x, 61],
   train: [33, RAIL.stop + 9], wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
@@ -85,6 +85,7 @@ export function hit(canvas: HTMLCanvasElement, e: MouseEvent, g: Guide, area: Ar
   }
   if (Math.hypot(x - g.lookout.front.x, z - g.lookout.front.z + 3.2) < 6) return g.lookout
   if (g.showGarage && Math.hypot(x - REPAIRS.x, z - REPAIRS.z) < 6) return g.garage
+  if (Math.hypot(x - PETROL.x, z - PETROL.z) < 6) return g.fuel
   for (const a of g.addresses) {
     const [u, v] = bounds(a), { ry, w, d } = a.building.spec, side = Math.abs(Math.sin(ry)) > 0.5
     if (Math.abs(x - u) < (side ? d : w) / 2 && Math.abs(z - v) < (side ? w : d) / 2) return a
@@ -341,11 +342,12 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     dot(cx, cy, r, g.target === g.lookout ? GOLD : PAPER, INK, 0.92)
     path(`M${cx - r * 0.49} ${cy - r * 0.39}L${cx} ${cy}l${r * 0.43} ${-r * 0.58}`, '', INK, r * 0.247)
   }
-  if (!local && !wide && g.showGarage) {
-    const { x, z } = REPAIRS, selected = g.target === g.garage
-    if (lit === g.garage) dot(x, z, 7, STAMP, INK, .84)
-    dot(x, z, 5.45, selected ? GOLD : ink('repairs'), selected ? INK : PAPER, .84)
-    mark(c, 'repairs', x, z, 4.2, selected ? INK : PAPER)
+  if (!local && !wide) for (const a of [g.fuel, g.garage]) {
+    if (a === g.garage && !g.showGarage) continue
+    const { x, z } = a.front, selected = g.target === a
+    if (lit === a) dot(x, z, 7, STAMP, INK, .84)
+    dot(x, z, 5.45, selected ? GOLD : g.available(a) ? ink(a.symbol) : '#696965', selected ? INK : PAPER, .84)
+    mark(c, a.symbol, x, z, 4.2, selected ? INK : PAPER)
   }
   if (!wide) for (const t of g.town.parked) {
     if (t.state !== 'home') continue

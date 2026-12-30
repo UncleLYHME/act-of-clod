@@ -10,7 +10,7 @@ read_when:
 
 # After Fare game
 
-The two street jobs, the walk down from the sling, rooftop flips, waving, kicking, throwing people, the grappling hook and stealing cars are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
+The two street jobs, the walk down from the sling, rooftop flips, waving, kicking, throwing people, the grappling hook, stealing cars and refuelling are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
 
 ## Order of work
 
@@ -67,13 +67,17 @@ Run `node tools/grapple.mjs 60` at 30, 60 and 120 Hz for keyboard, mouse, contro
 
 Wait for traffic to stop. Stand at the driver’s handle and hold **E** or tap it twice. Gary opens the door and makes room for the driver to step out and protest. The same car keeps its passengers, broken glass, dents and lights. After you park, you can get back in until the town resets.
 
-Run `node tools/steal.mjs 60` at 30, 60 and 120 Hz. Check moving and reversing cars, blocked exits, cancellation, a crash during the exchange and a second drive. When fuel arrives, keep the level with the car through the handoff.
+Run `node tools/steal.mjs 60` at 30, 60 and 120 Hz. Check moving and reversing cars, blocked exits, cancellation, a crash during the exchange and a second drive. The same tank and fuel level survive the handoff and re-entry.
 
-## Cars and fuel stations
+## Cars and fuel stations in 0.7
+
+**M → Fuel** marks the centre lane at Pump & Circumstance. Cars and vans can run dry, coast and be pushed over the kerb. Get out and take the nozzle from the suggested pump to the driver’s rear wing. The hose has a limited reach. Partial fills stay with the car, including after theft. A flatbed gives a stranded driver another way out.
+
+Check `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push-car.mjs` and `tools/refuel.mjs` at 30, 60 and 120 Hz. Try hills, broken pumps, a taut hose, moving the car mid-fill and abandoning a fill.
+
+## Later vehicle ideas
 
 - **Severe frontal crashes.** In 0.6 a rollover keeps the driver seated. They can climb out of a clear door or call a tow. Explore a separate outcome for an exceptional head-on impact. Only let the driver go through the windscreen if the glass breaks and the body has a clear path. Show the whole movement from seat to landing and give the player a way to recover. Test gentle bumps, side impacts, rolls and obstructed exits to keep ordinary crashes predictable.
-- **Run out of fuel.** Track fuel per vehicle, show a low gauge and let an empty car coast to a halt. The driver can get out, brace against the car and push it to a station. Check slopes, steering and braking. Mark pumps on the map and leave a way to recover a stranded vehicle.
-- **Fill up by hand.** Walk to a pump, lift the nozzle from its cradle and bring it to the car's filler. The hose follows and has a limited reach. Show fuel going into that car, stop when full and return the nozzle. Try walking away, switching cars and interrupting a fill.
 - **Make mischief.** Let a player draw a visible fuel trail on the ground with the nozzle. In the game, a spark can run along a connected trail and set off a chain reaction. Stop at gaps and spent patches. Reuse the fuse effects and damage attribution, cap the amount of active trail and clear it on town reset.
 
 ## Stunts and a tuning shop

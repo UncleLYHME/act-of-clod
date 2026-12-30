@@ -175,7 +175,7 @@ export class Hud {
     const tip = moment?.kind === 'foot' ? moment.tip ?? moment.ride?.tip : undefined
     this.driving = !!drive?.car
     this.offerDoor(drive)
-    this.tow.hidden = !!hook || !guide.canTow || (moment?.kind !== 'foot' && moment?.kind !== 'driving')
+    this.tow.hidden = !!hook || !guide.showTow || (moment?.kind !== 'foot' && moment?.kind !== 'driving')
     if (!this.tow.hidden) {
       const shortcut = document.documentElement.dataset.device === 'pad' ? (isPlayStation() ? 'Share · Map' : 'View · Map') : 'T'
       if (this.towKey.textContent !== shortcut) this.towKey.textContent = shortcut

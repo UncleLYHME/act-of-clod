@@ -2,7 +2,7 @@ import type { Symbol } from '../game/places.ts'
 import { svg } from './dom.ts'
 
 /** One set of printing plates for the fold-out and its key. */
-const paths: Record<Symbol | 'fuel', string> = {
+const paths: Record<Symbol, string> = {
   fuel: 'M2 21h14M4 21V3h10v18M4 10h10m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V9l-4-5m1 2v3l3 2',
   taxi: 'M9 5V2h6v3M2 17v-5l2-2 2-5h12l2 5 2 2v5H2ZM4 10h16M5 17v4h2v-4m10 0v4h2v-4M5 13.5h2m10 0h2',
   ices: 'M6 12h12l-6 10-6-10Zm0 0a3 3 0 0 1 0-6 6 6 0 0 1 12 0 3 3 0 0 1 0 6M9 6h3',
@@ -36,6 +36,7 @@ export const ink = (symbol: Symbol): string => {
     case 'fish': case 'light': case 'ferry': case 'launch': return '#116380'
     case 'garden': case 'apple': case 'ball': case 'mower': case 'mill': case 'press': return '#176449'
     case 'taxi': return '#a95c07'
+    case 'fuel': return '#b7381d'
     case 'post': return '#b22b24'
     case 'ices': return '#b61555'
     case 'duck': case 'spin': case 'train': case 'hammer': case 'tins': case 'wheel': return '#a93739'

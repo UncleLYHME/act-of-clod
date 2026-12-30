@@ -10,13 +10,14 @@ interface Sheet { sling: readonly Row[]; air: readonly Row[]; foot: readonly Row
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], WASD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', ...ARROWS], CROSS = ['Pad12', 'Pad13', 'Pad14', 'Pad15']
 const LOOK = ['MouseMove', 'KeyI', 'KeyJ', 'KeyK', 'KeyL']
 const CAR = 'Enter, exit or steal'
+const USE = 'Doors, mower, fuel, push'
 const KEYS: Sheet = {
   hook: [['Equip or stow', 'Z', ['KeyZ'], 'act'], ['Pull or release', 'Q / Left click', ['KeyQ', 'MouseLeft'], 'act'],
     ['Pin, then link', 'E / Right click', ['KeyE', 'KeyC', 'MouseRight'], 'act'], ['Swing or reel', 'E while attached', ['KeyE', 'KeyC', 'MouseRight'], 'move'],
     ['Jump off', 'Space', ['Space'], 'move'], ['Cut last tether', 'X', ['KeyX'], 'bang']],
   sling: [['Aim', 'Mouse / WASD', [...LOOK, ...WASD], 'move'], ['Hold to fling', 'Left click / Space', ['MouseLeft', 'Space'], 'act'], ['Think again', 'Right click / C', ['MouseRight', 'KeyC'], 'menu'], ['Get off and walk', 'E', ['KeyE'], 'act']],
   air: [['Steer', 'W A S D', WASD, 'move'], ['Look round', 'Mouse / IJKL', LOOK, 'move'], ['Flop', 'Space', ['Space'], 'act'], ['Hold to grab', 'Shift / Left click', ['ShiftLeft', 'ShiftRight', 'MouseLeft'], 'act'], ['Strike a pose', '1 2 3 4', ['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'act'], ['Tantrum', 'F', ['KeyF'], 'bang'], ['Finish now', 'Enter', ['Enter'], 'menu']],
-  foot: [['Doors or mower', 'E / C / Right click', ['KeyE', 'KeyC', 'MouseRight'], 'act'],
+  foot: [[USE, 'E / C / Right click', ['KeyE', 'KeyC', 'MouseRight'], 'act'],
     [CAR, 'Hold E or tap twice', ['KeyE', 'KeyC', 'MouseRight'], 'act'], ['Smack or throw', 'Q / Left click', ['KeyQ', 'MouseLeft'], 'bang'],
     ['Pick up or set down', 'G', ['KeyG'], 'act'],
     ['Wave', 'H', ['KeyH'], 'act'], ['Kick', 'X', ['KeyX'], 'bang'], ['Walk or drive', 'W A S D', WASD, 'move'], ['Look round', 'Mouse / IJKL', LOOK, 'move'], ['Run or look back', 'Hold Shift', ['ShiftLeft', 'ShiftRight'], 'act'], ['Jump or brake', 'Space', ['Space'], 'act'],
@@ -32,7 +33,7 @@ const padSheet = (ps: boolean): Sheet => {
       ['Jump off', n('A', '✕'), ['Pad0'], 'move'], ['Cut last tether', n('Click RS', 'R3'), ['Pad11'], 'bang']],
     sling: [['Aim', 'Either stick', ['StickL', 'StickR'], 'move'], ['Pull back, let go to fling', `Hold ${n('RT or A', 'R2 or ✕')}`, ['Pad7', 'Pad0'], 'act'], ['Think again', n('B', '○'), ['Pad1'], 'menu'], ['Get off and walk', n('X', '□'), ['Pad2'], 'menu']],
     air: [['Steer', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Flop', n('A', '✕'), ['Pad0'], 'act'], ['Grab and hang on', `Hold ${n('RT or LT', 'R2 or L2')}`, ['Pad7', 'Pad6'], 'act'], ['Strike a pose', 'D-pad', CROSS, 'act'], ['Tantrum', n('RB or LB', 'R1 or L1'), ['Pad5', 'Pad4'], 'bang'], ['Finish now', n('X', '□'), ['Pad2'], 'menu']],
-    foot: [['Doors or mower', n('B', '○'), ['Pad1'], 'act'],
+    foot: [[USE, n('B', '○'), ['Pad1'], 'act'],
       [CAR, `Hold ${n('B', '○')} or tap twice`, ['Pad1'], 'act'], ['Walk or steer', 'Left stick', ['StickL'], 'move'], ['Look round', 'Right stick', ['StickR'], 'move'], ['Run or drive', n('RT', 'R2'), ['Pad7'], 'act'],
       ['Pick up or set down', n('LT', 'L2'), ['Pad6'], 'act'], ['Reverse', n('LT', 'L2'), ['Pad6'], 'move'],
       ['Smack or throw', n('LB', 'L1'), ['Pad4'], 'bang'], ['Look back', n('LB', 'L1'), ['Pad4'], 'move'],
@@ -48,7 +49,7 @@ const TOUCH: Sheet = {
     ['Jump off', 'Jump', ['Flop'], 'move'], ['Cut last tether', 'Cut', ['Kick'], 'bang']],
   sling: [['Aim', 'Drag anywhere', ['Drag'], 'move'], ['Pull back, let go to fling', 'Hold Pull', ['Pull'], 'act'], ['Change your mind', 'Think again', ['Cancel'], 'menu'], ['Get off and walk', 'Get off', ['Finish'], 'menu']],
   air: [['Steer', 'Left thumb', ['Stick'], 'move'], ['Look round', 'Right thumb', ['Look'], 'move'], ['Flop', 'Flop', ['Flop'], 'act'], ['Grab and hang on', 'Hold Grab', ['Grab'], 'act'], ['Strike a pose', 'Pose', ['Pose'], 'act'], ['Tantrum', 'Tantrum', ['Rage'], 'bang'], ['Finish now', 'Finish', ['Finish'], 'menu']],
-  foot: [['Doors or mower', 'Tap the action', ['Grab'], 'act'], [CAR, 'Hold or tap twice', ['Exit'], 'act'], ['Smack or switch view', 'Smack / View', ['Smack'], 'bang'],
+  foot: [[USE, 'Tap the action', ['Grab'], 'act'], [CAR, 'Hold or tap twice', ['Exit'], 'act'], ['Smack or switch view', 'Smack / View', ['Smack'], 'bang'],
     ['Pick up or set down', 'Pick up / Set down', ['Pose'], 'act'], ['Throw while carrying', 'Throw', ['Smack'], 'bang'],
     ['Wave to someone', 'Wave', ['Wave'], 'act'], ['Kick', 'Kick', ['Kick'], 'bang'], ['Walk. Push further to run', 'Left thumb', ['Stick'], 'move'],
     ['Steer or reverse', 'Drag sideways or down', ['Steer'], 'move'], ['Accelerate', 'Hold Gas', ['Gas'], 'act'], ['Look round', 'Right thumb', ['Look'], 'move'], ['Jump or brake', 'Jump / Brake', ['Flop', 'Brake'], 'act'],

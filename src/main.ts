@@ -327,7 +327,7 @@ async function boot(): Promise<void> {
     game.update(dt, c)
     // A handle can come into reach or change from Open to Close this
     // frame. Show the button for the same moment as the rendered hand.
-    touch.show(input.device === 'touch' ? game.moment : null, game.guide.canTow, save.settings.hints)
+    touch.show(input.device === 'touch' ? game.moment : null, game.guide.showTow, save.settings.hints)
     if (game.rig.thump > 0.15) input.rumble(Math.min(1, game.rig.thump))
     post.uniforms.punch.value = game.rig.calm ? 0 : Math.max(post.uniforms.punch.value * Math.exp(-12 * dt), clamp(game.rig.thump - 0.48) * 0.5)
     game.rig.thump = 0

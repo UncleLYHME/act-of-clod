@@ -21,11 +21,14 @@ export function withinReach(w: FlingWorld, from: THREE.Vector3, to: THREE.Vector
     true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, WALKABLE, undefined, receiver?.body)
 }
 
-export function petrolCar(t: Thing): boolean {
-  const a = t.spec.axles
-  if (t.state !== 'home' || !a?.tank || !a.parked || a.occupied || a.boarding || t.spec.burning?.()) return false
+function upright(t: Thing): boolean {
   const r = t.body.rotation()
   return r.x ** 2 + r.z ** 2 < .048
+}
+
+export function petrolCar(t: Thing): boolean {
+  const a = t.spec.axles
+  return t.state === 'home' && !!a?.tank && a.parked && !a.occupied && !a.boarding && !t.spec.burning?.() && upright(t)
 }
 
 export function besidePump(w: FlingWorld, heading: number): Pump | undefined {
@@ -51,6 +54,30 @@ export function stopped(t: Thing): boolean {
   return Math.hypot(v.x, v.y, v.z) < .38 && Math.hypot(r.x, r.y, r.z) < .32
 }
 
+/** Use the same side, hose length and line of sight for the directions
+ * from the seat and for actually inserting the nozzle. */
+function hoseReaches(w: FlingWorld, p: Pump): boolean {
+  if (v.subVectors(p.outlet, cap).dot(out) < .26) return false
+  const grip = v.copy(cap).addScaledVector(out, .37)
+  return grip.distanceToSquared(p.outlet) < LENGTH ** 2 && withinReach(w, p.outlet, grip)
+}
+
+export function pumpFor(w: FlingWorld, car: Thing): number | undefined {
+  const at = w.walker.pos, tank = car.spec.axles?.tank
+  if (!tank || tank.full || car.state !== 'home' || Math.abs(at.x - PETROL.x) > 6 ||
+    Math.abs(at.z - PETROL.z) > 8 || at.y > 2 || car.spec.burning?.() || !stopped(car) || !upright(car)) return
+  inlet(car, cap, out)
+  let best = Infinity, number: number | undefined
+  for (const p of w.town.station.pumps) {
+    const d = p.rack.distanceToSquared(cap)
+    if (p.ready && d < best && hoseReaches(w, p)) {
+      best = d
+      number = p.number
+    }
+  }
+  return number
+}
+
 /** Stand on the filler side. The hose cannot reach through the car
  * from the other island, even if the straight-line distance fits. */
 export function canFill(w: FlingWorld, p: Pump, t: Thing): boolean {
@@ -58,10 +85,8 @@ export function canFill(w: FlingWorld, p: Pump, t: Thing): boolean {
   inlet(t, cap, out)
   const at = w.walker.pos
   if (Math.abs(at.y - cap.y) > .53 || at.distanceToSquared(cap) > 1.61 ** 2 ||
-    v.subVectors(at, cap).dot(out) < .16 || v.subVectors(p.outlet, cap).dot(out) < .26) return false
-  const grip = v.copy(cap).addScaledVector(out, .37)
-  return grip.distanceToSquared(p.outlet) < LENGTH ** 2 &&
-    withinReach(w, at, cap, t) && withinReach(w, p.outlet, grip)
+    v.subVectors(at, cap).dot(out) < .16) return false
+  return withinReach(w, at, cap, t) && hoseReaches(w, p)
 }
 
 export function besideFiller(w: FlingWorld, p: Pump): Thing | undefined {

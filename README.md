@@ -91,6 +91,14 @@ Hit a wall hard enough and you can lose a wheel. Hold **Space** between the blue
 
 If you roll the car, you stay in your seat. Hold **E** to climb out through a clear door once the car settles. Both doors blocked? Press **T** when the tow is offered.
 
+### Running on empty
+
+Each petrol car and van has its own tank. The gauge beside the speedometer warns you at 20%. The electric milk float skips the pumps.
+
+Open **M → Fuel** and follow the line to **Pump & Circumstance**. Park between the pumps, get out and walk up to the number shown. Tap **E** to take the nozzle. Walk it over to the gold cap above the driver’s rear wheel and tap **E** to fill. The pump counts litres and shuts off when full. Tap **E** again or walk away to stop early. You keep what went in.
+
+Run dry and the car coasts. You can still steer and brake. Get out and tap **E** behind the car to push. Use **W/S** to push or pull, **A/D** to steer, **Space** to brake and **E** to let go. Too far to push or missing a wheel? Call a tow from the seat or beside the car. Rear End Repairs puts a quarter tank in an empty car.
+
 ## A day out
 
 Pick an activity under **Places** and follow its pin. Jump on the bouncy castle and hold **Space** to keep bouncing. At the harbour, smack the call button and walk onto the ferry. At Folly Fair, board the Skywheel and smack the red button for a ride.
@@ -145,6 +153,9 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Open or close a door | E | B / Circle | **Open** or **Close** |
 | Take or release the mower | E | B / Circle | **Mow** or **Let go** |
 | Enter, steal or leave a vehicle | Hold E or tap twice | Hold B / Circle or tap twice | Hold or double-tap **Get in**, **Steal** or **Exit** |
+| Take the nozzle, fill or stop | E | B / Circle | **Nozzle**, **Fill** or **Stop** |
+| Take hold of an empty car or release it | E behind the car | B / Circle | **Push** or **Let go** |
+| Push, pull and steer | W S A D | Left stick | Left thumb |
 | Drive and reverse | W and S | RT and LT / R2 and L2 | Hold **Gas** or drag down on the steering pad |
 | Steer | A and D | Left stick | Left thumb |
 | Look back | Hold Shift | LB / L1 | **Rear** |
@@ -218,6 +229,10 @@ node tools/handles.mjs           # check fingers, briefcase, lever and camera th
 node tools/thresholds.mjs        # open, cross and close every door from both sides
 node tools/boarding.mjs          # drive, climb in and out, try blocked doors and broken windows
 node tools/steal.mjs 60          # stop traffic, take a car and get back in after parking
+node tools/fuel.mjs 60           # run dry, brake, get out and take the flatbed
+node tools/fuel-map.mjs 60       # pin Fuel and follow the compass in from either direction
+node tools/push-car.mjs 60       # push over the kerb, fill up and drive away
+node tools/refuel.mjs 60         # check all four pumps, the hose, partial fills and damage
 node tools/rollover.mjs          # stay seated in a roll, climb out or call a tow
 node tools/get-up.mjs            # take a punch, get up and escape a second swing
 node tools/belfry.mjs            # climb, ring the bell, return, dive and reset

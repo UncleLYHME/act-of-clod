@@ -1,6 +1,6 @@
 import type { Shape, Thing } from '../physics/thing.ts'
 import { DECK, EAST, LIGHT, NORTH, SOUTH, WHARF, shallows } from '../world/harbour/chart.ts'
-import { BORDER, CROSS, LOOP, REPAIRS, SPURS, STUDIO, YARD, fromLoop, newRoad } from '../world/layout.ts'
+import { BORDER, CROSS, LOOP, PETROL, REPAIRS, SPURS, STUDIO, YARD, fromLoop, newRoad } from '../world/layout.ts'
 import { PLANS } from '../world/plans.ts'
 
 /** A one-metre town plan. Leave a band of impassable cells on every
@@ -51,6 +51,7 @@ export class Survey {
   readonly road = new Uint8Array(AREA)
   private readonly corner = new Uint8Array(AREA)
   private forecourt?: Uint8Array
+  private pumps?: Uint8Array
 
   constructor(things: readonly Thing[]) {
     for (let z = 1; z < 2 * Z; ++z) {
@@ -89,10 +90,19 @@ export class Survey {
     this.connected(this.road)
   }
 
-  /** Follow the painted arrows into the workshop only when it is the
+  /** Follow a service lane into the workshop or pumps only for that
    * destination. Other journeys keep the ordinary cost of crossing a
    * forecourt, so you can drive out without sending traffic through it. */
   roadTo(to: Point): Uint8Array {
+    if (to.x === PETROL.x && to.z === PETROL.z) {
+      if (this.pumps) return this.pumps
+      const lane = this.road.slice()
+      for (let z = PETROL.z; z < CROSS; z++) {
+        const i = cell(PETROL.x, z)
+        if (lane[i] === 45) lane[i] = 10
+      }
+      return this.pumps = lane
+    }
     if (to.x !== REPAIRS.x || to.z !== REPAIRS.z) return this.road
     if (this.forecourt) return this.forecourt
     const lane = this.road.slice(), back = Math.round(REPAIRS.z + REPAIRS.turn)

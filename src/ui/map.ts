@@ -68,9 +68,10 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   const trip = bonus ? `Finish activities for stamps. ${money(bonus.fee)} at ${bonus.at}.` : 'Every place stamped! Pin one to play again.'
   const wreck = !g.trial && g.recovery.offer
   const blocked = !!wreck && !g.town.lift.accepts(wreck)
-  const service = blocked ? 'Clear the repair bay before calling a tow.' : 'Tow to Rear End Repairs for free.'
+  const service = blocked ? 'Clear the repair bay before calling a tow.'
+    : wreck && wreck.spec.axles?.tank?.empty ? 'Free tow and a quarter tank at the garage.' : 'Tow to Rear End Repairs for free.'
   const hint = wreck ? service : inside || g.tower ? '≈ Straight-line distances. Go outside for directions.'
-    : g.target === g.garage ? g.garage.tip : wide ? trip
+    : g.target === g.garage || g.target === g.fuel ? g.target.tip : wide ? trip
     : progress.count === progress.total ? `All ${progress.total} rooms inspected!`
     : progress.count ? `${progress.count}/${progress.total} rooms · Visit a whole floor for a bonus.` : 'Pin a stop. Walk through its door to earn a stamp.'
   const caption = h('p', { class: 'byline' }, g.trial ? routeNote(g) : hint)
@@ -93,7 +94,8 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
     lit = a
     if (lit) rows.get(lit)?.classList.add('preview')
     paint()
-    caption.textContent = wreck && lit === g.garage ? service : lit && !lit.building ? lit.tip : hint
+    caption.textContent = wreck && lit === g.garage ? service : lit === g.fuel && !g.available(lit) ? 'Petrol station closed'
+      : lit && !lit.building ? lit.tip : hint
   }
   const row = (b: HTMLButtonElement, a: Destination): void => {
     rows.set(a, b)
@@ -167,20 +169,24 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
     if (g.requestTow(wreck)) resume()
   }, { class: 'repairs-button dispatch' }) :
     g.showGarage && g.target !== g.garage ? button('Repairs', () => set(g.garage), { class: 'repairs-button' }) : null
-  if (repairs) {
-    repairs.disabled = blocked
-    repairs.prepend(key('repairs'))
-    repairs.addEventListener('focus', () => highlight(g.garage))
-    repairs.addEventListener('blur', () => highlight())
-    repairs.addEventListener('pointerenter', () => highlight(g.garage))
-    repairs.addEventListener('pointerleave', () => highlight())
+  const fuel = !g.trial && !inside && g.target !== g.fuel && (!g.vehicle || g.vehicle.spec.axles?.tank)
+    ? button(g.available(g.fuel) ? 'Fuel' : 'Closed', () => set(g.fuel), { class: 'fuel-button' }) : null
+  for (const [b, stop] of [[repairs, g.garage], [fuel, g.fuel]] as const) {
+    if (!b) continue
+    b.disabled = stop === g.garage ? blocked : !g.available(stop)
+    if (b.disabled && stop === g.fuel) b.setAttribute('aria-label', 'Petrol station closed')
+    b.prepend(key(stop.symbol))
+    b.addEventListener('focus', () => highlight(stop))
+    b.addEventListener('blur', () => highlight())
+    b.addEventListener('pointerenter', () => highlight(stop))
+    b.addEventListener('pointerleave', () => highlight())
   }
   const total = h('b', {}, h('span', {}, wide ? `${g.completed} / ${g.places.length}` : `${g.count} / ${g.addresses.length}`),
     wide ? ' places' : ' addresses')
   const arrow = g.trail ? 'Solid line to drive, dots to walk.' : wide ? 'Pin a place for directions.' : out ? 'Open Places to see your position.' : 'The red arrow shows where you are.'
   return h('section', { class: g.trial ? 'atlas survey on-route' : 'atlas survey' }, h('header', {}, heading, tabs, total),
     caption, h('div', { class: 'fold' }, canvas, list),
-    h('footer', { class: 'row' }, back, repairs, inside && button('Rooms', () => change('here')),
+    h('footer', { class: 'row' }, back, repairs, fuel, inside && button('Rooms', () => change('here')),
       !g.trial && button('Routes', () => change('routes'), { class: 'routes-button' }), clear,
       !inside && h('span', {}, g.trial ? 'Finish the route to move the pin.' : arrow)))
 }

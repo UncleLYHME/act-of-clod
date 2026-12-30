@@ -12,6 +12,7 @@ import { attractions, type Landmark } from './places.ts'
 import { Directions, type Trail } from './directions.ts'
 import { Survey } from './survey.ts'
 import { Recovery } from './recovery.ts'
+import { pumpFor } from './fuel-stop.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Ascent } from '../world/tower.ts'
 import type { Building } from '../world/building.ts'
@@ -80,8 +81,12 @@ export class Guide {
   readonly lookout = this.sights.clock
   readonly places = this.sights.places
   readonly garage = this.sights.garage
+  readonly fuel = this.sights.fuel
   readonly recovery = new Recovery()
   canTow = false
+  pump?: number
+  /** Leave a tow on the map, but don't advertise it at a usable pump. */
+  get showTow(): boolean { return this.canTow && !this.pump }
 
   /** The key, touch button and paused map all send the same truck. */
   requestTow(car = this.recovery.offer): boolean {
@@ -89,9 +94,10 @@ export class Guide {
     this.recovery.call(car)
     return true
   }
-  private readonly roadStops = [...this.places, this.garage]
+  private readonly walkingStops = [...this.places, this.fuel]
+  private readonly roadStops = [...this.walkingStops, this.garage]
   get showGarage(): boolean { return !!this.gear && !this.trial || this.target === this.garage }
-  get stops(): readonly Landmark[] { return this.showGarage ? this.roadStops : this.places }
+  get stops(): readonly Landmark[] { return this.showGarage ? this.roadStops : this.walkingStops }
   target: Destination | null = null
   room: Suite | null = null
   courses: Course[] = []
@@ -243,7 +249,7 @@ export class Guide {
   }
 
   private byCar(a: Destination | null): boolean {
-    return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a === this.garage ||
+    return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a === this.garage || a === this.fuel ||
       a === this.sights.post && this.vehicle === this.town.districts.post.van ||
       a === this.sights.ices && this.vehicle === this.town.districts.ices.van ||
       a === this.sights.taxi && this.town.districts.taxi.serves(this.vehicle))
@@ -274,14 +280,14 @@ export class Guide {
     // Leave enough road to turn a car through a right angle and be
     // facing straight ahead by the time the bonnet reaches the posts.
     const radius = this.vehicle?.spec.axles?.truck ? 4.24 : 3.51
-    const turnIn = a === this.garage ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
+    const turnIn = a === this.garage || a === this.fuel ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
     const bay = mode !== 'drive' ? undefined : a === this.sights.ices ? this.town.districts.ices.current
       : a === this.sights.taxi ? this.town.districts.taxi.current : undefined
     return nav.follow(this.at, this.door(a), mode, this.town.harbour.ferry.boat.state === 'home', turnIn, bay)
   }
 
   get completed(): number { return this.save.outings?.length ?? 0 }
-  stamped(a: Landmark): boolean { return a.symbol !== 'repairs' && !!this.save.outings?.includes(a.symbol) }
+  stamped(a: Landmark): boolean { return a.symbol !== 'repairs' && a.symbol !== 'fuel' && !!this.save.outings?.includes(a.symbol) }
 
   /** A shot at goal can land after the shooter has taken a tumble.
    * Check the whole walk, including frames without a standing walker. */
@@ -306,6 +312,7 @@ export class Guide {
   available(a: Destination): boolean {
     if (a.building) return !!a.building.structure.standing
     if (a === this.lookout) return this.town.tower.standing
+    if (a === this.fuel) return this.town.station.open
     if (a === this.sights.post) return this.town.districts.post.van.state === 'home'
     if (a === this.sights.ices) return this.town.districts.ices.van.state === 'home'
     if (a === this.sights.taxi) return this.town.districts.taxi.available
@@ -360,6 +367,10 @@ export class Guide {
     this.recovery.offer = undefined
     const visit = fling.foot ? this.walk(fling, walker) : null
     this.canTow = !!this.recovery.offer && this.town.lift.accepts(this.recovery.offer)
+    const drive = fling.foot?.drive
+    const car = drive?.car ?? this.recovery.offer ?? (drive?.nearby?.spec.axles?.parked ? drive.nearby : null)
+    this.pump = car && !drive?.busy && !fling.foot?.servicing ? pumpFor(fling.w, car) : undefined
+    if (this.pump && this.recovery.offer && !drive?.strandedForFuelOnly(this.recovery.offer)) this.pump = undefined
     return !fling.done && fling.strolling ? this.outings(fling) ?? visit : visit
   }
 

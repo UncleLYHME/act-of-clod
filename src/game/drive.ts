@@ -32,6 +32,7 @@ export class Drive {
   readonly intent = new VehicleUse()
   get busy(): boolean { return this.leaving || !!this.transfer }
   private warning = 0
+  trapped = false
   get blocked(): boolean { return this.warning > 0 }
   get wheel(): number | undefined {
     return (this.transfer ? this.transfer.atWheel : this.car) ? this.angle : undefined
@@ -132,7 +133,15 @@ export class Drive {
     if (this.car ? this.hung >= .66 : !this.wheelsDown(car)) return car
   }
 
+  /** A reachable pump only replaces the tow prompt on a roadworthy car. */
+  strandedForFuelOnly(car: Thing): boolean {
+    const a = car.spec.axles
+    return !!a?.tank?.empty && !a.wear.missing &&
+      (this.car ? this.grounded && !this.trapped : this.wheelsDown(car))
+  }
+
   private seat(car: Thing): void {
+    this.trapped = false
     this.intent.clear()
     this.honk.reset()
     this.kerb = this.hung = this.horn = this.resting = 0
@@ -204,6 +213,7 @@ export class Drive {
     const tipped = this.overturned
     // Speed alone can look like a stop at the top of a bounce.
     const still = Math.hypot(v.x, v.y, v.z) < .48 && Math.hypot(spin.x, spin.y, spin.z) < .36
+    if (!still) this.trapped = false
     this.resting = tipped && still ? this.resting + dt : 0
     const stopped = still && (!tipped || this.resting > .1 || body.isSleeping())
     if (this.leaving && !taxi?.busy && !town.lift.busy && !this.honk.reach && !recovering && stopped) {
@@ -225,6 +235,7 @@ export class Drive {
       }
       if (!tipped && (this.car.spec.axles?.wear.missing || !this.wheelsDown(this.car)) && this.exit()) return true
       sound.play('denied')
+      this.trapped = true
       this.warning = 1.6
     }
     if (c.headlights && !this.leaving && this.car.spec.axles) {
@@ -304,6 +315,7 @@ export class Drive {
       if (result === 'driving') {
         this.seat(change.car)
       } else if (result === 'walking') {
+        this.trapped = false
         this.pass.resume(change.path.left)
         town.takeWheel(null)
         this.car = this.nearby = null

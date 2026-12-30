@@ -35,6 +35,7 @@ export class Street {
   readonly node = h('div', { class: 'street', hidden: true }, this.canvas, this.count, this.aim)
   readonly marker = h('div', { class: 'door-pin', hidden: true })
   private readonly wrench = key('repairs')
+  private readonly pump = key('fuel')
   private readonly destination = new Vector3()
   private near = false
   private driving = false
@@ -162,8 +163,9 @@ export class Street {
       this.destination.copy(via?.entry ?? g.door(g.target))
       this.near = via ? this.destination.distanceTo(g.at) < 12 : distance < 23 && remaining < distance + 4
       this.destination.y += 1.4
-      if (!via && g.target === g.garage) {
-        if (this.marker.firstChild !== this.wrench) this.marker.replaceChildren(this.wrench)
+      const service = g.target === g.garage ? this.wrench : g.target === g.fuel ? this.pump : null
+      if (!via && service) {
+        if (this.marker.firstChild !== service) this.marker.replaceChildren(service)
       } else label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
       this.pointer.style.transform = `rotate(${bearing(g)}deg)`
       const stop = !g.target.building && g.driveUp ? g.target.symbol : null
@@ -174,9 +176,13 @@ export class Street {
     if (drive.car?.spec.burning?.()) return 'Get out! The car is on fire.'
     if (drive.securing) return 'Securing the car'
     if (drive.blocked) return drive.car ? 'No room to get out' : 'Door blocked · Try the other side'
+    if (g.pump) {
+      return drive.car ? 'Get out to refuel · Pump ' + g.pump : 'Take the nozzle at pump ' + g.pump
+    }
     if (g.recovery.offer) {
       if (!g.canTow) return 'Repair bay blocked'
       if (drive.overturned) return 'Overturned · Climb out or call a tow'
+      if (drive.car && drive.trapped) return 'Doors blocked · Call a tow'
       const axle = g.recovery.offer.spec.axles
       if (axle?.tank?.empty) return axle.wear.missing ? 'Out of fuel · Call a tow' : 'Empty · Push from behind or tow'
       const lost = g.recovery.offer.spec.axles?.wear.missing ?? 0
@@ -187,6 +193,7 @@ export class Street {
     if (repair) return repair
     const tank = drive.car?.spec.axles?.tank
     if (tank?.empty) return g.speed > 1 ? 'Out of fuel · Coasting' : 'Out of fuel'
+    if (tank && g.target === g.fuel && g.metres(g.fuel) < 17) return 'Park between the pumps'
     const warning = drive.car?.spec.axles?.wear.notice
     if (warning) return warning
     const { post, ices, taxi } = g.town.districts
@@ -261,7 +268,10 @@ export class Street {
       if (g.metres(g.target) < 8) return drive.car ? 'Park and get out' : 'Walk through the door'
     }
     if (drive.car) {
-      if (tank?.low) return 'Low fuel · ' + tank.percent + '%'
+      if (tank?.low) {
+        if (!g.available(g.fuel)) return 'Low fuel · Station closed'
+        return g.trial || g.target === g.fuel ? 'Low fuel · ' + tank.percent + '%' : 'Low fuel · Map → Fuel'
+      }
       if (!g.trial && g.target !== g.garage && drive.car.spec.axles?.wear.damaged) return 'Find repairs on the map'
       if (!g.trial && taxi.serves(drive.car) && taxi.current && (!g.target || symbol === 'taxi')) {
         const cost = drive.car.spec.axles!.meter!.fare
