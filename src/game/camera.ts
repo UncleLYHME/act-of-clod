@@ -375,7 +375,7 @@ export class Rig {
     }
     const rising = walk?.recovering && !across && walk.railPitch === undefined
     let pan = 0
-    if (framing) this.shoulder.approach(this.cam.position, walk.at, P, dt)
+    if (framing) this.shoulder.approach(this.cam.position, walk.at, P, dt, !!walk.gate)
     else if (rising) pan = this.shoulder.rise(this.cam.position, P, this.dist, Math.hypot(look.x, look.y), dt)
     else this.cam.position.lerp(P, across ? 1 : 1 - Math.exp(-22 * dt))
     if (!walk && this.bounds.dodge(P.copy(this.focus).addScaledVector(D, Math.min(free, this.dist)), target)) this.dist = this.cam.position.distanceTo(this.focus)

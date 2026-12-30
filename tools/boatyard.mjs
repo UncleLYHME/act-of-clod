@@ -98,6 +98,22 @@ try {
       data.push({ hz, rise, drift, shortest })
     }
     hz = 60
+    // Look out over the water from the starboard edge of the helm.
+    // As the lift picks up speed the helm is moving with us.
+    fresh()
+    g.stroll(new T.Vector3(land + .5, blocks + .15, z + .26), 0, false, () => {})
+    wait(1)
+    walk('KeyW', .5)
+    g.rig.yaw = Math.atan2(land - w.pos.x, w.pos.z - z - boat.key.position.z)
+    wait(.4)
+    tap('KeyQ')
+    wait(.4)
+    need(winch.moving && w.underfoot === hull, 'missed the lift from starboard')
+    g.rig.yaw -= Math.PI / 10
+    for (let i = 0; i < 3 * hz; i++) {
+      tick()
+      need(g.rig.reveal > .96 && camera.position.distanceTo(w.pos) > 2, 'helm hid the rider')
+    }
     fresh()
     const empty = dockside()
     wait(11.64)

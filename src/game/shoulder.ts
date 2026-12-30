@@ -9,7 +9,7 @@ import { LatchView } from './latch-view.ts'
 
 const STILL = { x: 0, y: 0, z: 0, w: 1 }, UP = new THREE.Vector3(0, 1, 0)
 const LENS = new RAPIER.Ball(.32), EYE = new RAPIER.Ball(.23), BODY = new RAPIER.Ball(.39)
-const TRAFFIC = new RAPIER.Ball(1.64)
+const PASSING = new RAPIER.Ball(.56), TRAFFIC = new RAPIER.Ball(1.64)
 const SOLID = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC
 const P = new THREE.Vector3(), D = new THREE.Vector3(), proposed = new THREE.Vector3()
 
@@ -469,10 +469,13 @@ export class Shoulder {
 
   /** Draw in before swinging past a tree or shop window. If a corner
    * blocks the new sight line, approach along the old one first. */
-  approach(lens: THREE.Vector3, at: THREE.Vector3, to: THREE.Vector3, dt: number): void {
+  approach(lens: THREE.Vector3, at: THREE.Vector3, to: THREE.Vector3, dt: number, nearEntrance: boolean): void {
     const step = 13 * dt
     proposed.copy(to).sub(lens).multiplyScalar(1 - Math.exp(-22 * dt)).clampLength(0, step).add(lens)
-    if (this.clip(at, proposed, BODY) && proposed.distanceTo(lens) > step) {
+    // At a shop door a passing roof can reach the lens while it is still rising.
+    const clipped = this.clip(at, proposed, BODY)
+    const traffic = nearEntrance && this.clip(at, proposed, PASSING, this.passing)
+    if ((clipped || traffic) && proposed.distanceTo(lens) > step) {
       proposed.copy(at).y += .68
       proposed.sub(lens).clampLength(0, step).add(lens)
     }
@@ -481,11 +484,11 @@ export class Shoulder {
 
   /** Sweep the actual sight line after smoothing. The requested shot and the
    * lens can be on opposite sides of a thin panel while backing into it. */
-  clip(at: THREE.Vector3, lens: THREE.Vector3, radius = EYE): boolean {
+  clip(at: THREE.Vector3, lens: THREE.Vector3, radius = EYE, accept = this.scenery): boolean {
     P.copy(at).y += .68 - this.duck
     D.copy(lens).sub(P)
     const hit = this.physics.world.castShape(P, STILL, D, radius, 0, 1, false,
-      RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, FEET, undefined, undefined, this.scenery)
+      RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, FEET, undefined, undefined, accept)
     if (hit) lens.copy(P).addScaledVector(D, hit.time_of_impact)
     return !!hit
   }

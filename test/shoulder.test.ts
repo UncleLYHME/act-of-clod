@@ -2,12 +2,40 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { Physics, RAPIER } from '../src/physics/physics.ts'
+import { Thing } from '../src/physics/thing.ts'
 import { cabinView } from '../src/game/cabin-view.ts'
 import { Shoulder } from '../src/game/shoulder.ts'
 import { Rig } from '../src/game/camera.ts'
 
 await RAPIER.init()
 Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800 })
+
+test('a car passing behind a door handle draws the camera in before its roof cuts across the shot', () => {
+  for (const hz of [30, 60, 120]) {
+    const physics = new Physics(), { world } = physics, shoulder = new Shoulder(physics)
+    const car = new Thing(physics, {
+      name: 'Company car', nature: 'moved', cover: 'motor', value: 0,
+      at: [2.16, 1.36, -2.73], shapes: [{ kind: 'box', half: [.92, .4, .76] }],
+    })
+    physics.add(car)
+    world.timestep = 1 / hz
+    world.step()
+    const at = new Vector3(0, 1.02, 0), to = new Vector3(.72, 1.92, -2.4), lens = to.clone()
+    shoulder.approach(lens, at, to, 1 / hz, true)
+    assert.ok(lens.equals(to), 'drew in for a parked car')
+    car.before.x = -10.4
+    for (let i = 1; i <= hz / 5; i++) {
+      car.body.setNextKinematicTranslation(car.home.p.clone().addScaledVector(car.before, i / hz))
+      world.step()
+      const from = lens.clone()
+      shoulder.approach(lens, at, to, 1 / hz, true)
+      shoulder.clip(at, lens)
+      assert.ok(lens.distanceTo(from) * hz < 16.8, 'camera jumped at ' + hz + ' Hz')
+    }
+    assert.ok(lens.z > -1.8, 'looked through the car')
+    world.free()
+  }
+})
 
 test('getting up beside a post clear of the chase camera keeps the same sight line', () => {
   const physics = new Physics(), { world } = physics
