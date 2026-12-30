@@ -68,6 +68,12 @@ export function plantFeet(fig: Figure, act: Act, gait: Gait, t: number, run = ru
   }
   const yx = b * e * wide, yy = b * f * tall, yz = -a * wide
   const zx = (d * a * e - c * f) * wide, zy = (d * a * f + c * e) * tall, zz = b * d * wide
+  if (act === 'haul') {
+    // The shoulder rocks about the origin. Cancel the hip's travel so
+    // the crew can lean on the rope without skating along the path.
+    left.forward = .126 * wide + HIP * zy
+    right.forward = -.113 * wide + HIP * zy
+  }
   const span = hypot(zy, zz), across = zy / span, down = zz / span
   const rise = yy * down - yz * across, slope = yy * across + yz * down
   const ankle = .06 * hypot(yy, yz) - .85 * tall + HIP * yy
@@ -78,6 +84,7 @@ export function plantFeet(fig: Figure, act: Act, gait: Gait, t: number, run = ru
   const lengthRatio = length / wide
   const walk = (act === 'sneak' ? -.076 : -.026 + gait.bounce * .08) - .081 * lengthRatio * lengthRatio * arc
   let up = tall * lerp(-.006, lerp(walk, -.084 + .089 * arc, run), pace) + (left.ground + right.ground) * .5
+  if (act === 'haul') up = l.up
   for (let i = 0; i < 2; i++) {
     const foot = i ? right : left, x = i ? -.11 : .11
     foot.forward = (foot.forward - x * zx) / span

@@ -332,25 +332,28 @@ export default [
   {
     name: 'foot-removals',
     // A piano the crew dropped is theirs right down to the last flying key.
-    // Another one can go down on the very same walk, for a different reason.
+    // A fresh walk gives the player their own chance to knock it down.
     js: `(() => { ${NEED}
       put(-12, 1, 67)
-      const f = game.state.fling, { hoist } = game.town.life, { rubble } = game.town.site
-      const smash = () => {
-        const first = rubble.next
-        hoist.smash(hoist.thing.body.translation())
+      const { hoist } = game.town.life, { rubble } = game.town.site
+      const smash = (mine) => {
+        const f = game.state.fling, first = rubble.next
+        if (mine) f.foot.bump(hoist.thing, 9)
+        else hoist.snap()
+        run(109)
+        need(hoist.thing.state === 'gone' && f.marks.has('piano') === mine, 'wrong piano claim')
         const keys = rubble.things.concat(rubble.things).slice(first, rubble.next + (rubble.next < first ? rubble.things.length : 0))
-        need(keys.length > 0, 'the piano left no pieces')
-        return keys
+        need(keys.length > 0 && hoist.parts.every(p => p.t.state !== 'gone'), 'the piano left no pieces')
+        need([...keys, ...hoist.parts.map(p => p.t)].every(t => f.blame.mine(t) === mine), 'wrong cause on the wreckage')
+        return keys.length
       }
-      const crew = smash()
-      need(crew.every(t => !f.blame.mine(t)), 'the removal crew put their accident on the claim')
-      hoist.another()
-      f.foot.bump(hoist.thing, 9)
-      need(f.marks.has('piano') && smash().every(t => f.blame.mine(t)), 'a player hit left no trace')
-      hoist.another()
-      need(!f.blame.mine(hoist.thing) && smash().every(t => !f.blame.mine(t)), 'the replacement kept the old claim')
-      return { pieces: crew.length }
+      const pieces = smash(false)
+      put(-12, 1, 67)
+      smash(true)
+      put(-12, 1, 67)
+      need(!game.state.fling.blame.mine(hoist.thing), 'the next town kept the old claim')
+      smash(false)
+      return { pieces }
     })()`,
   },
   {

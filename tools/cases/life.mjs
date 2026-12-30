@@ -270,7 +270,7 @@ export default [
   },
   {
     name: 'life-hoist',
-    // it goes up, it comes down quicker, and there is always another one
+    // the crew can haul again only after a fresh town
     js: `(() => {
       ${SETUP}
       const { hoist } = life, y = () => hoist.thing.body.translation().y
@@ -285,12 +285,12 @@ export default [
       let down = 0
       run(5, (t) => { if (!down && hoist.thing.state === 'gone') down = t })
       if (!down) throw new Error('did not break')
-      // the next one could go as well, so catch it when it arrives
-      for (let i = 0; i < 30 && hoist.thing.state === 'gone'; i++) run(1)
-      if (hoist.thing.state === 'gone') throw new Error('out of pianos')
-      hoist.luck = 1e9
-      hoist.slack = 6; run(4)
-      if (game.state.kind !== 'flight') { game.toMenu(); aloft() }
+      run(22)
+      if (hoist.thing.state !== 'gone' || hoist.tied || hoist.parts.some(p => p.t.state === 'gone')) throw Error('the mess was cleared')
+      game.toMenu()
+      life.wild = false
+      aloft()
+      if (!hoist.tied || hoist.thing.state !== 'home' || hoist.parts.some(p => p.t.state !== 'gone')) throw Error('missing reset')
       hit(hoist.thing)
       if (!bot.last.marks.has('piano') || hoist.tied) throw new Error('nobody can knock it down')
       return { low: +low.toFixed(1), down }

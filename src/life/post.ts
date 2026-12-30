@@ -37,9 +37,9 @@ export class Post {
     return this
   }
 
-  /** Get up if need be, walk back if need be. True once they are where they should be. */
-  ready(h: number, after = 3): boolean {
-    const { actor, feet } = this
+  /** Get up where they fell, without promising to go back to work. */
+  recover(after = 3): boolean {
+    const { actor } = this
     if (!actor.shown) return false
     if (actor.thing.state === 'loose') {
       const p = actor.thing.body.translation()
@@ -47,6 +47,13 @@ export class Post {
       if (actor.down > 15 || (actor.down > after && !actor.thing.moving && p.y < groundAt(p.x, p.z) + 1.3)) actor.rise()
       return false
     }
+    return actor.up
+  }
+
+  /** Get up if need be, walk back if need be. True once they are where they should be. */
+  ready(h: number, after = 3): boolean {
+    if (!this.recover(after)) return false
+    const { actor, feet } = this
     if (Math.hypot(actor.at.x - this.x, actor.at.z - this.z) < 0.25) {
       actor.turn(this.yaw, 7, h)
       this.walking = 0

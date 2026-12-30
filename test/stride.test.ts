@@ -7,6 +7,7 @@ import { flight, heightAt, impact, land } from '../src/life/bounce.ts'
 import { JOBS } from '../src/life/jobs.ts'
 import { COMPRESSION, deflection } from '../src/physics/rebound.ts'
 import { Figure } from '../src/life/crowd.ts'
+import { grip } from '../src/life/grip.ts'
 import { somebody, type Character } from '../src/life/looks.ts'
 import { plantFeet, strideLength } from '../src/life/stride.ts'
 
@@ -146,6 +147,53 @@ test('the castle takes the weight of both shoes, then releases a single jump reg
           assert.ok(Math.abs(sole(f, right).y - fabric) < .001, act + ' lost contact')
         }
       }
+    }
+  }
+})
+
+test('the movers brace both shoes throughout a pull, including the short and tall builds', () => {
+  for (const build of [0, 1, 2, 3, 4, 5, 6, 7] as const) {
+    const { look, gait } = somebody(makeRng(37), { build })
+    const f = new Figure(look)
+    f.plant = 1
+    const positions = [[], []] as [number[], number[]]
+    for (let i = 0; i <= 40; i++) {
+      const k = i / 40
+      f.limbs.lean = .158 - .272 * k
+      f.limbs.up = -look.tall * (.047 + .053 * k)
+      plantFeet(f, 'haul', gait, 0, 0, 0)
+      for (const side of [0, 1] as const) {
+        const foot = sole(f, !!side)
+        positions[side].push(foot.z)
+        assert.ok(Math.abs(foot.y) < .003, 'shoe left the pavement')
+      }
+    }
+    for (const z of positions) assert.ok(Math.max(...z) - Math.min(...z) < .002, 'sliding foot')
+  }
+})
+
+test('both hands meet the rope where the instanced model draws its fists', () => {
+  const rng = makeRng(4101)
+  for (let i = 0; i < 100; ++i) {
+    const f = new Figure(somebody(rng).look), { wide, tall, belly } = f.look, l = f.limbs
+    f.p.set(6.89, 1, 21.1)
+    f.q.setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2 + .094)
+    l.up = -.077 * tall
+    l.lean = rng.range(-.19, .16)
+    for (const side of [-1, 1] as const) {
+      const target = new Vector3(6.51, 1.03 + (tall - 1) * .71, 21.1 + side * .197 * wide + rng.range(-.13, .13))
+      const fist = new Vector3()
+      grip(f, side, target, fist)
+      const actual = new Vector3(side * (.272 + belly * .045), -.29, 0)
+      const elbow = new Vector3(side * .27, -.04, 0), shoulder = new Vector3(side * .215, .2, 0)
+      const x = new Vector3(1, 0, 0), z = new Vector3(0, 0, 1)
+      actual.sub(elbow).applyAxisAngle(x, -(side === 1 ? l.elbowL : l.elbowR)).add(elbow)
+        .sub(shoulder).applyAxisAngle(x, -(side === 1 ? l.armL : l.armR))
+        .applyAxisAngle(z, side * (side === 1 ? l.outL : l.outR)).add(shoulder)
+        .multiply(new Vector3(wide, tall, wide)).applyAxisAngle(x, l.lean)
+        .add(new Vector3(0, l.up + .85 * (tall - 1), 0)).applyQuaternion(f.q).add(f.p)
+      assert.ok(fist.distanceTo(actual) < .00001, 'rope left the fist')
+      assert.ok(fist.distanceTo(target) < .16, 'the line caught a coat')
     }
   }
 })

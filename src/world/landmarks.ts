@@ -176,7 +176,13 @@ export function crane(s: Site): void {
   const b = s.scenery, { x, z, hook } = CRANE
   b.box(8.4, 0.35, 0.35, x + 3, hook + 0.3, z, 0xe8b23c, LOOK.paint, 0.05)
   b.pipe([[x + 6.6, hook + 0.3, z], [x + 4.4, hook + 2.6, z], [x - 1, hook + 0.4, z]], 0.05, 0x4b4e5e, LOOK.metal, 6)
-  b.ring(0.2, 0.05, x, hook, z, 0x4b4e5e, LOOK.metal)
+  // The two tangents line up with the harness and the return block.
+  b.cyl(.23, .23, .135, x + .23, hook, z, 0xb05c32, LOOK.metal, 20, { rx: Math.PI / 2 })
+  for (const side of [-1, 1]) {
+    b.ring(.23, .033, x + .23, hook, z + side * .066, 0x30354a, LOOK.metal)
+      .box(.16, .39, .045, x + .23, hook + .139, z + side * .117, 0xe8b23c, LOOK.paint, .02)
+      .cyl(.06, .06, .052, x + .23, hook, z + side * .148, 0x30354a, LOOK.metal, 8, { rx: Math.PI / 2 })
+  }
 }
 
 /** Signs and notices for the two buildings that should not be open. All of it bolted on, none of it well. */
