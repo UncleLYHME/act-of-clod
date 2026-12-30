@@ -58,6 +58,33 @@ test('the leading glazier walks backwards through the same steps as the trailing
   }
 })
 
+test('both palms stay on the crossbar through the lift and stride, with elbows outside the coat', () => {
+  const fist = new Vector3(), target = new Vector3()
+  for (const build of [0, 1, 2, 3, 4, 5, 6, 7] as const) {
+    const { look, gait } = somebody(makeRng(511), { build })
+    const f = new Figure(look), l = f.limbs
+    f.p.set(0, .86, 0)
+    f.plant = 1
+    for (let i = -40; i <= 60; ++i) {
+      const t = Math.max(0, i) * TAU / 60, dip = Math.max(0, -i / 40)
+      perform(l, 'carry', t, gait, 'none', 60, 1)
+      if (dip) {
+        l.lean = .33 * dip
+        l.up = -(.13 + Math.max(0, look.tall - 1) * .6) * dip
+        plantFeet(f, 'haul', gait, 0, 0, 0)
+      } else plantFeet(f, 'carry', gait, t)
+      for (const side of [-1, 1] as const) {
+        target.set(side * (.272 + .045 * look.belly) * look.wide, 1 - .21 * dip, 1.85 - 1.545)
+        grip(f, side, target, fist, true)
+        assert.ok(side * fist.x > .13 && side * fist.x < .426, 'outside the handle')
+        const miss = Math.hypot(fist.z - target.z, fist.y - target.y)
+        assert.ok(miss < .055, 'build ' + build + ' missed the handle by ' + miss + ' at ' + i)
+      }
+      assert.equal(Math.abs(l.outL) + Math.abs(l.outR), 0)
+    }
+  }
+})
+
 for (const act of ON_FOOT) test(`pedestrians ${act} without sliding or sinking on level ground`, () => {
   const rng = makeRng(42)
   for (const build of [0, 1, 2, 3, 4, 5, 6, 7] as const) {

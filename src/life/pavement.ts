@@ -1,6 +1,6 @@
 import type { Rng } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
-import { BORDER, newRoad } from '../world/layout.ts'
+import { BORDER, GLASSWORKS, newRoad } from '../world/layout.ts'
 import { apronHeight, KERB, paved } from '../world/ground.ts'
 import type { Building } from '../world/building.ts'
 
@@ -8,15 +8,19 @@ import type { Building } from '../world/building.ts'
  * Keep their shoulders outside shopfronts while they turn, even in a panic.
  * All blocks in the street plan face one of the four compass directions. */
 export class Frontages {
-  private readonly blocks
+  private readonly blocks: { left: number; right: number; front: number; back: number; structure: { readonly standing: number | boolean } }[]
 
-  constructor(buildings: readonly Building[]) {
+  constructor(buildings: readonly Building[], shop?: { readonly standing: boolean }) {
     this.blocks = buildings.filter(b => !b.spec.base).map(({ spec, shell, structure }) => {
       const [a, , b] = shell.to(-spec.w / 2, 0, 0)
       const [c, , d] = shell.to(spec.w / 2, 0, -spec.d)
       return { left: Math.min(a, c) - 0.28, right: Math.max(a, c) + 0.28,
         front: Math.min(b, d) - 0.28, back: Math.max(b, d) + 0.28, structure }
     })
+    if (shop) {
+      const { x, z, halfWidth: w, halfDepth: d } = GLASSWORKS
+      this.blocks.push({ left: x - w - .38, right: x + w + .38, front: z - d - .38, back: z + d + .38, structure: shop })
+    }
   }
 
   /** Turn along the kerb before the next stride would carry them through a wall. */
@@ -140,11 +144,12 @@ export class Pavement {
     return best
   }
   /** Shortest way, in corners, cutting off as many of them as can be cut. */
-  route(from: number, to: number): number[] {
+  route(from: number, to: number, pass?: (a: Corner, b: Corner) => boolean): number[] {
     const back = new Map<number, number>([[from, -1]]), queue = [from]
     for (let k = 0; k < queue.length && !back.has(to); k++) {
       const at = queue[k] ?? 0
       for (const n of this.corner(at).next) if (!back.has(n)) {
+        if (pass && !pass(this.corner(at), this.corner(n))) continue
         back.set(n, at)
         queue.push(n)
       }
@@ -156,7 +161,11 @@ export class Pavement {
     let at = from
     while (way.length) {
       let k = Math.min(9, way.length - 1)
-      while (k > 0 && !this.clear(this.corner(at), this.corner(way[k] ?? to))) k--
+      while (k > 0) {
+        const a = this.corner(at), b = this.corner(way[k] ?? to)
+        if (this.clear(a, b) && (!pass || pass(a, b))) break
+        k--
+      }
       at = way[k] ?? to
       out.push(at)
       way.splice(0, k + 1)

@@ -91,7 +91,14 @@ export const ACTS = {
   throw: (l, t) => { const k = (t / 2.2) % 1, a = k < 0.55 ? k / 0.55 : max(0, 1 - (k - 0.55) * 9); l.armL = l.armR = 0.7 + a * 2.3; l.elbowL = l.elbowR = 0.6 * a + 0.2; l.lean = 0.3 - a * 0.5; l.up = 0.03 * a },
   rob: (l, t) => { step(l, t, 0.95, 0.9, 1.6, 0.13); l.armR = 2.5; l.elbowR = 1.5; l.outR = 0.25; l.elbowL = 1.5; l.lean = 0.2; l.turn = sin(t * 0.23) > 0.6 ? 1.1 : 0 },
   chase: (l, t) => { step(l, t, 1, 1.1, 1.7, 0.13); l.armR = 2.3 + sin(t * 1.7) * 0.5; l.elbowR = 0.3; l.elbowL = 1.4; l.lean = 0.28; l.nod = -0.2 },
-  carry: (l, t, g) => { step(l, t, g.stride, 0, g.stride, 0.02); l.armL = l.armR = 1.35; l.elbowL = l.elbowR = 0.25; l.lean = -0.06 },
+  carry: (l, t, g) => {
+    step(l, t, g.stride, 0, g.stride, 0.02)
+    // Let the hips turn through the stride without twisting the handles.
+    l.waist = -l.spin
+    l.armL = l.armR = 1.35
+    l.elbowL = l.elbowR = 0.25
+    l.lean = -0.06
+  },
   tighten: (l, t) => {
     const pulse = beat(t, 3.68)
     l.armR = 1.216 - .063 * pulse

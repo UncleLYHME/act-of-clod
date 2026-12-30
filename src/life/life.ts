@@ -5,6 +5,8 @@ import type { Thing } from '../physics/thing.ts'
 import type { TimeId, WeatherId } from '../rules/conditions.ts'
 import type { Building } from '../world/building.ts'
 import type { Site } from '../world/context.ts'
+import type { Doors } from '../world/doors.ts'
+import type { Glassworks } from '../world/glassworks.ts'
 import type { FireAlarm } from '../world/fire-alarm.ts'
 import { Crowd } from './crowd.ts'
 import { Appliances } from './appliances.ts'
@@ -53,9 +55,9 @@ export class Life {
     this.indoors = new Crowd(site.scene, 620, { shadow: false, far: 75, reflectClothes: true })
   }
   /** Nobody lives here until this is done. */
-  *moveIn(buildings: readonly Building[], tram: Thing, upset: (t: Thing) => void): Generator<void> {
+  *moveIn(buildings: readonly Building[], tram: Thing, upset: (t: Thing) => void, shop: Glassworks, doors: Doors): Generator<void> {
     const { site } = this, suites = buildings.flatMap((b) => [...b.shell.rooms.values()])
-    this.streets = new Streets(site, 46, buildings)
+    this.streets = new Streets(site, 46, buildings, shop)
     this.traffic = new Traffic(site, tram, upset)
     this.streets.coming = (x, z) => this.traffic.coming(x, z)
     yield
@@ -69,7 +71,7 @@ export class Life {
     this.residents = new Residents(site, this.indoors, suites, this.lights, 620)
     yield
     this.hoist = new Hoist(site, this.streets)
-    this.glaziers = new Glaziers(site, this.streets, this.traffic.fleet)
+    this.glaziers = new Glaziers(site, this.streets, this.traffic.fleet, shop, doors)
     this.regulars = new Regulars(site)
     this.notices = new Notices(site)
     const homes = buildings.flatMap((building) => [...building.shell.rooms].map(([cell, suite]) => ({ suite, building, cell })))
@@ -95,7 +97,7 @@ export class Life {
   /** Before each physics step. */
   step(h: number, entrance?: Thing): void {
     for (const alarm of this.alarms) alarm.step(h, this.residents)
-    this.streets.step(h, entrance)
+    this.streets.step(h, entrance, this.glaziers.exiting)
     this.traffic.step(h)
     this.director.step(h)
     this.hoist.step(h)
@@ -142,6 +144,7 @@ export class Life {
     for (const a of this.site.extras) if (a.shown) a.animate(dt)
     this.regulars.draw()
     this.hoist.pose()
+    this.glaziers.hands()
     this.site.crowd.draw(camera)
     this.hoist.draw()
   }

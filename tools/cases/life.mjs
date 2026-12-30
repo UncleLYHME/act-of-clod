@@ -307,7 +307,7 @@ export default [
       // one of them may have to stop for something else, but not one after the other
       for (let k = 0; k < 4 && !t; k++) {
         if (k) game.toMenu()
-        game.play('single')
+        game.play('roam')
         run(4)
         const find = () => traffic.drivers.find((q) => q.car.driving && q.car.v > 5 && !q.hold && !/Learner/.test(q.car.thing.name) && !stopped.includes(q.car.thing.name) && (Math.abs(q.car.at.z) > 14 || Math.abs(q.car.at.x) > 24))
         let d = find()
@@ -319,7 +319,7 @@ export default [
         const smash = g.smash
         let by = false
         // dropping it by themselves does not count
-        g.smash = (v, car) => { by = !!car; smash.call(g, v, car) }
+        g.smash = (v, car, source) => { by = !!car; smash.call(g, v, car, source) }
         g.trail = []; g.push(x - cx * 1.95, z - cz * 1.95); g.push(x + cx * 1.95, z + cz * 1.95); g.s = 3.75; g.plan = () => {}
         try {
           g.pose(...g.ends(g.s), 0); g.sheet.appear(g.at)
@@ -329,14 +329,14 @@ export default [
       }
       if (!t) throw new Error('nobody drove into it: ' + stopped.join(', '))
       if (g.crew.some((p) => !p.actor.up)) throw new Error('drove through the glaziers as well')
-      let again = 0
-      run(60, (s) => { if (!again && g.sheet.state === 'home') again = s })
-      if (!again) throw new Error('that really was the last one')
-      // they may well drop this one too, and then they stand about for a while
-      let went = 0, was = g.at.clone()
-      for (let i = 0; i < 6 && went < 5; i++) run(10, () => { if (g.job.kind === 'carry') went += g.at.distanceTo(was); was.copy(g.at) })
-      if (went < 5) throw new Error('not going anywhere: ' + went)
-      return { smashed: +(t / 60).toFixed(1), again }
+      const old = g.sheet
+      // A new one has to come from the workshop. tools/glassworks.mjs
+      // follows the pair through the doors and back onto the street.
+      run(7)
+      if (old.state !== 'gone' || old.body.isEnabled() || g.sheet !== old) throw new Error('instant replacement')
+      if (g.job.kind !== 'fetch') throw new Error('no errand: ' + g.job.kind)
+      if (game.state.fling.marks.has('pane')) throw new Error('driver credited the player')
+      return { smashed: +(t / 60).toFixed(1), fetching: true }
     })()`,
   },
   {

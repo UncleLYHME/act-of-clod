@@ -46,6 +46,7 @@ const AFTER = ['I am fine. I am fine.', 'Did you get the number plate?', 'My kne
 const IDLE: readonly [Act, ...Act[]] = ['text', 'text', 'call', 'stand', 'scratch', 'stretch', 'drink', 'lookout', 'film', 'read']
 const HANDS: Partial<Record<Act, Prop>> = { text: 'phone', call: 'phone', film: 'phone', drink: 'mug', read: 'paper' }
 const V = new THREE.Vector3()
+const OUTWARD = new THREE.Vector3(0, 0, 1.08)
 
 /** Everybody who is out. They know where they are going, and will run for it if you land there first. */
 export class Streets {
@@ -55,9 +56,9 @@ export class Streets {
   coming: (x: number, z: number) => boolean = () => false
   private readonly site: Site
 
-  constructor(site: Site, n: number, buildings: readonly Building[]) {
+  constructor(site: Site, n: number, buildings: readonly Building[], shop: { readonly standing: boolean }) {
     this.site = site
-    const fronts = new Frontages(buildings)
+    const fronts = new Frontages(buildings, shop)
     for (let i = 0; i < n; i++) {
       const actor = new Actor(site, site.crowd, { indoors: false })
       this.people.push({ actor, feet: new Walker(site, actor, fronts), mind: { kind: 'walk' }, route: [], from: 0, nosy: true, think: 0, aside: 0, kerb: 0, pace: 1, jog: false })
@@ -130,7 +131,7 @@ export class Streets {
     if (p) for (const c of this.people) if (c.actor.up && !onRoad(c.actor.at.x, c.actor.at.z) && c.nosy && (c.mind.kind === 'walk' || c.mind.kind === 'idle') && c.actor.at.distanceToSquared(p) < radius ** 2) c.mind = { kind: 'watch', at, act: this.site.rng.pick(acts), left: seconds * (0.6 + this.site.rng() * 0.6) }
   }
 
-  step(h: number, entrance?: Thing): void {
+  step(h: number, entrance?: Thing, exiting?: THREE.Vector3): void {
     // People make room for an ordinary shopper. A shoulder charge or a
     // runaway vehicle still causes a panic.
     const visitor = this.site.events.pedestrian()
@@ -148,6 +149,8 @@ export class Streets {
           if (next !== undefined && c.feet.passed(this.map.corner(next))) c.from = c.route.shift() ?? c.from
           continue
         }
+        if (exiting && c.mind.kind !== 'flee' && actor.at.distanceToSquared(exiting) < 4 &&
+            c.feet.giveWay(exiting, OUTWARD, h)) continue
         this.live(c, h, you)
       }
     }

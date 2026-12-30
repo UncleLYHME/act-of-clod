@@ -11,6 +11,7 @@ export const LOOP = { x: 81, north: -148, south: 108, bend: 17, half: 4.7, lane:
 export const APPLES = [[53, -46], [59, -52], [54, -60], [60, -68], [54, -76], [58, -84], [44, -94], [50, -92], [38, -104], [45, -103], [52, -101]] as const
 export const TRAMPOLINE = { x: 29.5, z: 31 }
 export const GLASSHOUSE = { x: 38, z: 33 }
+export const GLASSWORKS = { x: -25, z: -71.5, halfWidth: 4.15, halfDepth: 4, aisle: 1.95, door: .77, height: 2.84 }
 export const GARDEN_COWS = [[-41,43,1], [-46,36,2.4], [-39,48,4], [47,34,5], [41,46,.6]] as const
 export const PITCH_COWS = [[-42,-118,-42], [42,-124,42], [49,-116,49]] as const
 export const ORCHARD_COWS = [[57,-63,2], [49,-97,1]] as const

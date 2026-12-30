@@ -37,6 +37,7 @@ import { ground, KERB } from './ground.ts'
 import { Park } from './park/park.ts'
 import { Pitch } from './pitch.ts'
 import type { Gardens } from './gardens.ts'
+import { Glassworks } from './glassworks.ts'
 import { Herd } from './dairy/herd.ts'
 import { outskirts } from './outskirts.ts'
 import { clockTower, type Tower } from './tower.ts'
@@ -76,6 +77,7 @@ export class Town {
   tins!: Tins
   readonly herd = new Herd()
   gardens!: Gardens
+  glassworks!: Glassworks
   pitch!: Pitch
   districts!: Districts
   playground!: Park
@@ -172,8 +174,10 @@ export class Town {
     await breathe()
     this.railway = new Railway(s, this.vehicles)
     this.playground = new Park(s)
+    this.glassworks = new Glassworks(s)
     const gates = this.playground.gates.map(g => g.leaf)
-    this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds, ...gates], this.gardens.glazed)
+    const glazed = [...this.gardens.glazed, ...this.glassworks.bays.map(bay => bay.door)]
+    this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds, ...gates], glazed)
     await report(0.585, 'Gluing it all together')
     s.scene.add(scenery(s.scenery))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
@@ -188,7 +192,7 @@ export class Town {
     await report(0.968, 'Moving everybody in')
     this.blinds = new Blinds(s.goods, this.buildings.flatMap((b) => [...b.shell.rooms.values()]))
     this.life = new Life(s)
-    await gradually(this.life.moveIn(this.buildings, this.movers.tram, (t) => this.upset(t)))
+    await gradually(this.life.moveIn(this.buildings, this.movers.tram, t => this.upset(t), this.glassworks, this.doors))
     this.pitch.supporters()
     this.stunts.stand.fill(s)
     this.harbour.market.staff()
@@ -313,6 +317,7 @@ export class Town {
 
   step(h: number): void {
     this.doors.step(h)
+    for (const bay of this.glassworks.bays) bay.step(h)
     this.movers.step(h)
     this.gardens.step(h, this.meadow)
     this.herd.step(h, this.site.events.pedestrian()?.pos ?? this.site.events.claimant())
@@ -380,7 +385,7 @@ export class Town {
 
   sheltered(p: THREE.Vector3): boolean {
     return this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
-      this.harbour.market.underRoof(p) || this.gardens.inside(p) || inLight(p)
+      this.harbour.market.underRoof(p) || this.gardens.inside(p) || this.glassworks.inside(p) || inLight(p)
   }
 
   indoors(p: THREE.Vector3): boolean {

@@ -1,4 +1,4 @@
-import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, TRAMPOLINE, REPAIRS } from '../world/layout.ts'
+import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, GLASSWORKS, TRAMPOLINE, REPAIRS } from '../world/layout.ts'
 import { NORTH, SOUTH, EAST, LIGHT, WHARF } from '../world/harbour/chart.ts'
 import { RAIL, WEST } from '../world/rail/line.ts'
 import { COURT } from '../world/park/balance.ts'
@@ -322,6 +322,16 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
       }
     }
     c.restore()
+  }
+  if (g.town.glassworks.standing) {
+    const { x, z, halfWidth: w, halfDepth: d, aisle, door } = GLASSWORKS
+    c.fillStyle = '#7fcac7'
+    c.fillRect(x - w, z - d, w * 2, d * 2)
+    c.strokeStyle = INK
+    c.lineWidth = .52
+    c.strokeRect(x - w, z - d, w * 2, d * 2)
+    c.fillStyle = GOLD
+    for (const side of [-1, 1]) c.fillRect(x + side * aisle - door, z + d - .44, door * 2, .88)
   }
   directions(c, g, wide ? 2.4 : local ? g.gear ? 1.2 : 1 : 1.39, trail)
   const clock = g.lookout.front

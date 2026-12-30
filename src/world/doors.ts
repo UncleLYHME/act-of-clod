@@ -224,9 +224,12 @@ export class Doors {
    * the jamb and fixed floor that touch it throughout its travel. */
   private blocked(t: Thing, s: Swing): boolean {
     return !!this.site.physics.world.intersectionWithShape(point, rotation, s.sweep,
-      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_FIXED, undefined, undefined, t.body,
+      RAPIER.QueryFilterFlags.EXCLUDE_FIXED, undefined, undefined, t.body,
       c => {
         const o = this.site.physics.ownerOf(c)
+        // The carried pane yields to cars, but a door mustn't sweep
+        // straight through the glass between its two carriers.
+        if (c.isSensor()) return o?.kind === 'thing' && o.thing.spec.mark === 'pane'
         return o?.kind === 'thing' || o?.kind === 'limb' && !this.site.events.pedestrian()
       })
   }
