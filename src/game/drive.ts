@@ -321,13 +321,13 @@ export class Drive {
         this.car = this.nearby = null
       } else {
         change.stop()
-        if (result === 'abort' && this.world.walker.on) {
+        if (result === 'blocked') this.trapped = true
+        if (result === 'blocked' || result === 'abort' && this.world.walker.on) {
           this.world.sound.play('denied')
           this.warning = 1.6
         }
-        // A fresh impact can interrupt the exit. Keep the belt on and
-        // return control instead of relocating the driver into the street.
-        if (result === 'wreck' && this.car) town.handbrake(false)
+        // Keep the driver seated if a collision or blocked landing interrupts an exit.
+        if (this.car && (result === 'wreck' || result === 'blocked')) town.handbrake(false)
       }
       return
     }

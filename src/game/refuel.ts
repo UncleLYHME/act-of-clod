@@ -42,7 +42,7 @@ export class Refuel {
     if (!this.pump) return this.nearby ? 'Nozzle' : undefined
     if (this.state === 'fill') return 'Stop'
     if (this.state !== 'carry') return 'Cancel'
-    return this.target && !this.target.spec.axles!.tank!.full ? 'Fill' : 'Return'
+    return this.target?.spec.axles?.tank?.canTopUp ? 'Fill' : 'Return'
   }
 
   get hint(): string | undefined {
@@ -52,7 +52,7 @@ export class Refuel {
       if (this.nearby) return 'Pump ' + this.nearby.number + ' · Take the nozzle'
     } else if (this.state === 'take') return 'Pump ' + p.number
     else if (this.state === 'fill' && tank) return 'Filling · ' + tank.percent + '% · ' + p.reading
-    else if (tank) return tank.full ? 'Tank full' : this.target!.name + ' · ' + tank.percent + '%'
+    else if (tank) return !tank.canTopUp ? 'Tank full' : this.target!.name + ' · ' + tank.percent + '%'
     else if (p.outlet.distanceTo(this.w.walker.pos) > LENGTH - .98) return 'Hose nearly taut'
     else return 'Find the gold cap · Driver’s side'
   }
@@ -88,7 +88,7 @@ export class Refuel {
     if (this.state === 'carry') {
       this.target = besideFiller(this.w, this.pump)
       if (c.use) {
-        if (!this.target || this.target.spec.axles!.tank!.full) this.stop()
+        if (!this.target?.spec.axles?.tank?.canTopUp) this.stop()
         else {
           this.trip = this.target.appearance
           this.state = 'insert'

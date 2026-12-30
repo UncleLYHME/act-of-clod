@@ -46,6 +46,11 @@ await forecourt(hz, async (page, shot) => {
     tap()
     bot.transfer(true)
     need(foot.drive.car === car && tank.litres > tank.capacity - .1 && foot.drive.engine !== undefined, 'did not restart')
+    wait(.72)
+    need(!tank.full && document.querySelector('.dials [role=meter]').getAttribute('aria-valuenow') === '100',
+      'starting the engine dropped the gauge immediately')
+    need(!g.guide.pump && !document.querySelector('.tally').textContent.includes('Get out to refuel'),
+      'told to get back out for more fuel')
     const z = car.body.translation().z
     bay.input.press('KeyW')
     wait(.62)
@@ -98,6 +103,10 @@ await forecourt(hz, async (page, shot) => {
     tap()
     wait(.8)
     need(full.p.ready && full.p.sold === 0, 'full car consumed fuel')
+    const restarted = take({ fuel: 41.99 })
+    move('KeyS', .45)
+    need(restarted.f.action === 'Return' && restarted.f.hint === 'Tank full', 'offered a zero-litre top-up')
+    tap()
     const milk = take({ model: 'Milk float' })
     move('KeyS', .42)
     need(!milk.tank && milk.f.action !== 'Fill', 'charged electric float with petrol')

@@ -35,7 +35,7 @@ function landing(w: FlingWorld, car: Thing, path: Boarding): THREE.Vector3 | nul
   return at
 }
 
-type Result = 'driving' | 'walking' | 'abort' | 'wreck' | null
+type Result = 'driving' | 'walking' | 'abort' | 'wreck' | 'blocked' | null
 
 /** The capsule walks to the handle first. During the step over the sill,
  * the doll rides the real chassis, including any spring travel. */
@@ -211,7 +211,7 @@ export class Transfer {
     }
     if (this.leaving && t === path.begin) {
       const floor = this.climb ? this.recheck() : landing(w, car, path)
-      if (!floor) return 'wreck'
+      if (!floor) return 'blocked'
       w.walker.start(floor, this.climb?.heading ?? this.yaw - path.door.side * Math.PI / 2, false)
       return 'walking'
     }

@@ -64,7 +64,7 @@ function hoseReaches(w: FlingWorld, p: Pump): boolean {
 
 export function pumpFor(w: FlingWorld, car: Thing): number | undefined {
   const at = w.walker.pos, tank = car.spec.axles?.tank
-  if (!tank || tank.full || car.state !== 'home' || Math.abs(at.x - PETROL.x) > 6 ||
+  if (!tank?.canTopUp || car.state !== 'home' || Math.abs(at.x - PETROL.x) > 6 ||
     Math.abs(at.z - PETROL.z) > 8 || at.y > 2 || car.spec.burning?.() || !stopped(car) || !upright(car)) return
   inlet(car, cap, out)
   let best = Infinity, number: number | undefined

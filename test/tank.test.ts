@@ -42,3 +42,13 @@ test('one drive crosses reserve, runs dry and can take a partial or a full refil
   assert.equal(tank.percent, 100)
   assert.equal(tank.fill(1), 0)
 })
+
+test('restarting on a full tank burns fuel before the gauge drops a whole point', () => {
+  const tank = family()
+  tank.fill(tank.capacity)
+  tank.burn(2, 0, 0)
+  assert.ok(!tank.full && tank.litres < tank.capacity)
+  assert.equal(tank.percent, 100)
+  tank.burn(20, 0, 0)
+  assert.equal(tank.percent, 99)
+})

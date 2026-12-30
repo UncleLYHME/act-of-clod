@@ -182,7 +182,7 @@ export class Street {
     if (g.recovery.offer) {
       if (!g.canTow) return 'Repair bay blocked'
       if (drive.overturned) return 'Overturned · Climb out or call a tow'
-      if (drive.car && drive.trapped) return 'Doors blocked · Call a tow'
+      if (drive.car && drive.trapped) return 'Exit blocked · Retry or tow'
       const axle = g.recovery.offer.spec.axles
       if (axle?.tank?.empty) return axle.wear.missing ? 'Out of fuel · Call a tow' : 'Empty · Push from behind or tow'
       const lost = g.recovery.offer.spec.axles?.wear.missing ?? 0

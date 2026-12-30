@@ -20,9 +20,13 @@ export class Tank {
   get empty(): boolean { return this.litres <= 0 }
   get low(): boolean { return this.percent <= 20 }
   get full(): boolean { return this.litres >= this.capacity }
+  /** The gauge rounds normally at the top, but 0 always means no power.
+   * An active pump still runs to the exact capacity before cutting off. */
   get percent(): number {
-    return this.empty ? 0 : this.full ? 100 : Math.max(1, Math.min(99, Math.round(100 * this.litres / this.capacity)))
+    return this.empty ? 0 : Math.max(1, Math.min(100, Math.round(100 * this.litres / this.capacity)))
   }
+
+  get canTopUp(): boolean { return this.percent < 100 }
 
   /** Keep a small idle load. Reversing costs fuel too, but braking,
    * coasting or sliding sideways doesn't count as open throttle. */

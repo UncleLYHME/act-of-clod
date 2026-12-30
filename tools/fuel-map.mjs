@@ -146,7 +146,7 @@ await forecourt(hz, async (page, shot) => {
     input.use('touch')
     wait(2)
     need(!drive.blocked && !guide.pump && guide.showTow && buttons().includes('Call a tow') &&
-      document.querySelector('.tally').textContent.includes('Doors blocked'), 'lost tow after refused exit')
+      document.querySelector('.tally').textContent.includes('Exit blocked'), 'lost tow after refused exit')
     for (const post of posts) post.body.setEnabled(false)
     wait(.12)
     tank.litres = 7
@@ -163,6 +163,16 @@ await forecourt(hz, async (page, shot) => {
     park(car, 55, -25, 0)
     wait(.38)
     need(guide.pump === 3, 'ignored the side of the cap')
+    // The first door check passes. Block the pavement during the exit.
+    tap()
+    tap()
+    bay.until(() => drive.transfer?.progress < .4, 4, 'no exit in progress')
+    const at = drive.transfer.at.clone()
+    const late = [-1, 1].map(side => obstacle(55 + side * Math.abs(at.x - 55), 1, at.z, [.17, 1, .22]))
+    wait(2.8)
+    need(drive.car === car && !drive.busy && guide.showTow && !guide.pump, 'lost tow after landing blocked')
+    for (const post of late) post.body.setEnabled(false)
+    wait(.2)
     tap()
     bot.transfer(false)
     wait(.44)
