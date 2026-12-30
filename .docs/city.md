@@ -9,11 +9,13 @@ read_when:
 
 # A first neighbourhood across the river
 
-This is a possible direction after 0.6. The [activity list](roadmap.md) keeps the smaller jobs, including the piano and the glass workshop, ahead of this project.
+This is a future direction. The [activity list](roadmap.md) keeps everyday interactions in the existing town ahead of a new district.
 
 Start with one trip. Follow the baker from a house across the river to Crumbs at 3 Excess Avenue. Anyone who stays with the baker should see them come out of a front door, get into a particular car, stop at the lights, cross the bridge, park, enter the shop and get to work. Try the same trip after knocking down a signal or blocking the bridge.
 
 ## Residents with plans of their own
+
+The 0.7 glaziers already keep an errand after a fall. In `src/life/exit.ts`, a worker inside a ground-floor room can find the handle, go round furniture and use the hall to reach the pavement. In `src/life/collection.ts`, a blocked door can change the plan. Keep those behaviours when adding stairs and a return journey. The current route covers the ground floor only.
 
 Try one resident in the current town before building the bridge. Give them a home upstairs, a bed, a workplace, a particular car and a reason to leave. Keep their identity, possessions, commitments and memories when the camera turns away. Let the player recognise the same neighbour by their face, clothes and habits.
 
@@ -35,10 +37,10 @@ North is up. The left bank keeps the playable centre. The river and everything e
        North Fields -------- Town Hall         |                |
                                |               |          riverside path
        stunt strip       clock tower      police station        |        pond and wetlands
-            |            Premium Plaza         |                |               |
+            |   glassworks--Premium Plaza      |                |               |
         west loop ------ tram crossing ---- east loop ====== bridge ===== school crossing
             |                  |               |                |               |
-            |                Crumbs        glassworks      ferry landing ---- local shops
+            |                Crumbs            |           ferry landing ---- local shops
             |             Excess Avenue        |                |               |
      Rear End Repairs --- Clod Mutual HQ -- gardens        playing field --- homes and lanes
             |                  |

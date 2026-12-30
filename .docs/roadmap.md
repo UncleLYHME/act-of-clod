@@ -10,25 +10,28 @@ read_when:
 
 # After Fare game
 
-These are ideas to choose from for 0.7 and later. Keep 0.6 as a playable stopping point. The game stays in the browser.
+The two street jobs are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
 
 ## Order of work
 
 Keep the town the size it is while we get the everyday interactions right. A suggestion can stay on this list for several versions.
 
-- **0.7.** Follow the movers and the glaziers through one interrupted job. Make an ordinary street prop take a believable amount of force. A nudge can rattle a rack, a collision can topple it and a missing pane should stay missing.
+- **0.7, Handle with care.** The first two interrupted jobs are playable. Try the movers at number 16 and follow the glaziers to the racks in Premium Plaza. Use them to check what a nudge, a hard collision and a blocked route do to the next part of a job.
 - **0.8 or later.** Try controlled flips off a roof, a roll on landing and a recovery you can steer. A small step off a kerb should feel like a step. On a long fall, let the takeoff, air time, rotation and landing surface decide whether Gary lands on his feet or tumbles. Keep ragdoll impacts for an uncontrolled landing.
 - **0.9, 0.10 and beyond.** Build up the [lives of residents](city.md#residents-with-plans-of-their-own) in the existing town. Follow a whole day before adding a district. Pick from the other ideas below as the basics become reliable.
 
-## Make the street acts believable first
+## Two street jobs in 0.7
 
-Start with the piano. Stand close enough to see both hands, interrupt the job halfway and stay to see what the crew does next. A player watching the whole time should be able to tell where every replacement came from.
+Stand close enough to see both hands, interrupt the job halfway and stay to see what the crew does next. A player watching the whole time should be able to tell where every replacement came from.
 
-- **Piano movers.** Run the rope over a pulley into both hands of each mover, clear of faces and bodies. Plant their feet, lean back and stagger their pulls. The piano should rise on the pull and settle as they change grip. Knock one mover over and the others take the strain. Knock down the last one and the rope goes slack. A hard landing should smash the piano into visible pieces with a matching sound. Leave the broken load and fallen rope alone until the town resets. Nobody runs back to grab a freshly grown rope.
-- **Bell tower glaziers.** Give the pair a workshop with visible racks of glass. After a break, let them recover, walk through its door and take one sheet from a rack together. Follow their hands and the pane all the way back out. If the door is blocked, the workshop is destroyed or the rack is empty, they need another plan or a break. A new pane should never appear in the street.
-- **Other events.** Follow each crew from arrival to cleanup. Watch again after blocking the route, hitting the workers or smashing the supply. Keep consequences through a continuous walk and between turns of Five flings. Check that the player gets credit for trouble they caused, once.
+- **Piano movers.** The rope runs through a pulley and six hands. Each mover plants both feet and pulls in turn. Knock one over and the others take the strain. When the last one lets go, the line falls and a hard landing smashes the piano. The loose parts and fallen rope stay until the town resets.
+- **Glaziers.** The pair walk to Pane & Simple, open a door and lift a sheet together. They wait for a clear exit or try another entrance. A nudge rattles a rack and a hard blow can spill the glass. The shop holds four replacements. Once those are gone or the workshop is wrecked, the pair take a break.
 
-Start in `src/life/hoist.ts` and `src/life/glaziers.ts`. Revisit the timed replacement assertions in `tools/cases/life.mjs` alongside those changes. Film the hands, the failure, the aftermath and the first job after a town reset.
+Run `node tools/removals.mjs` and `node tools/glassworks.mjs` with the game running. Check the job, the interruption, the aftermath and the next town reset. Watch for supplies returning between turns of Five flings and for later accidents charged to the wrong person.
+
+**Other street jobs.** Follow a crew from arrival to cleanup. Block its route or break its supplies and see how the crew changes its plans. Check that the player gets credit for trouble they caused only once.
+
+**Next step toward daily routines.** Follow one worker from an upstairs room to the street. Reuse the glaziers’ ground-floor exit, add the stairs and let a closed door change the route. Then try the return trip. Keep the bigger city on hold while one person can still get stuck or disappear on the way home.
 
 ## Things to try on foot
 

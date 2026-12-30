@@ -7,7 +7,7 @@ read_when:
 
 # Good tests
 
-These failed because the game was wrong, and the game was changed to make them pass. Do not delete or loosen one without something stronger in its place. From agent sessions, 22 to 24 December 2026; there was no CI and there were no pull requests to look at.
+These failed because the game was wrong, and the game was changed to make them pass. Do not delete or loosen one without something stronger in its place.
 
 ## Browser cases (`tools/cases`)
 
@@ -16,7 +16,8 @@ These failed because the game was wrong, and the game was changed to make them p
 | `solid-1` | Tree crowns wider than what you hit; later, sight lines that disagreed with the batched drawing (`gfx/roll.ts`) |
 | `contained-3` | Camera inside a wall for 53 frames |
 | `bang-order` | Explosions going off on top of each other |
-| `life-glass` | Glaziers turning round on every frame, and later boxed in for good |
+| `life-glass` | Glaziers turning round every frame, getting boxed in or replacing a broken sheet in the street |
+| `foot-removals` | Blame for piano keys can change when a car hits the wreckage. Check it at impact, before the car reaches it |
 | `life-airship` | Airship inside a building |
 | `life-trees` | Leaves that stayed on through a storm |
 | `life-event-chase` | Police car stuck behind another car for ever; tram and police car in the same place |
@@ -29,6 +30,11 @@ These failed because the game was wrong, and the game was changed to make them p
 | `secret-gnome2`, `secret-gnome3`, `secret-gnome7`, `secret-gnome8` | Gnomes nobody could reach |
 
 `solid-0`, `solid-2`, `solid-3` and `contained-0` to `contained-2` are the same checks from other places, and stay with them.
+
+## Follow a crew
+
+- `node tools/removals.mjs` checks the last grip, the pulley, the crash sound, the bill and what stays on the pavement after the movers get up and the next fling starts.
+- `node tools/glassworks.mjs` follows each sheet by identity, blocks a doorway and checks a second accident after the carriers recover. Keep the starts inside the shopfront, beside a sofa and in the bank. A route on paper can miss a handle or walk through a shut door. Check the shoes on the bank step with `test/stride.test.ts`.
 
 ## Unit tests (`test`)
 

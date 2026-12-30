@@ -2,6 +2,11 @@
 
 ## 2026-12-29
 
+- Version 0.7, **Handle with care**, puts the piano rope in all six hands outside Plaice Holder. The lift slows as each mover lets go.
+- When the last mover lets go, the rope falls slack. A hard landing scatters piano keys and six heavy pieces. The wreckage stays between turns of **Five flings**.
+- Follow the glaziers back to **Pane & Simple** after a break. They open the door, take opposite ends of a sheet and carry it out together. Two racks hold four spares. A nudge rattles a rack and a hard hit can spill the lot.
+- Block a door and the pair can try the other one. Even a worker knocked through a shop window can get up, walk round the furniture and use the door.
+
 - **Street display** — Your total sits at the top left and the map at the top right. Gear and speed appear at the bottom left while driving. Switch between km/h and mph in **Settings → More → Speed**.
 - Smaller screens leave more room for the road. Touch buttons follow the action, driving controls wait until you’re seated and routine tips clear on their own.
 - Discovery notices show the bonus and stay clear of the map and controls. On a small screen they shrink to just the title when you need a tow or reach for a car door.

@@ -9,7 +9,7 @@
 You work for an insurance company with one business model. Two giant pencils and a lot of red tape fling you into a busy town, and everything you break on the way goes on the claim form. Spend the payout on a better fall.
 
 - **Everything breaks.** Smash windows, doors, walls and signs. Land in a tailor’s shop, a boxing gym or somebody’s kitchen. Nearly every building can come down.
-- **Nobody is waiting for you.** People cook, argue, commute and sleep. Police chases, robberies, a runaway cheese and a piano on a tired rope all happen with or without you. Joining in pays.
+- **Nobody is waiting for you.** People cook, argue, carry glass and sleep. Police chases, robberies, a runaway cheese and a piano on a tired rope all happen with or without you. Joining in pays.
 - **It leaves a mark.** Injuries show, over whatever you are wearing, until you pay for a night in hospital.
 - **All of it is made in code.** Every model, texture and sound is built while the game loads.
 
@@ -42,6 +42,10 @@ Follow the hall past the numbered rooms and look for the stairs. The brass strip
 Press **M** outside to pin a building, or inside for the floor plan. Pick a floor and a room to get directions. Look for a gold star by the room number. After your visit a green tick appears there and on the plan. The insurers pay bonuses for finishing a floor, a whole building and, eventually, all 924 rooms. A smashed room still needs a visit. Restart Free roam to rebuild the town and keep your checklist.
 
 For a timed run, pick **Routes** on the street map. The first stop starts the clock. Beat your best time on four courses from Lunch rush to Corporate ladder.
+
+Pin **16** on the street map. Outside **Plaice Holder**, watch the three movers pull on the rope. Smack one with **Q** or a left click. The others take the strain. Get the last one while the piano is high up and see how many keys you can find afterwards.
+
+Spot two people carrying a big sheet of glass? Break it and follow them to **Pane & Simple** on the west side of Premium Plaza. Stand clear of the door to watch them back out with a replacement. There are four spares in the whole shop.
 
 For a $4,000 high dive, climb the six flights of the clock tower. Smack the red pull with **Q** to ring the bell. When the rail drops, step onto the gold arrows and press **F** or tap **Dive**. Aim for the fountain.
 
@@ -176,6 +180,8 @@ node tools/boarding.mjs          # drive, climb in and out, try blocked doors an
 node tools/rollover.mjs          # stay seated in a roll, climb out or call a tow
 node tools/get-up.mjs            # take a punch, get up and escape a second swing
 node tools/belfry.mjs            # climb, ring the bell, return, dive and reset
+node tools/removals.mjs          # knock down all three movers and follow the wreckage into the next turn
+node tools/glassworks.mjs        # follow four panes from the racks and block the crew's route
 node tools/tour.mjs              # check the activity map and stamps
 node tools/context.mjs           # check which controls appear through each transition
 node tools/speedometer.mjs       # compare the speed display, dashboard needle and claim
