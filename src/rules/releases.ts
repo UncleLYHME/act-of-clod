@@ -11,6 +11,15 @@ export interface Release {
 /** What players are told about each version, newest first. The newest has to be the one in package.json; test/releases.test.ts checks. */
 export const RELEASES: readonly [Release, ...Release[]] = [
   {
+    version: '0.7', date: '2026-12-29', title: 'Handle with care',
+    notes: [
+      { kind: 'better', text: 'Look up outside Plaice Holder at number 16. Three movers brace their feet and pull a grand piano up an inch at a time.' },
+      { kind: 'fixed', text: 'Smack the last mover holding the rope with Q and stand well back. A hard landing leaves the piano in pieces until the town resets.' },
+      { kind: 'new', text: 'Break the glaziers’ pane and follow them to Pane & Simple on the west side of the square. Watch them lift a fresh sheet off the rack together.' },
+      { kind: 'better', text: 'Block one door and the pair can try the other. There are four spare panes. When the racks are empty, it’s time for an early lunch.' },
+    ],
+  },
+  {
     version: '0.6', date: '2026-12-29', title: 'Fare game',
     notes: [
       { kind: 'new', text: 'Lower Premium has tripled in size. Open Places on the map to find 24 activities, from the harbour ferry to Folly Fair.' },
