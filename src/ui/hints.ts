@@ -10,7 +10,7 @@ export type Moment =
   | { kind: 'boarding' }
   | { kind: 'pulling' }
   | { kind: 'aim'; off: boolean }
-  | { kind: 'foot'; ride?: Ride; usingPump?: boolean; pushing?: boolean; tip?: string; car?: 'Push' | PumpAction | Drive['entry'] | 'Open' | 'Close' | 'Mow' | 'Let go'; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
+  | { kind: 'foot'; ride?: Ride; usingPump?: boolean; pour?: 'Pour' | 'Stop'; light?: boolean; pushing?: boolean; tip?: string; car?: 'Push' | PumpAction | Drive['entry'] | 'Open' | 'Close' | 'Mow' | 'Let go'; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
   | { kind: 'driving'; car: 'Exit'; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
   | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
@@ -52,10 +52,20 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
     if (m.flip === 'turning') return []
     if (m.flip === 'ready') return [[key('Space', 'A', '✕'), 'Flip', true], [key('S + Space', '↓ + A', '↓ + ✕'), 'Backflip', true]]
     if (m.highDive) return [[key('F', 'RB', 'R1'), 'High dive', true], smack, map]
+    const light: Hint = [key('X', 'Click RS', 'R3'), 'Light trail', true]
     if (m.usingPump) {
-      if (!m.car) return [[key('W A S D', 'Left stick'), 'Walk', true]]
-      const use = act(m.car === 'Fill' ? 'Fill tank' : m.car === 'Return' ? 'Return nozzle' : m.car)
-      return m.car === 'Fill' || m.car === 'Return' ? [use, [key('W A S D', 'Left stick'), 'Walk', true]] : [use]
+      const actions: Hint[] = []
+      if (m.car) actions.push(act(m.car === 'Fill' ? 'Fill tank' : m.car === 'Return' ? 'Return nozzle' : m.car))
+      if (m.pour) actions.push([smack[0], m.pour === 'Stop' ? 'Stop pouring' : 'Pour fuel', true])
+      if (m.light) actions.push(light)
+      if (actions.length < 3 && (m.pour || m.car === 'Fill' || m.car === 'Return')) {
+        actions.push([key('W A S D', 'Left stick'), 'Walk', true])
+      }
+      return actions
+    }
+    if (m.light) {
+      const use = m.car === 'Get in' || m.car === 'Steal' ? handle(m.car) : m.car ? act(m.car === 'Nozzle' ? 'Take nozzle' : m.car) : jump
+      return [light, use, smack]
     }
     if (m.car === 'Nozzle') return [act('Take nozzle'), smack, map]
     if (m.car === 'Push') return [act('Push car'), smack, map]

@@ -31,6 +31,7 @@ export interface TownEvents {
   /** Whether this fling has that mark already. */
   marked(name: string): boolean
   explode(at: THREE.Vector3, power: number): void
+  ignite(t: Thing, at: THREE.Vector3): void
   /** Something went wrong as a consequence, worth money. */
   consequence(what: Insured, at: THREE.Vector3): void
   /** Glass, mostly. */

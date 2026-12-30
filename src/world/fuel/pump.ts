@@ -114,6 +114,10 @@ export class Pump {
     if (this.held && this.intact) this.sold += tank.fill(9 * h)
   }
 
+  dispense(h: number): void {
+    if (this.held && this.intact) this.sold += 1.8 * h
+  }
+
   /** Emergency reel for losing one's footing or ending a walk. */
   release(): void {
     if (!this.held) return

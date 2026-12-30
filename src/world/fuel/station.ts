@@ -9,6 +9,7 @@ import { PETROL } from '../layout.ts'
 import { board } from '../signage.ts'
 import { Hoses } from './hose.ts'
 import { Pump } from './pump.ts'
+import { FuelTrail } from './trail.ts'
 
 const RED = 0xcf3a2f, CREAM = 0xffefce, YELLOW = 0xffc83e
 
@@ -43,9 +44,11 @@ function roof(s: Site, x: number, z: number): void {
  * so there's no physical bump across the pavement into the bay. */
 export class Station {
   readonly pumps: Pump[] = []
+  readonly trail: FuelTrail
   private readonly hoses = new Hoses()
 
   constructor(s: Site) {
+    this.trail = new FuelTrail(s)
     const { x, z } = PETROL, b = s.scenery, y = KERB + .017
     b.box(17, .09, 13, x, y - .05, z, 0x88828a, LOOK.asphalt, 0)
     for (const e of [-1, 1]) {
@@ -76,9 +79,11 @@ export class Station {
 
   step(h: number): void {
     for (const p of this.pumps) p.step(h)
+    this.trail.step(h)
   }
 
   draw(dt: number): void {
+    this.trail.draw()
     if (!this.pumps.some(p => p.dirty || p.held)) return
     this.hoses.count = 0
     for (const pump of this.pumps) {

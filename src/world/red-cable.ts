@@ -32,15 +32,21 @@ function lay(pins: readonly Point[]): THREE.CatmullRomCurve3 {
 
 /** Light scattered around the moving tip. The smoke and metal sparks
  * still pass behind the kerb or a passing car. */
-function halo(): THREE.Mesh {
+export function fuseGlow(): THREE.Mesh {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `
       varying vec2 p;
       void main() {
         p = position.xy;
-        vec4 at = modelViewMatrix * vec4(0., 0., 0., 1.);
-        at.xyz += vec3(p * .69, .073);
+        vec4 centre = vec4(0., 0., 0., 1.);
+        float size = .69;
+        #ifdef USE_INSTANCING
+          centre = instanceMatrix * centre;
+          size *= instanceMatrix[0].x;
+        #endif
+        vec4 at = modelViewMatrix * centre;
+        at.xyz += vec3(p * size, .073);
         gl_Position = projectionMatrix * at;
       }`,
     fragmentShader: `
@@ -64,7 +70,7 @@ export class RedCable {
   private readonly rings: THREE.Vector3[]
   private readonly bounds: THREE.Box3
   private readonly sheath: THREE.BufferGeometry
-  private readonly tip = halo()
+  private readonly tip = fuseGlow()
   private readonly sparks = new THREE.InstancedMesh(
     plain(new THREE.OctahedronGeometry(1), [.5, 0, 3, 0]), surface(), FLECKS)
   private readonly spacing: number

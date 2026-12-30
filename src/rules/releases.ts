@@ -14,6 +14,7 @@ export const RELEASES: readonly [Release, ...Release[]] = [
     version: '0.7', date: '2026-12-30', title: 'Handle with care',
     notes: [
       { kind: 'new', text: 'Running low? Open the map with M and choose Fuel. Park between the pumps. Get out, tap E at the nozzle and tap E again at the gold cap. Walk it back to the same pump and tap E to hang it up.' },
+      { kind: 'new', text: 'With the nozzle in hand, tap Q to pour a trail as you walk. Tap Q to stop, then X beside the trail to strike a spark. Mind your shoes.' },
       { kind: 'new', text: 'Run dry and you can push. Tap E behind the car, steer with WASD and brake with Space. Too far to walk? Call a tow for a quarter tank.' },
       { kind: 'new', text: 'Wait for a car to stop. Hold E or tap twice at the driver’s door to steal it. The driver has a few things to say about that.' },
       { kind: 'new', text: 'Press Z on foot for the grappling hook. Aim for a ledge and press Q to climb. Tap E on the way up to swing, then Space to jump off.' },

@@ -210,6 +210,7 @@ export class Town {
       if (t.spec.footprint) this.furniture.push(t)
     }
     this.movers.ahead = (x, way) => this.life.traffic.inTheWay(x, way)
+    this.station.trail.onFlare = at => this.life.streets.scare(at, 3.5)
     await report(0.976, 'Winding everybody up')
     await gradually(this.restore())
     await s.physics.settle((done) => report(0.985 + done * 0.015, 'Putting the furniture down'))
@@ -363,7 +364,7 @@ export class Town {
   }
   /** Worth waiting for, even if the player has stopped moving. */
   get busy(): boolean {
-    return this.site.pending || this.fuses.burning || this.grudges.coming || this.falling !== undefined
+    return this.site.pending || this.fuses.burning || this.station.trail.fuel.burning || this.grudges.coming || this.falling !== undefined
   }
   /** Something is still coming down that the claimant had nothing to do with. */
   get havoc(): boolean {
@@ -404,6 +405,7 @@ export class Town {
     return null
   }
   blast(at: THREE.Vector3, radius: number, power: number): void {
+    this.station.trail.flash(at, power)
     for (const b of this.buildings) b.blast(at, radius, power)
     this.life.scare(at, radius * 1.7)
   }
@@ -466,6 +468,7 @@ export class Town {
     this.spout.reset()
     this.doors.reset()
     this.fuses.reset()
+    this.station.trail.reset()
     this.grudges.reset()
     for (const t of this.site.physics.things) t.reset()
     this.life.traffic.restore(this.parked)

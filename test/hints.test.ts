@@ -28,7 +28,14 @@ test('a nozzle takes over the free hand and the use key on each device', () => {
   assert.equal(short({ car: 'Nozzle' })[0], 'E Take nozzle')
   assert.deepEqual(short({ usingPump: true, car: 'Fill' }), ['E Fill tank', 'W A S D Walk'])
   assert.deepEqual(short({ usingPump: true, car: 'Stop' }), ['E Stop'])
-  assert.deepEqual(short({ usingPump: true }), ['W A S D Walk'])
+  assert.deepEqual(short({ usingPump: true }), [], 'both hands busy')
+  assert.deepEqual(short({ usingPump: true, pour: 'Pour' }), ['Q Pour fuel', 'W A S D Walk'])
+  assert.deepEqual(short({ usingPump: true, pour: 'Stop' }), ['Q Stop pouring', 'W A S D Walk'])
+  assert.deepEqual(short({ usingPump: true, pour: 'Pour', light: true, car: 'Return' }),
+    ['E Return nozzle', 'Q Pour fuel', 'X Light trail'])
+  assert.deepEqual(short({ light: true, car: 'Get in' }), ['X Light trail', 'Hold E Get in', 'Q Smack'])
+  assert.deepEqual(hints('pad', { kind: 'foot', usingPump: true, pour: 'Pour', light: true }).map(h => h[0]),
+    ['LB', 'Click RS', 'Left stick'])
   assert.deepEqual(hints('pad', { kind: 'foot', usingPump: true, car: 'Return' })[0], ['B', 'Return nozzle', true])
   assert.deepEqual(hints('touch', { kind: 'foot', usingPump: true, car: 'Stop' }), [])
 })

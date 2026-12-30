@@ -281,7 +281,7 @@ export class OnFoot implements Encounters {
     const { wheel, railway, playground: { whirl } } = this.w.town
     const riding = this.me.underfoot === whirl.disc
     const carrier = railway.carrier(this.me.pos)
-    const { boot } = this.smack
+    const boot = this.smack.boot ?? wish.boot
     const facing = this.smack.facing ?? this.wave.facing ?? (carrier && !this.carry && !wish.x && !wish.z ? railway.van.yaw - Math.PI / 2 : wish.facing)
     const plant = boot && facing !== undefined
     this.me.want(this.hook.winch ? { ...wish, suspended: true } :

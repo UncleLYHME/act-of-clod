@@ -73,12 +73,13 @@ Run `node tools/steal.mjs 60` at 30, 60 and 120 Hz. Check moving and reversing c
 
 **M → Fuel** marks the centre lane at Pump & Circumstance. Cars and vans can run dry, coast and be pushed over the kerb. Get out and take the nozzle from the suggested pump to the driver’s rear wing. The hose has a limited reach. Shutoff leaves the nozzle in hand until you walk back to its rack and tap **E**. Partial fills stay with the car, including after theft. A flatbed gives a stranded driver another way out.
 
-Check `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push-car.mjs` and `tools/refuel.mjs` at 30, 60 and 120 Hz. Try hills, broken pumps, a taut hose, moving the car mid-fill and abandoning a fill.
+Tap **Q** with the nozzle to start or stop pouring. A spark from **X** beside wet fuel follows connected trails, including forks, until it reaches a gap or a spent patch. A pump or car in its path can start a chain reaction. The trail stays on the ground after hang-up until the town resets.
+
+Check `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push-car.mjs`, `tools/refuel.mjs` and `tools/fuel-trail.mjs` at 30, 60 and 120 Hz. Try hills, broken pumps, a taut hose, a car moving mid-fill and another crossing a burning trail.
 
 ## Later vehicle ideas
 
 - **Severe frontal crashes.** In 0.6 a rollover keeps the driver seated. They can climb out of a clear door or call a tow. Explore a separate outcome for an exceptional head-on impact. Only let the driver go through the windscreen if the glass breaks and the body has a clear path. Show the whole movement from seat to landing and give the player a way to recover. Test gentle bumps, side impacts, rolls and obstructed exits to keep ordinary crashes predictable.
-- **Make mischief.** Let a player draw a visible fuel trail on the ground with the nozzle. In the game, a spark can run along a connected trail and set off a chain reaction. Stop at gaps and spent patches. Reuse the fuse effects and damage attribution, cap the amount of active trail and clear it on town reset.
 
 ## Stunts and a tuning shop
 

@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Tap **Q** with the nozzle in hand to pour a trail as you walk. Tap again to stop. Press **X** beside the wet trail to strike a spark, even after hanging up. Watch the fire split at forks and stop at gaps. A passing car can catch fire too.
 - **M → Fuel** leads to four pumps at Pump & Circumstance. Park between them, get out and tap **E** at the nozzle, then at the gold cap. Stop early to keep a partial fill or let the pump shut itself off. Walk the nozzle back to its pump and tap **E** to return it.
 - Petrol cars and vans keep their own fuel levels. The gauge warns you at 20%. Run dry and you can coast, get out and press **E** behind the car to push. A tow gets you a quarter tank at Rear End Repairs.
 

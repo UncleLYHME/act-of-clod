@@ -27,6 +27,20 @@ export interface Shaken {
   write(line: Line | null, at: THREE.Vector3, speed: number): void
 }
 
+/** A flame touching a tank or drum acts on that object alone. The
+ * object's own fuse supplies the delay, the blast and its power. */
+export function ignite(f: Shaken, t: Thing, at: THREE.Vector3): void {
+  if (t.state === 'gone' || t.spec.burning?.()) return
+  const mine = !f.blame.aside
+  f.blame.on(t, mine)
+  if (t.spec.burning) {
+    t.spec.onStrike?.(t, { at: at.clone(), v: new THREE.Vector3(0, 6, 0), speed: 21, by: null })
+    if (!t.spec.burning()) return
+  } else if (!t.knocked && t.spec.touchy) f.first(t, 99)
+  else return
+  if (mine) f.write(f.claim.knockOn(t, 6), at.clone(), 6)
+}
+
 /** `wreck` is what it does to buildings, which can take more or less than people can. */
 export function blast(f: Shaken, at: THREE.Vector3, power: number, wreck = power): void {
   const { particles: p, sound, rig, ragdoll: r, physics } = f.w, radius = 5 + 11 * power

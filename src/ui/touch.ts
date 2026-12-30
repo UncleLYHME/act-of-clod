@@ -189,6 +189,7 @@ export class TouchPad {
     const flip = m?.kind === 'foot' ? m.flip : undefined, turning = flip === 'turning'
     const wave = m?.kind === 'foot' && m.wave, kick = m?.kind === 'foot' && m.kick
     const pump = m?.kind === 'foot' && m.usingPump, pushing = m?.kind === 'foot' && m.pushing
+    const pour = m?.kind === 'foot' ? m.pour : undefined, light = m?.kind === 'foot' && m.light
     const carrying = m?.kind === 'foot' && m.carrying, lift = carrying || m?.kind === 'foot' && m.pickup
     const hook = m?.kind === 'foot' ? m.hook : undefined
     const mode = hook?.mode, canHook = m?.kind === 'foot' && m.canHook
@@ -197,7 +198,7 @@ export class TouchPad {
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
     b.tow.hidden = !!hook || !tow || !ground
-    const key = [moment, car, lit, pedals, view, horn, hints, pump, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
+    const key = [moment, car, lit, pedals, view, horn, hints, pump, pour, light, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key
@@ -233,17 +234,17 @@ export class TouchPad {
     b.pose.hidden = ground ? !!hook || !!pump || mowing || !!ride?.cabin || turning || !!lift : !air?.pose
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     b.grab.hidden = !air?.grab
-    b.smack.hidden = turning || !this.walking && !view && !carrying
+    b.smack.hidden = turning || !this.walking && !view && !carrying && !pour
     b.lift.hidden = !lift
     b.lift.textContent = carrying ? 'Set down' : 'Pick up'
     b.wave.hidden = !wave
     b.hook.hidden = !canHook && !hook
     b.hook.textContent = hook ? 'Stow' : 'Hook'
     this.root.classList.toggle('hooked', !!hook)
-    b.kick.hidden = !kick && !hook?.count
-    b.kick.textContent = hook ? 'Cut' : 'Kick'
+    b.kick.hidden = !light && !kick && !hook?.count
+    b.kick.textContent = hook ? 'Cut' : light ? 'Light' : 'Kick'
     b.smack.textContent = hook ? (mode === 'aim' ? 'Pull' : attached ? 'Release' : 'Cancel') :
-      carrying ? 'Throw' : driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
+      pour ?? (carrying ? 'Throw' : driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack')
     b.done.hidden = !ground && !air && !off
     b.rage.hidden = driving ? !horn : !!pushing || !!hook || !!pump || !!carrying || !ground && !air?.tantrum
     b.flop.hidden = ground ? pedals === 'held' || !!pump || turning || !!carrying : !(air?.flop || air?.recover)

@@ -97,6 +97,8 @@ Each petrol car and van has its own tank. The gauge beside the speedometer warns
 
 Open **M → Fuel** and follow the line to **Pump & Circumstance**. Park between the pumps, get out and walk up to the number shown. Tap **E** to take the nozzle. Walk it over to the gold cap above the driver’s rear wheel and tap **E** to fill. The pump counts litres and shuts off when full. Tap **E** again or walk away to stop early. You keep what went in. Walk the nozzle back to the same numbered pump and tap **E** to hang it up before you get back in.
 
+With the nozzle in hand, tap **Q** and walk to draw a trail. Tap **Q** again to stop. Stand beside the wet trail and tap **X** to strike a spark with your shoe. You can hang up the nozzle first. Fire follows every fork, stops at gaps and leaves a black mark. The pump counts every litre, even the ones that missed the car.
+
 Run dry and the car coasts. You can still steer and brake. Get out and tap **E** behind the car to push. Use **W/S** to push or pull, **A/D** to steer, **Space** to brake and **E** to let go. Too far to push or missing a wheel? Call a tow from the seat or beside the car. Rear End Repairs puts a quarter tank in an empty car.
 
 ## A day out
@@ -154,6 +156,8 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Take or release the mower | E | B / Circle | **Mow** or **Let go** |
 | Enter, steal or leave a vehicle | Hold E or tap twice | Hold B / Circle or tap twice | Hold or double-tap **Get in**, **Steal** or **Exit** |
 | Take the nozzle, fill, stop or hang it up | E | B / Circle | **Nozzle**, **Fill**, **Stop** or **Return** |
+| Start or stop pouring | Q or left button | LB / L1 | **Pour** or **Stop** |
+| Light a fuel trail | X beside wet fuel | Click right stick | **Light** |
 | Take hold of an empty car or release it | E behind the car | B / Circle | **Push** or **Let go** |
 | Push, pull and steer | W S A D | Left stick | Left thumb |
 | Drive and reverse | W and S | RT and LT / R2 and L2 | Hold **Gas** or drag down on the steering pad |
@@ -233,6 +237,7 @@ node tools/fuel.mjs 60           # run dry, brake, get out and take the flatbed
 node tools/fuel-map.mjs 60       # pin Fuel and follow the compass in from either direction
 node tools/push-car.mjs 60       # push over the kerb, fill up and drive away
 node tools/refuel.mjs 60         # check all four pumps, the hose, partial fills and damage
+node tools/fuel-trail.mjs 60     # pour, stop, strike a spark and watch for a passing car
 node tools/rollover.mjs          # stay seated in a roll, climb out or call a tow
 node tools/get-up.mjs            # take a punch, get up and escape a second swing
 node tools/belfry.mjs            # climb, ring the bell, return, dive and reset

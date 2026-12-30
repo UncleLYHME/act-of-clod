@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { playMoment } from './moment.ts'
+import { ignite } from './blast.ts'
 import { followFlight } from './foot-view.ts'
 import { Replay } from './replay.ts'
 import { Guide } from './guide.ts'
@@ -126,6 +127,7 @@ export class Game {
       events: {
         mark: (name) => { if (this.state.kind === 'flight') this.state.fling.mark(name) },
         explode: (at, power) => { if (this.state.kind === 'flight') this.state.fling.explode(at, power) },
+        ignite: (t, at) => { if (this.state.kind === 'flight' && !this.state.fling.done) ignite(this.state.fling, t, at) },
         consequence: (what, at) => {
           if (this.blame.aside) this.blame.havoc = true
           if (this.state.kind === 'flight') this.state.fling.collapse(what, at)

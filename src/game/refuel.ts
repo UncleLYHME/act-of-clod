@@ -8,6 +8,7 @@ import type { Pump } from '../world/fuel/pump.ts'
 import type { FlingWorld } from './fling.ts'
 import { atRack, besideFiller, besidePump, canFill, inlet, withinReach } from './fuel-stop.ts'
 import { JOG } from './stride.ts'
+import { FuelTricks } from './fuel-tricks.ts'
 import type { Wish } from './walker.ts'
 
 const up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(1, 0, 0)
@@ -27,6 +28,7 @@ export type PumpAction = 'Nozzle' | 'Return' | 'Fill' | 'Stop' | 'Cancel'
 export class Refuel {
   private readonly w: FlingWorld
   private readonly hand = new Reach()
+  readonly tricks: FuelTricks
   private readonly orientation = new THREE.Quaternion()
   private nearby?: Pump
   private pump?: Pump
@@ -43,10 +45,17 @@ export class Refuel {
   private message = ''
   private left = 0
 
-  constructor(w: FlingWorld) { this.w = w }
+  constructor(w: FlingWorld) {
+    this.w = w
+    this.tricks = new FuelTricks(w)
+  }
 
-  get busy(): boolean { return !!this.pump }
+  get busy(): boolean { return !!this.pump || this.tricks.striking }
+  get pour(): 'Pour' | 'Stop' | undefined {
+    if (this.pump && this.state === 'carry' && !this.tricks.striking) return this.tricks.pouring ? 'Stop' : 'Pour'
+  }
   get action(): PumpAction | undefined {
+    if (this.tricks.striking) return
     if (!this.pump) return this.nearby ? 'Nozzle' : undefined
     if (this.state === 'fill') return 'Stop'
     if (this.state === 'withdraw' || this.state === 'hang' && this.time > 0 ||
@@ -58,16 +67,20 @@ export class Refuel {
 
   get hint(): string | undefined {
     const p = this.pump, tank = this.target?.spec.axles?.tank
+    if (this.tricks.striking) return 'Mind your shoes!'
     if (!p) {
+      if (this.tricks.canLight) return 'Fuel trail · Kick up a spark'
       if (this.left > 0) return this.message
       if (this.nearby) return 'Pump ' + this.nearby.number + ' · Take the nozzle'
     } else if (this.state === 'take') return 'Pump ' + p.number
     else if (this.state === 'fill' && tank) return 'Filling · ' + tank.percent + '% · ' + p.reading
     else if (this.state === 'hang') return 'Pump ' + p.number + ' · Returning nozzle'
+    else if (this.tricks.pouring) return 'Pouring · ' + p.reading + ' · Stop to light'
     else if (this.left > 0) return this.message
+    else if (this.tricks.canLight) return 'Fuel trail · Back to pump ' + p.number
     else if (tank?.canTopUp) return this.target!.name + ' · ' + tank.percent + '%'
     else if (p.outlet.distanceTo(this.w.walker.pos) > LEASH - .37) return 'Hose taut · Back to pump ' + p.number
-    else if (this.returning || tank) return (tank ? 'Tank full · ' : '') + 'Return to pump ' + p.number
+    else if (this.returning || tank || p.sold) return (tank ? 'Tank full · ' : '') + 'Return to pump ' + p.number
     else return 'Pump ' + p.number + ' · Find the gold cap'
   }
 
@@ -97,10 +110,18 @@ export class Refuel {
     const { walker } = this.w
     this.left -= dt
     this.nearby = undefined
+    const { tricks } = this
+    if (tricks.striking) return true
+    tricks.aim(this.pump ? this.state === 'carry' : free, !!this.pump, heading)
+    if (tricks.canLight && c.kick && !c.use && !c.smack && !c.flop && !c.tantrum && !c.tow) {
+      tricks.strike()
+      return true
+    }
     if (!this.pump) {
       if (!free || !walker.grounded || c.flop || c.tantrum || c.tow) return false
       this.nearby = besidePump(this.w, heading)
       if (!this.nearby || !c.use) return false
+      tricks.stop()
       this.pump = this.nearby
       this.pump.take()
       this.state = 'take'
@@ -113,7 +134,11 @@ export class Refuel {
     const moving = Math.hypot(c.x, c.y) > .28
     if (!moving) this.canWalkAway = true
     if (this.state === 'carry') {
-      this.target = this.returning ? undefined : besideFiller(this.w, this.pump)
+      if (!c.use && c.smack) {
+        tricks.toggle()
+        this.left = 0
+      }
+      this.target = this.returning || tricks.pouring ? undefined : besideFiller(this.w, this.pump)
       // A closely parked car can put both handles within reach.
       if (this.target && atRack(this.w, this.pump)) {
         inlet(this.target, grip, normal)
@@ -131,6 +156,7 @@ export class Refuel {
           this.say('Return to pump ' + this.pump.number)
           return true
         }
+        tricks.stop()
         this.time = this.approach = this.left = 0
         this.canWalkAway = !moving
       }
@@ -146,8 +172,8 @@ export class Refuel {
    * grip even if the car has rolled away or respawned in another bay. */
   private withdraw(interrupted = false): void {
     const p = this.pump!, tank = this.target?.spec.axles?.tank
-    this.returning = interrupted || this.state === 'fill'
-    if (this.returning) {
+    this.returning = this.state === 'fill'
+    if (this.returning || interrupted) {
       const result = interrupted ? 'Fill interrupted' : tank?.full ? 'Tank full' : (p.sold - this.saleAtCap).toFixed(1) + ' L added'
       this.say(result + ' · Back to pump ' + p.number)
       this.w.sound.play(tank?.full ? 'ding' : 'tick', { at: this.w.walker.pos })
@@ -179,6 +205,7 @@ export class Refuel {
   }
 
   stop(): void {
+    this.tricks.stop()
     this.pump?.release()
     this.nearby = this.pump = this.target = undefined
     this.hand.weight = this.hand.curl = this.hand.align = 0
@@ -188,14 +215,15 @@ export class Refuel {
   private carry(): void {
     const { pos, yaw } = this.w.walker
     const sign = this.hand.side === 'L' ? 1 : -1
-    this.hand.at.set(.346 * sign, .186, .322).applyAxisAngle(up, yaw).add(pos)
+    const tilt = smooth(this.tricks.tilt, 0, 1)
+    this.hand.at.set((.346 + .09 * tilt) * sign, .186 - .175 * tilt, .322 - .135 * tilt).applyAxisAngle(up, yaw).add(pos)
     this.orientation.setFromAxisAngle(up, yaw + Math.PI + sign * .31)
-      .multiply(roll.setFromAxisAngle(side, .12))
+      .multiply(roll.setFromAxisAngle(side, .12 - 1.49 * tilt))
   }
 
   step(h: number, move: Wish): Wish | undefined {
-    const p = this.pump
-    if (!p) return
+    const p = this.pump, kick = this.tricks.swing(h)
+    if (!p) return kick
     const { walker: me, sound } = this.w, { hand, state, target } = this
     if (!p.held || !p.intact || me.recovering || !me.grounded && me.vel.y > 1) {
       if (!p.intact) this.say('Pump out of order')
@@ -204,6 +232,7 @@ export class Refuel {
     }
     if (state === 'carry' || state === 'withdraw') {
       hand.weight = hand.align = hand.curl = 1
+      this.tricks.tip(h)
       this.carry()
       if (state === 'withdraw') {
         this.time = Math.max(0, this.time - h)
@@ -213,6 +242,8 @@ export class Refuel {
         if (!this.time) this.state = 'carry'
       }
       hand.frame.copy(this.orientation)
+      if (kick) return kick
+      if (!this.tricks.pour(p, hand.at, this.orientation, h)) this.say('Aim at clear paving')
       if (state === 'withdraw') return { ...move, x: 0, z: 0 }
       // Lose the outward part of a stride, but let the player walk
       // around the edge of the hose's reach or straight back in.
@@ -313,5 +344,6 @@ export class Refuel {
       nozzle.position.set(0, -HAND_DROP, 0).applyQuaternion(arm.rotation()).add(arm.translation())
     }
     nozzle.quaternion.copy(this.orientation)
+    this.tricks.draw(this.pump)
   }
 }
