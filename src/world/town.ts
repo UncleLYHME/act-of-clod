@@ -328,6 +328,7 @@ export class Town {
     for (const car of this.vehicles) {
       const a = car.spec.axles
       if (!a) continue
+      if (!a.boarding && car.before.lengthSq() > 1.44) a.shut(h)
       const lit = a.signals.lit
       a.settle(h, this.life.lights.calm)
       if (a.occupied && lit !== a.signals.lit) this.site.sound.play('tick', { at: where(car), k: lit ? .32 : .42 })

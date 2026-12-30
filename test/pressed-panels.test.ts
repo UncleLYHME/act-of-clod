@@ -102,7 +102,7 @@ test('a clipped wing wrinkles the door at that hinge and leaves both handles alo
         if (p.getZ(i) < door.outer.z + .12) assert.ok(movement < .001)
         depth = Math.max(depth, movement)
       }
-      assert.ok(door.side < 0 ? depth > .04 : depth < .001)
+      assert.ok(door.seat === 0 ? depth > .04 : depth < .001)
     }
     panels.reset()
     a.doors.forEach((door, i) => assert.equal(door.panel.geometry, skins[i]))
@@ -164,10 +164,10 @@ test('both strips of van trim stay in front of the steel after a broadside', () 
 
 for (const make of [hatch, van]) {
   test(make.name + ' keeps the registration in front of its plate through a rear impact', () => {
-    const a = make(), press = new Panels(), mesh = a.chassis
+    const a = make(), press = new Panels(), mesh = a.truck ? a.chassis : a.covers.find(c => c.kind === 'boot')!.leaf
     assert.ok(mesh instanceof THREE.Mesh)
     const base = mesh.geometry.getAttribute('position'), index = mesh.geometry.index!
-    const face = -(a.truck ? 1.92 : 1.74) - .052
+    const face = -(a.truck ? 1.92 : 1.747) - .052
     for (const offset of [0, -.17, .61]) {
       a.wear.reset()
       a.wear.strike(0, 22, offset, -1)
@@ -192,19 +192,23 @@ for (const make of [hatch, van]) {
   test(make.name + ' folds the grille and scuffs just the struck end, then restores the shared finish', () => {
     const a = make(), press = new Panels(), mesh = a.chassis
     assert.ok(mesh instanceof THREE.Mesh)
+    assert.ok(mesh.geometry.getAttribute('position').count <= 12000)
+    const grille = a.truck ? a.covers[0]!.leaf : mesh
     const clean = mesh.geometry, src = clean.getAttribute('position')
-    assert.ok(src.count <= 12000)
+    const grilleSrc = grille.geometry.getAttribute('position')
     a.wear.strike(0, 22, 0, 1)
     press.fold(a)
-    const v = mesh.geometry.getAttribute('position'), look = mesh.geometry.getAttribute('aLook')
-    const front = a.truck ? 1.985 : 1.785
+    const v = grille.geometry.getAttribute('position'), look = mesh.geometry.getAttribute('aLook')
+    const front = a.truck ? 2.101 : 1.785
     let deepest = 0, edge = 0, scar = -1
     for (let i = 0; i < v.count; i++) {
-      const x = Math.abs(src.getX(i))
-      if (Math.abs(src.getZ(i) - front - .0345) < 1e-5) {
-        if (x < .08) deepest = Math.max(deepest, src.getZ(i) - v.getZ(i))
-        if (x > .35) edge = Math.max(edge, src.getZ(i) - v.getZ(i))
+      const x = Math.abs(grilleSrc.getX(i))
+      if (Math.abs(grilleSrc.getZ(i) - front - .0345) < 1e-5) {
+        if (x < .08) deepest = Math.max(deepest, grilleSrc.getZ(i) - v.getZ(i))
+        if (x > .35) edge = Math.max(edge, grilleSrc.getZ(i) - v.getZ(i))
       }
+    }
+    for (let i = 0; i < src.count; i++) {
       if (look.getW(i) !== PATTERN.enamel) continue
       if (src.getZ(i) < 0) assert.equal(look.getX(i), 200)
       if (look.getX(i) > 510) scar = i

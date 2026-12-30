@@ -30,7 +30,7 @@ export function carHandle(w: FlingWorld, heading: number, best: number): Thing |
     if (bar.set(0, 1, 0).applyQuaternion(q).y < BOARD_UP || t.before.lengthSq() > 4) continue
     const side = local.copy(from).sub(centre).dot(bar.set(1, 0, 0).applyQuaternion(q))
     const passenger = traffic.passenger(t) || town.districts.taxi.hired === t
-    for (const door of t.spec.axles!.doors) {
+    for (const door of t.spec.axles!.doors.slice(0, 2)) {
       if (!canEnter(side, door.side, passenger)) continue
       bar.copy(door.outer).applyQuaternion(q).add(centre)
       const cost = handleCost(from, bar, heading)

@@ -4,7 +4,7 @@ import type { Sound } from '../audio/sound.ts'
 import { TREAD } from '../audio/tread.ts'
 import { FEET, RAPIER, type Physics } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
-import { jamb, VAN_STEP } from '../world/car-door.ts'
+import { type CarDoor, VAN_STEP } from '../world/car-door.ts'
 import type { Boarding } from './boarding.ts'
 
 const origin = new THREE.Vector3(), angle = new THREE.Quaternion()
@@ -14,6 +14,35 @@ export const BOARD_SECONDS = 1.86, OUTER_LATCH = .164
 /** Beyond this lean the step and hand holds no longer line up with the road. */
 export const BOARD_UP = .79
 
+// A front door needs a step back into the space occupied by an open rear leaf.
+export function behind(car: Thing, door: CarDoor): CarDoor | undefined {
+  if (door.seat < 2) return car.spec.axles?.doors.find(d => d.side === door.side && d.seat > 1 && d.angle > 0)
+}
+
+export function foldBehind(sound: Sound, car: Thing, door: CarDoor, h: number): boolean {
+  const rear = behind(car, door)
+  if (!rear) return false
+  rear.pose(Math.max(0, rear.angle - 4.4 * h))
+  if (!rear.angle) sound.play('carShut', { at: point.copy(car.body.translation()), k: .66 })
+  return true
+}
+
+/** In car space, walk outside the tip of an already open door, then
+ * past its trailing edge, before turning in towards the sill. */
+export function roundDoor(door: CarDoor, from: THREE.Vector3, stand: THREE.Vector3): THREE.Vector3[] {
+  const { side, jamb } = door
+  if (door.angle) {
+    const edge = door.edge(door.angle, point)
+    if (from.z > edge.z - .24) {
+      const x = edge.x + side * .53
+      const route = [new THREE.Vector3(x, 0, Math.min(stand.z, edge.z - .48))]
+      if (side * (x - from.x) > .16) route.unshift(new THREE.Vector3(x, 0, Math.max(from.z, edge.z + .47)))
+      return route
+    }
+  }
+  return side * from.x < jamb.width + .25 ? [new THREE.Vector3(stand.x, 0, from.z)] : []
+}
+
 /** Leave room for the full thickness of the panel at every point along
  * the arc. Vans also need space to step up onto the running board. */
 export function clears(physics: Physics, car: Thing, path: Boarding, passer?: Thing): boolean {
@@ -21,7 +50,7 @@ export function clears(physics: Physics, car: Thing, path: Boarding, passer?: Th
   angle.copy(car.body.rotation())
   const accept = passer ? (c: Collider) => c.parent() !== passer.body : undefined
   const { door } = path
-  const { low, roof, front, back } = jamb(door.van)
+  const { low, roof, front, back } = door.jamb
   if (door.step) {
     // A low crate or a fallen pole can be below the sweep of the panel
     // and still be in the path of the step as it slides out and forward.
@@ -66,7 +95,7 @@ export function swingDoor(sound: Sound, car: Thing, path: Boarding, before: numb
   path.swing(alreadyOpen ? Math.max(.4, t) : t, leaving)
   const crossed = (value: number) => leaving ? t <= value && before > value : before < value && t >= value
   const at = point.copy(t > .5 ? path.door.lever.position : path.door.handle.position).applyMatrix4(path.door.leaf.matrix).applyQuaternion(angle).add(origin)
-  if (crossed(leaving ? .948 : OUTER_LATCH)) sound.play('latch', { at, k: .94 })
+  if (!alreadyOpen && crossed(leaving ? .948 : OUTER_LATCH)) sound.play('latch', { at, k: .94 })
   const board = path.door.step
   if (board && (crossed(leaving ? .566 : .435) || crossed(leaving ? .516 : .54))) {
     sound.play('step', { at: delta.copy(board.position).applyQuaternion(angle).add(origin), k: .47, step: TREAD.metal })

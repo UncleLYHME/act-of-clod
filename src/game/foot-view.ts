@@ -32,7 +32,7 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
     at: pos, orbit, field: Math.max(orbit?.weight ?? 0, pushing && !rig.calm ? .26 : 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
     striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
     valve: town.railway.valve(pos, yaw),
-    gesture: walker.grounded ? gesture : undefined, lighting: lighter?.hand.weight,
+    gesture: walker.grounded ? gesture : undefined, detail: lighter?.hand.weight,
     carrying: foot.carry?.reach?.weight, nozzle: foot.fuel.busy,
     sidestep: lighter ? foot.fuel.tricks.angle : flip ?? foot.fuel.side(yaw) ?? foot.mowing.side(yaw) ?? town.stunts.stand.view(pos, yaw)
       ?? town.wash.pump.side(pos, yaw) ?? town.carts.side(pos, yaw) ?? town.railway.sprinkler.side(pos, yaw)
@@ -64,6 +64,14 @@ export function followFlight(game: Game, fling: Fling, camera: PerspectiveCamera
     at.y += .22
   }
   const walk = footView(game, fling, at)
+  if (walk && foot && !rig.calm && !walk.nozzle) {
+    const inspection = foot.panels.inspect(at, dt, camera.aspect < .92)
+    if (inspection) {
+      walk.detail = inspection * (camera.aspect < .92 ? .64 : .835)
+      walk.inspectPitch = foot.panels.pitch
+      walk.sidestep = foot.panels.side ?? walk.sidestep
+    }
+  }
   const cabin = !foot && fling.strolling ? town.wheel.cabin(at, camera.position) : undefined
   // Line up behind the centre of the car to miss the moving brushes.
   const car = foot?.drive.car

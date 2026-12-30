@@ -7,7 +7,7 @@ import { rideCue } from './ride.ts'
  * can offer its handle. Only an occupied seat supplies driving controls. */
 export function playMoment(game: Game, f: Fling): Moment {
   const { foot } = f, { guide, mode } = game
-  if (guide.recovery.active || foot?.drive.busy) return { kind: 'boarding' }
+  if (guide.recovery.active || foot?.drive.busy || foot?.panels.busy) return { kind: 'boarding' }
   const recover = f.strolling && f.rise.punched && (!foot || game.walker.recovering)
   if (foot && !recover) {
     const { drive, doorway, mowing } = foot
@@ -29,7 +29,7 @@ export function playMoment(game: Game, f: Fling): Moment {
     // Between the last turn and touchdown the feet still can't push off.
     if (game.walker.flips.attempted) return { kind: 'foot', flip: 'turning' }
     const car = foot.fuel.action ?? foot.pushCar.action ?? drive.entry ?? doorway.action ?? mowing.action
-    return { kind: 'foot', car, tip: foot.fuel.hint, light: foot.fuel.tricks.canLight, ...foot.company, canHook: foot.canHook, inside: !!guide.inside, highDive: foot.highDive, ride: car ? undefined : rideCue(game) }
+    return { kind: 'foot', car, panel: foot.panels.action, tip: foot.panels.tip ?? foot.fuel.hint, light: foot.fuel.tricks.canLight, ...foot.company, canHook: foot.canHook, inside: !!guide.inside, highDive: foot.highDive, ride: car ? undefined : rideCue(game) }
   }
   const down = foot || f.settled > (f.strolling ? .2 : .5)
   const again = f.strolling ? mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling'

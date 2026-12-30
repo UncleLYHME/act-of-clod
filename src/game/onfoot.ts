@@ -14,6 +14,7 @@ import { CarryPerson } from './carry-person.ts'
 import { Drive } from './drive.ts'
 import { Mowing } from './mowing.ts'
 import { Refuel } from './refuel.ts'
+import { OpenPanel } from './open-panel.ts'
 import { PushCar } from './push-car.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Controls } from '../core/input.ts'
@@ -55,6 +56,7 @@ export class OnFoot implements Encounters {
   carry?: CarryPerson
   readonly drive: Drive
   readonly mowing: Mowing
+  readonly panels: OpenPanel
   readonly fuel: Refuel
   readonly pushCar: PushCar
   readonly doorway: Doorway
@@ -91,9 +93,10 @@ export class OnFoot implements Encounters {
       !this.doorway.busy && !this.doorway.reach && !this.doorway.pass.moving
   }
 
-  get servicing(): boolean { return this.fuel.busy || this.pushCar.busy }
+  get servicing(): boolean { return this.fuel.busy || this.pushCar.busy || this.panels.busy }
 
   stopGestures(): void {
+    this.panels.stop()
     this.pushCar.stop()
     this.fuel.stop()
     this.hook.stow()
@@ -105,7 +108,7 @@ export class OnFoot implements Encounters {
 
   get reach() {
     if (this.hook.active) return this.hook.hand
-    return this.carry?.reach ?? this.pushCar.reach ?? this.fuel.reach ?? this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
+    return this.carry?.reach ?? this.panels.reach ?? this.pushCar.reach ?? this.fuel.reach ?? this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
   }
 
   aim(heading: number): number | undefined {
@@ -136,6 +139,7 @@ export class OnFoot implements Encounters {
     this.doorway = new Doorway(w)
     this.drive = new Drive(w, this.doorway.pass)
     this.mowing = new Mowing(w)
+    this.panels = new OpenPanel(w)
     this.fuel = new Refuel(w)
     this.pushCar = new PushCar(w)
     this.me = w.walker
@@ -175,7 +179,8 @@ export class OnFoot implements Encounters {
       return
     }
     const available = this.free && !this.smack.busy
-    if (this.fuel.control(c, available, heading, dt) || this.pushCar.control(c, available && !this.fuel.action)) {
+    if (this.fuel.control(c, available, heading, dt) || this.pushCar.control(c, available && !this.fuel.action) ||
+        this.panels.control(c, available)) {
       this.exitWalk.stop()
       this.drive.nearby = null
       this.drive.intent.clear()
@@ -276,7 +281,7 @@ export class OnFoot implements Encounters {
   step(h: number): void {
     if (this.drive.car || this.drive.transfer) return this.drive.step(h, this)
     const wish = this.hook.active ? this.walk : this.carry?.wish(this.walk) ??
-      this.pushCar.step(h) ?? this.fuel.step(h, this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
+      this.panels.step(h) ?? this.pushCar.step(h) ?? this.fuel.step(h, this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
     if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.stopGestures()
     const { wheel, railway, playground: { whirl } } = this.w.town
     const riding = this.me.underfoot === whirl.disc

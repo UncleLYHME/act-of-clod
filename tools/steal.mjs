@@ -66,6 +66,19 @@ try {
     }
     window.trip = { g, town, streets, traffic, need, pad, buttons, wait, until, tap, both, start }
   }, hz)
+  await page.evaluate(() => {
+    const { g, start, need, tap, until, both, wait } = trip
+    const { a, door, drive, t, cabin, who } = start()
+    need(g.moment.panel === 'Open door', 'cannot inspect a stopped occupied car')
+    tap('KeyB')
+    until(() => g.moment.panel === 'Close door', 2.2, 'could not open the occupied car')
+    need(door.angle > 1 && !a.parked && cabin.riders[0].who === who && !drive.car, 'opening stole the car')
+    both()
+    wait(.24)
+    need(door.angle > 1 && drive.transfer, 'open door snapped shut before transfer')
+    until(() => drive.car === t, 6.5, 'failed to enter the open door')
+    need(!door.angle && a.parked, 'driver left the door open')
+  })
 
   // Start on an open street with the tram approaching the same door.
   await page.evaluate(() => {

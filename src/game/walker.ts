@@ -124,8 +124,8 @@ export class Walker {
   }
 
   /** The nearest place to `near` where there is room to stand up. Where the soles go, or null. */
-  find(near: THREE.Vector3, maxFloor = Infinity, local = false): THREE.Vector3 | null {
-    return standingRoom(this.physics, this.shape, near, maxFloor, local)
+  find(near: THREE.Vector3, maxFloor = Infinity, local = false, omit?: Collider): THREE.Vector3 | null {
+    return standingRoom(this.physics, this.shape, near, maxFloor, local, omit)
   }
 
   /** Speed up the existing roll and push-off without skipping a pose. */

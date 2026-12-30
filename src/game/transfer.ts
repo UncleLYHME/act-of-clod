@@ -1,10 +1,9 @@
 import * as THREE from 'three'
 import { Boarding } from '../actor/boarding.ts'
-import { BOARD_UP, clears, swingDoor } from '../actor/car-doorway.ts'
+import { BOARD_UP, behind, clears, foldBehind, roundDoor, swingDoor } from '../actor/car-doorway.ts'
 import type { Stance } from '../actor/stance.ts'
 import { wrap } from '../core/math.ts'
 import type { Thing } from '../physics/thing.ts'
-import { jamb } from '../world/car-door.ts'
 import { paved } from '../world/ground.ts'
 import { canEnter } from './car-handle.ts'
 import { ClimbOut } from './climb-out.ts'
@@ -30,7 +29,7 @@ function frame(car: Thing): number {
 function landing(w: FlingWorld, car: Thing, path: Boarding): THREE.Vector3 | null {
   point.copy(path.start).setY(0).applyQuaternion(flat).add(origin)
   if (clear(w.physics, origin, point, c => c.parent() !== car.body) < 1) return null
-  const at = w.walker.find(point, origin.y - .18)
+  const at = w.walker.find(point, origin.y - .18, false, behind(car, path.door)?.contact)
   if (!at || Math.hypot(at.x - point.x, at.z - point.z) > .13 || origin.y - at.y > 1.32) return null
   return at
 }
@@ -46,12 +45,13 @@ export class Transfer {
   private readonly w: FlingWorld
   private readonly start = new THREE.Vector3()
   private readonly steering: number
+  private readonly alreadyOpen: boolean
   private readonly angles: readonly [number, number]
   private readonly climb?: ClimbOut
   private readonly exchange?: DriverExit
   private elapsed = 0
   private progress: number
-  private waypoint?: THREE.Vector3
+  private readonly route: THREE.Vector3[]
   private closest = Infinity
   private stalled = 0
   private stride?: Stance
@@ -64,6 +64,7 @@ export class Transfer {
     this.w = w
     this.car = car
     this.path = path
+    this.alreadyOpen = path.door.angle > 0 && !exit
     this.yaw = frame(car)
     this.leaving = exit
     this.approaching = !exit
@@ -80,9 +81,7 @@ export class Transfer {
       : frameDoor(w.physics, this.look(1).clone(), this.look(0), this.yaw, climb?.side ?? path.door.side)
     // Come round the bumper first if approached from behind or in front.
     const local = delta.copy(w.walker.pos).sub(origin).applyAxisAngle(axis, -this.yaw)
-    if (!exit && path.door.side * local.x < jamb(path.door.van).width + .25) {
-      this.waypoint = new THREE.Vector3(path.start.x, 0, local.z).applyQuaternion(flat).add(origin)
-    }
+    this.route = exit ? [] : roundDoor(path.door, local, path.start).map(p => p.applyQuaternion(flat).add(origin))
   }
 
   static choose(w: FlingWorld, car: Thing, exit: boolean, steering: number): Transfer | null {
@@ -95,7 +94,7 @@ export class Transfer {
     const hired = w.town.districts.taxi.hired === car
     const passenger = hired || w.town.life.traffic.passenger(car)
     const options: { path: Boarding; at: THREE.Vector3; cost: number; climb?: ClimbOut }[] = []
-    for (const door of axles.doors) {
+    for (const door of axles.doors.slice(0, 2)) {
       // A seated passenger leaves the driver's door free. Sliding across
       // from the other side would put two people in the same seat.
       if (!exit && !canEnter(local.x, door.side, !axles.parked || passenger)) continue
@@ -148,7 +147,7 @@ export class Transfer {
   private approach(h: number, meet: Encounters, passing: boolean): Result {
     const { walker } = this.w, { door } = this.path
     if (!walker.on || !walker.grounded && this.elapsed > .24) return 'abort'
-    const target = this.waypoint ?? this.at
+    const waypoint = this.route[0], target = waypoint ?? this.at
     delta.copy(target).sub(walker.pos).setY(0)
     const gap = delta.length(), yaw = this.yaw - door.side * Math.PI / 2
     // Give a limping driver time to walk around the bumper. Only time
@@ -156,11 +155,11 @@ export class Transfer {
     if (gap < this.closest - .025) { this.closest = gap; this.stalled = 0 }
     else if ((this.stalled += h) > 1) return 'abort'
     // Shorten the swing before the corner of the case can hit the paint.
-    if (!this.waypoint) this.tuck = THREE.MathUtils.smoothstep(this.elapsed, 0, .15) * (1 - THREE.MathUtils.smoothstep(gap, .16, .72))
-    if (this.waypoint && gap < .11) {
-      this.waypoint = undefined
+    if (!waypoint) this.tuck = THREE.MathUtils.smoothstep(this.elapsed, 0, .15) * (1 - THREE.MathUtils.smoothstep(gap, .16, .72))
+    if (waypoint && gap < .11) {
+      this.route.shift()
       this.closest = Infinity
-    } else if (!this.waypoint && !passing && gap < .045 && this.elapsed >= .15 && Math.abs(wrap(yaw - walker.yaw)) < .09 && Math.hypot(walker.vel.x, walker.vel.z) < 1) {
+    } else if (!waypoint && !passing && gap < .045 && this.elapsed >= .15 && Math.abs(wrap(yaw - walker.yaw)) < .09 && Math.hypot(walker.vel.x, walker.vel.z) < 1) {
       if (!clears(this.w.physics, this.car, this.path)) return 'abort'
       this.path.start.y = walker.pos.y - .88 - origin.y
       this.stride = this.w.ragdoll.stance()
@@ -201,8 +200,15 @@ export class Transfer {
       return 'wreck'
     }
     if (this.exchange && !this.exchange.hold()) return 'abort'
+    if (foldBehind(w.sound, car, path.door, h)) {
+      if (this.approaching) {
+        w.walker.want({ x: 0, z: 0, run: 0, pose: null, jump: false })
+        w.walker.step(h, meet)
+      }
+      return null
+    }
     if (this.approaching) return this.approach(h, meet, passing)
-    const t = this.exchange ? this.exchange.step(this.progress, h) : swingDoor(w.sound, car, path, this.progress, this.leaving, h)
+    const t = this.exchange ? this.exchange.step(this.progress, h) : swingDoor(w.sound, car, path, this.progress, this.leaving, h, this.alreadyOpen)
     if (t === null) return 'abort'
     this.progress = t
     if (!this.leaving && t === path.end) {
@@ -244,8 +250,9 @@ export class Transfer {
   stop(): void {
     this.car.spec.axles!.boarding = false
     this.exchange?.stop()
+    if (this.approaching) return
     this.path.door.pose(0)
-    if (this.approaching || this.leaving) return
+    if (this.leaving) return
     this.w.walker.start(this.at, this.yaw - this.path.door.side * Math.PI / 2, false)
   }
 }

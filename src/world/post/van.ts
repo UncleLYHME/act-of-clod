@@ -1,7 +1,7 @@
 import type { Batch } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import { MOTORS } from '../cars/motors.ts'
-import { distance } from '../cars/views.ts'
+import { carPart, distance } from '../cars/views.ts'
 import { letter } from '../plates.ts'
 import { vanSpec } from '../vehicles.ts'
 
@@ -38,14 +38,17 @@ function paint(b: Batch): void {
       b.box(1.03, .043, .037, 0, .014, e * .243, GOLD, LOOK.metal, .011)
     }
   })
-  b.at(0, .94, -1.964, Math.PI, () => {
-    for (const side of [-1, 1]) wing(b, side * .411 + .072, .019, 0, .773)
-  })
 }
 
 export function postalVan() {
   const van = vanSpec([DEPOT.x, 0, DEPOT.z], .279 - Math.PI,
     { name: 'Air Mail van', color: POST, band: GOLD, motor: MOTORS.postal, value: 1680, paint })
+  for (const c of van.axles!.covers) if (c.kind === 'cargo') {
+    const side = Math.sign(c.handle.x)
+    c.leaf.add(carPart('post-wing:' + side, b => {
+      b.at(side * .411, .94, -1.964, Math.PI, () => wing(b, .072, .019, 0, .773))
+    }))
+  }
   van.axles!.roof = 1.51
   return van
 }

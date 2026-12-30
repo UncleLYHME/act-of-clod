@@ -41,7 +41,8 @@ for (const van of [false, true]) {
     assert.ok(start.x - path.pelvis.x > .8)
   })
 
-  for (const door of car.axles!.doors) {
+  // These paths end behind the wheel, including the slide from the opposite front door.
+  for (const door of car.axles!.doors.slice(0, 2)) {
     const name = car.name + (door.side < 0 ? ' driver side' : ' passenger side')
     const pane = new THREE.Box3().setFromCenterAndSize(
       new THREE.Vector3(door.side * glass, (roof + high) / 2, (frame + back) / 2), new THREE.Vector3(.068, roof - high, frame - back))

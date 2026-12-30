@@ -90,8 +90,10 @@ export class Cabins {
     const dashboard = thing.spec.axles ? new Dashboard(thing.spec.axles, windows) : undefined
     const rig: Rig = { thing, cabin, windows, riders, dashboard, p: new THREE.Vector3(), axle: new THREE.Quaternion(), q: new THREE.Quaternion(), stale: true, shown: false }
     this.rigs.set(thing, rig)
-    for (const door of thing.spec.axles?.doors ?? []) {
-      const window = windows.find(w => w.pane.door === door.side)
+    const axles = thing.spec.axles
+    if (!axles) return
+    for (const door of [...axles.doors, ...axles.covers]) {
+      const window = windows.find(w => w.pane.door === door.id)
       if (!window) continue
       const closed = window.local.clone()
       door.changed = matrix => {

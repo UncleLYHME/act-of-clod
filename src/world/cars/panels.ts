@@ -110,10 +110,11 @@ export class Panels {
   fold(a: Axles): void {
     this.strokes.length = 0
     if (a.chassis instanceof THREE.Mesh) this.press(a, a.chassis)
-    if (a.lid && a.wear.front.crease) this.press(a, a.lid)
+    if (a.wear.front.crease) for (const c of a.covers) if (c.kind === 'hood') this.press(a, c.leaf)
     for (const crate of a.cargo) if (this.original.has(crate) || this.reached(a, crate)) this.press(a, crate, false, crate.position)
     if (a.stripes) this.press(a, a.stripes)
     if (a.wear.rear.crease) {
+      for (const panel of a.covers) if (panel.kind !== 'hood') this.press(a, panel.leaf)
       this.press(a, a.stop, true)
       this.press(a, a.reverse, true)
       this.press(a, a.tail, true)

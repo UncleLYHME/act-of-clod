@@ -114,7 +114,7 @@ export class Boarding {
     this.begin = carrying && door.side < 0 && !leaving ? -.214 : 0
     this.seat = seat
     this.end = Math.sign(seat[0]) === door.side ? 1.065 : 1.21
-    const { width, bar } = jamb(door.van)
+    const { width, bar } = door.jamb
     this.start.set(door.side * (width + .445), ground, bar - .273)
     this.reach.side = door.side === 1 ? 'L' : 'R'
   }
@@ -131,7 +131,7 @@ export class Boarding {
    * world position. The same sample animates the step in or out. */
   sample(t: number, p: THREE.Vector3, rotation: THREE.Quaternion, steer: number, extra = 0, aside = 0): Pose {
     const { door, start, seat, reach } = this, s = door.side
-    const { width, low } = jamb(door.van), floor = start.y
+    const { width, low } = door.jamb, floor = start.y
     const drive = driving(steer, seat, door.van)
     const lower = ease(t, .02, .113) * (1 - ease(t, .254, .387)), step = ease(t, .163, .32)
     // Keep the shoulders back until the hips are past the trailing edge.
@@ -280,7 +280,7 @@ export class Boarding {
       // Lead the elbow around the rear edge. With a kerbside obstruction
       // the door is still close to the ribs until the hips reach the seat.
       const out = ease(t, .25, .332), wrap = ease(t, .297, .403), take = ease(t, .396, .655)
-      const edge = jamb(false).back - .164
+      const edge = door.jamb.back - .164
       const around = lerp(door.handle.position.x, s * (.35 + .12 * tight), wrap)
       reach.at.set(around, lerp(door.outer.y, .113, wrap) + .119 * lift(t, .25, .393), lerp(door.outer.z, edge, out))
         .lerp(door.lever.position, take).applyMatrix4(door.leaf.matrix)

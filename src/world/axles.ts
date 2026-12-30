@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { reversing, Signals } from './cars/signals.ts'
 import { CarDoor } from './car-door.ts'
 import { Bumper, hub } from './cars/parts.ts'
+import { Cover, cargoDoor, liftgate, serviceFlap } from './cars/covers.ts'
 import { bonnet } from './cars/bonnet.ts'
 import { Headlamp } from './cars/lenses.ts'
 import type { RoofRack } from './cars/luggage.ts'
@@ -28,13 +29,25 @@ export class Axles {
   readonly contacts: Shape[] = []
   readonly doors: CarDoor[] = []
   lid?: THREE.Mesh
+  readonly covers: Cover[] = []
   /** A car with its own tyre physics, available to the player between drives. */
   parked = false
   /** Reserve the lane during entry without starting a parked engine. */
   boarding = false
-  fit(paint: number, cap = paint, taxi = false): this {
-    if (!this.truck) this.chassis.add(this.lid = bonnet(paint, taxi))
+  fit(paint: number, cap = paint, taxi = false, tag = 'L8', round = false, cargo = false): this {
     for (const s of [-1, 1]) this.doors.push(new CarDoor(this.chassis, this.root, s, this.truck, paint, cap, taxi))
+    if (!this.truck) {
+      for (const s of [1, -1]) this.doors.push(new CarDoor(this.chassis, this.root, s, false, paint, cap, taxi, true))
+      this.lid = bonnet(paint, taxi)
+      this.covers.push(new Cover(this.root, this.lid, 'hood'), new Cover(this.root, liftgate(paint, tag), 'boot'))
+    } else if (!round) {
+      this.covers.push(new Cover(this.root, serviceFlap(paint), 'hood', 0, true))
+      if (cargo) for (const s of [-1, 1]) this.covers.push(new Cover(this.root, cargoDoor(paint, s), 'cargo', s))
+    }
+    for (const c of this.covers) {
+      this.chassis.add(c.leaf)
+      if (c.motor) this.chassis.add(c.motor)
+    }
     return this
   }
   readonly base: number
@@ -149,12 +162,19 @@ export class Axles {
     this.root.userData.stir++
   }
 
+  /** Loose panels swing shut as the car pulls away. */
+  shut(h: number): void {
+    for (const door of this.doors) if (door.angle) door.pose(Math.max(0, door.angle - 4 * h))
+    for (const c of this.covers) if (c.angle) c.pose(Math.max(0, c.angle - 4 * h))
+  }
+
   reset(): void {
     this.boarding = false
     if (this.tank) this.tank.litres = this.tank.initial
     this.manual = null
     this.illuminate(false)
     for (const door of this.doors) door.pose(0)
+    for (const panel of this.covers) panel.pose(0)
     this.wet = this.kph = this.revs = this.horn = 0
     this.clearWarning()
     this.previous = this.angle = this.lit = 0
@@ -253,7 +273,7 @@ export class Axles {
   }
 }
 
-export function rolling(chassis: THREE.Object3D, truck: boolean, paint: number, trim: { cap?: number; taxi?: boolean; round?: boolean; tag?: string } = {}): Pick<ThingSpec, 'object' | 'axles'> {
-  const axles = new Axles(chassis, truck, trim.round, trim.tag, paint).fit(paint, trim.cap, trim.taxi)
+export function rolling(chassis: THREE.Object3D, truck: boolean, paint: number, trim: { cap?: number; taxi?: boolean; round?: boolean; tag?: string; cargo?: boolean } = {}): Pick<ThingSpec, 'object' | 'axles'> {
+  const axles = new Axles(chassis, truck, trim.round, trim.tag, paint).fit(paint, trim.cap, trim.taxi, trim.tag, trim.round, trim.cargo)
   return { object: axles.root, axles }
 }

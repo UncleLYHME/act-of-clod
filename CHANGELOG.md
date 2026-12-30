@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Tap **B** on foot at the handle of a stopped car. Open each door, lift the hood to see the engine or check the trunk. Delivery vans have a pair of cargo doors out back.
 - Keep pulling on a taut hose and the nozzle breaks off. The loose end lashes around and keeps spraying fuel you can light.
 - Tap **Q** with the nozzle in hand to pour a trail as you walk. Tap again to stop. Press **X** beside the wet trail to crouch and pull out a pocket lighter, even after hanging up. Sometimes you’ll have to try again. Watch the fire split at forks and stop at gaps. A passing car can catch fire too.
 - **M → Fuel** leads to four pumps at Pump & Circumstance. Park between them, get out and tap **E** at the nozzle, then at the gold cap. Stop early to keep a partial fill or let the pump shut itself off. Walk the nozzle back to its pump and tap **E** to return it.

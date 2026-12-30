@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
 import { levels } from '../src/gfx/pool.ts'
-import { jamb } from '../src/world/car-door.ts'
 import { carSpec, vanSpec } from '../src/world/vehicles.ts'
 import { stuntCar } from '../src/world/stunts.ts'
 
@@ -83,9 +82,11 @@ for (const truck of [false, true]) {
       const z = truck ? 1.08 : 0
       visible(new THREE.Vector3(0, 3, z), new THREE.Vector3(0, 0, z), hull, 'roof')
       for (const door of a.doors) {
-        const { high, low, front, back } = jamb(truck)
+        const { high, low, front, back } = door.jamb
         for (const k of [.12, .38, .82]) for (const j of [.18, .5, .8]) {
-          const from = new THREE.Vector3(door.side * 3, low + (high - low) * j, back + (front - back) * k)
+          const z = back + (front - back) * k
+          const sill = door.seat < 2 ? low : Math.max(low, -.31 + Math.sqrt(Math.max(0, .43 ** 2 - (z + 1.08) ** 2)))
+          const from = new THREE.Vector3(door.side * 3, sill + (high - sill) * j, z)
           visible(from, from.clone().setX(0), door.panel, 'door ' + [k, j], door.handle)
         }
       }

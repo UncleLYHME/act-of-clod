@@ -342,8 +342,8 @@ export class Rig {
       T.z += Math.sin(this.yaw) * side
       T.y += .47 * walk.carrying
     }
-    const lighting = !this.calm && this.idle > .21 ? walk?.lighting ?? 0 : 0
-    T.y -= lighting * .214
+    const detail = !this.calm && this.idle > .21 ? walk?.detail ?? 0 : 0
+    T.y -= detail * .214
     if (driver !== null) T.y += 0.68
     const field = walk ? this.shoulder.field : 0
     const standBack = walk && (field || this.shoulder.striker > .001 || this.shoulder.railway > .001) ? this.shoulder.pitchView(T, this.cam.aspect, this.yaw, this.dist, walk.orbit) : 0
@@ -359,12 +359,13 @@ export class Rig {
     this.focus.lerp(T, across ? 1 : 1 - Math.exp(-16 * dt))
     air?.follow(target, speed, vel.y, !inside, this.calm, dt)
     const lean = air?.close ?? 0, side = walk ? this.shoulder.offset : air?.side ?? 0
-    const pitch = Math.max(-1.28, THREE.MathUtils.lerp(this.pitch - .334 * field - .49 * this.shoulder.valve + (air?.tilt ?? 0), this.shoulder.railPitch, this.shoulder.railway))
+    const base = THREE.MathUtils.lerp(this.pitch, walk?.inspectPitch ?? this.pitch, detail)
+    const pitch = Math.max(-1.28, THREE.MathUtils.lerp(base - .334 * field - .49 * this.shoulder.valve + (air?.tilt ?? 0), this.shoulder.railPitch, this.shoulder.railway))
     if (!inside && !this.walking && lean < .1 && this.idle > .4) this.yaw += this.bounds.sidestep(this.focus, this.yaw + side, pitch, dt)
     behind(D, this.yaw + side, pitch)
     const pull = THREE.MathUtils.lerp(clamp(speed / 40) * 2.6, -.75, lean)
     const want = driver !== null ? 6.8 + clamp(speed / 22) * 1.8 - (look.pullIn ?? 0)
-      : 4.6 + standBack - (walk ? Math.max(this.shoulder.closer, 1.79 * lighting) : 0) + pull + (this.walking ? 0 : 1.8 * this.shake)
+      : 4.6 + standBack - (walk ? Math.max(this.shoulder.closer, 1.79 * detail) : 0) + pull + (this.walking ? 0 : 1.8 * this.shake)
     if (this.leavingDoor) {
       this.dist = this.shoulder.pullAway(this.cam.position, this.focus, D, this.dist, want, this.viewAge, dt)
       return this.finish(58, dt, this.reveal < 1 ? this.backOut(target) : 0)
@@ -412,7 +413,7 @@ export class Rig {
     this.threshold = Math.max(0, this.threshold - dt / 0.46)
     if (framing || rising) previous.copy(this.cam.quaternion)
     const extra = this.calm ? 0 : clamp((speed - 12) / 32) * (20 - 9 * lean) + (this.walking ? 0 : 7 * this.shake)
-    this.finish(58 + 6 * field + extra - (7 + 7 * clamp(this.cam.aspect - .55)) * lighting, dt, Math.max(near, this.threshold), !!walk)
+    this.finish(58 + 6 * field + extra - (7 + 7 * clamp(this.cam.aspect - .55)) * detail, dt, Math.max(near, this.threshold), !!walk)
     // The lens cuts inside a fast turn, so it has to pivot faster than the boom.
     if (framing || rising) this.cam.quaternion.copy(previous.rotateTowards(this.cam.quaternion, dt * 5.4 + 2 * pan))
     // On foot the shoulder sweep already stops short of walls. Someone

@@ -51,7 +51,8 @@ export class Dashboard {
       if (!pane.lean) continue
       const rear = !pane.screen
       const mount = new THREE.Group()
-      mount.applyMatrix4(local)
+      mount.matrixAutoUpdate = false
+      mount.matrix = local
       this.parts.add(mount)
       for (const x of rear ? [0] : [-BLADE.offset * pane.w, 0]) {
         const arm = prototype('wiper', b => {

@@ -29,6 +29,7 @@ export function vehicle(site: Site, spec: ThingSpec, grudges: Grudges,
   }, landing))
   car.spec.collision?.fit(car)
   for (const door of axles?.doors ?? []) door.fit(site.physics, car)
+  for (const panel of axles?.covers ?? []) panel.fit(site.physics, car)
   return car
 }
 

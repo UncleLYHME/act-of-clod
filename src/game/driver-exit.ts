@@ -29,6 +29,8 @@ export class DriverExit {
   private time = 0
   private taken = false
 
+  private readonly alreadyOpen: boolean
+
   constructor(w: FlingWorld, car: Thing, path: Boarding, at: THREE.Vector3, yaw: number) {
     this.w = w
     this.car = car
@@ -36,6 +38,7 @@ export class DriverExit {
     this.at = at
     this.yaw = yaw
     this.appearance = car.appearance
+    this.alreadyOpen = path.door.angle > 0
     this.exit = new Boarding(path.door, path.seat, 0, false, true)
   }
 
@@ -68,7 +71,7 @@ export class DriverExit {
     // Release the car to its tyres at the latch, before a swinging
     // kinematic door can push the boarding camera back against the sill.
     if (before < pause) {
-      const t = Math.min(pause, swingDoor(w.sound, car, path, before, false, h))
+      const t = Math.min(pause, swingDoor(w.sound, car, path, before, false, h, this.alreadyOpen))
       if (this.taken || t < OUTER_LATCH) return t
       if (!this.room()) return null
       const rider = w.town.life.traffic.take(car, w.town.parked)
@@ -82,7 +85,7 @@ export class DriverExit {
     if (this.time < resume) {
       const was = this.time
       this.time += h
-      path.swing(Math.min(.4, pause + this.time / BOARD_SECONDS))
+      path.swing(this.alreadyOpen ? .4 : Math.min(.4, pause + this.time / BOARD_SECONDS))
       for (const mark of [.67, .88, 1.17, 1.46]) {
         if (was < mark && this.time >= mark) w.sound.play('step', { at: mark < 1 ? this.at : this.end, k: .35 })
       }

@@ -77,6 +77,8 @@ Press **Z** to put the hook away. Finished pairs stay connected. Equip the hook 
 
 Stand beside a parked car or van and **hold E** until the bar fills. Or tap **E** twice within two seconds. The first tap shows the vehicle’s name. If you change your mind, walk away or let the bar run out. Once you confirm, Gary opens the door, climbs in and pulls it shut. Try the other side if the door is blocked.
 
+Tap **B** beside a handle to open or close just that door. Try it at the front to check the engine or round the back to lift the trunk. Panel vans have a service flap and two separate cargo doors. You can leave a door open and walk away. Pulling away swings the panels shut.
+
 Wait for traffic to stop and walk up to the driver’s door. When **Steal** appears, hold **E** or tap it twice. Gary steps aside for the driver, then climbs in. You get the same car, dents, broken windows, passengers and all. If you park it and come back, use **Get in**.
 
 Your total is at the top left and the map is at the top right. Once you’re in the driver’s seat, your gear and speed appear at the bottom left. Choose **Settings → More → Speed** to switch between **km/h** and **mph**. The dashboard needle, parked car details, speed dares and claim form all use your choice.
@@ -156,6 +158,7 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Dive | F | RB / R1 | **Dive** |
 | Open or close a door | E | B / Circle | **Open** or **Close** |
 | Take or release the mower | E | B / Circle | **Mow** or **Let go** |
+| Open or close a car door, hood or trunk | B | Tap D-pad right | **Open** or **Close** |
 | Enter, steal or leave a vehicle | Hold E or tap twice | Hold B / Circle or tap twice | Hold or double-tap **Get in**, **Steal** or **Exit** |
 | Take the nozzle, fill, stop or hang it up | E | B / Circle | **Nozzle**, **Fill**, **Stop** or **Return** |
 | Start or stop pouring | Q or left button | LB / L1 | **Pour** or **Stop** |
@@ -234,6 +237,7 @@ node tools/indoors.mjs           # check every room and staircase in a quiet tow
 node tools/handles.mjs           # check fingers, briefcase, lever and camera through a swing
 node tools/thresholds.mjs        # open, cross and close every door from both sides
 node tools/boarding.mjs          # drive, climb in and out, try blocked doors and broken windows
+node tools/car-panels.mjs 60     # side doors, glass, covers and van cargo doors
 node tools/steal.mjs 60          # stop traffic, take a car and get back in after parking
 node tools/fuel.mjs 60           # run dry, brake, get out and take the flatbed
 node tools/fuel-map.mjs 60       # pin Fuel and follow the compass in from either direction

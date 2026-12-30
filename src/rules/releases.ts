@@ -15,6 +15,7 @@ export const RELEASES: readonly [Release, ...Release[]] = [
     notes: [
       { kind: 'new', text: 'Running low? Open the map with M and choose Fuel. Park between the pumps. Get out, tap E at the nozzle and tap E again at the gold cap. Walk it back to the same pump and tap E to hang it up.' },
       { kind: 'new', text: 'With the nozzle in hand, tap Q to pour a trail as you walk. Tap Q to stop, then X beside the trail to crouch and flick your lighter. Try again if it sputters out.' },
+      { kind: 'new', text: 'Tap B beside a stopped car to open or close a door. Lift the hood to see the engine, check the trunk or look inside a delivery van.' },
       { kind: 'new', text: 'Pull too hard and the nozzle snaps off. The loose hose keeps spraying. Watch where you point that lighter.' },
       { kind: 'new', text: 'Run dry and you can push. Tap E behind the car, steer with WASD and brake with Space. Too far to walk? Call a tow for a quarter tank.' },
       { kind: 'new', text: 'Wait for a car to stop. Hold E or tap twice at the driver’s door to steal it. The driver has a few things to say about that.' },

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Capsule } from '@dimforge/rapier3d-compat'
+import type { Capsule, Collider } from '@dimforge/rapier3d-compat'
 import type { Controls } from '../core/input.ts'
 import { RAPIER, WALKABLE, type Physics } from '../physics/physics.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
@@ -15,16 +15,16 @@ export const SLOPE = .95
 
 /** Nearest place with room for the whole walking capsule. A quick rise
  * must fit right here. Only a stranded walker can shunt loose things. */
-export function standingRoom(physics: Physics, shape: Capsule, near: THREE.Vector3, maxFloor: number, local: boolean): THREE.Vector3 | null {
+export function standingRoom(physics: Physics, shape: Capsule, near: THREE.Vector3, maxFloor: number, local: boolean, omit?: Collider): THREE.Vector3 | null {
   const { world } = physics
   const rings = local ? [0, .45] : [0, .45, .9, 1.5, 2.3, 3.2]
   const filters = local ? [F.EXCLUDE_SENSORS] : [F.EXCLUDE_SENSORS, F.EXCLUDE_SENSORS | F.EXCLUDE_DYNAMIC]
   for (const flags of filters) for (const far of rings) for (let i = 0; i < (far ? 8 : 1); i++) for (const lift of [.95, 1.7]) {
     const a = (i / 8) * Math.PI * 2
     P.set(near.x + Math.sin(a) * far, near.y + lift, near.z + Math.cos(a) * far)
-    if (world.intersectionWithShape(P, upright, shape, flags, WALKABLE)) continue
-    if (clear(physics, V.copy(near).setY(near.y + .25), P) < 1) continue
-    const hit = world.castShape(P, upright, V.set(0, -1, 0), shape, .02, 3, true, flags, WALKABLE)
+    if (world.intersectionWithShape(P, upright, shape, flags, WALKABLE, omit)) continue
+    if (clear(physics, V.copy(near).setY(near.y + .25), P, omit && (c => c !== omit)) < 1) continue
+    const hit = world.castShape(P, upright, V.set(0, -1, 0), shape, .02, 3, true, flags, WALKABLE, omit)
     // A bin or door grazing the capsule can register at time zero.
     if (!hit || hit.normal1.y < Math.cos(SLOPE)) continue
     const y = P.y - hit.time_of_impact - TALL / 2
