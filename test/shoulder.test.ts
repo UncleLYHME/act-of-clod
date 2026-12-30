@@ -10,6 +10,42 @@ import { Rig } from '../src/game/camera.ts'
 await RAPIER.init()
 Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800 })
 
+test('greeting beside a window uses the clear shoulder without turning the controls or losing the player', () => {
+  const physics = new Physics(), { world } = physics
+  const pane = new Thing(physics, { name: 'Shopfront', nature: 'glass', cover: 'building', value: 0,
+    at: [-1.1, 1.5, 2], shapes: [{ kind: 'box', half: [.05, 1.5, 2] }] })
+  physics.add(pane)
+  world.step()
+  const at = new Vector3(0, .88, 0), still = new Vector3()
+  const walk = { at, slope: null, gesture: .67 }
+  for (const hz of [30, 60, 120]) for (const mode of ['automatic', 'calm', 'manual']) {
+    const cam = new PerspectiveCamera(58, 1.6), rig = new Rig(cam, physics)
+    rig.onFoot(at, 0)
+    rig.calm = mode === 'calm'
+    for (let i = 0; i < hz; i++) {
+      const x = mode === 'manual' && i === 0 ? .03 : 0
+      rig.follow(at, still, { x, y: 0 }, 1 / hz, null, null, walk)
+      assert.equal(rig.heading, mode === 'manual' ? .03 : 0)
+      assert.equal(rig.reveal, 1)
+    }
+    if (mode === 'automatic') assert.ok(cam.position.x > 1.48, 'person hidden behind the player')
+    else assert.ok(Math.abs(cam.position.x) < .15, mode)
+    for (let i = 0; i < hz * 2; i++) rig.follow(at, still, { x: 0, y: 0 }, 1 / hz, null, null, { at, slope: null })
+    assert.ok(Math.abs(cam.position.x) < .15, 'shoulder stayed out after the wave')
+  }
+  world.free()
+})
+
+test('a kick can take over the angle from an unfinished wave', () => {
+  const physics = new Physics(), shoulder = new Shoulder(physics)
+  const at = new Vector3(0, .88, 0)
+  for (const gesture of [.09, -1.02]) {
+    for (let i = 0; i < 30; i++) shoulder.glance({ at, slope: null, gesture }, 0, -.125, 1, false, 1 / 60, 1.6)
+    assert.ok(Math.abs(gesture - shoulder.offset) < .046, 'kept the previous angle')
+  }
+  physics.world.free()
+})
+
 test('a car passing behind a door handle draws the camera in before its roof cuts across the shot', () => {
   for (const hz of [30, 60, 120]) {
     const physics = new Physics(), { world } = physics, shoulder = new Shoulder(physics)

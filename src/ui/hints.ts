@@ -8,7 +8,7 @@ export type Moment =
   | { kind: 'boarding' }
   | { kind: 'pulling' }
   | { kind: 'aim'; off: boolean }
-  | { kind: 'foot'; ride?: Ride; car?: 'Get in' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning' }
+  | { kind: 'foot'; ride?: Ride; car?: 'Get in' | 'Open' | 'Close' | 'Mow' | 'Let go' | null; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean }
   | { kind: 'driving'; car: 'Exit'; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
   | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
@@ -38,7 +38,6 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
     if (m.flip === 'turning') return []
     if (m.flip === 'ready') return [[key('Space', 'A', '✕'), 'Flip', true], [key('S + Space', '↓ + A', '↓ + ✕'), 'Backflip', true]]
     if (m.highDive) return [[key('F', 'RB', 'R1'), 'High dive', true], smack, map]
-    if (m.car === 'Open' || m.car === 'Close') return [act(m.car), smack, map]
     if (m.car === 'Let go') return [act(m.car), [key('W S', 'Stick ↕'), 'Push / pull', true], steer]
     if (m.ride) {
       const { exit, action } = m.ride
@@ -47,6 +46,12 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       return [action ? [key('Q', 'LB', 'L1'), action, true] : look, move, jump]
     }
     const use = m.car === 'Get in' ? handle(m.car) : m.car ? act(m.car) : jump
+    if (m.wave || m.kick) {
+      const wave: Hint = [key('H', 'Click LS', 'L3'), 'Wave', true]
+      const kick: Hint = [key('X', 'Click RS', 'R3'), 'Kick', true]
+      return [m.car ? use : smack, m.wave ? wave : kick, m.wave && m.kick ? kick : map]
+    }
+    if (m.car === 'Open' || m.car === 'Close') return [use, smack, map]
     if (phase === 'first') return [[key('W A S D', 'Left stick'), 'Walk', true], [key('Shift', 'RT', 'R2'), 'Run'], use, smack, help]
     return [use, smack, map]
   }

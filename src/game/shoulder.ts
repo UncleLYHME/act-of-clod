@@ -6,6 +6,7 @@ import type { Thing } from '../physics/thing.ts'
 import { besideCar, GROUPS } from './overlook.ts'
 import { leanToGlass, type Lookout } from './cabin-view.ts'
 import { LatchView } from './latch-view.ts'
+import { gestureView } from './gesture-view.ts'
 
 const STILL = { x: 0, y: 0, z: 0, w: 1 }, UP = new THREE.Vector3(0, 1, 0)
 const LENS = new RAPIER.Ball(.32), EYE = new RAPIER.Ball(.23), BODY = new RAPIER.Ball(.39)
@@ -28,6 +29,7 @@ export interface FootView {
   lookout?: Lookout
   valve?: number
   sidestep?: number
+  gesture?: number
   panorama?: boolean
   hand?: THREE.Vector3
   atLatch?: boolean
@@ -124,6 +126,7 @@ export class Shoulder {
   private manual = false
   private window = 0
   private holdSide = false
+  private gesture?: { request: number; angle: number }
   private panning = 0
   private orbitLeft = 0
   private takeoff = Infinity
@@ -138,6 +141,7 @@ export class Shoulder {
     this.manual = false
     this.window = 0
     this.holdSide = false
+    this.gesture = undefined
   }
 
   /** Look down at the brass while reaching. An explicit Close brings the
@@ -199,6 +203,11 @@ export class Shoulder {
     const across = turn ? .66 : jamb ? .47 : 1
     // Take over from the current picture. Unwinding the angle here
     // could overpower a small turn, or swing sideways on a tilt.
+    if (walk?.gesture === undefined || calm || walk.slope !== null) this.gesture = undefined
+    else if (walk.gesture !== this.gesture?.request) {
+      const angle = gestureView(this.physics, walk.at, yaw, pitch, walk.gesture, this.scenery)
+      this.gesture = { request: walk.gesture, angle }
+    }
     const side = walk?.mowing && turn ? .475 : this.sidestep(walk, idle, calm, dt)
     // Rise before swinging past the station canopy. Take over both
     // angles on manual input, or a tiny nudge would level the camera.
@@ -218,11 +227,12 @@ export class Shoulder {
       this.holdSide = false
       return 0
     }
-    if ((walk.sidestep !== undefined || walk.valve !== undefined) && idle === 0) this.holdSide = true
-    if (!this.holdSide) return idle > .21 ? walk.sidestep ?? 0 : 0
+    const angle = this.gesture?.angle ?? walk.sidestep
+    if ((angle !== undefined || walk.valve !== undefined) && idle === 0) this.holdSide = true
+    if (!this.holdSide) return idle > .21 ? angle ?? 0 : 0
     // Move the actual angle, not a target ahead of it. Any new input
     // can interrupt the pan right up to the frame it reaches centre.
-    if (walk.sidestep === undefined && walk.valve === undefined && idle > .21) {
+    if (angle === undefined && walk.valve === undefined && idle > .21) {
       this.offset -= clamp(this.offset, -dt * 1.2, dt * 1.2)
       this.holdSide = this.offset !== 0
     }
@@ -418,7 +428,9 @@ export class Shoulder {
     // No useful third-person view in a narrow gap. Require extra space
     // to pull back out so a small change cannot toggle the shot.
     if (free < (descent ? 1.46 : last < 2 ? 2.75 : 2.3)) return 0
-    if (!turn || !dt) return free
+    // The gesture has a fixed stopping point. Looking past it could
+    // retract the lens all the way to a first-person view for no reason.
+    if (!turn || !dt || this.gesture !== undefined && !this.holdSide) return free
     // On a pan, start folding the boom just before it meets a corner.
     D.copy(dir).applyAxisAngle(UP, clamp(-turn * .24 / dt, -.55, .55))
     // Any lift left over from a car will be mostly gone by then.

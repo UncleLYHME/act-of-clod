@@ -239,6 +239,8 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
 .thumb.cancel { right: 178px; bottom: 44px; font-size: 13px; }
 .thumb.flop { right: 24px; bottom: 24px; width: 98px; height: 98px; background: var(--marker); font-size: 21px; }
 .thumb.smack { right: 24px; bottom: 134px; }
+.thumb.wave { right: 24px; bottom: 222px; }
+.thumb.kick { right: 222px; bottom: 106px; }
 .thumb:is(.hang, .board) { right: 134px; bottom: 20px; }
 .thumb.board:has(svg) { background: var(--ok); color: white; align-content: center; }
 .thumb.board svg { width: 28px; height: 23px; fill: currentColor; pointer-events: none; }
@@ -247,8 +249,8 @@ h2 { font: 32px/1.1 var(--shout); margin: 0; text-wrap: balance; }
 .thumb.lights svg { width: 27px; height: 24px; fill: currentColor; pointer-events: none; }
 .thumb.lights[aria-pressed='true'] { background: var(--ok); color: white; }
 .thumb.pose { right: 116px; bottom: 106px; }
-.thumb.smack:not([hidden]) ~ .rage { right: 116px; bottom: 106px; }
-.thumb.smack:not([hidden]) ~ .pose { right: 116px; bottom: 192px; }
+.thumb.smack:not([hidden]) ~ .rage { right: 134px; bottom: 106px; }
+.thumb.smack:not([hidden]) ~ .pose { right: 222px; bottom: 20px; }
 .thumb.rage { right: 24px; bottom: 134px; background: var(--stamp); color: #fff6e2; font-size: 12px; }
 .thumb.stop { right: 12px; top: 12px; width: 48px; height: 48px; border-radius: 12px; font-size: 18px; }
 .thumb.finish { right: 72px; top: 12px; width: auto; height: 48px; padding: 0 16px; border-radius: 12px; }

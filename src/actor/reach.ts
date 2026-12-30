@@ -87,6 +87,12 @@ export class Handover {
   }
 }
 
+function greet(pose: Pose, k: number): void {
+  const ease = THREE.MathUtils.lerp
+  pose.waist = [pose.waist[0], ease(pose.waist[1], -.14, k), pose.waist[2] + .076 * k]
+  pose.neck = [pose.neck[0] - .04 * k, ease(pose.neck[1], .14, k), pose.neck[2] - .126 * k]
+}
+
 /** Shorten the case swing on approach, then turn the shoulders into
  * the pull. Leave the other hand clear of the latch. */
 export function prepareReach(pose: Pose, hips: THREE.Vector3, yaw: number, tuck: number, reach?: Reach, left = false): void {
@@ -101,6 +107,7 @@ export function prepareReach(pose: Pose, hips: THREE.Vector3, yaw: number, tuck:
   }
   if (!reach) return
   const k = reach.weight, side = reach.side === 'L' ? 1 : -1
+  if (reach.waving) return greet(pose, k)
   if (reach.brace) {
     pose.waist = [ease(pose.waist[0], .27, k), pose.waist[1] * (1 - k), pose.waist[2] * (1 - k)]
     pose.neck = [ease(pose.neck[0], .025, k), pose.neck[1], pose.neck[2]]
@@ -109,11 +116,13 @@ export function prepareReach(pose: Pose, hips: THREE.Vector3, yaw: number, tuck:
   if (reach.sweep !== undefined) {
     // Wind the free shoulder back, then bring the chest through with
     // the palm. For something low, bend from the hips above fixed feet.
-    const lead = reach.sweep * k, low = clamp((hips.y + .31 - reach.at.y) * 2.2)
+    const wave = reach.other?.waving ? reach.other.weight : 0
+    const lead = reach.sweep * k * (1 - wave), low = clamp((hips.y + .31 - reach.at.y) * 2.2)
     const far = THREE.MathUtils.smoothstep(direction.copy(reach.at).sub(hips).setY(0).length(), .32, .75)
     const tilt = lead * (.27 * far + .39 * low)
     pose.waist = [pose.waist[0] + tilt, pose.waist[1] - lead * (.38 + .43 * far), pose.waist[2] + .085 * lead]
     pose.neck = [pose.neck[0] - .58 * tilt, pose.neck[1] + .48 * lead, pose.neck[2]]
+    if (wave) greet(pose, wave)
     return
   }
   const behind = THREE.MathUtils.smoothstep(-direction.copy(reach.at).sub(hips).applyAxisAngle(down, yaw).z, -.2, .08)
@@ -144,13 +153,15 @@ export class Reach {
   trail = 0
   /** Signed lead of the striking shoulder, from wind-up to follow-through. */
   sweep?: number
+  waving = false
   /** Square both shoulders behind a moving handle. */
   brace = false
   /** A swinging latch can move beyond the span of a straight arm. */
   follow = false
   handoff?: 'pass' | 'lift'
   scale = 1
-  /** A second hand can meet the first on the briefcase handle. */
+  /** Solved second. The other hand can meet a briefcase handle, or
+   * the same arm can ease out of a wave over a new reach. */
   other?: Reach
 
   /** Rotate at the shoulder and elbow, keeping both bone lengths even if
@@ -176,7 +187,8 @@ export class Reach {
     // Keep the elbow pointing out as the wrist passes the hip.
     // A case going through a car door leads with the elbow to clear
     // the rear pillar, then comes back in to rest against the hip.
-    if (this.handoff) bend.set((.94 - .96 * this.trail) * side, -.18 - .48 * this.trail, -.95 + 1.76 * this.trail)
+    if (this.waving) bend.set(.92, -.49, -.32).applyQuaternion(facing)
+    else if (this.handoff) bend.set((.94 - .96 * this.trail) * side, -.18 - .48 * this.trail, -.95 + 1.76 * this.trail)
       .applyQuaternion(facing)
     else bend.set(side * (.52 - .37 * this.trail), -1 + .52 * this.trail, -.48 - 1.02 * this.trail)
       .applyQuaternion(body.get('chest')!.q)
@@ -197,7 +209,7 @@ export class Reach {
       direction.copy(along).multiplyScalar(length).addScaledVector(bend, out).normalize().applyQuaternion(local)
       // The carrying forearm can point straight up. Aim from horizontal
       // here to keep a half turn out of the cuff and wrist.
-      if (this.handoff === 'lift' && q === lower.q) turn.setFromUnitVectors(forward, direction).multiply(horizontal)
+      if ((this.handoff === 'lift' || this.waving) && q === lower.q) turn.setFromUnitVectors(forward, direction).multiply(horizontal)
       else turn.setFromUnitVectors(down, direction)
       q.slerp(turn.premultiply(facing), this.weight)
     }

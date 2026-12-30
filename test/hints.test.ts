@@ -25,6 +25,16 @@ test('no keyboard prompts during transfers or on touch', () => {
   assert.deepEqual(hints('touch', driving), [])
 })
 
+test('people prompt only the available interactions, leaving doors and vehicles usable', () => {
+  assert.deepEqual(short({ wave: true }), ['Q Smack', 'H Wave', 'M Street map'])
+  assert.deepEqual(short({ kick: true }), ['Q Smack', 'X Kick', 'M Street map'])
+  assert.deepEqual(short({ wave: true, kick: true }), ['Q Smack', 'H Wave', 'X Kick'])
+  assert.deepEqual(short({ car: 'Open', wave: true, kick: true }), ['E Open', 'H Wave', 'X Kick'])
+  assert.equal(short({ car: 'Get in', kick: true })[0], 'Hold E Get in')
+  assert.deepEqual(hints('pad', { kind: 'foot', wave: true, kick: true }).map(([k]) => k), ['LB', 'Click LS', 'Click RS'])
+  assert.deepEqual(short({ wave: true, kick: true, flip: 'ready' }), ['Space Flip', 'S + Space Backflip'])
+})
+
 test('only offer a second jump while there is room to flip', () => {
   const ready = { kind: 'foot', flip: 'ready' } as const
   assert.deepEqual(short(ready), ['Space Flip', 'S + Space Backflip'])

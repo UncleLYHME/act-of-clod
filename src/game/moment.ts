@@ -24,7 +24,7 @@ export function playMoment(game: Game, f: Fling): Moment {
     // Between the last turn and touchdown the feet still can't push off.
     if (game.walker.flips.attempted) return { kind: 'foot', flip: 'turning' }
     const car = drive.nearby ? 'Get in' : doorway.action ?? mowing.action
-    return { kind: 'foot', car, inside: !!guide.inside, highDive: foot.highDive, ride: car ? undefined : rideCue(game) }
+    return { kind: 'foot', car, ...foot.company, inside: !!guide.inside, highDive: foot.highDive, ride: car ? undefined : rideCue(game) }
   }
   const down = foot || f.settled > (f.strolling ? .2 : .5)
   const again = f.strolling ? mode.id === 'roam' ? 'Restart free roam' : 'Back to the sling'

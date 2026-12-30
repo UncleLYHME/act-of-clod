@@ -13,6 +13,8 @@ export const RELEASES: readonly [Release, ...Release[]] = [
   {
     version: '0.7', date: '2026-12-30', title: 'Handle with care',
     notes: [
+      { kind: 'new', text: 'Press H on foot to wave. Catch someone’s eye and they might wave back, even through a shop window.' },
+      { kind: 'new', text: 'Step close and press X to kick. A quick sidestep can leave you swinging at thin air.' },
       { kind: 'new', text: 'Step off the sling and follow the gold EXIT arrows through Clod Mutual HQ. You can walk all the way down to the street and back up.' },
       { kind: 'new', text: 'Tap Jump again in midair to flip. Hold back as you tap for a backflip. Take a running jump and land on clear pavement to roll out of a big drop.' },
       { kind: 'better', text: 'Look up outside Plaice Holder at number 16. Three movers brace their feet and pull a grand piano up an inch at a time.' },

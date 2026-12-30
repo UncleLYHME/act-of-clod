@@ -9,6 +9,7 @@ import type { Doors } from '../world/doors.ts'
 import type { Glassworks } from '../world/glassworks.ts'
 import type { FireAlarm } from '../world/fire-alarm.ts'
 import { Crowd } from './crowd.ts'
+import { company, type Company } from './greeting.ts'
 import { Appliances } from './appliances.ts'
 import { Displays } from './displays.ts'
 import { Bees } from './bees.ts'
@@ -112,6 +113,10 @@ export class Life {
     this.hoist.scare(at, radius)
     this.regulars.scare(at, radius)
     this.site.trees.scare(at, radius * 0.5)
+  }
+
+  company(pos: THREE.Vector3, yaw: number): Company {
+    return company(this.site.physics, pos, yaw, this.streets.people, this.residents.people, this.site.extras)
   }
 
   /** Metres from which people indoors are worth drawing. */

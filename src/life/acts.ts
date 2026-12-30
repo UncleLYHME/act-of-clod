@@ -1,4 +1,5 @@
 import { carryBroom, sweep } from './broom.ts'
+import { waveBack, type Reply } from './greeting.ts'
 import type { Prop } from './body.ts'
 import { still, type Limbs } from './crowd.ts'
 import type { Gait } from './looks.ts'
@@ -135,7 +136,7 @@ const BUSY_HANDS: ReadonlySet<Act> = new Set<Act>(['stand', 'walk', 'run', 'gawp
 
 const WANT = still()
 /** Move `l` towards what `act` looks like at `t`. `rate` is how quickly: 60 is at once. */
-export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate: number, dt: number, look = { turn: 0, nod: 0 }, inChair = false, brace = 0): void {
+export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate: number, dt: number, look = { turn: 0, nod: 0 }, inChair = false, brace = 0, reply?: Reply): void {
   const w = WANT
   // field by field: this runs for everybody in town, every frame, and a loop over names is five times as slow
   w.armL = w.armR = w.elbowL = w.elbowR = w.legL = w.legR = w.kneeL = w.kneeR = w.turn = w.nod = w.up = w.lean = w.roll = w.spin = w.waist = 0
@@ -185,6 +186,7 @@ export function perform(l: Limbs, act: Act, t: number, g: Gait, prop: Prop, rate
       w.outR += (0.07 - w.outR) * brace
     }
   }
+  if (reply) waveBack(w, reply)
   const k = 1 - Math.exp(-rate * dt)
   l.armL += (w.armL - l.armL) * k; l.armR += (w.armR - l.armR) * k; l.elbowL += (w.elbowL - l.elbowL) * k; l.elbowR += (w.elbowR - l.elbowR) * k
   l.legL += (w.legL - l.legL) * k; l.legR += (w.legR - l.legR) * k; l.kneeL += (w.kneeL - l.kneeL) * k; l.kneeR += (w.kneeR - l.kneeR) * k

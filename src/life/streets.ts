@@ -156,6 +156,15 @@ export class Streets {
       if (actor.thing.state === 'loose') this.fallen(c)
       else if (actor.up) {
         if (door && c.mind.kind !== 'flee' && c.feet.letThrough(door, visitor!.pos, h)) continue
+        // Wait for a greeting on the pavement. Leave room to walk
+        // past, and never hold up a crossing or a doorway.
+        if (actor.reply && walking && (actor.at.distanceToSquared(visitor.pos) > .9 ** 2 || Math.hypot(visitor.vel.x, visitor.vel.z) < .15) &&
+            (c.mind.kind === 'walk' || c.mind.kind === 'idle') && !onRoad(actor.at.x, actor.at.z) &&
+            (!exiting || actor.at.distanceToSquared(exiting) >= 4)) {
+          actor.turn(Math.atan2(visitor.pos.x - actor.at.x, visitor.pos.z - actor.at.z), 7, h)
+          c.feet.wait('stand', h)
+          continue
+        }
         if (walking && c.mind.kind !== 'flee' && c.feet.giveWay(visitor.pos, visitor.vel, h)) {
           const next = c.route[0]
           if (next !== undefined && c.feet.passed(this.map.corner(next))) c.from = c.route.shift() ?? c.from

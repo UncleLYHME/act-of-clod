@@ -6,7 +6,7 @@ import type { Thing } from '../src/physics/thing.ts'
 
 // Two parked cars can have exactly the same model and name.
 const car = { name: 'Family hatchback' } as Thing, other = { name: car.name } as Thing
-const idle = { device: 'keys', tow: false, flop: false, smack: false, tantrum: false } as const
+const idle = { device: 'keys', tow: false, flop: false, smack: false, wave: false, kick: false, tantrum: false } as const
 const tap = { ...idle, use: 'KeyE' } as const
 const held = { ...tap, useHeld: 'KeyE' } as const
 const dt = 1 / 60
@@ -45,7 +45,7 @@ test('a single hold takes the same time at different frame rates and can never t
 test('releasing early, leaving reach or doing something else cancels a hold', () => {
   const reach = new VehicleUse()
   const down = { ...idle, useHeld: held.useHeld }
-  for (const stop of [null, { flop: true }, { smack: true }, { tantrum: true }, { tow: true }, { useCancelled: true }]) {
+  for (const stop of [null, { flop: true }, { smack: true }, { wave: true }, { kick: true }, { tantrum: true }, { tow: true }, { useCancelled: true }]) {
     assert.equal(reach.accept(car, false, frame(held, dt)), false)
     assert.equal(reach.accept(car, false, frame(down, .2)), false)
     assert.equal(reach.accept(stop ? car : null, false, frame({ ...down, ...stop }, .2)), false)

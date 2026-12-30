@@ -1,13 +1,56 @@
 import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
 import { FEET, RAPIER } from '../physics/physics.ts'
-import type { Boot } from '../actor/gait.ts'
+import type { Boot, Instep } from '../actor/gait.ts'
+import { extension, FULL_STRETCH, KNEE_UP, TOE, type FrontKick } from '../actor/front-kick.ts'
 import type { FlingWorld } from './fling.ts'
+import type { Contact } from './smack.ts'
 
 const ankle = new THREE.Vector3(), to = new THREE.Vector3()
+const toe = new RAPIER.Ball(TOE.radius), flat = new THREE.Quaternion()
+
+/** No target lock. Choose a leg at the start, then sweep the shoe again
+ * as it extends. The first solid surface, including glass, ends the kick. */
+function sweep({ physics, walker }: FlingWorld, yaw: number, left: boolean, distance: number) {
+  const dir = to.set(Math.sin(yaw), 0, Math.cos(yaw))
+  const side = left ? TOE.side : -TOE.side
+  ankle.set(dir.z * side, TOE.height - .88, -dir.x * side).add(walker.pos)
+  const hit = physics.world.castShape(ankle, flat, dir, toe, 0, distance, true, undefined, FEET,
+    undefined, undefined, c => physics.ownerOf(c)?.kind === 'thing')
+  if (!hit) return
+  const owner = physics.ownerOf(hit.collider)
+  if (owner?.kind !== 'thing' || owner.thing.state === 'gone') return
+  return { thing: owner.thing, distance: hit.time_of_impact, collider: hit.collider }
+}
+
+export function raiseKnee(w: FlingWorld, yaw: number): FrontKick {
+  const reach = (left: boolean) => {
+    const spot = sweep(w, yaw, left, TOE.reach)
+    return spot?.thing.cover === 'people' ? spot.distance : Infinity
+  }
+  return { kind: 'kick', time: 0, left: reach(true) < reach(false) }
+}
+
+export function extend(w: FlingWorld, boot: FrontKick, time: number, running: number, hit: (target: Contact) => void): void {
+  const before = boot.time
+  boot.time = time
+  if (boot.contact || time < KNEE_UP || before >= FULL_STRETCH) return
+  const spot = sweep(w, w.walker.yaw, boot.left, extension(time))
+  if (!spot) return
+  const { thing, distance, collider } = spot
+  boot.contact = { time, distance }
+  const centre = ankle.addScaledVector(to, distance)
+  const at = new THREE.Vector3().copy(collider.projectPoint(centre, false)?.point ?? centre)
+  if (thing.cover !== 'people') {
+    w.sound.play('thud', { at, k: .48 })
+    return
+  }
+  hit({ thing, at, dir: to.clone(), kick: 9.6 + clamp(running, 0, 8.8) * .26 })
+}
+
 /** Use the foot on the ball's side. Test again when the toe arrives so
  * a ball already moving away can beat the player to it. */
-export function atFoot(w: FlingWorld, yaw: number): Boot | undefined {
+export function atFoot(w: FlingWorld, yaw: number): Instep | undefined {
   const { physics, walker: me, town: { pitch } } = w
   if (!me.grounded || !pitch.inPlay) return
   const ball = pitch.ball, p = ball.body.translation()
@@ -26,7 +69,7 @@ export function atFoot(w: FlingWorld, yaw: number): Boot | undefined {
  * braking would dribble it away during the backswing. */
 export function plant(vel: THREE.Vector3, boot: Boot): void {
   const speed = Math.hypot(vel.x, vel.z)
-  const brake = clamp((boot.ahead - .55) * 24 / Math.max(.01, speed))
+  const brake = boot.kind === 'kick' ? 0 : clamp((boot.ahead - .55) * 24 / Math.max(.01, speed))
   vel.x *= brake
   vel.z *= brake
 }

@@ -58,7 +58,7 @@ export class Recovery {
     if (!this.back) {
       this.back = rig.bookmark()
       rig.forget()
-      foot.smack.stop()
+      foot.stopGestures()
       foot.doorway.stop()
       car.spec.collision?.springLoad(0)
       game.doll.root.visible = false

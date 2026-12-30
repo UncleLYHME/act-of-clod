@@ -93,6 +93,16 @@ try {
       need(taps.length >= 2 && taps[0][1] > calls[0][1] && taps[0][2] > taps[1][2] &&
         taps[0][3] * taps[1][3] < 0 && taps.every(c => Math.abs(c[3]) > .34), 'clapper missed rim')
       speeds.push(peak)
+      // Face the hind legs. The second startle comes from contact,
+      // even though the first knock has already been counted.
+      const rear = new THREE.Vector3(0, -.926, -1.49).applyQuaternion(body.home.q).add(body.body.translation())
+      g.stroll(rear, Math.PI - body.spec.ry, false, () => {})
+      sample(hz / 2, hz)
+      calls.length = 0
+      input.press('KeyX')
+      input.release('KeyX')
+      sample(hz, hz)
+      need(body.knocked && calls.some(c => c[0] === 'moo') && calls.some(c => c[0] === 'cowbell'), 'no reaction to a second hit')
     }
     g.play('roam')
     sample(12)

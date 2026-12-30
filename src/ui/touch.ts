@@ -26,7 +26,7 @@ export class TouchPad {
   private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
-  private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
+  private readonly buttons: Record<'tow' | 'car' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'wave' | 'kick' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
   private contextTip = false
   private steeringOnly = false
   private pose = 0
@@ -73,6 +73,8 @@ export class TouchPad {
       lights: make('lights', 'Lights', tap('KeyH')),
       pull: make('pull', 'Pull', ...hold('Pull'), true), cancel: make('cancel', 'Think again', tap('KeyC')),
       smack: make('smack', 'Smack', () => tap(this.driving ? 'KeyV' : 'KeyQ')()),
+      wave: make('wave', 'Wave', tap('KeyH')),
+      kick: make('kick', 'Kick', tap('KeyX')),
       flop: make('flop', 'Flop', ...hold('Space')), grab: make('hang', 'Grab', ...hold('Grab')), rage: make('rage', 'Tantrum', tap('KeyF')), done: make('finish', 'Finish', tap('Enter')), pause: make('stop', 'II', tap('KeyP')),
       pose: make('pose', 'Pose', () => {
         this.posing = !this.driving
@@ -183,11 +185,12 @@ export class TouchPad {
     const horn = m?.kind === 'driving' && m.horn
     const ride = m?.kind === 'foot' ? m.ride : undefined
     const flip = m?.kind === 'foot' ? m.flip : undefined, turning = flip === 'turning'
+    const wave = m?.kind === 'foot' && m.wave, kick = m?.kind === 'foot' && m.kick
     const air = m?.kind === 'flight' || m?.kind === 'down' ? m : null
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
     b.tow.hidden = !tow || !ground
-    const key = [moment, car, lit, pedals, view, horn, hints, off, flip, !!ride, ride?.cabin, ride?.exit, ride?.action,
+    const key = [moment, car, lit, pedals, view, horn, hints, off, flip, wave, kick, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key
@@ -224,6 +227,8 @@ export class TouchPad {
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     b.grab.hidden = !air?.grab
     b.smack.hidden = turning || !this.walking && !view
+    b.wave.hidden = !wave
+    b.kick.hidden = !kick
     b.smack.textContent = driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack'
     b.done.hidden = !ground && !air && !off
     b.rage.hidden = driving ? !horn : !ground && !air?.tantrum

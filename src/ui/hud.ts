@@ -70,6 +70,9 @@ export class Hud {
   private keyText = ''
   private lesson = ''
   private lessonLeft = 0
+  private offers = 0
+  private offerDevice?: Device
+  private offerLeft = 0
   private readonly practised = new Set<string>()
 
   constructor(parent: HTMLElement) {
@@ -123,6 +126,7 @@ export class Hud {
   begin(tally: string): void {
     this.directory.reset()
     this.lesson = ''
+    this.offers = 0
     this.handle.hidden = true
     this.tow.hidden = true
     this.root.classList.remove('flying', 'roaming', 'printed')
@@ -367,11 +371,21 @@ export class Hud {
     const general = moment?.kind === 'driving' ? moment.pedals === 'ready' && this.tow.hidden
       : moment?.kind === 'foot' && !moment.car && !moment.ride && !moment.highDive
     const lesson = general ? mode + phase : ''
+    // Reaching somebody is a new opportunity even if the reminder
+    // to wave has expired. Leaving them should not reteach walking.
+    const offers = general && moment?.kind === 'foot' ? (moment.wave ? 1 : 0) | (moment.kick ? 2 : 0) : 0
+    if (offers && (device !== this.offerDevice || (offers & ~this.offers))) {
+      this.offerDevice = device
+      this.offerLeft = 5
+    }
+    this.offers = offers
+    this.offerLeft -= dt
     if (lesson !== this.lesson) {
       this.lesson = lesson
       this.lessonLeft = 5
     }
-    const quiet = lesson && (this.lessonLeft -= dt) <= 0 && !(moment?.kind === 'foot' && moment.flip === 'ready')
+    this.lessonLeft -= dt
+    const quiet = lesson && (offers ? this.offerLeft : this.lessonLeft) <= 0 && !(moment?.kind === 'foot' && moment.flip === 'ready')
     const list = moment && this.handle.hidden && !quiet ? hints(device, moment, phase) : []
     const text = list.map((k) => k.join()).join()
     if (text === this.keyText) return

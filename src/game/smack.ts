@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { STRIKE, type Boot } from '../actor/gait.ts'
-import { atFoot, strike } from './kick.ts'
+import { FOOT_DOWN } from '../actor/front-kick.ts'
+import { atFoot, extend, raiseKnee, strike } from './kick.ts'
 import { PULL } from '../world/peal.ts'
 import { Reach } from '../actor/reach.ts'
 import { clamp, wrap } from '../core/math.ts'
@@ -18,6 +19,8 @@ export interface Contact {
   thing: Thing
   at: THREE.Vector3
   dir: THREE.Vector3
+  /** Speed of a boot, including the run-up before planting. */
+  kick?: number
 }
 
 /** One open-handed sweep. Aim at the closest part of each shape in the
@@ -77,10 +80,11 @@ export class Smack {
   boot?: Boot
 
   get reach(): Reach | undefined { return this.hand.weight ? this.hand : undefined }
-  get facing(): number | undefined { return this.t < .27 ? this.yaw : undefined }
+  get busy(): boolean { return this.t < (this.boot?.kind === 'kick' ? FOOT_DOWN : FINISH) }
+  get facing(): number | undefined { return this.t < (this.boot?.kind === 'kick' ? .37 : .27) ? this.yaw : undefined }
 
   start(heading: number, w?: FlingWorld): boolean {
-    if (this.t < FINISH) return false
+    if (this.busy) return false
     this.t = 0
     this.yaw = Math.PI - heading
     this.pressing = undefined
@@ -91,9 +95,15 @@ export class Smack {
     return true
   }
 
+  kick(heading: number, w: FlingWorld): boolean {
+    if (!w.walker.grounded || !this.start(heading, w)) return false
+    this.boot ??= raiseKnee(w, this.yaw)
+    return true
+  }
+
   /** A rider and their aim turn together with the floor. */
   turn(a: number): void {
-    if (this.t >= FINISH || !a) return
+    if (!this.busy || !a) return
     this.yaw += a
     if (this.t >= CONTACT) this.end.applyAxisAngle(up, a)
   }
@@ -107,13 +117,15 @@ export class Smack {
   }
 
   step(dt: number, w: FlingWorld, hit: (target: Contact) => void): void {
-    if (this.t >= FINISH) return this.stop()
+    if (!this.busy) return this.stop()
     const { walker: me, rig, sound } = w
     if (this.t === 0 && Math.abs(wrap(me.yaw - this.yaw)) > .88) return
     const prev = this.t, t = this.t += dt, h = this.hand
-    if (prev < .083 && t >= .083) sound.play('swish', { at: me.pos })
+    const swish = this.boot?.kind === 'kick' ? .138 : .083
+    if (prev < swish && t >= swish) sound.play('swish', { at: me.pos })
     if (this.boot) {
       if (!me.grounded) return this.stop()
+      if (this.boot.kind === 'kick') return extend(w, this.boot, t, this.running, hit)
       if (prev < STRIKE) {
         const near = atFoot(w, this.yaw)
         if (near) {
@@ -155,6 +167,7 @@ export class Smack {
     // Losing reach part way through a press must not skip ahead in the rebound.
     if (prev < CONTACT && t >= CONTACT && this.pressing) this.recoilAt += .054
     const swing = ease(t, .084, CONTACT), recoil = ease(t, this.recoilAt, .314)
+    h.other = undefined
     h.weight = ease(t, 0, .105) * (1 - ease(t, .24, FINISH))
     h.align = ease(h.weight, .03, .88)
     h.curl = .13 * (1 - swing) + .09 * recoil
@@ -174,11 +187,11 @@ export class Smack {
 
 /** A knock on a door stays a knock. A light object tips at the contact
  * point and can carry the claim on to the next thing it hits. */
-export function smack(f: Fling, w: FlingWorld, { thing: t, at, dir }: Contact): void {
+export function smack(f: Fling, w: FlingWorld, { thing: t, at, dir, kick }: Contact): void {
   const { spec } = t
-  const speed = 6.1 + clamp(w.walker.vel.dot(dir) * .32, 0, 2.7)
+  const speed = kick ?? 6.1 + clamp(w.walker.vel.dot(dir) * .32, 0, 2.7)
   const v = dir.clone().multiplyScalar(speed)
-  w.rig.kick(.23)
+  w.rig.kick(kick ? .34 : .23)
   if (t.brittle) {
     f.blame.on(t, true)
     f.shatter(t, v)
@@ -189,7 +202,7 @@ export function smack(f: Fling, w: FlingWorld, { thing: t, at, dir }: Contact): 
   const loose = t.state === 'loose' || spec.nature === 'loose'
   const light = !door && (spec.nature === 'bolted' || spec.nature === 'moved') && (spec.grip ?? 40) < speed * 5.4
   const bell = spec.mark === 'bell'
-  w.sound.play(door ? 'door' : spec.spring ? 'boing' : loose || light || bell ? 'slap' : 'thud', { at, k: speed * .101 })
+  w.sound.play(kick ? 'kick' : door ? 'door' : spec.spring ? 'boing' : loose || light || bell ? 'slap' : 'thud', { at, k: Math.min(1, speed * .101) })
   w.particles.burst('star', at, { n: 4, speed: 1.6, size: .046, life: .21, color: [0xffdf67, 0xfff3d4] })
   spec.onSmack?.(t, { at, v, speed, by: null })
   if (!loose && !light && !bell) return
@@ -197,11 +210,11 @@ export function smack(f: Fling, w: FlingWorld, { thing: t, at, dir }: Contact): 
   if (bell) spec.onStrike?.(t, { at, v, speed, by: null })
   if (light && !loose) t.loosen()
   if (t.body.isDynamic()) {
-    const impulse = Math.min(5.4, .69 * t.mass) * speed * (spec.handImpulse ?? 1)
+    const impulse = Math.min(kick ? 8.6 : 5.4, .69 * t.mass) * speed * (spec.handImpulse ?? 1)
     const p = t.body.worldCom()
     // Limit torque on small, hollow props like cups and signs.
-    const arm = at.clone().lerp(new THREE.Vector3(p.x, p.y, p.z), .47)
-    t.body.applyImpulseAtPoint(dir.clone().setY(.26).multiplyScalar(impulse), arm, true)
+    const arm = at.clone().lerp(new THREE.Vector3(p.x, p.y, p.z), kick ? .18 : .47)
+    t.body.applyImpulseAtPoint(dir.clone().setY(kick ? .43 : .26).multiplyScalar(impulse), arm, true)
   }
   if (t.knocked) return
   f.first(t, speed)

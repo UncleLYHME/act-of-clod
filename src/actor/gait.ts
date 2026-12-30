@@ -1,4 +1,5 @@
 import { clamp, lerp, wrap } from '../core/math.ts'
+import { frontKick, type FrontKick } from './front-kick.ts'
 import { bend, plant, type Grade, type Foot } from './grade.ts'
 import type { PersonId } from '../rules/people.ts'
 import type { Soles } from './soles.ts'
@@ -105,12 +106,13 @@ const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u
 
 /** A planted foot and one instep swing. Everything is in the frame of
  * the hips, in metres. Contact happens 175 ms after the wind-up starts. */
-export interface Boot { time: number; left: boolean; ahead: number; side: number; height: number }
+export interface Instep { kind?: 'ball'; time: number; left: boolean; ahead: number; side: number; height: number }
+export type Boot = Instep | FrontKick
 export const STRIKE = .175
 export const windUp = (t: number): number => ease(t / .088) * (1 - ease((t - .258) / .194))
 
-function swingLeg(m: Motion, boot: Boot, l: Foot, rFoot: Foot, across: number, along: number, sole: number): void {
-  const { time: t, left } = boot, { pose: p } = m
+function driveBall(boot: Instep) {
+  const t = boot.time
   const through = ease((t - .078) / (STRIKE - .078)), follow = ease((t - STRIKE) / .107)
   const k = windUp(t)
   const forward = clamp(boot.ahead - .357, .028, .526)
@@ -120,15 +122,23 @@ function swingLeg(m: Motion, boot: Boot, l: Foot, rFoot: Foot, across: number, a
     lift: lerp(.198, lift, through) + follow * (.485 - lift),
     pitch: lerp(.69, -.12, through) - .21 * follow,
   }
+  return { k, drive: through, shoe, side: lerp(.063, clamp(boot.side - .118, -.083, .22), through), follow }
+}
+
+function swingLeg(m: Motion, boot: Boot, l: Foot, rFoot: Foot, across: number, along: number, sole: number): void {
+  const { time: t, left } = boot, { pose: p } = m
+  const high = boot.kind === 'kick'
+  const { k, drive: through, shoe, side: reach, follow } = high
+    ? { ...frontKick(boot), side: 0, follow: 0 } : driveBall(boot)
   // Leave room for the front wheel or spring pad as the shoe
   // rolls from toe-down to heel-down through the strike.
   const clearance = sole ? sole + .017 + .097 * Math.abs(Math.sin(shoe.pitch)) : 0
   // Blending knee angles shortens the leg non-linearly. Solve both feet
   // at the blended hip height so neither sole dips on entry or recovery.
-  m.hips = lerp(m.hips, HIP + SOLE + .682 - .034 * Math.sin(t * Math.PI / .448), k)
+  m.hips = lerp(m.hips, HIP + SOLE + (high ? .686 + .011 * through : .682 - .034 * Math.sin(t * Math.PI / .448)), k)
   const place = (f: Foot, kicking: boolean, dir: number) => {
     const out = (f.out ?? 0) + .14 * Math.abs(dir) + clamp(f.forward, -.144, .144) * dir
-    const side = kicking ? lerp(.063, clamp(boot.side - .118, -.083, .22), through) : 0
+    const side = kicking ? reach : 0
     return leg({
       forward: lerp(f.forward * along, kicking ? shoe.forward : .008, k),
       lift: lerp(f.lift, kicking ? Math.max(clearance, shoe.lift) : sole, k),
@@ -142,8 +152,8 @@ function swingLeg(m: Motion, boot: Boot, l: Foot, rFoot: Foot, across: number, a
   r.thigh = [b.thigh, 0, b.roll]
   r.knee = b.knee
   m.ankles = [a.ankle, b.ankle]
-  p.waist = mix3(p.waist, [.136 - .189 * through, e * (.39 - .69 * through), e * .215], k)
-  p.neck = mix3(p.neck, [.426 - .37 * follow, -p.waist[1], -e * .153], k)
+  p.waist = mix3(p.waist, [high ? -.105 - .18 * through : .136 - .189 * through, e * (.39 - .69 * through), e * .215], k)
+  p.neck = mix3(p.neck, [high ? .34 : .426 - .37 * follow, -p.waist[1], -e * .153], k)
   p.arm = mix3(p.arm, [e * (.58 * through - .26), 0, left ? .49 : 1.12], k)
   r.arm = mix3(r.arm!, [-e * (.58 * through - .26), 0, .4], k)
 }

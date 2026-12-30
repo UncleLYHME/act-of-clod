@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Wave with **H** on foot. Someone who sees you can turn, wave back and carry on with their day. Even a shop window is fair game.
+- Step close and press **X** to kick. Your shoe stops at the first thing it hits. On a controller, click the left stick to wave or the right stick to kick. On a phone the buttons appear when there’s someone in sight or in reach.
 - Tap Jump again in the air to flip, or hold back as you tap for a backflip. Take a running jump off the roof and finish the turn over clear pavement to roll back onto your feet.
 - Walk from the sling roof to the street through Clod Mutual HQ. Hold forward on the gold arrows to follow the stairs or steer round each landing yourself.
 - Stay and watch after you break a pane. The glaziers walk round you, wait on the kerb for each other and check both lanes on the way to the shop.

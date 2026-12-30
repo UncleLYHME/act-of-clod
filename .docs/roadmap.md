@@ -10,7 +10,7 @@ read_when:
 
 # After Fare game
 
-The two street jobs, the walk down from the sling and rooftop flips are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
+The two street jobs, the walk down from the sling, rooftop flips, waving and kicking are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
 
 ## Order of work
 
@@ -43,9 +43,16 @@ Face the street and take a few steps before jumping. A second Jump press starts 
 
 Run `node tools/flips.mjs 60` and repeat at 30 and 120. Check the turn against a normal jump, the view past the edge, both landing outcomes and the spin after hitting a windowsill. Use `node tools/springs.mjs` to check that a fresh tap flips and a held button only bounces.
 
-## Things to try on foot
+## Meeting people in 0.7
 
-- **Wave and kick.** Wave to someone in sight and let them notice and wave back. Give kicks their own wind-up, foot contact and recovery so they feel different from a smack. Check a miss, a hit and a person just behind a wall.
+Face a passer-by and press **H** or click the left stick. Watch them look up and wave with their free hand, then go back to what they were doing. A pane of glass lets them see you. A closed door blocks the greeting.
+
+Get within a step and press **X** or click the right stick for a front kick. The first obstacle stops the shoe. A passer-by can still dodge during the wind-up. On touch, **Wave** and **Kick** appear in sight and in reach respectively. The stick clicks still control lights and camera in a car.
+
+Run `node tools/neighbours.mjs 60` at 30, 60 and 120 Hz. Check the greeting, a miss, an interruption, a walk-up and a single hit with the controller and touch buttons. Use `test/wave.test.ts` and `test/front-kick.test.ts` for sight lines, barriers and shoe contact.
+
+## Things to try on foot later
+
 - **Pick someone up.** Reach, lift, carry and set down a smaller person. Make the effort visible. Some people should be too heavy. They stay grounded while the player strains and lets go. Try stairs, a narrow doorway and a stumble while carrying.
 - **Grappling hook.** Aim at a visible anchor, cast a hook, feel the line take the weight, reel in, swing and release with momentum. Try a moving anchor and one that breaks away. Check corners so neither the line nor the player cuts through walls.
 

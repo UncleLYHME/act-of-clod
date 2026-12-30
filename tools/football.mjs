@@ -47,7 +47,7 @@ try {
     advance(159)
     need(pitch.inPlay && where().distanceTo(here) < .04, 'no restart')
     const before = left.claim.total
-    tap('KeyQ')
+    tap('KeyX') // The on-foot kick also drives a ball at your feet.
     advance(227)
     need(score() === '2–0' && before === left.claim.total, 'repeat score paid again')
     const opposite = start(.73, -1, 0, z - .12)

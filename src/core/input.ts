@@ -27,6 +27,8 @@ export interface Controls {
   flop: boolean
   jumpHeld: boolean
   smack: boolean
+  wave: boolean
+  kick: boolean
   changeView: boolean
   headlights: boolean
   /** Once per fling: everything at once. */
@@ -255,6 +257,8 @@ export class Input {
       lookY: this.dy * turn + look('KeyK', 'KeyI') * Math.PI * 0.5,
       pull: this.button || held('Space', 'Pull'), grab: (!driving && !walking && this.button) || held('ShiftLeft', 'ShiftRight', 'Grab'),
       smack: walking && hit('KeyQ', 'MouseLeft'),
+      wave: walking && hit('KeyH'),
+      kick: walking && hit('KeyX'),
       changeView: driving && hit('KeyV'),
       headlights: driving && hit('KeyH'),
       use: USE.find(code => this.tapped.has(code)), useHeld: USE.find(code => k.has(code)), useCancelled: hit('CancelUse'),
@@ -306,6 +310,8 @@ export class Input {
       c.grab ||= down(PAD.rt) || down(PAD.lt)
       c.tantrum ||= right || (!walking && left)
       c.smack ||= walking && left
+      c.wave ||= walking && lights
+      c.kick ||= walking && view
     }
     c.flop = tap(PAD.a) || c.flop
     c.jumpHeld ||= down(PAD.a)

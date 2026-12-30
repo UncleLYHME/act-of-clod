@@ -4,6 +4,7 @@ import type { Shape, Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
 import { RESIDENTS } from '../physics/physics.ts'
 import { ON_FOOT, perform, type Act } from './acts.ts'
+import { answering, type Reply } from './greeting.ts'
 import { type Floor, plantFeet, running, strideLength } from './stride.ts'
 import type { Prop } from './body.ts'
 import type { Crowd, Figure, Limbs } from './crowd.ts'
@@ -36,6 +37,7 @@ export class Actor {
   onHit: ((speed: number) => void) | null = null
   /** A hand pose timed to a moving prop, applied after the usual action. */
   gesture?: (pose: Limbs) => void
+  reply?: Reply
   /** Seconds since they were knocked over. */
   down = 0
   private t = 0
@@ -66,6 +68,7 @@ export class Actor {
       ...(o.indoors ? { indoors: true, groups: RESIDENTS } : {}),
       skin: { place: (p, q) => { this.fig.p.copy(p); this.fig.q.copy(q) }, show: (on) => { this.fig.shown = on } },
       onKnock: (t, speed) => {
+        this.reply = undefined
         site.sound.play('yelp', { at: t.body.translation() })
         this.onHit?.(speed)
       },
@@ -102,6 +105,7 @@ export class Actor {
     this.eyes.turn = this.eyes.nod = this.brace = 0
     this.onHit = null
     this.gesture = undefined
+    this.reply = undefined
     this.thing.appear(this.at)
     this.was.x = NaN
     this.place()
@@ -109,6 +113,7 @@ export class Actor {
   }
   leave(): void {
     this.onHit = null
+    this.reply = undefined
     if (this.shown) this.thing.remove()
   }
   hold(prop: Prop): void {
@@ -194,6 +199,7 @@ export class Actor {
     const asleep = thing.state === 'home' && this.act === 'sleep'
     fig.blink = asleep ? Math.min(1, fig.blink + 4 * dt) : Math.max(0, fig.blink - 12 * dt, 1 - Math.abs(this.blink) * 11)
     if (thing.state === 'loose') {
+      this.reply = undefined
       fig.seated = false
       fig.plant = Math.max(0, fig.plant - dt * 8)
       this.down += dt
@@ -206,8 +212,9 @@ export class Actor {
     }
     const moving = ON_FOOT.has(this.act)
     if (!moving) this.t += dt
-    fig.face.react(this.act, this.t, dt)
-    perform(fig.limbs, this.act, this.t, who.gait, fig.prop, moving ? 16 : 9, dt, this.eyes, fig.seated, this.brace)
+    const reply = this.reply = answering(this, dt)
+    fig.face.react(reply ? 'wave' : this.act, reply?.age ?? this.t, dt)
+    perform(fig.limbs, this.act, this.t, who.gait, fig.prop, moving ? 16 : 9, dt, this.eyes, fig.seated, this.brace, reply)
     this.gesture?.(fig.limbs)
     fig.plant = moving ? Math.min(1, fig.plant + dt * 7) : Math.max(0, fig.plant - dt * 7)
     if (moving && dt > 0) {
