@@ -73,6 +73,7 @@ export class Guide {
   mowing = false
   here: Address | null = null
   inside: Inside | null = null
+  roof: Building | null = null
   flight: number | null = null
   tower: Ascent | null = null
   private readonly sights = attractions()
@@ -205,9 +206,9 @@ export class Guide {
     const progress = p.x < w.x ? along : 1 - along
     let lower = 0, distance = Infinity
     for (const f of this.here.floors) {
-      const above = this.here.floors[f.level + 1]
-      if (!above) continue
-      const error = Math.abs(p.y - 1.03 - f.y - (above.y - f.y) * progress)
+      const above = this.here.floors[f.level + 1]?.y ?? (building.spec.roof === 'bare' ? building.spec.h - .05 : undefined)
+      if (above === undefined) continue
+      const error = Math.abs(p.y - 1.03 - f.y - (above - f.y) * progress)
       if (error < distance) { lower = f.level; distance = error }
     }
     return lower
@@ -347,7 +348,8 @@ export class Guide {
     const across = p.x - w.x, depth = -p.z - HALL_END
     if (Math.abs(across) > FLIGHT || depth < -0.9 || depth > w.run + 0.75) return 0
     // The bottom and top landings only have one open flight.
-    if (depth < 0 && this.inside && (across > 0 ? !this.inside.level : this.inside.level + 1 >= (this.here?.floors.length ?? 0))) return 0
+    if (depth < 0 && this.inside && (across > 0 ? !this.inside.level :
+      b.spec.roof !== 'bare' && this.inside.level + 1 >= (this.here?.floors.length ?? 0))) return 0
     const lift = Math.min(1, (depth + 0.9) / 0.85, (w.run + 0.75 - depth) / 0.75)
     return -Math.sign(across) * Math.cos(yaw + b.spec.ry) * lift
   }
@@ -387,10 +389,14 @@ export class Guide {
         (drive?.car || walker.grounded && !walker.recovering)) this.recovery.offer = drive?.stranded
     this.mowing = !!fling.foot?.mowing.busy
     const wasInside = this.inside
-    this.inside = null
+    this.inside = this.roof = null
     for (const building of this.town.buildings) {
       const at = building.locate(this.at)
       if (at) { this.inside = { ...at, building }; break }
+      if (!this.vehicle && building.spec.roof === 'bare' && this.at.y > building.spec.h && building.near(this.at.x, this.at.z, 0)) {
+        this.roof = building
+        break
+      }
     }
     if (wasInside && !this.inside) this.directions?.reset()
     this.entrance = this.target ? this.door(this.target) : null

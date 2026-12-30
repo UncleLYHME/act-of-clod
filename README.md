@@ -49,7 +49,9 @@ Spot two people carrying a big sheet of glass? Break it and follow them to **Pan
 
 For a $4,000 high dive, climb the six flights of the clock tower. Smack the red pull with **Q** to ring the bell. When the rail drops, step onto the gold arrows and press **F** or tap **Dive**. Aim for the fountain.
 
-In One fling, press **E** to step off the sling onto the roof. You can also set out on foot where you landed after a claim. Damage on foot pays a quarter. To end a walk, press **Enter** and choose **Back to the sling**.
+In **One fling**, press **E** to step off the sling. Turn towards the gold **EXIT** arrows on the roof. Hold forward from the arrows to follow the bends down through Clod Mutual HQ. Look or sidestep to take over. With **Calm camera** on, steer round the bends yourself. Follow the gold line out through the street lobby, or take the same stairs back up to **R**.
+
+You can also set out on foot where you landed after a claim. Damage on foot pays a quarter. To end a walk, press **Enter** and choose **Back to the sling**.
 
 If an angry driver knocks you down, tap **W**, **↑** or **Space**. You can press it while you're falling. You'll roll to your feet once you land and have a moment to get away. Hold a direction to keep moving.
 

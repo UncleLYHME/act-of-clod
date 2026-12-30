@@ -10,8 +10,9 @@ import { awning, doorLeaf, doorPaint, doorStyles } from './joinery.ts'
 import { display, type Dressing } from './displays.ts'
 import { exitPlate, numberPlate } from './plates.ts'
 import { fieldNumber } from './plans.ts'
-import { boardroomAbove, FLIGHT, HALL_END, levelOf, plateOffset, rearBay, roomNumber, wellOf, type Well } from './interiors.ts'
-import { corridor, hallway, stairs } from './stairs.ts'
+import { boardroomAbove, FLIGHT, HALL_END, levelOf, openStair, plateOffset, rearBay, roomNumber, wellOf, type Well } from './interiors.ts'
+import { roofWalk, streetLine } from './roof-walk.ts'
+import { bend, corridor, hallway, stairs } from './stairs.ts'
 import { FireAlarm } from './fire-alarm.ts'
 import { hallEnd } from './hall-end.ts'
 import { DOOR, entrance, front, HALL, heap, holeFor, partition, partyWall, plainWall, roof, ROOM, slab, surround, WALL, type Bay, type Hole } from './facade.ts'
@@ -170,12 +171,18 @@ export class Shell {
       if (!c) hall.room = s.lighting.fitting(this.to(bay.x, bay.y1 - 0.36, -(ROOM + HALL_END) / 2), spec.ry, bay.y1 - bay.y0 - 0.5, bay.w)
       this.slabs[i] = this.piece(i, (b) => {
         slab(b, bay, 0, -ROOM, decor(i), f ? decor(i - cols * 2) : undefined)
-        b.inside(hall.room ?? 0, () => corridor(b, bay, hall, door, spec.tenants))
+        b.inside(hall.room ?? 0, () => {
+          corridor(b, bay, hall, door, spec.tenants)
+          if (!c && this.well && spec.roof === 'bare') {
+            if (f) b.at(this.well.x, bay.y0 + .167, -HALL_END, Math.PI, () => bend(b, FLIGHT / 2))
+            else streetLine(b, this.well, this.bay(cols >> 1).x, bay.y0 + .187)
+          }
+        })
       })
       this.slabs[j] = this.piece(j, (b) => slab(b, back, -HALL_END, -d, decor(j), f ? decor(j - cols * 2) : undefined))
       if (c === 0 && this.well) {
         const well = this.well, outside = { ...own, w: FLIGHT * 2 }
-        const lamp = this.stairway(j, well, bay.y0, bay.y1, levelOf(spec, f), f === floors - 1 && !boardroomAbove(spec))
+        const lamp = this.stairway(j, well, bay.y0, bay.y1, levelOf(spec, f), f === floors - 1 && !openStair(spec))
         if (f === floors - 1 && boardroomAbove(spec)) this.stairway(j, well, bay.y1, 13, 2, false)
         this.wall('side', j, { x: well.x, z: -d, turn: Math.PI }, outside, null, b =>
           plainWall(b, spec, outside, null, { ...hall, room: lamp, dado: 0 }), 'Stairwell wall')
@@ -276,6 +283,7 @@ export class Shell {
         alarm = new FireAlarm(site, this.to(...at), spec.ry + Math.PI / 2)
         this.alarms.push(alarm)
       })
+      if (spec.roof === 'bare' && y1 === spec.h) b.inside(0, () => roofWalk(b, shapes, well, y1 + .1))
     }), undefined, true)
     const thing = site.add({
       name: 'Staircase', nature: 'fixed', cover: 'building', value: 160, at: [spec.x, 0, spec.z], ry: spec.ry, shapes, stairs: true,

@@ -6,7 +6,7 @@ import { TRAMPOLINE } from '../world/layout.ts'
 import type { Drive } from '../game/drive.ts'
 import { roomName, type Guide } from '../game/guide.ts'
 import { h, svg, within } from './dom.ts'
-import { drawFloor, drawTower } from './floor-map.ts'
+import { drawFloor, drawRoof, drawTower } from './floor-map.ts'
 import { icon } from './icons.ts'
 import { bearing } from './map.ts'
 import { drawMap } from './atlas.ts'
@@ -108,11 +108,15 @@ export class Street {
     this.identifying = Math.max(0, this.identifying - dt)
     if (drive.car) this.place = ''
     this.stamp = Math.max(0, this.stamp - dt)
-    const inside = !drive.car && g.inside, tower = !drive.car && g.tower
-    if (this.node.hidden || !!this.rooms !== !!(inside || tower) || (this.owed -= dt) <= 0) {
+    const inside = !drive.car && g.inside, tower = !drive.car && g.tower, roof = !drive.car && g.roof
+    const plan = !!(inside || tower || roof)
+    if (this.node.hidden || !!this.rooms !== plan || (this.owed -= dt) <= 0) {
       if (tower) this.rooms = drawTower(this.canvas, g, tower)
       else if (inside) this.rooms = drawFloor(this.canvas, g, inside)
-      else {
+      else if (roof) {
+        this.rooms = 'Sling roof'
+        drawRoof(this.canvas, g, roof)
+      } else {
         if (this.rooms) this.canvas.setAttribute('aria-label', OUTSIDE)
         this.rooms = ''
         drawMap(this.canvas, g, 'local')
@@ -120,13 +124,13 @@ export class Street {
       this.owed = 1 / 24
     }
     this.node.hidden = false
-    this.node.classList.toggle('indoors', !!(inside || tower))
+    this.node.classList.toggle('indoors', plan)
     this.speed.hidden = !drive.car || drive.busy || !g.gear
-    const trail = g.target && !inside && !tower ? g.trail : null
-    this.aim.hidden = !g.target || !!inside || !!tower || trail?.metres === 0 || g.metres(g.target) < 2
+    const trail = g.target && !plan ? g.trail : null
+    this.aim.hidden = !g.target || plan || trail?.metres === 0 || g.metres(g.target) < 2
     const done = g.count === g.addresses.length
-    this.node.classList.toggle('filed', this.stamp > 0 || done && !inside && !tower)
-    this.count.hidden = !inside && !tower && !this.stamp && !done && !g.target?.building
+    this.node.classList.toggle('filed', this.stamp > 0 || done && !plan)
+    this.count.hidden = !this.stamp && (!!roof || !plan && !done && !g.target?.building)
     label(this.count, this.stamp ? this.receipt
       : this.rooms || (done ? 'All addresses!' : `${g.count}/${g.addresses.length} addresses`))
     if (g.gear) {
@@ -197,6 +201,7 @@ export class Street {
       }
       return `Clock tower · ${tower.stage}/6`
     }
+    if (roof) return this.arrival('Face EXIT and walk forward')
     if (inside && g.here) {
       if (g.target) return g.instruction
       if (inside.suite) return this.arrival(inside.suite.name)

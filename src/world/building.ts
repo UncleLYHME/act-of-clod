@@ -186,6 +186,10 @@ export class Building {
     if (l.z > -0.7 || l.z < -spec.d || Math.abs(l.x) > spec.w / 2) return null
     const spine = well && l.z < -HALL_END && Math.abs(l.x - well.x) < FLIGHT
     const stairs = spine && l.z >= -well.end
+    // A walker's centre remains above the roof for the first few treads.
+    if (stairs && spec.roof === 'bare' && l.y >= spec.h && l.y < spec.h + 1.1) {
+      return { level: this.structure.grid.floors - 1, area: 'Stairs' }
+    }
     if (boardroomAbove(spec) && l.y > spec.h && l.y < 13 && this.structure.standing === this.structure.grid.floors) return { level: 2, area: stairs ? 'Stairs' : 'Office' }
     const i = this.inside(p)
     if (i === null) return null

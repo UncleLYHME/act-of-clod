@@ -27,7 +27,7 @@ export interface BuildingSpec {
   color: number
   trim: number
   look: Look
-  /** bare: flat with nothing on it, because somebody is using it. none: something else sits on top. */
+  /** bare: sling deck with open edges and stair access. none: something else sits on top. */
   roof: 'flat' | 'mansard' | 'bare' | 'none'
   tenants: Tenants
   shop?: Shop

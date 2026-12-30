@@ -37,6 +37,8 @@ export function rearBay(well: Well | null, c: number, bay: Bay): Bay {
 
 /** The conference floor in the gap between the two parts of the head office. */
 export const boardroomAbove = (spec: BuildingSpec): boolean => spec.roof === 'none' && spec.tenants === 'offices'
+/** Both the boardroom and the sling deck are reached by one more flight. */
+export const openStair = (spec: BuildingSpec): boolean => spec.roof === 'bare' || boardroomAbove(spec)
 export const levelOf = (spec: BuildingSpec, f: number): number => f + (spec.base ? 3 : 0)
 
 /** Odd doors face the street. Even doors face the yard. The two sections

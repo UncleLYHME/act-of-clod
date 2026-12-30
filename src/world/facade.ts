@@ -6,7 +6,7 @@ import { hang, INDOORS, lamp, picture, rug, type Decor } from './rooms/decor.ts'
 import { windowFrame } from './displays.ts'
 import { casement } from './rooms/windows.ts'
 import type { BuildingSpec } from './specs.ts'
-import { boardroomAbove, HALL_END } from './interiors.ts'
+import { HALL_END, openStair } from './interiors.ts'
 
 /** Depth of the rooms behind the front. The rest of a building is the back rooms. */
 export const ROOM = 6
@@ -171,7 +171,7 @@ export function roof(b: Batch, spec: BuildingSpec, bay: Bay, edges: readonly (-1
     b.box(width, height, depth, cx, cy, cz, color, look, bevel)
     shapes.push({ kind: 'box', half: [width / 2, height / 2, depth / 2], at: [cx, cy, cz] })
   }
-  if (!boardroomAbove(spec) || back.w === w) solid(w, 0.24, d, x, h - 0.02, -d / 2, 0x8d7f7c, LOOK.asphalt, 0)
+  if (!openStair(spec) || back.w === w) solid(w, 0.24, d, x, h - 0.02, -d / 2, 0x8d7f7c, LOOK.asphalt, 0)
   else {
     solid(w, 0.24, HALL_END, x, h - 0.02, -HALL_END / 2, 0x8d7f7c, LOOK.asphalt, 0)
     solid(back.w, 0.24, d - HALL_END, back.x, h - 0.02, -(d + HALL_END) / 2, 0x8d7f7c, LOOK.asphalt, 0)
@@ -185,7 +185,7 @@ export function roof(b: Batch, spec: BuildingSpec, bay: Bay, edges: readonly (-1
   for (const e of edges) b.box(0.34, 0.34, d, x + e * (w / 2), h - 0.12, -d / 2, trim, LOOK.plaster, 0.05)
   // The launcher turns a full circle. Leave every edge open for take-off.
   if (spec.roof === 'bare') {
-    for (const z of [-0.25, -d + 0.25]) {
+    for (const [{ w, x }, z] of [[bay, -0.25], [back, -d + 0.25]] as const) {
       b.box(w, 0.014, 0.42, x, h + 0.106, z, 0x323447, LOOK.paint, 0)
       const n = Math.round(w / 0.62)
       for (let i = 0; i < n; i++) b.box(0.25, 0.01, 0.345, x + ((i + 0.5) / n - 0.5) * w, h + 0.117, z, 0xffbf3a, LOOK.paint, 0, { ry: -0.55 })

@@ -185,7 +185,8 @@ function landingWall(b: Batch, length: number, trim: number, seed: number, right
 export function stairs(b: Batch, spec: BuildingSpec, well: Well, y0: number, y1: number, level: number, top: boolean,
   mount: (at: [number, number, number]) => void): Shape[] {
   const { x, end, run } = well, d = end - HALL_END, turn = HALL_END + run
-  const foot = y0 + 0.15, height = y1 - y0, rise = height / 2, mid = y0 + rise
+  const deck = spec.roof === 'bare' && y1 === spec.h
+  const foot = y0 + 0.15, height = y1 - y0, rise = (height - (deck ? .05 : 0)) / 2, mid = y0 + height / 2
   const shapes: Shape[] = []
   const box = (w: number, h: number, length: number, a: number, y: number, z: number): void => {
     shapes.push({ kind: 'box', half: [w / 2, h / 2, length / 2], at: [a, y, z] })
@@ -264,7 +265,7 @@ export function stairs(b: Batch, spec: BuildingSpec, well: Well, y0: number, y1:
   // pool of light so there is no horizontal seam across the lettering.
   b.box(width - 0.146, 1.46, 0.032, x, floor + 1.68, rear + 0.008, CREAM, INDOORS, 0)
   b.box(width - 0.14, 0.05, 0.05, x, floor + 2.42, rear + 0.021, OAK, TREAD, 0)
-  for (const e of [-1, 1]) b.at(x + e * FLIGHT * 0.445, floor + 1.45, rear + 0.026, 0, () => directions(b, level + (e < 0 ? 1 : 0), -e))
+  for (const e of [-1, 1]) b.at(x + e * FLIGHT * 0.445, floor + 1.45, rear + 0.026, 0, () => directions(b, e < 0 ? deck ? 'R' : level + 1 : level, -e))
   b.box(0.82, 0.22, 0.09, x, floor + 2.1, rear + 0.04, INK, INDOORS, 0)
   b.box(0.7, 0.14, 0.065, x, floor + 2.1, rear + 0.105, 0xffd68b, LOOK.lamp, 0)
   return shapes

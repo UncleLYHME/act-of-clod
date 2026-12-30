@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Walk from the sling roof to the street through Clod Mutual HQ. Hold forward on the gold arrows to follow the stairs or steer round each landing yourself.
 - Stay and watch after you break a pane. The glaziers walk round you, wait on the kerb for each other and check both lanes on the way to the shop.
 - A glazier knocked indoors can squeeze past furniture and walk round an open door without sending their partner to a different rack.
 - The bakery crossing is clear from kerb to kerb. Even the ducklings use the stripes.

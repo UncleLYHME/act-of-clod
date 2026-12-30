@@ -10,7 +10,7 @@ read_when:
 
 # After Fare game
 
-The two street jobs are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
+The two street jobs and the walk down from the sling are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
 
 ## Order of work
 
@@ -31,11 +31,16 @@ Run `node tools/removals.mjs` and `node tools/glassworks.mjs` with the game runn
 
 **Other street jobs.** Follow a crew from arrival to cleanup. Block its route or break its supplies and see how the crew changes its plans. Check that the player gets credit for trouble they caused only once.
 
-**Next step toward daily routines.** Follow one worker from an upstairs room to the street. Reuse the glaziers’ ground-floor exit, add the stairs and let a closed door change the route. Then try the return trip. Keep the bigger city on hold while one person can still get stuck or disappear on the way home.
+**Daily routines, later.** Follow one worker from an upstairs apartment to work and back home. Reuse the glaziers’ ground-floor exit, add the stairs and let a closed door change the route. Then try the return trip. Keep the bigger city on hold while one person can still get stuck or disappear on the way home.
+
+## The sling roof in 0.7
+
+In **One fling**, get off the sling and follow the gold line to the pavement. Hold forward on the arrows for help through the turns. Stop, look around or sidestep to leave the line. The stairwell stays open in both directions. The roof has its own map and no inspection stamp.
+
+With the game running, use `node tools/roof.mjs` for the manual round trip, `node tools/roof.mjs --follow` for the continuous walk down and `node tools/roof.mjs --interrupt` to check that the controls take over.
 
 ## Things to try on foot
 
-- **From the roof to the street.** Give the sling roof a visible walkway, landings and stairs down through HQ. Walk the entire route in both directions, including the doors, without jumping, falling or teleporting. Check the camera on the return trip.
 - **Wave and kick.** Wave to someone in sight and let them notice and wave back. Give kicks their own wind-up, foot contact and recovery so they feel different from a smack. Check a miss, a hit and a person just behind a wall.
 - **Pick someone up.** Reach, lift, carry and set down a smaller person. Make the effort visible. Some people should be too heavy. They stay grounded while the player strains and lets go. Try stairs, a narrow doorway and a stumble while carrying.
 - **Grappling hook.** Aim at a visible anchor, cast a hook, feel the line take the weight, reel in, swing and release with momentum. Try a moving anchor and one that breaks away. Check corners so neither the line nor the player cuts through walls.

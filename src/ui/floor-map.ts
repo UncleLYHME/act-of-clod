@@ -1,13 +1,81 @@
 import { floorName, type Guide, type Inside, type Storey } from '../game/guide.ts'
+import { REST } from '../launcher/sling.ts'
+import type { Building } from '../world/building.ts'
 import type { Suite } from '../world/shell.ts'
 import { ROOM } from '../world/facade.ts'
-import { boardroomAbove, FLIGHT, HALL_END, levelOf, PIER } from '../world/interiors.ts'
+import { boardroomAbove, FLIGHT, HALL_END, levelOf, openStair, PIER } from '../world/interiors.ts'
 
 const INK = '#1c2444', PAPER = '#fff4d7', GOLD = '#ffd447', GREEN = '#177359'
 const ARROW = new Path2D('M0 -21L15 14 0 9 -15 14Z')
 const TICK = new Path2D('M-10 -1L-3 6 10 -8')
 const STAIRS = new Path2D('M0 13V-13M-6 -5L0 -13 6 -5')
 const TARGET = '#f39732', STAMP_RED = '#cf302d'
+
+/** Match the orientation of the landings below. The player can see the
+ * stair opening even when the pencils are facing the opposite way. */
+export function drawRoof(canvas: HTMLCanvasElement, g: Guide, b: Building): void {
+  const ctx = canvas.getContext('2d'), { well } = b.shell
+  if (!ctx || !well) return
+  const { w, d, ry } = b.spec, scale = Math.min(282 / w, 248 / d)
+  const x = (a: number) => 160 + a * scale, y = (z: number) => 181 + (d / 2 + z) * scale
+  const sling = b.local(REST), at = b.local(g.at)
+  ctx.setTransform(canvas.width / 320, 0, 0, canvas.height / 320, 0, 0)
+  ctx.fillStyle = PAPER
+  ctx.fillRect(0, 0, 320, 320)
+  ctx.fillStyle = INK
+  ctx.font = '900 34px "Nunito Variable", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('Sling roof', 160, 38)
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 6
+  ctx.lineJoin = ctx.lineCap = 'round'
+  ctx.fillStyle = '#b5c6d9'
+  ctx.fillRect(x(-w / 2), y(-d), w * scale, d * scale)
+  ctx.strokeRect(x(-w / 2), y(-d), w * scale, d * scale)
+  ctx.beginPath()
+  ctx.arc(x(sling.x), y(sling.z), 3.4 * scale, 0, Math.PI * 2)
+  ctx.fillStyle = '#dfa47b'
+  ctx.fill()
+  ctx.stroke()
+  const left = x(well.x - FLIGHT), top = y(-well.end), width = 2 * FLIGHT * scale
+  ctx.fillStyle = GOLD
+  ctx.fillRect(left, top, width, y(-HALL_END) - top)
+  ctx.strokeRect(left, top, width, y(-HALL_END) - top)
+  for (let j = 1; j <= 4; j++) {
+    ctx.fillStyle = INK
+    ctx.fillRect(left, top + j * 18, width, 5)
+  }
+  ctx.fillStyle = GREEN
+  ctx.fillText('EXIT', left + width + 53, top + 44)
+  ctx.save()
+  ctx.translate(x(well.x + FLIGHT / 2), y(-HALL_END + 1.59))
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 13
+  ctx.stroke(STAIRS)
+  ctx.strokeStyle = GOLD
+  ctx.lineWidth = 7
+  ctx.stroke(STAIRS)
+  ctx.restore()
+  cursor(ctx, x(at.x), y(at.z), g.heading + ry)
+  const label = 'Sling roof. Follow the gold arrows to the stairs. Street at the bottom.'
+  if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label)
+}
+
+function cursor(ctx: CanvasRenderingContext2D, x: number, y: number, yaw: number, small = false): void {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(yaw)
+  if (small) ctx.scale(.56, .56)
+  ctx.strokeStyle = INK
+  ctx.lineWidth = 10
+  ctx.stroke(ARROW)
+  ctx.strokeStyle = PAPER
+  ctx.lineWidth = 4
+  ctx.stroke(ARROW)
+  ctx.fillStyle = STAMP_RED
+  ctx.fill(ARROW)
+  ctx.restore()
+}
 
 /** Which door to make for on this floor. A different address needs an exit. */
 function goal(g: Guide, storey: Storey): Suite | undefined {
@@ -54,8 +122,9 @@ export function drawFloor(canvas: HTMLCanvasElement, g: Guide, room: Inside, pla
   ctx.font = `900 ${plan ? 21 : 34}px "Nunito Variable", sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  const span = between === null ? title : `${between || 'G'} ↔ ${between + 1}`
-  ctx.fillText(plan ? (office ? 'Boardroom' : 'Yard') : span, width / 2, plan ? 22 : 30)
+  const roof = spec.roof === 'bare' && floor + 1 === structure.grid.floors
+  const span = between === null ? title : `${between || 'G'} ↔ ${roof && between === level ? 'Roof' : between + 1}`
+  ctx.fillText(plan ? (office ? 'Boardroom' : roof ? 'Yard · Stairs to roof' : 'Yard') : span, width / 2, plan ? 22 : 30)
   if (plan) ctx.fillText('Street', width / 2, height - 20)
   box(-w / 2, 0, w, d, office ? '#a6d9c7' : PAPER, true)
   let visited = 0, lost = 0
@@ -104,7 +173,7 @@ export function drawFloor(canvas: HTMLCanvasElement, g: Guide, room: Inside, pla
   }
   if (well) {
     const { x: a, end } = well
-    const up = floor + 1 < structure.standing || boardroomAbove(spec)
+    const up = floor + 1 < structure.standing || openStair(spec)
     if (!office && end < d) {
       // Two arches on each side open into a second hall behind the steps.
       for (const side of [-1, 1]) for (const offset of [0.25, 0.75]) {
@@ -182,19 +251,7 @@ export function drawFloor(canvas: HTMLCanvasElement, g: Guide, room: Inside, pla
       ctx.stroke()
       ctx.restore()
     }
-    ctx.save()
-    ctx.translate(x(at.x), y(-at.z))
-    ctx.rotate(g.heading + spec.ry)
-    if (plan) ctx.scale(0.56, 0.56)
-    ctx.strokeStyle = INK
-    ctx.lineWidth = 10
-    ctx.stroke(ARROW)
-    ctx.strokeStyle = PAPER
-    ctx.lineWidth = 4
-    ctx.stroke(ARROW)
-    ctx.fillStyle = STAMP_RED
-    ctx.fill(ARROW)
-    ctx.restore()
+    cursor(ctx, x(at.x), y(-at.z), g.heading + spec.ry, !!plan)
   }
   const tally = count ? `${visited}/${count} rooms` : 'Boardroom'
   const description = `${g.here?.name}, ${plan ? title : span}, ${tally}. Street at the bottom. Stairs in yellow, visited rooms in green.${g.target && here ? ' ' + g.instruction : ''}`

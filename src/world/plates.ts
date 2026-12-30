@@ -113,7 +113,7 @@ export function turnPlate(b: Batch, side: number, stage: number): void {
 }
 
 /** Each flight faces the number and direction of the floor it leads to. */
-export function directions(b: Batch, floor: number, direction: number, flat = false): void {
+export function directions(b: Batch, floor: number | 'R', direction: number, flat = false): void {
   b.box(0.45, 0.263, 0.023, 0, 0, 0.013, BRASS, LOOK.metal, 0)
   b.box(0.421, 0.234, 0.015, 0, 0, 0.029, INK, LOOK.paint, 0)
   text(b, String(floor || 'G'), 0.153, -direction * 0.098, 0, 0.041)

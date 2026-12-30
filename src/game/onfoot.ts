@@ -5,6 +5,7 @@ import { followStair, nearStair } from '../world/harbour/spiral.ts'
 import { shallows, TIDE } from '../world/harbour/chart.ts'
 import { TREAD, treadOf } from '../audio/tread.ts'
 import { bounce } from '../physics/rebound.ts'
+import { ExitWalk } from './exit-walk.ts'
 import { Doorway } from './doorway.ts'
 import { atFoot } from './kick.ts'
 import { Smack, type Contact } from './smack.ts'
@@ -46,6 +47,7 @@ export class OnFoot implements Encounters {
   readonly drive: Drive
   readonly mowing: Mowing
   readonly doorway: Doorway
+  private readonly exitWalk: ExitWalk
   private looking = false
   stairHeading?: number
   private walk: Wish = { x: 0, z: 0, run: 0, pose: null, jump: false }
@@ -75,6 +77,7 @@ export class OnFoot implements Encounters {
     this.w = w
     this.gear = gear
     this.then = then
+    this.exitWalk = new ExitWalk(w.town.buildings)
     this.doorway = new Doorway(w)
     this.drive = new Drive(w, this.doorway.pass)
     this.mowing = new Mowing(w)
@@ -96,6 +99,7 @@ export class OnFoot implements Encounters {
     const free = !this.drive.car && !this.drive.busy && !this.mowing.busy
     const door = free ? this.doorway.offer(heading) : 0
     if (!this.mowing.busy && this.drive.control(c, dt, heading, door)) {
+      this.exitWalk.stop()
       this.doorway.stop()
       this.mowing.stop()
       this.smack.stop()
@@ -112,7 +116,9 @@ export class OnFoot implements Encounters {
     if (free && !this.doorway.busy && !this.w.rig.calm && !this.looking &&
       Math.abs(c.x) < .17 && !c.lookX && !c.lookY && (this.me.grounded || Math.abs(this.me.vel.y) < 2.7)) {
       this.stairHeading = followStair(p, this.walk, c.y)
-    }
+      if (c.flop || c.smack || c.use || this.me.recovering) this.exitWalk.stop()
+      else this.stairHeading ??= this.exitWalk.follow(p, this.walk, c.y)
+    } else this.exitWalk.stop()
     if (p.y < TIDE + .79 && shallows(p.x, p.z)) {
       this.walk.x *= .68
       this.walk.z *= .68
