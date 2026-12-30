@@ -318,6 +318,50 @@ try {
   assert.deepEqual(turns, ['aim', 1, true, true])
   console.log('PASS the same gap stays on the rack between turns in Five flings')
 
+  const indoors = await page.evaluate(() => {
+    const { b, doors, town, wait, stand, square, breakIt } = works
+    const leave = (x, z, block = false) => {
+      square()
+      breakIt()
+      // Land in a closed ground-floor room and get up on the spot.
+      const { actor } = b.crew[0], { body } = actor.thing
+      actor.thing.loosen()
+      body.setTranslation({ x, y: 1, z }, true)
+      body.sleep()
+      if (block) stand(33, -2.35)
+      wait(() => actor.up, 18, 'get up indoors')
+      const building = town.buildings.find(d => !d.spec.base && d.near(actor.at.x, actor.at.z, 0))
+      if (!building || Math.hypot(actor.at.x - x, actor.at.z - z) > .45) throw Error('lost the landing')
+      if (z === -.78 && building.local(actor.at).z <= -.7) throw Error('missed the strip just inside the shopfront')
+      const leaves = building.shell.doors.filter(d => d.thing.home.p.y < 3), used = new Set()
+      const before = actor.at.clone()
+      const inside = () => building.near(actor.at.x, actor.at.z, 0)
+      let outside
+      wait(() => outside && !inside() && actor.at.distanceTo(outside.home.p) > 2, 23, 'stuck in ' + building.spec.name, () => {
+        if (before.distanceTo(actor.at) > .25) throw Error('jumped to the exit')
+        // 15 cm of slab, 85 cm to the actor's centre and 1 cm clearance.
+        if (inside() && Math.abs(actor.at.y - 1.01) > .035) throw Error('off the floor at ' + actor.at.y)
+        for (const { thing, outside: street } of leaves) {
+          const swing = doors.swing(thing), { p, q } = thing.home
+          if (block && street && p.z < 0 && swing) throw Error('door hit a waiting player')
+          const inFrame = point => point.clone().sub(p).applyQuaternion(q.clone().invert())
+          const here = inFrame(actor.at)
+          if (Math.abs(here.x) > thing.spec.shapes[0].half[0] || (here.z < 0) === (inFrame(before).z < 0)) continue
+          if (!swing || swing.progress < .96) throw Error('crossed the shut ' + thing.name)
+          used.add(thing)
+          if (street) outside = thing
+        }
+        before.copy(actor.at)
+      })
+      return [outside.name, used.size]
+    }
+    // The sofa at Flatpack Court blocks the direct path to the handle.
+    return [leave(31, -.78), leave(31, 2.55), leave(31, 2.55, true), leave(39, -72), leave(-27.875, -16.95)]
+  })
+  const front = ['Knock Off Shop, front door', 1]
+  assert.deepEqual(indoors, [front, front, ['Back door', 2], ['Back door', 3], ['Back door', 3]])
+  console.log('PASS kept their feet on the floor, escaped the shopfront strip, tried the rear, crossed a bank and skirted a sofa')
+
   // Throw one carrier clear of the pavement network. Leave the town
   // still while they negotiate the service lane behind the buildings.
   const stranded = await page.evaluate(() => {

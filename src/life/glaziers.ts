@@ -55,6 +55,7 @@ export class Glaziers {
     this.shop = shop
     this.doors = doors
     this.crew = [new Post(site), new Post(site)]
+    for (const { feet } of this.crew) feet.floor = at => streets.groundFloor(at) ? .15 : undefined
     this.collection = new Collection(site, streets, shop, doors, this.crew)
     this.sheet = this.original = plate(site)
   }

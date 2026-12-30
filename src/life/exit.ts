@@ -1,0 +1,93 @@
+import * as THREE from 'three'
+import type { Thing } from '../physics/thing.ts'
+import type { Building } from '../world/building.ts'
+import type { Site } from '../world/context.ts'
+import type { Leaf } from '../world/panels.ts'
+import { approach, clear, errand, gap, type Point } from './errand.ts'
+import type { Streets } from './streets.ts'
+
+type Face = -1 | 1
+export interface Crossing { door: Thing; face: Face }
+export interface Waypoint extends Point { via?: Crossing }
+interface Link { near: Point; far: Waypoint; outside: boolean }
+
+/** The hinge is on the left in the door's frame. Stand a little towards
+ * the latch, then cross the opening on its centre line. */
+function link({ thing: door, outside }: Leaf, face: Face): Link {
+  const { p, q } = door.home, shape = door.spec.shapes[0]!
+  const half = shape.kind === 'box' ? shape.half[0] : .6
+  const point = (x: number, z: number) => new THREE.Vector3(x, 0, z).applyQuaternion(q).add(p)
+  // A reversed hinge beside a staircase opens into the room. Stay
+  // outside the whole arc until the panel has swung out of the way.
+  const pull = door.spec.inward && face > 0
+  const near = point(half - .51, face * (pull ? half * 2 + .41 : .57))
+  const end = point(0, -face * .96)
+  return { near, far: { x: end.x, z: end.z, via: { door, face } }, outside }
+}
+
+/** Room and hall doors face into their rooms. The other side of each
+ * gives us a turning point in the corridor, even if the door is shut. */
+function links(site: Site, building: Building, avoid: ReadonlyMap<Thing, number>): Link[] {
+  const ways: Link[] = []
+  for (const leaf of building.shell.doors) {
+    const door = leaf.thing
+    if (door.home.p.y > 3) continue
+    for (const face of [-1, 1] as const) {
+      if (leaf.outside && face === 1) continue
+      const way = link(leaf, face)
+      if (face === 1) {
+        const turn = { x: way.far.x, z: way.far.z }
+        ways.push({ near: turn, far: turn, outside: false })
+      }
+      if ((avoid.get(door) ?? 0) > site.time) continue
+      // The door can move. Furniture, rubble and fallen panels still count.
+      if (clear(site, way.near, way.far, false, door.state === 'home' ? door : undefined)) ways.push(way)
+    }
+  }
+  return ways
+}
+
+/** A carrier thrown through a window must get back out first. Search
+ * only their ground floor and hand off to the street at a real exit. */
+export function toStreet(site: Site, streets: Streets, start: THREE.Vector3, end: Point, avoid: ReadonlyMap<Thing, number>): Waypoint[] | null {
+  const building = streets.groundFloor(start)
+  if (!building) return errand(site, streets.map, start, end)
+  const ways = links(site, building, avoid)
+  // One shoulder's width is fine enough to turn between shop displays.
+  const entry = approach(site, start, end, .3, at => ways.findIndex(w => gap(at, w.near) < 9 && clear(site, at, w.near)))
+  if (!entry) return errand(site, streets.map, start, end)
+  const { path: prefix } = entry
+  const queue: { at: Point; path: Waypoint[]; cost: number; outside: boolean }[] = [
+    { at: prefix.at(-1) ?? start, path: prefix, cost: 0, outside: false },
+  ]
+  const costs = new Map<Point, number>()
+  while (queue.length) {
+    queue.sort((a, b) => b.cost - a.cost)
+    const { at, path, cost, outside } = queue.pop()!
+    if (cost > (costs.get(at) ?? Infinity)) continue
+    if (outside) {
+      const route = errand(site, streets.map, at, end)
+      if (route) return path.concat(route)
+      continue
+    }
+    for (const way of ways) {
+      const { near, far } = way
+      const next = cost + gap(at, near) + gap(near, far) + (far.via ? 1 : 0)
+      if (next >= (costs.get(far) ?? Infinity) || !clear(site, at, near)) continue
+      costs.set(far, next)
+      queue.push({ at: far, path: near === far ? [...path, far] : [...path, near, far], cost: next, outside: way.outside })
+    }
+  }
+  // A missing wall can be a perfectly good way home.
+  return errand(site, streets.map, start, end)
+}
+
+/** Leave the swing clear of the player's shoulders on both sides. */
+export function roomToOpen(site: Site, door: Thing, fold = false): boolean {
+  const p = site.events.pedestrian()?.pos, shape = door.spec.shapes[0]
+  if (!p || shape?.kind !== 'box' || Math.abs(p.y - door.home.p.y) > 2.1) return true
+  const { x, z } = p.clone().sub(door.home.p).applyQuaternion(door.home.q.clone().invert())
+  const width = shape.half[0]
+  // Hall doors fold back beyond the hinge, against the corridor wall.
+  return x < -(fold ? 3 : 1) * width - .38 || x > width + .38 || Math.abs(z) > 2 * width + .38
+}

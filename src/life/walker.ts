@@ -29,6 +29,8 @@ export class Walker {
   /** Seconds without getting anywhere. */
   stuck = 0
   speed = 0
+  /** For people who can go indoors, including while waiting at a door. */
+  floor?: (at: THREE.Vector3) => number | undefined
 
   constructor(site: Site, actor: Actor, fronts?: Frontages) {
     this.site = site
@@ -226,10 +228,11 @@ export class Walker {
     this.actor.do(act)
     this.settle(h)
   }
-  private settle(h: number): void {
+  settle(h: number): void {
     const { actor } = this
     // a kerb is one step
-    actor.at.y = damp(actor.at.y, groundAt(actor.at.x, actor.at.z) + FEET + 0.01, 14, h)
+    const floor = this.floor?.(actor.at) ?? groundAt(actor.at.x, actor.at.z)
+    actor.at.y = damp(actor.at.y, floor + FEET + 0.01, 14, h)
     actor.place(h)
   }
 }

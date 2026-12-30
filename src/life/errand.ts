@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import { damp } from '../core/math.ts'
 import { RAPIER } from '../physics/physics.ts'
+import type { Thing } from '../physics/thing.ts'
 import type { Site } from '../world/context.ts'
-import { FEET } from './actor.ts'
-import { groundAt, type Pavement } from './pavement.ts'
+import type { Pavement } from './pavement.ts'
 import type { Post } from './post.ts'
 
 export interface Point { x: number; z: number }
@@ -13,7 +13,7 @@ const from = new THREE.Vector3(), dir = new THREE.Vector3()
 
 /** Join a real position to the pavement network, including when a fall
  * has left somebody on the wrong side of a car or a row of stalls. */
-export function clear(site: Site, a: Point, b: Point, stepping = false): boolean {
+export function clear(site: Site, a: Point, b: Point, stepping = false, opening?: Thing): boolean {
   const d = gap(a, b)
   if (d < .0001) return true
   from.set(a.x, .995, a.z)
@@ -21,7 +21,7 @@ export function clear(site: Site, a: Point, b: Point, stepping = false): boolean
   const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
   // Plan around fixtures. A driver can arrive between two strides.
   if (!stepping) return !site.physics.world.castShape(from, upright, dir, shoulders, 0, d, false,
-    flags | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC)
+    flags | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, undefined, opening?.body)
   const person = site.events.pedestrian()
   if (person && Math.abs(person.pos.y - from.y) < 1.38 && gap(person.pos, b) < .73 && gap(person.pos, a) > gap(person.pos, b)) return false
   return !site.physics.world.castShape(from, upright, dir, shoulders, 0, d, false, flags, undefined, undefined, undefined,
@@ -40,24 +40,25 @@ function join(site: Site, map: Pavement, p: Point): number {
   return best
 }
 
-/** A blast can leave a worker in the gardens or behind a whole block.
- * Search only until we can see a pavement again. Bound the work if
- * rubble has actually walled them in. Every link must fit their body. */
-function wayBack(site: Site, map: Pavement, start: Point, end: Point, path: Point[]): number {
+/** Join the network from behind a building, or get round furniture
+ * to a room's door. Bound the search if rubble has walled them in. */
+export function approach(site: Site, start: Point, end: Point, spacing: number, connect: (at: Point) => number): { path: Point[]; index: number } | null {
   interface Step extends Point { i: number; j: number; cost: number; rank: number; prev?: Step }
   const open: Step[] = [{ x: start.x, z: start.z, i: 0, j: 0, cost: 0, rank: 0 }]
   const seen = new Set(['0,0'])
   for (let n = 0; n < 160 && open.length; n++) {
     const p = open.pop()!
-    const corner = n ? join(site, map, p) : -1
-    if (corner >= 0) {
+    const index = connect(p)
+    if (index >= 0) {
+      const path: Point[] = []
       for (let q = p; q.prev; q = q.prev) path.unshift({ x: q.x, z: q.z })
-      return corner
+      while (path[1] && clear(site, start, path[1])) path.shift()
+      return { path, index }
     }
     for (let i = p.i - 1; i <= p.i + 1; i++) for (let j = p.j - 1; j <= p.j + 1; j++) {
       const key = i + ',' + j
       if (seen.has(key)) continue
-      const at = { x: start.x + 3 * i, z: start.z + 3 * j }
+      const at = { x: start.x + spacing * i, z: start.z + spacing * j }
       if (!clear(site, p, at)) continue
       seen.add(key)
       const cost = p.cost + gap(p, at)
@@ -67,16 +68,16 @@ function wayBack(site: Site, map: Pavement, start: Point, end: Point, path: Poin
     }
     open.sort((a, b) => b.rank - a.rank)
   }
-  return -1
+  return null
 }
 
 export function errand(site: Site, map: Pavement, start: Point, end: Point): Point[] | null {
   if (gap(start, end) < 14 && clear(site, start, end)) return [end]
-  const points: Point[] = []
   const b = join(site, map, end)
-  let a = join(site, map, start)
-  if (a < 0 && b >= 0) a = wayBack(site, map, start, end, points)
-  if (a < 0 || b < 0) return null
+  if (b < 0) return null
+  const entry = approach(site, start, end, 3, p => join(site, map, p))
+  if (!entry) return null
+  const { path: points, index: a } = entry
   // Check the next few corners against the street as it is now. A
   // blocked edge on the far side of town can clear before we get there.
   const route = map.route(a, b, (p, q) => gap(p, start) > 9 && gap(q, end) > 6 || clear(site, p, q))
@@ -105,10 +106,9 @@ export function towards(site: Site, walker: Post, goal: Point, h: number, speed:
   }
   at.x += dx
   at.z += dz
-  at.y = damp(at.y, groundAt(at.x, at.z) + FEET + .01, 14, h)
   actor.thing.before.set(dx / h, 0, dz / h)
   actor.do('walk')
   actor.paces(d)
-  actor.place(h)
+  feet.settle(h)
   return d === left ? 'there' : 'walking'
 }

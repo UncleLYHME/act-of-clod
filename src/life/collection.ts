@@ -6,7 +6,8 @@ import type { Doors } from '../world/doors.ts'
 import { type Bay, type Glassworks, THRESHOLD } from '../world/glassworks.ts'
 import { handle } from '../world/handles.ts'
 import { GLASSWORKS as SHOP } from '../world/layout.ts'
-import { errand, gap, type Point, towards } from './errand.ts'
+import { gap, type Point, towards } from './errand.ts'
+import { roomToOpen, toStreet, type Waypoint } from './exit.ts'
 import { grip } from './grip.ts'
 import type { Post } from './post.ts'
 import type { Streets } from './streets.ts'
@@ -15,7 +16,7 @@ export const APART = 3.7
 export interface Pickup { bay: Bay; entry: Bay; pane: Thing; front: Post; back: Post }
 interface Journey {
   person: Post
-  path: Point[]
+  path: Waypoint[]
   phase: 'street' | 'knob' | 'inside' | 'rack' | 'ready'
   delay: number
   blocked: number
@@ -28,8 +29,7 @@ const target = new THREE.Vector3(), fist = new THREE.Vector3()
 /** Check the opening as well as the leaf. A torn-off door may still be
  * lying across the entrance and a player can step in after it opens. */
 export function passage(s: Site, bay: Bay): boolean {
-  const p = s.events.pedestrian()?.pos
-  if (p && p.y < 3.1 && Math.abs(p.x - bay.x) < SHOP.door + .36 && Math.abs(p.z - THRESHOLD) < 2 * SHOP.door + .36) return false
+  if (!roomToOpen(s, bay.door)) return false
   return !s.physics.world.intersectionWithShape({ x: bay.x, y: 1.45, z: THRESHOLD }, upright, threshold,
     RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, bay.door.state === 'home' ? bay.door.body : undefined,
     c => {
@@ -38,7 +38,7 @@ export function passage(s: Site, bay: Bay): boolean {
     })
 }
 
-function trip(person: Post, path: Point[], inside: boolean): Journey {
+function trip(person: Post, path: Waypoint[], inside: boolean): Journey {
   return { person, path, phase: inside ? 'inside' : 'street', delay: 0, blocked: 0 }
 }
 
@@ -57,7 +57,7 @@ export class Collection {
   private order?: Pickup
   private trips: Journey[] = []
   private retry = 0
-  private readonly avoid = new Map<Bay, number>()
+  private readonly avoid = new Map<Thing, number>()
 
   constructor(site: Site, streets: Streets, shop: Glassworks, doors: Doors, crew: readonly [Post, Post]) {
     this.site = site
@@ -76,7 +76,7 @@ export class Collection {
 
   private plan(): void {
     const { site, crew: [a, b], shop, streets } = this
-    const options = shop.bays.filter(bay => site.time >= (this.avoid.get(bay) ?? 0) && passage(site, bay))
+    const options = shop.bays.filter(bay => site.time >= (this.avoid.get(bay.door) ?? 0) && passage(site, bay))
     // The closer entrance usually wins. When there is little in it the
     // pair needn't always visit the same rack on every trip.
     const cost = (bay: Bay) => gap(a.actor.at, bay.door.home.p) + gap(b.actor.at, bay.door.home.p) + (bay.next ? 0 : 8)
@@ -86,7 +86,7 @@ export class Collection {
       const bay = entry.next ? entry : shop.bays.find(b => b.next)
       if (!bay) return
       const door = { x: entry.x + .24, z: THRESHOLD + .555 }
-      const to = (p: Post) => shop.inside(p.actor.at) ? [] : errand(site, streets.map, p.actor.at, door)
+      const to = (p: Post) => shop.inside(p.actor.at) ? [] : toStreet(site, streets, p.actor.at, door, this.avoid)
       const u = to(a), v = to(b)
       if (!u || !v) continue
       // The first arrival takes the far end. After an interruption
@@ -122,7 +122,8 @@ export class Collection {
     for (const trip of this.trips) {
       this.walk(trip, job, h)
       if (trip.blocked < 2.3) continue
-      this.avoid.set(job.entry, this.site.time + 5)
+      const crossing = trip.path[0]?.via ?? trip.path[1]?.via
+      this.avoid.set(crossing?.door ?? job.entry.door, this.site.time + 5)
       this.trips = []
       this.order = undefined
       this.retry = .28
@@ -132,19 +133,29 @@ export class Collection {
     if (this.trips.every(t => t.phase === 'ready' && Math.cos(t.person.actor.yaw) * (t.person === job.back ? 1 : -1) > .999)) return job
   }
 
+  private push(t: Journey, leaf: Thing, yaw: number, h: number, entry?: Bay): boolean {
+    if (leaf.state !== 'home') return true
+    const swing = this.doors.swing(leaf)
+    this.doors.hold(leaf)
+    if (swing && !swing.closing && swing.progress >= .97) return true
+    const { actor } = t.person
+    actor.turn(yaw, 12, h)
+    t.person.wait('stand', h)
+    if ((t.delay += h) >= .31 && !swing) {
+      const fold = t.path[0]?.via?.face === 1 && !leaf.spec.inward
+      if (entry ? passage(this.site, entry) : roomToOpen(this.site, leaf, fold)) this.doors.open(leaf, actor.at)
+    }
+    t.blocked += h
+    return false
+  }
+
   private walk(t: Journey, job: Pickup, h: number): void {
     const { person, path } = t, { actor } = person, { at } = actor
     const { bay, entry, back, pane } = job, { door } = entry
     const first = person === back, z = SHOP.z + (first ? -1 : 1) * APART / 2
     const waiting = () => { actor.turn(Math.PI, 9, h); person.wait('stand', h) }
     if (t.phase === 'knob') {
-      const swing = this.doors.swing(door)
-      if (door.state === 'home' && (!swing || swing.closing || swing.progress < .97)) {
-        waiting()
-        if ((t.delay += h) >= .31 && !swing && passage(this.site, entry)) this.doors.open(door, at)
-        t.blocked += h
-        return
-      }
+      if (!this.push(t, door, Math.PI, h, entry)) return
       if (entry !== bay) path.push({ x: entry.x, z })
       t.phase = 'inside'
     }
@@ -162,6 +173,7 @@ export class Collection {
       return
     }
     const point = path[0]!
+    if (point.via && !this.push(t, point.via.door, Math.atan2(point.x - at.x, point.z - at.z), h)) return
     const leader = this.trips[0]!
     const waitingTurn = t.phase === 'street' && path.length === 1 &&
       (leader.phase === 'street' || leader.phase === 'knob' || back.actor.at.z >= THRESHOLD - .6)
@@ -171,6 +183,7 @@ export class Collection {
     t.blocked = state === 'blocked' ? t.blocked + h : 0
     if (state !== 'there') return
     path.shift()
+    t.delay = 0
     if (path.length) return
     if (t.phase === 'street') t.phase = 'knob'
     else if (t.phase === 'inside') {
@@ -182,15 +195,15 @@ export class Collection {
 
   /** Follow the actual brass handle as the worker pushes the door. */
   hands(): void {
-    const door = this.order?.entry.door
-    if (!door || door.state !== 'home') return
-    const swing = this.doors.swing(door)
-    if (swing && (swing.progress > .28 || swing.closing)) return
     for (const t of this.trips) {
-      const { actor } = t.person
-      if (!actor.up || t.phase !== 'knob' || t.delay < .11) continue
-      handle(door, 1, 0, target)
-      grip(actor.fig, -1, target, fist)
+      const { actor } = t.person, via = t.path[0]?.via
+      const door = t.phase === 'knob' ? this.order?.entry.door : via?.door
+      if (!actor.up || !door || door.state !== 'home' || t.delay < .11) continue
+      const swing = this.doors.swing(door)
+      if (swing && (swing.progress > .28 || swing.closing)) continue
+      const face = via?.face ?? 1
+      handle(door, face, 0, target)
+      if (target.distanceToSquared(actor.at) < 1) grip(actor.fig, face === 1 ? -1 : 1, target, fist)
     }
   }
 }

@@ -51,6 +51,7 @@ const OUTWARD = new THREE.Vector3(0, 0, 1.08)
 /** Everybody who is out. They know where they are going, and will run for it if you land there first. */
 export class Streets {
   readonly people: Citizen[] = []
+  private readonly buildings: readonly Building[]
   private pavement: Pavement | null = null
   /** Set by whoever knows about the traffic. */
   coming: (x: number, z: number) => boolean = () => false
@@ -58,6 +59,7 @@ export class Streets {
 
   constructor(site: Site, n: number, buildings: readonly Building[], shop: { readonly standing: boolean }) {
     this.site = site
+    this.buildings = buildings
     const fronts = new Frontages(buildings, shop)
     for (let i = 0; i < n; i++) {
       const actor = new Actor(site, site.crowd, { indoors: false })
@@ -69,6 +71,16 @@ export class Streets {
   get map(): Pavement {
     this.pavement ??= new Pavement(this.site.physics)
     return this.pavement
+  }
+
+  /** A room visit starts beyond the threshold. The slab under a pair
+   * of shoes starts right at the wall, including the doorway itself. */
+  groundFloor(at: THREE.Vector3): Building | undefined {
+    return this.buildings.find(b => {
+      if (b.spec.base || !b.structure.standing || at.y < 0) return false
+      const { x, z } = b.local(at)
+      return Math.abs(x) < b.spec.w / 2 && z < 0 && z > -b.spec.d && at.y < b.shell.bay(0).y1
+    })
   }
 
   /** Where the camera is. Nobody comes or goes while they are being looked at. */
