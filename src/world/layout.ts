@@ -18,6 +18,8 @@ export const ORCHARD_COWS = [[57,-63,2], [49,-97,1]] as const
 export const LAWNS = [{ x: -61, z: 56.84 }, { x: -20, z: 98.46 }] as const
 export const CLIPPINGS = 60
 export const CROSS = -8
+/** Centre of the crossing between Crumbs and Slice of Life. */
+export const BAKERY_ZEBRA = 31
 export const WASH = { x: 105.4, z: -40.6, start: -18.6, gate: 6.56, exit: -65.5, bend: 9, half: 3.35 } as const
 export const STUNT = { x: -104.7, start: -18, end: -104, lip: -57, run: 10, height: 2.24, half: 3.62, lane: 4.23, goal: 15 } as const
 /** Outer edge of a 2.4 m wide crossing, measured from the rails. */

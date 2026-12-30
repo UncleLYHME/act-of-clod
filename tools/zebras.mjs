@@ -1,12 +1,39 @@
-// Freeze the tram in the intersection and drive the longest traffic
-// vehicle in from each direction. Measure the bumper, not its centre.
+// Walk the markings on Excess Avenue. Then freeze the tram and drive
+// the longest traffic vehicle in from each direction at the ring road.
 import assert from 'node:assert/strict'
 import { open } from './browser.mjs'
 import { ROADS } from '../src/life/roads.ts'
-import { CROSS, LOOP } from '../src/world/layout.ts'
+import { BAKERY_ZEBRA, CROSS, LOOP } from '../src/world/layout.ts'
 
 const { page, browser, errors } = await open('?manual&q=low&blank', { width: 800, height: 480 })
 try {
+  const walks = await page.evaluate(bakery => {
+    const { game: g, THREE: T, input, step } = clod
+    const { traffic, streets } = g.town.life
+    const rows = []
+    // Leave all the parked cars and street furniture in place.
+    // Keep passing drivers and pedestrians out of these walks.
+    for (const centre of [bakery, -2]) for (const offset of [0, -.8, .8]) for (const side of [1, -1]) {
+      bot.clean()
+      g.play('roam')
+      traffic.most = 0
+      for (const d of traffic.drivers) d.car.leave()
+      for (const p of streets.people) p.actor.leave()
+      const z = centre + offset, yaw = -side * Math.PI / 2
+      g.walker.start(new T.Vector3(side * 6.36, .14, z), yaw, false)
+      g.rig.onFoot(g.walker.pos, yaw)
+      step(8, 1 / 60, false)
+      input.press('KeyW')
+      step(218, 1 / 60, false)
+      input.release('KeyW')
+      const p = g.walker.pos
+      rows.push({ z, side, x: p.x, drift: Math.abs(p.z - z), onFoot: g.walker.on })
+    }
+    return rows
+  }, BAKERY_ZEBRA)
+  for (const w of walks) assert.ok(w.onFoot && w.x * w.side < -6 && w.drift < .1, 'blocked crossing ' + JSON.stringify(w))
+  console.log('PASS walked both ways across both avenue crossings, centre and edges')
+
   const names = ['harbourFromWest', 'harbourFromEast', 'fairFromWest', 'fairFromEast']
   const approaches = names.map(name => {
     const road = ROADS[name]

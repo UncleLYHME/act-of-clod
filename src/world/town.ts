@@ -222,13 +222,14 @@ export class Town {
     bench(s, [-6, 22.8, E])
     bench(s, [6, 18, W])
     sodaMachine(s, [-8.2, 13.9, E])
-    sodaMachine(s, [8.2, 30.6, W])
+    // Between the tailor's windows, beyond the ducks' landing on the pavement.
+    sodaMachine(s, [8.2, 34.5, W])
     // Leave the camera a clear arc behind the taxi as its door closes.
     this.carts.add(s, [7.23, 12.55, W])
     yield
-    // Leave the arc of each kerbside door clear of lamps and tree guards.
+    // Leave room for each kerbside door and both ends of the bakery crossing.
     const parked: readonly (readonly [number, number, number, number, boolean?])[] = [
-      [-4, 36, 0, 1], [-4, 29.6, 0.05, 3], [-4, 13.5, -0.04, 2], [-3.9, 8, 0, 2],
+      [-4, 36, 0, 1], [-4, 18.75, 0.05, 3], [-4, 13.5, -0.04, 2], [-3.9, 8, 0, 2],
       [4, 38, Math.PI, 4], [4, 15.8, Math.PI + 0.06, 0], [4, 9, Math.PI, 0, true],
     ]
     for (const [x, z, ry, c, taxi] of parked) this.park(carSpec([x, 0, z], ry, taxi ? 0xe8b23c : (CAR_COLORS[c] ?? CAR_COLORS[0]), taxi))
@@ -309,7 +310,7 @@ export class Town {
     crate(s, [7.4, KERB + 0.45, 5.4], 0.6, found(fuses.lay([[7.2, 4.8], [7.6, 0], [8.6, -3], [11, -12.5], [22, -12.6], [29.5, -12.32], east], 'the hotel', set(hotel)), [7.4, 5.4]))
     crate(s, [6.4, KERB + 0.45, -50.4], 0.6, found(fuses.lay([[6, -51], [12.6, -62], [6, -74.5], [-2.4, -83], hall], 'the clock tower', set(tower)), [6.4, -50.4]))
     // the doughnut shop keeps its oil outside, next to the taxis
-    for (const [x, z] of [[8.2, -40.9], [8.9, -41.5], [-9.4, -40.6], [-20, -44.5], [-19.2, -44.1], [17, -57], [-31.8, -69.5], [31.4, -70.5], [23.6, -92.4], [29.5, -12.9], [-29.4, -13.1], [5.9, 27.6], [-6.1, 30.4]] as const) barrel(s, [x, z])
+    for (const [x, z] of [[8.2, -40.9], [8.9, -41.5], [-9.4, -40.6], [-20, -44.5], [-19.2, -44.1], [17, -57], [-31.8, -69.5], [31.4, -70.5], [23.6, -92.4], [29.5, -12.9], [-29.4, -13.1], [5.9, 27.6], [-6.1, 29]] as const) barrel(s, [x, z])
     gasMain(s, [-6.7, 33.4], [[0.6, 36], [-1.6, 28], [1, 17], [-1.4, 11], [0.4, 2.6], [0, -15.4], [0, -30]])
     phones(s, [[7.5, 29.4, W], [-20.4, -65, E], [28.6, -84, W], [-28, -37.5, E]])
     loo(s, 18.6, -53.6)

@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import type { Shape, Thing } from '../physics/thing.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { boulevard } from './boulevard.ts'
-import { BORDER, LOOP, newRoad, STUDIO } from './layout.ts'
+import { BAKERY_ZEBRA, BORDER, LOOP, newRoad, STUDIO } from './layout.ts'
 import { lanes } from './backyards.ts'
 import { bevel, PAVEMENT_SOLVER } from './cars/kerb.ts'
 import type { Site } from './context.ts'
@@ -102,7 +102,7 @@ export function ground(s: Site): Thing {
   for (let x = -118; x < 118; x += 4) if (Math.abs(x) > 8 && Math.abs(Math.abs(x) - LOOP.x) > 6) b.box(2, 0.02, 0.14, x, 0.03, -8, white, LOOK.matte, 0)
   for (let i = -5; i <= 5; i++) {
     b.box(0.5, 0.02, 2.4, i * 0.92, 0.031, -2, white, LOOK.matte, 0)
-    b.box(0.5, 0.02, 2.4, i * 0.92, 0.031, 31, white, LOOK.matte, 0)
+    b.box(0.5, 0.02, 2.4, i * 0.92, 0.031, BAKERY_ZEBRA, white, LOOK.matte, 0)
   }
   // and over the side street, where people have always crossed
   for (const e of [-1, 1]) for (let i = -4; i <= 4; i++) b.box(2.4, 0.02, 0.5, e * 6.6, 0.031, -8 + i * 0.92, white, LOOK.matte, 0)

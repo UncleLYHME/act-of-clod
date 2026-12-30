@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { clamp, damp, lerp, type Rng } from '../../core/math.ts'
 import { RAPIER } from '../../physics/physics.ts'
 import type { Thing } from '../../physics/thing.ts'
+import { BAKERY_ZEBRA } from '../../world/layout.ts'
 import { Duck } from '../duck.ts'
 import { groundAt } from '../pavement.ts'
 import type { Happening, Player, Stage } from './stage.ts'
@@ -96,7 +97,7 @@ export class DuckCrossing implements Happening {
 
   begin(r: Rng): boolean {
     if (this.ducks.some((d) => d.state !== 'gone')) return false
-    this.row = this.lane = r.pick([19.5, 24.9, 41.5])
+    this.row = this.lane = r.pick([BAKERY_ZEBRA, 24.9, 41.5])
     this.look()
     this.z = this.lane
     this.drift = 0

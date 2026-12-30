@@ -104,7 +104,7 @@ export default [
   },
   {
     name: 'tidy-ducks',
-    // several places to cross, and not one of them through somebody's car
+    // Keep the family clear of parked cars and the furniture on both pavements.
     js: `(() => { ${NEED}
       game.play('single'); traffic.most = 0; for (const d of traffic.drivers) d.car.leave()
       run(5)
@@ -112,10 +112,25 @@ export default [
       // people kick cones about as well, so it goes by what the ducks touch
       const touched = () => { const out = []; for (const d of ducks.ducks) for (const c of d.colliders) physics.world.contactPairsWith(c, (o) => physics.world.contactPair(c, o, (m) => { const t = physics.ownerOf(o)?.thing; if (m.numContacts() && parked.includes(t)) out.push(t.name) })); return out }
       need(parked.length > 6, 'nothing in the street')
+      // Fixed cabinets don't report contacts with a kinematic duck. Her bill
+      // also reaches beyond her collider. Follow the foremost vertex as she walks.
+      const head = ducks.birds[0].body, vertices = head.geometry.getAttribute('position')
+      const bill = new THREE.Vector3(), tip = new THREE.Vector3()
+      for (let i = 0; i < vertices.count; i++) if (vertices.getZ(i) > bill.z) bill.fromBufferAttribute(vertices, i)
       let rows = [0]
-      for (let k = 0; k < rows.length; k++) {
-        need(ducks.begin({ pick: (l) => (rows = l)[k], chance: () => k % 2 > 0 }), 'would not go')
-        while (ducks.step(1 / 60)) { step(1, 1 / 60, false); need(!touched().length, 'at ' + rows[k] + ' they walk into ' + touched()) }
+      for (let k = 0; k < rows.length; k++) for (const east of [false, true]) {
+        need(ducks.begin({ pick: (l) => (rows = l)[k], chance: () => east }), 'would not go')
+        while (ducks.step(1 / 60)) {
+          step(1, 1 / 60, false)
+          const hits = touched()
+          ducks.ducks[0].sync()
+          physics.world.intersectionsWithPoint(head.localToWorld(tip.copy(bill)), c => {
+            const t = physics.ownerOf(c)?.thing
+            if (t?.spec.nature === 'bolted' && t.state === 'home') hits.push(t.name)
+            return true
+          })
+          need(!hits.length, 'at ' + rows[k] + ' they walk into ' + hits)
+        }
         ducks.end(); step(30, 1 / 60, false)
       }
       need(rows.length > 2, 'always the same place')

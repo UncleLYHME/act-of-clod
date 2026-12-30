@@ -1,6 +1,6 @@
 import type { Rng } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
-import { BORDER, GLASSWORKS, newRoad } from '../world/layout.ts'
+import { BAKERY_ZEBRA, BORDER, GLASSWORKS, newRoad } from '../world/layout.ts'
 import { apronHeight, KERB, paved } from '../world/ground.ts'
 import type { Building } from '../world/building.ts'
 
@@ -60,7 +60,10 @@ const PATCHES: readonly Patch[] = [
   [-34, 34, -96, -41, 3.6, 3.6],
 ]
 /** Painted on the road, for all the good it does. */
-const ZEBRAS: readonly (readonly [number, number, number, number])[] = [[-6.2, 31, 6.2, 31], [-6.4, -2, 6.4, -2], [-6.4, -3, -6.8, -12.7], [6.4, -3, 6.8, -12.7]]
+const ZEBRAS: readonly (readonly [number, number, number, number])[] = [
+  [-6.2, BAKERY_ZEBRA, 6.2, BAKERY_ZEBRA], [-6.4, -2, 6.4, -2],
+  [-6.4, -3, -6.8, -12.7], [6.4, -3, 6.8, -12.7],
+]
 
 export const onRoad = (x: number, z: number): boolean => (Math.abs(x) < 4.95 && z > -40 && z < 47) || (z > -12.05 && z < -3.95 && Math.abs(x) < BORDER.end) || newRoad(x, z)
 /** Road, pavement, or grass. */
