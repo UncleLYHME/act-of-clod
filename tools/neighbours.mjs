@@ -27,7 +27,9 @@ try {
       input.use(device)
       g.stroll(new T.Vector3(6.95, .29, 39.1), 0, false, () => {})
       tick(.42)
-      for (const { actor } of streets.people) if (actor.at.distanceTo(g.walker.pos) < 6) actor.leave()
+      // Isolate the pair. A passer-by can interrupt a wave to chat
+      // or run into the witness before they hit the ground.
+      for (const { actor } of streets.people) actor.leave()
       c.feet.reset()
       const p = g.walker.pos.clone().add(new T.Vector3(side, 0, -distance))
       a.cast({ ...a.who, prop: 'case' }, p, 0, 'Part-time witness')
