@@ -7,21 +7,31 @@ import { LOOK } from '../src/gfx/surface.ts'
 import { panel, WALL } from '../src/world/facade.ts'
 import { plain } from '../src/world/rooms/decor.ts'
 
-test('a burst stays small as it crosses the camera and keeps its size in the world', () => {
+test('a burst stays small as it crosses the camera and keeps its size in the world', t => {
   const scene = new THREE.Scene(), particles = new Particles(scene)
   const at = new THREE.Vector3(3, 4, 5), eye = new THREE.Vector3(), target = at.clone().setZ(0)
   const matrix = new THREE.Matrix4()
-  for (const bit of ['star', 'shard', 'paper', 'leaf', 'cash', 'cube'] satisfies Bit[]) {
+  let roll = 0
+  t.mock.method(Math, 'random', () => roll)
+  for (const bit of ['star', 'shard', 'paper', 'leaf', 'cash', 'cube'] satisfies Bit[]) for (roll of [0, .5, .95, .999999]) {
     particles.clear()
     particles.burst(bit, at, { n: 1, size: .22, speed: 0, spread: 0, life: 1, color: 0xffffff })
-    const scale = (distance: number) => {
-      particles.update(0, eye.copy(at).setZ(at.z + distance), target)
+    const scale = (distance?: number) => {
+      if (distance === undefined) particles.update(0)
+      else particles.update(0, eye.copy(at).setZ(at.z + distance), target)
       const mesh = scene.children.find(o => o.visible) as THREE.InstancedMesh
       mesh.getMatrixAt(0, matrix)
       return matrix.getMaxScaleOnAxis()
     }
-    const far = scale(8)
-    assert.ok(far > .12 && far < .32)
+    // Glass varies in length along Z. Compare the full transform with
+    // the same particle outside the camera effect, including long shards.
+    const far = scale(), natural = matrix.clone()
+    const { x, y, z } = new THREE.Vector3().setFromMatrixScale(matrix)
+    assert.ok(x > .12 && x < .32 && Math.abs(y - x) < 1e-6, bit)
+    assert.ok(bit === 'shard' ? z / x >= .35 - 1e-6 && z / x <= 1.25 + 1e-6 : Math.abs(z - x) < 1e-6, bit)
+    if (bit === 'shard' && roll === .95) assert.ok(far > .32, 'exercise a long shard')
+    scale(8)
+    assert.deepEqual(matrix, natural, bit)
     assert.equal(scale(.15), 0, bit)
     assert.ok(scale(.5) > 0 && scale(.5) < scale(1))
     assert.ok(scale(1) < .08 && scale(1) < scale(2))
