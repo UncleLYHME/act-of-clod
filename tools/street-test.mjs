@@ -10,6 +10,10 @@ try {
     const tap = key => { input.press(key); input.release(key); advance(1) }
     bot.clean()
     game.play('single')
+    // The Tourer's door opens into a live lane. Keep the approach clear
+    // for this walk, as in boarding.mjs. Traffic has its own collision cases.
+    game.town.life.traffic.most = 0
+    for (const driver of game.town.life.traffic.drivers) driver.car.leave()
     advance(2)
     const front = game.town.buildings[0].shell.doors.find(d => d.thing.name === 'Front door').thing
     const start = front.home.p.clone().setY(0.8)
