@@ -337,14 +337,23 @@ export default [
       put(-12, 1, 67)
       const { hoist } = game.town.life, { rubble } = game.town.site
       const smash = (mine) => {
-        const f = game.state.fling, first = rubble.next
-        if (mine) f.foot.bump(hoist.thing, 9)
-        else hoist.snap()
-        run(109)
+        const f = game.state.fling, impact = hoist.smash
+        let keys = []
+        // A passing car can legitimately take over a flying key on the
+        // next physics step. Check the cause before that second collision.
+        hoist.smash = p => {
+          const first = rubble.next
+          impact.call(hoist, p)
+          keys = rubble.things.concat(rubble.things).slice(first, rubble.next + (rubble.next < first ? rubble.things.length : 0))
+          need([...keys, ...hoist.parts.map(p => p.t)].every(t => f.blame.mine(t) === mine), 'wrong cause on the wreckage')
+        }
+        try {
+          if (mine) f.foot.bump(hoist.thing, 9)
+          else hoist.snap()
+          run(109)
+        } finally { delete hoist.smash }
         need(hoist.thing.state === 'gone' && f.marks.has('piano') === mine, 'wrong piano claim')
-        const keys = rubble.things.concat(rubble.things).slice(first, rubble.next + (rubble.next < first ? rubble.things.length : 0))
         need(keys.length > 0 && hoist.parts.every(p => p.t.state !== 'gone'), 'the piano left no pieces')
-        need([...keys, ...hoist.parts.map(p => p.t)].every(t => f.blame.mine(t) === mine), 'wrong cause on the wreckage')
         return keys.length
       }
       const pieces = smash(false)

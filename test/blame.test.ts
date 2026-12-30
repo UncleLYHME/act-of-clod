@@ -127,6 +127,17 @@ test('of two that are rolling, the one that is known to be somebody else\'s deci
   assert.equal(blame.touch(theirs, hit), true)
 })
 
+test('a faster passing car takes over a flying piano key after the impact on a walk', () => {
+  const blame = new Blame(), key = thing('loose', 4.65), car = thing('moved', 6.85)
+  blame.next([], false, true)
+  Object.assign(key.spec, { offstage: true, rubble: true })
+  key.state = 'home'
+  blame.freed(key)
+  assert.equal(blame.mine(key), true)
+  assert.equal(blame.touch(key, car), false)
+  assert.equal(blame.mine(key), false)
+})
+
 test('what the claimant moves is theirs again, by hand or with something they have hit', () => {
   const blame = new Blame(), jogger = thing('moved', 1.5), drum = thing('loose'), next = thing('loose'), hit = thing('loose', 2)
   blame.touch(drum, jogger)
