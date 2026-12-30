@@ -7,6 +7,7 @@ import { Headlamp } from './cars/lenses.ts'
 import type { RoofRack } from './cars/luggage.ts'
 import type { Taximeter } from './taxi/meter.ts'
 import { Wear } from './cars/wear.ts'
+import type { Tank } from './cars/tank.ts'
 import { damp, clamp } from '../core/math.ts'
 import { carPart } from './cars/views.ts'
 import { roadWheel } from './cars/wheel.ts'
@@ -22,6 +23,7 @@ export class Axles {
   roof: number
   rack?: RoofRack
   meter?: Taximeter
+  tank?: Tank
   readonly chassis: THREE.Object3D
   readonly contacts: Shape[] = []
   readonly doors: CarDoor[] = []
@@ -149,6 +151,7 @@ export class Axles {
 
   reset(): void {
     this.boarding = false
+    if (this.tank) this.tank.litres = this.tank.initial
     this.manual = null
     this.illuminate(false)
     for (const door of this.doors) door.pose(0)

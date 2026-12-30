@@ -53,7 +53,7 @@ export class Exhaust {
         e.running = e.heat = e.damage = 0
         continue
       }
-      const on = a.occupied || (car.spec.nature === 'moved' && car.state === 'home')
+      const on = !a.tank?.empty && (a.occupied || car.spec.nature === 'moved' && car.state === 'home')
       const damage = a.wear.engine
       const leaking = damage >= .115
       const start = damage > e.damage + .08 && leaking

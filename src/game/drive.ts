@@ -79,13 +79,13 @@ export class Drive {
   get pedals(): 'held' | 'brake' | 'ready' {
     const { town } = this.world, axle = this.car?.spec.axles
     if (!this.car || this.busy || this.delivered > 0 || town.lift.busy || axle?.meter && town.districts.taxi.busy) return 'held'
-    return axle && axle.wear.missing >= 2 ? 'brake' : 'ready'
+    return axle && (axle.wear.missing >= 2 || axle.tank?.empty) ? 'brake' : 'ready'
   }
   private hung = 0
   private resting = 0
   private kerb = 0
   revs = 0
-  get engine(): number | undefined { return this.transfer ? undefined : this.revs }
+  get engine(): number | undefined { return this.transfer || this.car?.spec.axles?.tank?.empty ? undefined : this.revs }
   private readonly ray = new RAPIER.Ray(p, down)
   private readonly world: FlingWorld
   private readonly pass: Handover
@@ -100,6 +100,7 @@ export class Drive {
     const v = vel.x * Math.sin(yaw) + vel.z * Math.cos(yaw)
     if (this.brake || v * this.gas < -0.6) return 'Brake'
     if (Math.abs(v) < 0.25 && !this.gas) return 'N'
+    if (this.car?.spec.axles?.tank?.empty) return 'N'
     return v < -0.25 || this.gas < 0 ? 'R' : 'D'
   }
 
@@ -125,7 +126,7 @@ export class Drive {
     const upright = body.rotation()
     if (1 - 2 * (upright.x ** 2 + upright.z ** 2) < BOARD_UP)
       return !this.car || this.resting > .1 || body.isSleeping() ? car : undefined
-    if (wear.missing) return car
+    if (wear.missing || car.spec.axles?.tank?.empty) return car
     // The driving step stops testing the axles once the driver steps out.
     // An intact but beached car can still need help, until it is dislodged.
     if (this.car ? this.hung >= .66 : !this.wheelsDown(car)) return car
@@ -241,17 +242,19 @@ export class Drive {
     }
     // A sideways drag rarely follows a perfectly horizontal line.
     const held = this.pedals === 'held'
-    this.gas = held || Math.abs(c.y) <= 0.08 ? 0 : c.y
-    this.brake = held || c.pull || c.flop
     const speed = walker.vel.length()
     const yaw = walker.yaw, forwardSpeed = walker.vel.x * Math.sin(yaw) + walker.vel.z * Math.cos(yaw)
+    const pedal = held || Math.abs(c.y) <= .08 ? 0 : c.y
+    const empty = this.car.spec.axles?.tank?.empty
+    this.gas = empty && pedal * forwardSpeed >= 0 ? 0 : pedal
+    this.brake = held || c.pull || c.flop
     const turn = town.lift.busy ? 0 : this.brake ? -c.x : guide(walker.pos, yaw, forwardSpeed, -c.x)
     this.steer = damp(this.steer, turn, c.x ? 11 : 15, dt)
     // Wash rollers turn the wheels directly, bypassing the steering rack.
     const lock = turn === -c.x ? this.car.spec.motor?.lock ?? 1 : 1
     this.angle = clamp(this.steer * lock * .57 / Math.sqrt(1 + (speed / 6.85) ** 2), -.57, .57)
     this.car.spec.axles?.input(this.angle, this.brake || this.gas * forwardSpeed < -0.6,
-      !this.brake && this.gas < 0 && forwardSpeed < 0.6, held || turn !== -c.x || forwardSpeed < -.6 ? 0 : turn)
+      !empty && !this.brake && this.gas < 0 && forwardSpeed < 0.6, held || turn !== -c.x || forwardSpeed < -.6 ? 0 : turn)
     this.world.doll.head.mood = wear?.startled ? 'hurt' : this.brake && walker.vel.lengthSq() > 64 ? 'scream' : wear?.damaged ? 'calm' : 'smug'
     return true
   }
@@ -351,10 +354,15 @@ export class Drive {
     const belt = onBelt(pos)
     const grip = Math.sqrt(this.world.walker.grip), stop = this.brake || speed * this.gas < 0
     const pedal = this.brake ? 1 : Math.abs(this.gas)
-    const wear = car.spec.axles!.wear
+    const { wear, tank } = car.spec.axles!
     const bite = (1 - .41 * wear.drag) * (1 - .89 * clamp(wear.recoil * 4))
-    const throttle = wear.missing >= 2 ? 0 : this.gas * wear.power
-    const next = power(motor, h, speed, throttle, this.brake, grip * bite, belt, fording)
+    const demand = wear.missing >= 2 || this.brake ? 0 : this.gas * wear.power
+    if (tank && !tank.empty) {
+      const low = tank.low
+      tank.burn(h, speed, demand)
+      if (tank.empty || !low && tank.low) this.world.sound.play('ding', { at: pos })
+    }
+    const next = power(motor, h, speed, demand, this.brake, grip * bite, belt, fording, tank?.empty)
     const yaw = next * Math.tan(this.angle + wear.pull) / base
     // Turn about the rear axle at parking speeds. The tyres can only pull the
     // velocity into line so quickly, especially on ice.
@@ -406,7 +414,7 @@ export class Drive {
     const motor = this.car?.spec.motor ?? MOTORS.family
     const road = walker.vel.x * Math.sin(walker.yaw) + walker.vel.z * Math.cos(walker.yaw)
     this.ratio = shift(motor, road, this.ratio)
-    this.revs = damp(this.revs, rpm(motor, road, this.ratio, this.brake ? 0 : Math.abs(this.gas)), 13, dt)
+    this.revs = this.car?.spec.axles?.tank?.empty ? 0 : damp(this.revs, rpm(motor, road, this.ratio, this.brake ? 0 : Math.abs(this.gas)), 13, dt)
     const axles = this.car?.spec.axles, { tracks } = this.world.town
     const wetTyres = walker.pos.y < TIDE + .63 && shallows(walker.pos.x, walker.pos.z)
     if (!wetTyres) this.afloat = false

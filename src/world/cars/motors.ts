@@ -46,9 +46,13 @@ export function rpm(m: Motor, road: number, gear: number, pedal: number): number
 
 /** Take up the throttle smoothly and lose torque towards the top end.
  * The wash belt governs every model and can slow a car already at speed. */
-export function power(m: Motor, h: number, speed: number, gas: number, brake: boolean, grip: number, belt: boolean, fording: boolean): number {
-  const target = brake ? 0 : gas * (belt ? 3.46 : gas < 0 ? m.reverse : m.top) * (fording ? .41 : 1)
-  const stop = brake || speed * target < 0
+export function power(m: Motor, h: number, speed: number, gas: number, brake: boolean, grip: number,
+  belt: boolean, fording: boolean, empty = false): number {
+  // Keep the opposing pedal proportional on empty, including on the
+  // last drop. A held pedal cannot then drive through zero into reverse.
+  const stop = brake || speed * gas < 0
+  if (empty && !stop) gas = 0
+  const target = brake || empty ? 0 : gas * (belt ? 3.46 : gas < 0 ? m.reverse : m.top) * (fording ? .41 : 1)
   const thrust = m.pull * (.69 + .31 * grip) * (1 - (m.electric ? .51 : .28) * clamp(Math.abs(speed) / m.top))
   const coast = fording ? 6.8 : belt ? 4.1 : m.electric ? 2.76 : 1.6
   const rate = coast + ((stop ? 7 + (m.brake - 7) * grip : thrust) - coast) * (brake ? 1 : Math.abs(gas))

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { atOnce, breathe, gradually } from '../core/breathe.ts'
 import type { Report } from '../core/report.ts'
-import { RAPIER } from '../physics/physics.ts'
+import { handbrake, vehicle } from './cars/vehicle.ts'
 import type { Thing, ThingSpec } from '../physics/thing.ts'
 import { cracks, LOOK } from '../gfx/surface.ts'
 import { scenery } from '../gfx/scenery.ts'
@@ -29,7 +29,7 @@ import { Skywheel } from './fair/skywheel.ts'
 import { Harbour } from './harbour/harbour.ts'
 import { Spout } from './spout.ts'
 import { BASIN_Z } from './basin.ts'
-import { barrel, combustible, crate, Fuses, gasMain, where } from './bangs.ts'
+import { barrel, crate, Fuses, gasMain, where } from './bangs.ts'
 import { Grudges } from './grudges.ts'
 import { gnomes, loo, phones } from './hidden.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
@@ -256,12 +256,7 @@ export class Town {
   /** Apply parking friction as soon as the driver reaches for the latch.
    * Keep the car dynamic so an impact can still interrupt the manoeuvre. */
   handbrake(on: boolean): void {
-    const car = this.driven
-    if (!car) return
-    for (const c of car.colliders.slice(-4)) {
-      c.setFriction(on ? car.spec.friction ?? .6 : .015)
-      c.setFrictionCombineRule(on ? RAPIER.CoefficientCombineRule.Average : RAPIER.CoefficientCombineRule.Min)
-    }
+    if (this.driven) handbrake(this.driven, on)
   }
 
   takeWheel(car: Thing | null): void {
@@ -289,22 +284,7 @@ export class Town {
   }
 
   private vehicle(spec: ThingSpec): Thing {
-    const body = { ...spec, shapes: [...spec.shapes, ...spec.axles?.contacts ?? []] }
-    const car = this.site.add(combustible(this.site, body, t => this.upset(t),
-      (car, ground, speed) => car === this.driven && this.stunts.landing(ground, speed)))
-    car.spec.collision?.fit(car)
-    for (const door of spec.axles?.doors ?? []) door.fit(this.site.physics, car)
-    return car
-  }
-
-  /** Whoever was in the car would like a word. */
-  private upset(t: Thing): void {
-    const p = where(t), side = p.x > 0 ? 2.7 : -2.7
-    const trip = t.appearance
-    this.site.later(1.1, () => {
-      if (t.appearance !== trip || t.spec.offstage && t.spec.axles?.parked) return
-      this.grudges.provoke(p.setX(p.x + side), 'motorist', this.site.cabins.out(t))
-    })
+    return vehicle(this.site, spec, this.grudges, (car, ground, speed) => car === this.driven && this.stunts.landing(ground, speed))
   }
 
   /** Everything here is within reach of something else that explodes. That is the idea. */

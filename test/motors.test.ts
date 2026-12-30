@@ -31,6 +31,17 @@ test('the gearbox does not hunt near a shift or stay in third when reversing', (
   assert.equal(shift(MOTORS.sport, 8, 0), 0)
 })
 
+test('running dry preserves pedal strength in both directions and cuts drive at zero', () => {
+  const next = (speed: number, pedal: number) => power(MOTORS.family, .1, speed, pedal, false, 1, false, false, true)
+  for (const dir of [-1, 1]) {
+    assert.ok(Math.abs(next(dir * 5, -dir * .1) - dir * 4.636) < 1e-6)
+    assert.ok(Math.abs(next(dir * 5, -dir) - dir * 2.8) < 1e-6)
+    assert.equal(next(dir * 5, dir), next(dir * 5, 0))
+    assert.equal(next(dir * .2, -dir), 0)
+    assert.equal(next(0, dir), 0)
+  }
+})
+
 test('the electric float has no idle or gear change', () => {
   const m = MOTORS.float
   assert.equal(rpm(m, 0, 0, 1), 0)

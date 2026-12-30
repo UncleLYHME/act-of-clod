@@ -95,6 +95,11 @@
 .dials small { font-size: 13px; }
 .dials svg { display: block; width: 21px; height: 21px; fill: #7aefb4; }
 .dials .fault svg { fill: var(--marker); }
+.dials .fuel { display: flex; align-items: center; gap: 4px; color: #7aefb4; }
+.dials .fuel svg { width: 17px; height: 17px; fill: none; }
+.dials .fuel i { min-width: 3.5ch; font: 900 13px/1.1 var(--say); font-variant-numeric: tabular-nums; }
+.dials .fuel.low { color: var(--marker); }
+.dials .fuel.empty { color: #ff998b; }
 [data-device='touch'] .dials span { display: none; }
 .pin { right: -4px; top: calc(100% + 12px); width: max-content; max-width: min(42cqw, 250px); }
 .pin strong { color: var(--marker); font-weight: 900; white-space: normal; line-height: 1.14; text-wrap: balance; }
@@ -145,12 +150,23 @@
   .pin svg, .dials svg { width: 16px; height: 16px; }
   .dials b { font: 900 12px/1.3 var(--say); padding: 1px 4px; }
   .dials strong { font-size: 18px; }
-  .dials small { font-size: 12px; }
+  .dials small, .dials .fuel i { font-size: 12px; }
+  .dials .fuel { gap: 2px; }
+  .dials .fuel svg { width: 14px; height: 14px; }
   .stick.rest { --span: min(78px, 22cqw, 23cqh); left: 18px; bottom: 36px; }
   .hud.roaming:has(.tow:not([hidden])) .corner {
     display: block; position: static; width: fit-content;
     min-height: calc(var(--pad) + 46px);
   }
+}
+@container (width < 390px) {
+  [data-device='touch'] .dials:has(.fuel:not([hidden])) {
+    display: grid; grid-template-columns: auto auto auto; gap: 0 4px; padding: 3px 5px;
+  }
+  [data-device='touch'] .dials :is(b, strong) { grid-row: 1 / 3; }
+  [data-device='touch'] .dials .fuel { grid-column: 3; }
+  [data-device='touch'] .dials .fuel i { min-width: 0; }
+  .touch.driving .stick.rest { bottom: 42px; }
 }
 @container (width < 365px) {
   [data-device='touch'] .hud.roaming .claim-slip { padding-inline: 5px; }

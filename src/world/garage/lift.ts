@@ -31,6 +31,7 @@ export class Lift {
   private base = 0
   private cancelled = false
   private mended = false
+  private reserve = false
   private height = 0
   private reach = 0
   private ready = false
@@ -88,7 +89,7 @@ export class Lift {
     this.car?.spec.collision?.straighten(0)
     this.car = this.finished = undefined
     this.hold = this.time = this.height = this.reach = 0
-    this.ready = this.stopped = this.cancelled = this.mended = false
+    this.ready = this.stopped = this.cancelled = this.mended = this.reserve = false
     this.feeder.clear()
     this.rack.move(0, 0, 0)
   }
@@ -103,6 +104,7 @@ export class Lift {
       return 'Lowering the car'
     }
     if (!driving) return Math.abs(at.x - x) < 5 && Math.abs(at.z - z) < 5 ? 'Rear End Repairs · Drive between the posts' : undefined
+    if (this.finished && this.reserve) return 'Quarter tank added · Drive on'
     if (this.finished) return this.mended ? 'Good as new · Drive on' : 'Back on the ground'
     if (this.ready) return this.stopped ? 'Hold the brake for service' : 'Brake for service'
     if (Math.abs(at.x - x) < 4 && Math.abs(at.z - z) < 9) return 'Line up between the blue posts'
@@ -165,6 +167,11 @@ export class Lift {
     }
     if (before < DOWN && now >= DOWN) {
       s.cabins.glaze(t)
+      const tank = t.spec.axles!.tank
+      if (tank?.empty) {
+        tank.fill(tank.capacity / 4)
+        this.reserve = true
+      }
       this.mended = true
       s.sound.play('steam', { at: this.centre, k: .43 })
     }

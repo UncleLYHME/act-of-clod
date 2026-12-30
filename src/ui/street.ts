@@ -24,7 +24,9 @@ export class Street {
   private readonly gear = h('b')
   private readonly lights = h('span', { role: 'img', 'aria-label': 'Headlights on' }, icon('headlights'))
   private readonly unit = h('small')
-  readonly speed = h('div', { class: 'dials', hidden: true }, this.gear, this.number, this.unit, this.lights)
+  private readonly level = h('i')
+  private readonly fuel = h('div', { class: 'fuel', role: 'meter', 'aria-label': 'Fuel', 'aria-valuemin': 0, 'aria-valuemax': 100 }, key('fuel'), this.level)
+  readonly speed = h('div', { class: 'dials', hidden: true }, this.gear, this.number, this.unit, this.lights, this.fuel)
   private readonly count = h('span', { role: 'status' })
   private readonly pointer = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 1L22 22 12 18 2 22Z' }))
   private readonly distance = h('span')
@@ -139,6 +141,14 @@ export class Street {
       label(this.gear, g.gear)
       this.gear.classList.toggle('braking', g.gear === 'Brake')
       const axle = drive.car?.spec.axles
+      const tank = axle?.tank
+      this.fuel.hidden = !tank
+      if (tank && this.fuel.getAttribute('aria-valuenow') !== String(tank.percent)) {
+        this.fuel.setAttribute('aria-valuenow', String(tank.percent))
+        this.fuel.classList.toggle('low', tank.low)
+        this.fuel.classList.toggle('empty', tank.empty)
+        label(this.level, tank.percent + '%')
+      }
       this.lights.hidden = !axle?.headlights
       const broken = axle?.lamps.some(l => l.broken) ?? false
       if (this.lights.classList.contains('fault') !== broken) {
@@ -167,12 +177,15 @@ export class Street {
     if (g.recovery.offer) {
       if (!g.canTow) return 'Repair bay blocked'
       if (drive.overturned) return 'Overturned · Climb out or call a tow'
+      if (g.recovery.offer.spec.axles?.tank?.empty) return 'Out of fuel · Call a tow'
       const lost = g.recovery.offer.spec.axles?.wear.missing ?? 0
       return lost > 1 ? 'Axle down · Car disabled' : lost ? 'Wheel lost · Reduced speed' : 'Car stranded'
     }
     if (drive.car && g.target === g.garage && g.speed > 24 && g.metres(g.garage) < 22) return 'Slow down for the repair bay'
     const repair = g.town.lift.hint(g.at, !!drive.car)
     if (repair) return repair
+    const tank = drive.car?.spec.axles?.tank
+    if (tank?.empty) return g.speed > 1 ? 'Out of fuel · Coasting' : 'Out of fuel'
     const warning = drive.car?.spec.axles?.wear.notice
     if (warning) return warning
     const { post, ices, taxi } = g.town.districts
@@ -247,6 +260,7 @@ export class Street {
       if (g.metres(g.target) < 8) return drive.car ? 'Park and get out' : 'Walk through the door'
     }
     if (drive.car) {
+      if (tank?.low) return 'Low fuel · ' + tank.percent + '%'
       if (!g.trial && g.target !== g.garage && drive.car.spec.axles?.wear.damaged) return 'Find repairs on the map'
       if (!g.trial && taxi.serves(drive.car) && taxi.current && (!g.target || symbol === 'taxi')) {
         const cost = drive.car.spec.axles!.meter!.fare

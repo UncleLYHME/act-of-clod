@@ -99,7 +99,7 @@ export class Dashboard {
       if (this.cushion?.draw(axles.wear)) changed = true
       const driving = axles.occupied
       if (this.instruments?.draw(driving || distanceSq < 64, driving ? speedIn(axles.kph, axles.mph) : 0,
-        driving ? .84 + 6.24 * axles.revs : 0, axles.headlights, axles.signals, axles.glovebox)) changed = true
+        driving && !axles.tank?.empty ? .84 + 6.24 * axles.revs : 0, axles.headlights, axles.signals, axles.glovebox)) changed = true
       const turn = steering(axles.steer)
       const depth = axles.horn * STROKE
       if (this.button.position.z !== depth) {
