@@ -12,7 +12,7 @@ import { attractions, type Landmark } from './places.ts'
 import { Directions, type Trail } from './directions.ts'
 import { trainRoute, reachedPlatform } from './rail-guide.ts'
 import type { CityStop } from './city-stops.ts'
-import { Survey } from './survey.ts'
+import { Survey, type WalkOut } from './survey.ts'
 import { Recovery } from './recovery.ts'
 import { onPad } from '../world/layout.ts'
 import { pumpFor } from './fuel-stop.ts'
@@ -123,7 +123,7 @@ export class Guide {
     this.save = save
   }
 
-  index(things: readonly Thing[]): void {
+  index(things: readonly Thing[], walkOut: WalkOut): void {
     for (const building of this.town.buildings) {
       if (building.spec.base) continue
       const gates = building.shell.doors.filter(d => d.outside)
@@ -132,7 +132,7 @@ export class Guide {
       this.addresses.push({ building, name: building.spec.shop?.name ?? building.spec.name, front, rear, visited: false, floors: floors(this.town, building.spec.name) })
     }
     this.addresses.sort((a, b) => fieldNumber(a.building.spec) - fieldNumber(b.building.spec))
-    this.directions = new Directions(new Survey(things), this.addresses.map((a, i) => {
+    this.directions = new Directions(new Survey(things, walkOut), this.addresses.map((a, i) => {
       const rooms = a.floors[0]!.rooms.filter(r => r.through)
       return { name: a.name, number: i + 1, front: a.front, rear: a.rear,
         open: () => !!a.building.structure.standing && rooms.length === 2 && rooms.every(r => !r.lost) }

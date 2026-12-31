@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Ragdoll } from '../src/actor/ragdoll.ts'
 import { makeRng } from '../src/core/math.ts'
 import { Itinerary } from '../src/game/itinerary.ts'
 import { cell, Survey } from '../src/game/survey.ts'
+import { Walker } from '../src/game/walker.ts'
 import { groundAt } from '../src/life/pavement.ts'
 import { Physics, RAPIER } from '../src/physics/physics.ts'
 import { Thing } from '../src/physics/thing.ts'
+import type { Fuses } from '../src/world/bangs.ts'
 import { reach } from '../src/world/city/extent.ts'
 import { plantings } from '../src/world/city/greenway.ts'
 import { hills } from '../src/world/city/range.ts'
@@ -42,6 +45,26 @@ test('footsteps and ground shadows agree with the welded mountain surfaces on bo
     assert.equal(terrain(x, z), 0)
   world.free()
   geo.dispose()
+})
+
+test('the first steps back to town can climb an open hillside outside the street grid', t => {
+  const geo = hills(), physics = new Physics()
+  t.after(() => { physics.world.free(); geo.dispose() })
+  new Thing(physics, { nature: 'fixed', at: [0, 0, 0], name: 'Range', cover: 'street', value: 1,
+    shapes: [{ kind: 'mesh', geometry: geo, smooth: true }] })
+  const walker = new Walker(physics, new Ragdoll(physics), () => 'gary', {} as Fuses)
+  physics.world.step()
+  const route = new Itinerary(new Survey([], walker.walkOut))
+  // At these grades the centre of the upright capsule sits higher above
+  // the ground than on a level street. Both nearest paths go uphill.
+  for (const [x, z, u, v, east, south] of [
+    [1290, -319, 1064, -114, 1288, -319],
+    [1237, 207, 400, 13, 1236, 204],
+  ] as const) {
+    const at = { x, y: terrain(x, z) + 1.06, z }
+    const first = route.find(at, { x: u, z: v }, 'walk', false)[0]
+    assert.deepEqual(first, { x: east, z: south, by: 'walk' })
+  }
 })
 
 test('the walking route winds through the forest and climbs to a level summit without any steps', () => {

@@ -23,7 +23,7 @@ function oneWay(x: number, z: number): boolean {
 }
 
 /** Find the nearest square on the correct side of a doorway. */
-function nearest({ x, z }: Point, map: Uint8Array, pullingOut = false): number {
+function nearest({ x, z }: Point, map: Uint8Array, pullingOut = false, accepts?: (p: Point) => boolean): number {
   const a = Math.round(x), b = Math.round(z)
   let pick = -1, best = Infinity
   for (let u = a - 5; u <= a + 5; ++u) for (let v = b - 5; v <= b + 5; ++v) {
@@ -32,7 +32,7 @@ function nearest({ x, z }: Point, map: Uint8Array, pullingOut = false): number {
     // In a parking bay the kerb can be just as close as the traffic
     // lane. Even small movement on the suspension mustn't flip the pin.
     const d = (x - u) ** 2 + (z - v) ** 2 + (pullingOut ? (price - 10) * .36 : 0)
-    if (d < best) { best = d; pick = i }
+    if (d < best && (!accepts || accepts({ x: u, z: v }))) { best = d; pick = i }
   }
   return pick
 }
@@ -105,9 +105,18 @@ export class Itinerary {
 
   find(at: Point, to: Point, mode: Mode, ferry: boolean): Leg[] {
     const { foot } = this.plan, road = mode === 'drive' ? this.plan.roadTo(to) : this.plan.road
-    const start = nearest(at, mode === 'walk' ? foot : road, mode !== 'walk')
+    let start = nearest(at, mode === 'walk' ? foot : road, mode !== 'walk')
     const finish = nearest(to, mode === 'drive' ? road : foot)
     if (start < 0 || finish < 0) return []
+    // A one-metre grid can miss a whole alley. The closest pavement
+    // can be on the far side of the wall. Try the nearest clear exit
+    // before falling back to a bearing when every exit is blocked.
+    const { walkOut } = this.plan
+    if (mode === 'walk' && walkOut && Math.hypot(east(start) - at.x, south(start) - at.z) > 1.6 &&
+      !walkOut(at, { x: east(start), z: south(start) })) {
+      const exit = nearest(at, foot, false, p => walkOut(at, p))
+      if (exit >= 0) start = exit
+    }
     const goal = mode === 'drive' ? finish + AREA : finish
     this.x = east(finish)
     this.z = south(finish)

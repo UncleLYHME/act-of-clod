@@ -18,6 +18,8 @@ export const south = (i: number): number => Math.floor(i / STRIDE) - Z + STUDIO.
 export const STEPS = [-STRIDE, 1, STRIDE, -1, 1 - STRIDE, 1 + STRIDE, -1 + STRIDE, -1 - STRIDE]
 export const TIGHT = { walk: 18, drive: 48 }
 export interface Point { x: number; z: number }
+/** Sweep the uncharted part of the first step from a live walker. */
+export type WalkOut = (from: Point & { y?: number }, to: Point) => boolean
 
 const driveways = [...depots, ...workshops]
 const STEP = .29, HEAD = 1.86
@@ -55,6 +57,7 @@ function pier(x: number, z: number): boolean {
 export class Survey {
   readonly foot = new Uint8Array(AREA)
   readonly road = new Uint8Array(AREA)
+  readonly walkOut?: WalkOut
   private readonly corner = new Uint8Array(AREA)
   private driveway?: Uint8Array
   private yard?: Point
@@ -62,7 +65,8 @@ export class Survey {
   private forecourt?: Uint8Array
   private pumps?: Uint8Array
 
-  constructor(things: readonly Thing[]) {
+  constructor(things: readonly Thing[], walkOut?: WalkOut) {
+    this.walkOut = walkOut
     for (let z = 1; z < 2 * Z; ++z) {
       const b = z - Z + STUDIO.z
       for (let a = 1 - X; a < LENGTH + X; ++a) {

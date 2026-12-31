@@ -84,7 +84,7 @@ await forecourt(hz, async (page, shot) => {
     ['ridge-east', 1090, -108, 1.57, -.19], ['ridge-pines', 1160, -76, .2, 0],
     ['ridge-overlook', summit.x, summit.z, -1.74, .09], ['crevice', 631, -17.1, 1.76, .40],
     ['west-wall', -38, -8, -Math.PI / 2, -.29], ['north-wall', -5, -95, -.24, -.27],
-    ['west-ridge', -3, 51, -1.74, -.22], ['forest-trail', 1098, -178, -.06, -.14],
+    ['west-ridge', -50, -114, -1.55, -.21], ['forest-trail', 1098, -178, -.06, -.14],
   ]) {
     await page.evaluate(([x, y, z, yaw, tilt]) => {
       const { g, T, wait, input } = bay
@@ -92,6 +92,7 @@ await forecourt(hz, async (page, shot) => {
       wait(.5)
       input.look(0, tilt / (.0022 * input.sensitivity))
       wait(.6)
+      bay.need(!g.guide.inside, 'viewpoint inside a building at ' + [x, z])
     }, [x, terrain(x, z), z, yaw, tilt])
     await shot(name)
   }

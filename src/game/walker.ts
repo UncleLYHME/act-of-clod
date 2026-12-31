@@ -11,11 +11,13 @@ import { FEET, GRAVITY, RAPIER, WALKABLE, type Physics, type Zone } from '../phy
 import type { Thing } from '../physics/thing.ts'
 import type { PersonId } from '../rules/people.ts'
 import type { Fuses } from '../world/bangs.ts'
+import { highlands } from '../world/city/terrain.ts'
 import { carry, pivot, type Carrier } from '../physics/carry.ts'
 import { Rebound, support } from '../physics/rebound.ts'
 import { HEIGHT, RUN, Stride, TALL, type Wish } from './stride.ts'
 import { Flips } from './flips.ts'
 import { SLOPE, standingRoom } from './get-up.ts'
+import type { WalkOut } from './survey.ts'
 
 export type { Wish } from './stride.ts'
 interface Hop { deck: Thing; drift: THREE.Vector3 }
@@ -126,6 +128,17 @@ export class Walker {
   /** The nearest place to `near` where there is room to stand up. Where the soles go, or null. */
   find(near: THREE.Vector3, maxFloor = Infinity, local = false, omit?: Collider): THREE.Vector3 | null {
     return standingRoom(this.physics, this.shape, near, maxFloor, local, omit)
+  }
+
+  /** Leave a gap narrower than the street grid. Ignore passing people
+   * and traffic when choosing a way around the standing scenery. */
+  readonly walkOut: WalkOut = ({ x, y, z }, to) => {
+    // A level sweep would mistake a climbable hillside for a wall.
+    // The mountain grid already accounts for the grade underfoot.
+    if (y === undefined || highlands(x, z)) return true
+    const move = { x: to.x - x, y: 0, z: to.z - z }
+    return !this.physics.world.castShape({ x, y, z }, UPRIGHT, move, this.shape, 0, 1, true,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.ONLY_FIXED, WALKABLE)
   }
 
   /** Speed up the existing roll and push-off without skipping a pose. */

@@ -32,6 +32,18 @@ try {
     const facing = panel => 2 * Math.atan2(panel.home.q.y, panel.home.q.w)
     fresh()
 
+    // The river replaced the eastern arc of the old set. Match each
+    // standing flat to its own sheets, independent of physics body order.
+    const flat = block => {
+      const shape = kit.shared.get('flat' + block)
+      const item = kit.items.find(it => it.geo === shape)
+      need(item, 'missing terrace ' + block)
+      const at = new T.Vector3().setFromMatrixPosition(item.at)
+      const panel = panels.find(t => point(t, 0, 0, 0).distanceTo(at) < .001)
+      need(panel, 'no backing for terrace ' + block)
+      return panel
+    }
+
     // Compare timber and ironwork with the actual painted triangles.
     // A ray through a support used to travel all the way to the wall.
     const contact = (panel, from, toward, limit) => {
@@ -42,12 +54,14 @@ try {
         'missing support at ' + from + ', saw ' + seen?.distance + ' hit ' + hit?.timeOfImpact)
       return seen.distance
     }
-    const rear = panels[0]
+    const rear = flat(0)
     const checkRear = () => contact(rear, [-2.83, 1.22, -5], [0, 0, 1], 4.6)
     const brace = checkRear()
     // The balcony has a solid floor and a separate rail, with room in between.
-    contact(panels[47], [2.145, 3.16, .67], [0, 1, 0], 1)
-    contact(panels[47], [2.145, 4.11, 2], [0, 0, -1], 1.4)
+    const balcony = flat(71)
+    const floor = contact(balcony, [2.18, 3.16, .67], [0, 1, 0], 1)
+    // Cast from inside so the window box on the outside cannot mask the rail.
+    contact(balcony, [2.18, 3.16 + floor + .97, .52], [0, 0, 1], .58)
     const along = z => {
       at(point(rear, -4.15, .91, z), Math.PI / 2 - facing(rear))
       input.press('KeyW')
@@ -59,17 +73,21 @@ try {
     need(along(-3.07) > -1.4, 'no passage behind the shops')
     fresh()
 
-    // The first mapped corner is several strides away from this alcove.
-    // Follow the compass out, sweeping the walker's body past both props.
-    const start = point(panels[22], 0, .94, -2.79)
-    const compass = g.guide.directions.preview(), clock = g.guide.places.find(p => p.symbol === 'clock')
-    for (let i = 0; i < 30; i++) {
-      const { aim } = compass.follow(start, g.guide.door(clock), 'walk', true)
-      const delta = new T.Vector3(aim.x - start.x, 0, aim.z - start.z).clampLength(0, .21)
-      const hit = physics.world.castShape(start, new T.Quaternion(), delta, walker.shape, 0, 1, true,
-        undefined, undefined, undefined, undefined, c => panels.some(t => t.body.handle === c.parent().handle))
-      need(!hit && delta.length() > .15, 'compass led into a brace on step ' + i)
-      start.add(delta)
+    // Both alcoves are several strides from the first mapped corner.
+    // At 48 the nearest square is through the wall. At 62 it is clear
+    // but walking straight towards the next turn would hit a prop.
+    const clock = g.guide.places.find(p => p.symbol === 'clock')
+    for (const block of [48, 62]) {
+      const start = point(flat(block), 0, .94, -2.79), compass = g.guide.directions.preview()
+      for (let i = 0; i < 30; i++) {
+        const { aim } = compass.follow(start, g.guide.door(clock), 'walk', true)
+        if (!i) need(Math.hypot(aim.x - start.x, aim.z - start.z) > 3, 'no longer in an alcove at ' + block)
+        const delta = new T.Vector3(aim.x - start.x, 0, aim.z - start.z).clampLength(0, .21)
+        const hit = physics.world.castShape(start, new T.Quaternion(), delta, walker.shape, 0, 1, true,
+          undefined, undefined, undefined, undefined, c => panels.some(t => t.body.handle === c.parent().handle))
+        need(!hit && delta.length() > .15, 'compass hit terrace ' + block + ' on step ' + i)
+        start.add(delta)
+      }
     }
 
     let paths = 0
@@ -93,10 +111,10 @@ try {
       walk(side < 0 ? -61.42 : 57, 115.7, Math.PI)
     }
 
-    // Two panels next to the grocer. Follow the actual instance matrices,
+    // Two panels on the west side. Follow the actual instance matrices,
     // including while a reset interrupts a knock.
-    const panel = panels[24], origin = panel.home.p.clone().setY(0)
-    const ids = new Set(Array.from(kit.shared, ([key, id]) => key.startsWith('sheet25/') ? id : null))
+    const block = 50, panel = flat(block), origin = panel.home.p.clone().setY(0)
+    const ids = new Set(Array.from(kit.shared, ([key, id]) => key.startsWith('sheet' + block + '/') ? id : null))
     const sheets = kit.items.flatMap((item, i) => ids.has(item.geo) ? [i] : [])
     const matrix = new T.Matrix4(), pos = new T.Vector3()
     const offsets = () => sheets.map(i => {
@@ -108,7 +126,7 @@ try {
     need(sheets.length > 6, 'wrong test terrace')
     // The porch steps are to the left on the house beside this bay.
     // Check the sheet that has the actual steps, not just the strike.
-    const house = panels[16], doorstep = point(house, -4.12, .91, 1.06)
+    const house = flat(52), doorstep = point(house, -4.37, .91, 1.06)
     const measure = key => {
       const id = kit.items.findIndex(it => it.geo === kit.shared.get(key))
       const bounds = kit.mesh.getBoundingBoxAt(kit.mesh.getGeometryIdAt(id), new T.Box3())
@@ -118,7 +136,7 @@ try {
       }
       return { bounds, depth }
     }
-    const porch = measure('sheet16/0'), bay = measure('sheet16/1')
+    const porch = measure('sheet52/0'), bay = measure('sheet52/1')
     at(doorstep, -facing(house))
     sounds.length = 0
     tap('KeyQ')
@@ -129,7 +147,7 @@ try {
       need(bay.depth() < .0003, 'knocking on a door flexed its bay')
     }
     need(flex > .029 && sounds.includes('latch'), 'porch did not respond')
-    need(porch.bounds.max.z > .68 && porch.bounds.max.x <= -3.3 && bay.bounds.min.x >= -3.38, 'door carried the bay')
+    need(porch.bounds.max.z > .68 && porch.bounds.max.x <= -3.5 && bay.bounds.min.x >= -3.55, 'door carried the bay')
     const knock = () => {
       at(point(panel, .3, .91, 1.067), -facing(panel))
       sounds.length = 0
@@ -211,8 +229,8 @@ try {
     const visible = () => all.filter(id => kit.mesh.getVisibleAt(id)).length
     need(visible() === all.length, 'missing sheets before reuse')
     let separated = 0
-    for (const i of [24, 61, 26, 59, 28, 57, 30, 55]) {
-      const t = panels[i], at = point(t, 0, 1, .1), v = new T.Vector3(0, 0, -18).applyQuaternion(t.home.q)
+    for (const i of [50, 70, 52, 68, 54, 66, 56, 64]) {
+      const t = flat(i), at = point(t, 0, 1, .1), v = new T.Vector3(0, 0, -18).applyQuaternion(t.home.q)
       const before = visible()
       t.spec.onStrike(t, { at, v, speed: 18 })
       need(t.state === 'gone' && visible() <= before, 'left the wall up')

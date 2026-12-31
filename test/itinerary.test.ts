@@ -109,6 +109,26 @@ test('a missed turn starts a new route from the current side of the block', () =
   assert.equal(d.follow({ x: 31, z: 36 }, { x: 41, z: 36 }, 'walk', false)?.metres, 10)
 })
 
+test('a walker behind a wall takes the nearest clear way back to the street grid', () => {
+  const at = { x: 350, y: .94, z: 13 }, to = { x: 381, z: 13 }
+  let checks = 0
+  const map = new Survey([], (origin, p) => {
+    ++checks
+    assert.equal(origin, at)
+    return p.x < origin.x
+  })
+  // Leave an unmapped gap around the player. The pavement over the
+  // wall is two metres east, but the alley leads three metres west.
+  for (let x = 348; x <= 351; ++x) for (let z = 8; z <= 18; ++z) map.foot[cell(x, z)] = 0
+  const nav = new Directions(map)
+  assert.deepEqual(nav.preview().follow(at, to, 'walk', false)?.aim, { x: 347, z: 13, by: 'walk' })
+  assert.ok(checks > 0)
+  checks = 0
+  assert.ok(nav.follow(at, to, 'drive', false))
+  assert.ok(nav.follow({ x: 353, z: 13 }, to, 'walk', false))
+  assert.equal(checks, 0, 'only a walk from outside the grid needs clearance probes')
+})
+
 test('directions clear the feet of sloping supports and pass beneath the high ends', () => {
   // A timber rises six metres and leans four. Turn one at the body
   // and the other at the fixture, with their feet pointing outwards.
