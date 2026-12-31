@@ -4,6 +4,7 @@ import type { Reach } from '../actor/reach.ts'
 import type { Controls } from '../core/input.ts'
 import { clamp, damp, wrap } from '../core/math.ts'
 import { RAPIER, WALKABLE } from '../physics/physics.ts'
+import type { Volume } from '../world/city/lending.ts'
 import type { Fixture } from '../world/fixtures.ts'
 import type { FlingWorld } from './fling.ts'
 import { HEIGHT } from './stride.ts'
@@ -33,14 +34,29 @@ export function reachable({ physics }: FlingWorld, from: Vector3, to: Vector3, i
     RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, WALKABLE, undefined, item.thing.body)
 }
 
-export function closestFixture(w: FlingWorld, heading: number) {
+export function closestFixture(w: FlingWorld, heading: number, holding?: Volume) {
   const { pos, grounded } = w.walker
   if (!grounded) return
-  const candidates = w.town.fixtures.near(pos)
-  if (!candidates) return
+  const fixtures = w.town.fixtures
+  const candidates = fixtures.near(pos)
   let best = Infinity, found: Fixture | undefined
   eye.copy(pos).y += .29
+  if (!holding) for (const book of fixtures.loose) {
+    const { thing } = book
+    if (thing.state !== 'loose' || thing.before.lengthSq() > 3) continue
+    const p = thing.body.translation()
+    const dx = p.x - pos.x, dz = p.z - pos.z
+    const d = Math.hypot(dx, dz)
+    if (d > 1.45 || Math.abs(p.y - pos.y) > 1 || dx * Math.sin(heading) - dz * Math.cos(heading) < -.08) continue
+    const at = new Vector3().copy(p)
+    if (d < best && reachable(w, eye, at, { kind: 'pickup', at, yaw: 0, thing })) {
+      best = d
+      found = { kind: 'pickup', at, yaw: 0, thing, book }
+    }
+  }
+  if (!candidates) return found
   for (const item of candidates) {
+    if (item.kind === 'shelf' && (holding ? item.book !== holding : item.book?.location !== 'shelf')) continue
     const { at, yaw, thing } = item
     const dx = at.x - pos.x, dz = at.z - pos.z
     if (Math.abs(at.y - pos.y) > .74 || thing.displaced) continue
@@ -109,7 +125,7 @@ export class Sitting {
   step(h: number): boolean {
     const { walker, rig, sound } = this.w, { yaw, at } = this.seat
     if (this.requested && this.settled) {
-      this.requested = false
+      this.requested = this.released = false
       const exit = this.landing()
       if (exit) { this.leaving = true; this.feet.copy(exit) }
       else this.w.say('Something’s in the way')

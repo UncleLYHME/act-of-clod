@@ -4,6 +4,7 @@ import { CHAIN_AWARDS, CHAIN_WINDOW, chainMultiplier, type Claim, type Line } fr
 import { h, replay, within } from './dom.ts'
 import { hints, type Moment } from './hints.ts'
 import { icon } from './icons.ts'
+import { Folio } from './folio.ts'
 import { Street } from './street.ts'
 import { key } from './pictograms.ts'
 import { isPlayStation, type Device } from '../core/input.ts'
@@ -25,6 +26,7 @@ interface Pop {
 /** What is on screen while somebody is in the air. */
 export class Hud {
   readonly root = h('div', { class: 'hud', hidden: true })
+  private readonly folio = new Folio()
   private readonly total = h('div', { class: 'total' }, '$0')
   private readonly slip = h('ol', { class: 'slip' })
   private readonly chain = h('div', { class: 'chain' })
@@ -86,7 +88,7 @@ export class Hud {
     const slip = h('div', { class: 'claim-slip' }, this.total, this.slip)
     const corner = h('div', { class: 'corner' }, slip, h('div', { class: 'meters' }, this.nerveBox, this.pullBox))
     this.root.append(corner, this.directory.node, this.directory.speed, jobs, this.chain, this.strip, this.impact, this.keys, this.note, this.live, this.toastBox, this.grab)
-    this.root.prepend(this.directory.marker, this.tow, this.handle, this.sight)
+    this.root.prepend(this.folio.node, this.directory.marker, this.tow, this.handle, this.sight)
     parent.append(this.root)
   }
 
@@ -126,6 +128,7 @@ export class Hud {
     if (on) for (const [e, elapsed] of this.captions) if (typeof elapsed === 'number') this.caption(e, elapsed)
   }
   begin(tally: string): void {
+    this.folio.show()
     this.directory.reset()
     this.sight.hidden = true
     this.lesson = ''
@@ -163,6 +166,7 @@ export class Hud {
   }
 
   street(dt: number, guide: Guide, moment: Moment | null, drive?: Drive, highDive = false): void {
+    this.folio.show(moment?.kind === 'foot' ? moment.page : undefined)
     const hook = moment?.kind === 'foot' ? moment.hook : undefined
     this.sight.hidden = !hook
     if (hook) {
@@ -381,7 +385,7 @@ export class Hud {
     if (moving) this.practised.add(mode)
     const phase = moving ? 'moving' : this.practised.has(mode) ? 'rest' : 'first'
     const general = moment?.kind === 'driving' ? !moment.tune && moment.pedals === 'ready' && this.tow.hidden
-      : moment?.kind === 'foot' && !moment.hook && !moment.usingPump && !moment.light && !moment.car && !moment.ride && !moment.highDive && !moment.carrying
+      : moment?.kind === 'foot' && !moment.hook && !moment.usingPump && !moment.light && !moment.car && !moment.ride && !moment.highDive && !moment.carrying && !moment.book
     const lesson = general ? mode + phase : ''
     // Reaching somebody is a new opportunity even if the reminder
     // to wave has expired. Leaving them should not reteach walking.

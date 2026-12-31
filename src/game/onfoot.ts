@@ -1,13 +1,12 @@
 import * as THREE from 'three'
 import { PULL } from '../world/peal.ts'
-import { gravel } from '../world/parkway.ts'
+import { tread } from './footfalls.ts'
 import { followStair, nearStair } from '../world/harbour/spiral.ts'
 import { shallows, TIDE } from '../world/harbour/chart.ts'
-import { TREAD, treadOf } from '../audio/tread.ts'
+import { TREAD } from '../audio/tread.ts'
 import { bounce } from '../physics/rebound.ts'
 import { ExitWalk } from './exit-walk.ts'
-import { closestFixture, Sitting } from './sitting.ts'
-import type { Fixture } from '../world/fixtures.ts'
+import { Visit } from './visit.ts'
 import { Doorway } from './doorway.ts'
 import { atFoot } from './kick.ts'
 import { Smack, type Contact } from './smack.ts'
@@ -62,8 +61,8 @@ export class OnFoot implements Encounters {
   readonly fuel: Refuel
   readonly pushCar: PushCar
   readonly doorway: Doorway
-  fixture?: Fixture
-  sitting?: Sitting
+  readonly visit: Visit
+  get sitting() { return this.visit.seat }
   private readonly exitWalk: ExitWalk
   private looking = false
   stairHeading?: number
@@ -97,10 +96,10 @@ export class OnFoot implements Encounters {
       !this.doorway.busy && !this.doorway.reach && !this.doorway.pass.moving
   }
 
-  get servicing(): boolean { return !!this.sitting || this.fuel.busy || this.pushCar.busy || this.panels.busy }
+  get servicing(): boolean { return this.visit.busy || this.fuel.busy || this.pushCar.busy || this.panels.busy }
 
   stopGestures(): void {
-    this.sitting = this.fixture = undefined
+    this.visit.stop()
     this.panels.stop()
     this.pushCar.stop()
     this.fuel.stop()
@@ -113,7 +112,7 @@ export class OnFoot implements Encounters {
 
   get reach() {
     if (this.hook.active) return this.hook.hand
-    return this.carry?.reach ?? this.panels.reach ?? this.pushCar.reach ?? this.fuel.reach ?? this.doorway.reach ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
+    return this.carry?.reach ?? this.panels.reach ?? this.pushCar.reach ?? this.fuel.reach ?? this.doorway.reach ?? this.visit.reader?.hand ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
   }
 
   aim(heading: number): number | undefined {
@@ -142,6 +141,7 @@ export class OnFoot implements Encounters {
     this.then = then
     this.exitWalk = new ExitWalk(w.town.buildings)
     this.doorway = new Doorway(w)
+    this.visit = new Visit(w)
     this.drive = new Drive(w, this.doorway.pass)
     this.mowing = new Mowing(w)
     this.panels = new OpenPanel(w)
@@ -165,9 +165,10 @@ export class OnFoot implements Encounters {
   }
 
   control(c: Controls, heading: number, dt: number): void {
-    this.stairHeading = this.fixture = undefined
-    if (this.sitting) {
-      this.sitting.control(c)
+    this.stairHeading = this.visit.focus = undefined
+    if (this.visit.busy) {
+      this.visit.control(c, heading, this.doorway.busy || !!this.doorway.reach || this.doorway.pass.moving)
+      this.walk = { ...steer(c.x, c.y, heading), jump: false, run: 0, pose: null }
       return
     }
     const run = c.grab ? 1 : c.device === 'touch' ? c.sprint : 0
@@ -252,18 +253,13 @@ export class OnFoot implements Encounters {
     }
     this.mowing.control(c, free && !this.drive.nearby && !this.doorway.action && !this.doorway.busy && !this.doorway.pass.moving, this.walk)
     if (available && !this.drive.nearby && !this.doorway.action && !this.mowing.action && !this.mowing.busy &&
-        !this.fuel.action && !this.walk.jump && !this.carry && !c.tantrum && !c.smack) {
-      this.fixture = closestFixture(this.w, heading)
-      if (this.fixture && c.use) {
-        const target = this.fixture
-        this.stopGestures()
-        this.exitWalk.stop()
-        this.doorway.stop()
-        this.drive.intent.clear()
-        this.sitting = new Sitting(this.w, target)
-        this.w.doll.head.mood = 'smug'
-        return
-      }
+        !this.fuel.action && !this.walk.jump && !c.tantrum && !c.smack && this.visit.offer(c, heading)) {
+      this.wave.stop()
+      this.exitWalk.stop()
+      this.doorway.stop()
+      this.drive.intent.clear()
+      this.w.doll.head.mood = 'smug'
+      return
     }
     if (this.mowing.busy) {
       this.doorway.stop()
@@ -304,7 +300,10 @@ export class OnFoot implements Encounters {
   step(h: number): void {
     if (this.sitting) {
       if (this.sitting.seat.thing.displaced) this.then.topple(new THREE.Vector3(0, .4, 0), false)
-      else if (this.sitting.step(h)) this.sitting = undefined
+      else {
+        if (this.sitting.step(h)) this.visit.seat = undefined
+        this.visit.step(h)
+      }
       return
     }
     if (this.drive.car || this.drive.transfer) {
@@ -313,9 +312,9 @@ export class OnFoot implements Encounters {
       if (exit?.leaving && !this.drive.car && this.me.on) this.panels.remember(exit.car, exit.path.door)
       return
     }
-    const wish = this.hook.active ? this.walk : this.carry?.wish(this.walk) ??
+    const wish = this.hook.active ? this.walk : this.carry?.wish(this.walk) ?? this.visit.step(h) ??
       this.panels.step(h) ?? this.pushCar.step(h) ?? this.fuel.step(h, this.walk) ?? this.mowing.step(h) ?? this.doorway.step(h, this.walk)
-    if (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving) this.stopGestures()
+    if (!this.visit.walking && (this.doorway.busy || this.doorway.reach || this.doorway.pass.moving)) this.stopGestures()
     const { wheel, railway, playground: { whirl } } = this.w.town
     const riding = this.me.underfoot === whirl.disc
     const carrier = railway.carrier(this.me.pos)
@@ -415,7 +414,7 @@ export class OnFoot implements Encounters {
         if (t.knocked) this.w.town.doors.splinter(t, this.me.vel, this.w.particles, this.w.sound)
         return keep
       }
-      if (this.hook.active || this.carry || this.servicing || this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
+      if (this.hook.active || this.carry || this.servicing && !this.visit.walking || this.mowing.busy || !this.me.grounded || this.me.flips.active || into <= .05) return null
       return this.doorway.approach(t, this.walk) ? 1 : null
     }
     if (t.spec.mark === 'bell' && into > .45) {
@@ -481,7 +480,7 @@ export class OnFoot implements Encounters {
     }
     this.lastMat = null
     if (fall < 3) return 0
-    const surface = this.tread(V.copy(pos).setY(pos.y - .83), clamp(fall / 9, .4, 1))
+    const surface = tread(this.w, V.copy(pos).setY(pos.y - .83), clamp(fall / 9, .4, 1))
     if (fall > 6 && surface !== TREAD.pool) particles.burst('puff', V, {
       n: 5, speed: 2, size: .13, life: .45, color: surface === TREAD.snow ? 0xf2f6ff : surface === TREAD.wet ? 0xadd9e3 : 0xf5e6cf,
     })
@@ -491,25 +490,5 @@ export class OnFoot implements Encounters {
     this.lastMat = null
     this.w.sound.play('hop', { at: this.me.pos })
   }
-  private tread(at: THREE.Vector3, k: number, left?: boolean): number {
-    const { town, sound } = this.w
-    this.me.underfoot?.spec.onTread?.(at, k)
-    const step = this.me.onStairs ? TREAD.stairs : town.indoors(this.me.pos) ? TREAD.indoor
-      : town.spout.wade(at, .39 + k * 1.19) || town.harbour.water.wade(at, .39 + k * 1.19) ? TREAD.pool
-      : town.wash.splash(at, k) || town.railway.sprinkler.splash(at, k) || town.districts.works.splash(at, k) ? TREAD.wet
-      : this.me.grip < .2 ? TREAD.snow : this.me.grip < .8 ? TREAD.wet : TREAD.pavement
-    town.footprints.strike(at, this.me.yaw, step, left, this.me.soles)
-    let cue = treadOf(step, this.me.soles?.kind)
-    if (cue === TREAD.pavement) {
-      const floor = this.me.underfoot
-      if (floor === town.harbour.ferry.boat || floor === town.railway.van.body || floor === town.districts.boatyard.boat.body) cue = TREAD.boards
-      else if (at.y < .12) {
-        if (gravel(at.x, at.z)) cue = TREAD.gravel
-        else if (town.meadow.brushing(at.x, at.z)) cue = TREAD.grass
-      }
-    }
-    sound.play('step', { k, at, step: cue })
-    return step
-  }
-  foot = (hard: number, at: THREE.Vector3, left: boolean): void => { this.tread(at, .18 + hard * .3, left) }
+  foot = (hard: number, at: THREE.Vector3, left: boolean): void => { tread(this.w, at, .18 + hard * .3, left) }
 }

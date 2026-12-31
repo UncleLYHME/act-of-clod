@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Borrow a book from Alder Street Library, the bookshops or a living room. Press **E** at a shelf, **Q** to read and turn pages, then **E** to close it. Sit with it, put it back or press **G** to throw it. You can find the same book where it lands.
 - Walk up to a sofa or armchair and press **E** to sit. Look around, then move or press **E** again to get up.
 
 - Walk into the houses around Ladd’s Gardens, nose through the bookshops and office lobbies on Grand or back a van into the open loading bays at Port Excess. Front doors swing, panes break and the furniture comes loose.

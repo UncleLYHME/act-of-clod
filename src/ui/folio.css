@@ -1,0 +1,37 @@
+.folio {
+  position: absolute;
+  right: var(--pad);
+  top: calc(var(--map) + 2 * var(--pad));
+  width: clamp(244px, 32cqw, 358px);
+  padding: 20px 24px 26px;
+  border: solid var(--cloth);
+  border-width: 4px 5px 5px 14px;
+  border-radius: 6px 12px 12px 6px;
+  background: linear-gradient(90deg, #ddcba5, var(--paper) 5%, #fff7de);
+  box-shadow: 0 2px 0 2px var(--ink), inset 0 -4px #dccea8, 2px 8px 0 rgb(28 36 68 / 26%);
+  color: var(--ink);
+}
+.folio h2 { margin: 0; font: 400 clamp(15px, 2.5cqh, 20px)/1.26 var(--shout); }
+.folio div {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 12px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #b1a280;
+  font: 700 14px/1.2 var(--type);
+}
+.folio p { margin: 0; font: 700 clamp(16px, 2.6cqh, 20px)/1.34 var(--say); }
+@container (width < 690px) {
+  .folio { width: min(91cqw, 345px); right: 50%; translate: 50%; top: calc(var(--map) + 3 * var(--pad)); }
+}
+@container (height < 510px) {
+  .folio {
+    width: min(337px, 100cqw - 2 * var(--map) - 5 * var(--pad));
+    top: 47%;
+    right: 50%;
+    translate: 50% -50%;
+    padding: 12px 13px 16px;
+  }
+  .folio p { font-size: 15px; line-height: 1.25; }
+  .folio div { margin: 3px 0 8px; font-size: 13px; }
+}

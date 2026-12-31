@@ -24,7 +24,7 @@ export function display(b: Batch, variant: number, draft: boolean): void {
   // and swinging leaf are independent of this model at both distances.
   if (draft) {
     const cloth = [0xc53a2d, 0x9fdfc4, 0x2f3b66, 0xffc82e, 0x5a3423, 0x5f9a6e, 0x2f4d9c, 0x2e6b3a]
-    B(10.6, variant === 4 ? .72 : .12, 1.0, 0, variant === 4 ? 3.38 : 3.16, .50, cloth[variant & 7]!, LOOK.matte, { rx: .15 })
+    B(10.6, variant === 4 ? .36 : .12, 1.0, 0, 3.15, .50, cloth[variant & 7]!, LOOK.matte, { rx: .15 })
     return
   }
   switch (variant & 7) {
@@ -103,8 +103,8 @@ export function display(b: Batch, variant: number, draft: boolean): void {
       break
     }
     case 4: { // Coffee: barrel awning with cream bands, cup, steam and beans.
-      b.cyl(.48, .48, 10.4, 0, 3.42, .49, 0x5a3423, LOOK.paint, 20, { rz: Math.PI / 2 })
-      for (const x of [-3.5, 0, 3.5]) b.cyl(.487, .487, .32, x, 3.42, .49, 0xf5e4c8, LOOK.paint, 20, { rz: Math.PI / 2 })
+      b.cyl(.48, .48, 10.4, 0, 3.15, .49, 0x5a3423, LOOK.paint, 20, { rz: Math.PI / 2, s: [.47, 1, 1] })
+      for (const x of [-3.5, 0, 3.5]) b.cyl(.487, .487, .32, x, 3.15, .49, 0xf5e4c8, LOOK.paint, 20, { rz: Math.PI / 2, s: [.47, 1, 1] })
       b.cyl(.24, .20, .40, -2.15, 1.0125, .185, 0xf5e4c8, LOOK.gloss, 16, { s: [1, 1, .36] })
       b.cyl(.21, .21, .02, -2.15, 1.2225, .185, 0x3a2012, LOOK.gloss, 14, { s: [1, 1, .36] })
       b.cyl(.36, .36, .045, -2.15, .7875, .185, 0xf5e4c8, LOOK.gloss, 18, { s: [1, 1, .26] })

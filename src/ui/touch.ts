@@ -198,8 +198,10 @@ export class TouchPad {
     const wave = m?.kind === 'foot' && m.wave, kick = m?.kind === 'foot' && m.kick
     const pump = m?.kind === 'foot' && m.usingPump, pushing = m?.kind === 'foot' && m.pushing
     const pour = m?.kind === 'foot' ? m.pour : undefined, light = m?.kind === 'foot' && m.light
+    const book = m?.kind === 'foot' && m.book
+    const page = m?.kind === 'foot' ? m.page : undefined
     const seated = m?.kind === 'foot' && m.seated
-    const carrying = m?.kind === 'foot' && m.carrying, lift = carrying || m?.kind === 'foot' && m.pickup
+    const carrying = m?.kind === 'foot' && m.carrying, lift = carrying || !!book && !seated && !page || m?.kind === 'foot' && m.pickup
     const hook = m?.kind === 'foot' ? m.hook : undefined
     const mode = hook?.mode, canHook = m?.kind === 'foot' && m.canHook
     const attached = mode === 'pull' || mode === 'swing' || mode === 'vault'
@@ -209,7 +211,7 @@ export class TouchPad {
     b.boost.hidden = m?.kind !== 'driving' || !m.boost
     b.tune.hidden = m?.kind !== 'driving' || !m.tune || tow
     b.tow.hidden = !!hook || !tow || !ground
-    const key = [moment, car, panel, passenger, nextSeat, lit, pedals, view, horn, hints, pump, pour, light, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
+    const key = [moment, car, panel, passenger, nextSeat, lit, pedals, view, horn, hints, book, page?.number, page?.count, seated, pump, pour, light, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')
     if (key === this.shown) return
     this.shown = key
@@ -235,10 +237,10 @@ export class TouchPad {
     if (car === 'Get in' || car === 'Steal') b.car.prepend(icon('motor'))
     this.driving = driving
     this.root.classList.toggle('driving', driving)
-    this.walking = moment === 'foot' && !mowing && !carrying && !pump && !seated
+    this.walking = moment === 'foot' && !mowing && !carrying && !pump && !seated && !book
     // The idle stick teaches each gesture once. The touch zone stays live.
     this.contextTip = !!ride || mowing
-    this.rest.hidden = !hints || !ground || !!seated || !!pump || !!carrying || (driving && pedals !== 'ready') ||
+    this.rest.hidden = !hints || !ground || !!seated || !!book || !!pump || !!carrying || (driving && pedals !== 'ready') ||
       (!this.contextTip && this.learned.has(driving ? 'drive' : 'walk'))
     this.action.textContent = driving || mowing ? 'Steer' : ride?.exit ? 'Exit' : 'Move'
     const out = ride?.exit === 'W' ? 'Up to exit' : ride?.exit === 'S' ? 'Down to exit' : 'Swipe to look'
@@ -248,23 +250,23 @@ export class TouchPad {
     b.panel.textContent = panel?.replace('rear door', 'rear').replace('cargo door', 'cargo') ?? ''
     b.panel.classList.toggle('crowded', !!lift)
     b.panel.setAttribute('aria-label', nextSeat ? 'Move to ' + nextSeat : panel ?? '')
-    b.pose.hidden = ground ? !!seated || !!passenger || !driving && !!panel || !!hook || !!pump || mowing || !!ride?.cabin || turning || !!lift : !air?.pose
+    b.pose.hidden = ground ? !!seated || !!book || !!passenger || !driving && !!panel || !!hook || !!pump || mowing || !!ride?.cabin || turning || !!lift : !air?.pose
     b.pose.textContent = driving ? 'Rear' : 'Pose'
     b.grab.hidden = !air?.grab
-    b.smack.hidden = turning || !this.walking && !view && !carrying && !pour
+    b.smack.hidden = book ? !!page && page.number === page.count : turning || !this.walking && !view && !carrying && !pour
     b.lift.hidden = !lift
-    b.lift.textContent = carrying ? 'Set down' : 'Pick up'
+    b.lift.textContent = book ? 'Toss' : carrying ? 'Set down' : 'Pick up'
     b.wave.hidden = !wave
     b.hook.hidden = !canHook && !hook
     b.hook.textContent = hook ? 'Stow' : 'Hook'
     this.root.classList.toggle('hooked', !!hook)
     b.kick.hidden = !light && !kick && !hook?.count
     b.kick.textContent = hook ? 'Cut' : light ? 'Light' : 'Kick'
-    b.smack.textContent = hook ? (mode === 'aim' ? 'Pull' : attached ? 'Release' : 'Cancel') :
+    b.smack.textContent = book ? page ? 'Next' : 'Read' : hook ? (mode === 'aim' ? 'Pull' : attached ? 'Release' : 'Cancel') :
       pour ?? (carrying ? 'Throw' : driving ? 'View' : ride?.action === 'Whistle' ? 'Toot' : ride?.action ?? 'Smack')
     b.done.hidden = !ground && !air && !off
-    b.rage.hidden = driving ? !horn : !!seated || !!pushing || !!hook || !!pump || !!carrying || !ground && !air?.tantrum
-    b.flop.hidden = ground ? !!seated || pedals === 'held' || !!pump || turning || !!carrying : !(air?.flop || air?.recover)
+    b.rage.hidden = driving ? !horn : !!book || !!seated || !!pushing || !!hook || !!pump || !!carrying || !ground && !air?.tantrum
+    b.flop.hidden = ground ? !!book || !!seated || pedals === 'held' || !!pump || turning || !!carrying : !(air?.flop || air?.recover)
     b.flop.textContent = driving || pushing ? 'Brake' : flip === 'ready' ? 'Flip' : ground ? 'Jump' : air?.recover ? 'Get up' : 'Flop'
     b.rage.textContent = driving ? 'Horn' : ground ? 'Dive' : 'Tantrum'
     b.done.textContent = off ? 'Get off' : ground || air?.strolling ? 'Sling' : 'Finish'

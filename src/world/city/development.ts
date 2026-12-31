@@ -4,6 +4,8 @@ import type { Thing } from '../../physics/thing.ts'
 import { place, type Site } from '../context.ts'
 import { address, gap, lots, type Lot } from './blocks.ts'
 import { ceiling, opening, structure } from './buildings.ts'
+import { buildLibrary } from './library.ts'
+import { venues, type Venue } from './venues.ts'
 import { lettering } from './lettering.ts'
 import { entrance, stock, type Entrances } from './contents.ts'
 
@@ -52,11 +54,12 @@ export class EastBank implements Entrances {
       stock(s, l, i)
       if (i % 8 === 0) yield
     }
+    buildLibrary(s, this)
   }
 
-  inside(p: { x: number; y: number; z: number }): Lot | undefined {
+  inside(p: { x: number; y: number; z: number }): Lot | Venue | undefined {
     if (p.x < 199 || p.y > 5.75) return
-    return lots.find(l => Math.abs(l.x - p.x) < 10 && Math.abs(l.z - p.z) < 10 &&
+    return venues.find(v => p.y < v.height && gap(v, p.x, p.z) < -.08) ?? lots.find(l => Math.abs(l.x - p.x) < 10 && Math.abs(l.z - p.z) < 10 &&
       p.y < ceiling(l) && gap(l, p.x, p.z) < -.06)
   }
 }

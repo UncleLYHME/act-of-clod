@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { Quaternion, Vector3 } from 'three'
+import { Fixtures } from '../src/world/fixtures.ts'
 import { Batch } from '../src/gfx/batch.ts'
 import type { ThingSpec } from '../src/physics/thing.ts'
 import { district } from '../src/world/city/areas.ts'
@@ -70,7 +72,11 @@ test('near and distant models share wall openings, pitched roofs and real floors
 
 test('the aisle from each entrance is open and contents remain within their own walls', () => {
   const contents: ThingSpec[] = []
-  const site = { fixtures: { furniture() {} }, goods: { of: () => 0 }, add: (spec: ThingSpec) => contents.push(spec) } as unknown as Site
+  const site = { fixtures: new Fixtures(), goods: { of: () => 0, show() {} }, add(spec: ThingSpec) {
+    contents.push(spec)
+    const home = { p: new Vector3(...spec.at), q: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), spec.ry ?? 0) }
+    return { home, spec, ride() {} }
+  } } as unknown as Site
   for (const [i, l] of lots.entries()) {
     contents.length = 0
     stock(site, l, i)

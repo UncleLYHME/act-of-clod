@@ -1,3 +1,4 @@
+import type { Volume } from './city/lending.ts'
 import { Vector3 } from 'three'
 import type { Thing } from '../physics/thing.ts'
 import type { ItemKey } from './rooms/items.ts'
@@ -8,19 +9,29 @@ export interface Fixture {
   thing: Thing
   at: Vector3
   yaw: number
-  kind: 'seat'
+  kind: 'seat' | 'shelf' | 'pickup'
+  book?: Volume
 }
 
 const cell = (x: number, z: number) => Math.floor(x / 4) * 4096 + Math.floor(z / 4)
 
 export class Fixtures {
   readonly all: Fixture[] = []
+  readonly loose = new Set<Volume>()
+  private readonly shelves: Fixture[] = []
+
+  step() {
+    for (const shelf of this.shelves) {
+      if (shelf.thing.displaced && shelf.book?.location === 'shelf') shelf.book.spill()
+    }
+  }
   private readonly cells = new Map<number, Fixture[]>()
 
   add(thing: Thing, kind: Fixture['kind'], x: number, y: number, z: number): Fixture {
     const at = new Vector3(x, y, z).applyQuaternion(thing.home.q).add(thing.home.p)
     const fixture = { thing, at, yaw: thing.spec.ry ?? 0, kind }
     this.all.push(fixture)
+    if (kind === 'shelf') this.shelves.push(fixture)
     // Duplicate only at tile edges. No scanning the whole town for a
     // button prompt as we walk. Keep the actual reach below two metres.
     const sx = Math.floor((at.x - 2) / 4), sz = Math.floor((at.z - 2) / 4)

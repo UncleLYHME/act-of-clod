@@ -15,7 +15,7 @@ await forecourt(hz, async (page, shot) => {
       const s = seats.find(o => o.at.x > 800 && o.thing.name.includes(arm ? 'Armchair' : 'sofa'))
       const { at, yaw } = s
       const f = stand(at.x + 1.13 * Math.sin(yaw), at.z + 1.13 * Math.cos(yaw), -yaw)
-      need(f.fixture === s && g.moment.car === 'Sit', 'wrong prompt ' + JSON.stringify([s.thing.name, g.walker.pos, g.moment]))
+      need(f.visit.focus === s && g.moment.car === 'Sit', 'wrong prompt ' + JSON.stringify([s.thing.name, g.walker.pos, g.moment]))
       return bay.seat = { s, f }
     }
     bay.check = () => {
@@ -81,7 +81,7 @@ await forecourt(hz, async (page, shot) => {
       g.stroll(new T.Vector3(at.x + Math.sin(yaw) * .99, at.y - .24, at.z + Math.cos(yaw) * .99), -yaw, false, () => {})
       wait(.29)
       const { fling } = g.state
-      if (fling.foot?.fixture !== s) continue
+      if (fling.foot?.visit.focus !== s) continue
       input.press('KeyW')
       tap()
       wait(1.21)

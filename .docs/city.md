@@ -32,6 +32,12 @@ The importer bins by street name, projects coordinates onto local axes, thins sh
 
 Run `node --test test/bridges.test.ts` after changing the grid or sky. With Vite on the usual loopback port, `BASE=http://127.0.0.1:5260 node tools/bridges.mjs` drives both ways and runs along both footways on all three spans.
 
+## Reading rooms
+
+Alder Street Library occupies the corner of 14th and Alder. The stacks, pendant lights, potted trees, ash surfaces and shared tables draw on photographs from [Oodi in Helsinki](https://oodihelsinki.fi/en/facilities/). The angled window grid, green reading area, service counter and yellow lights come from studying the [Seattle Central Library](https://www.spl.org/hours-and-locations/central-library).
+
+For Dust Jacket Books and the other booksellers, compare the wall-to-wall shelves, dark teal and prints at [Mother Foucault’s Bookshop in Portland](https://www.motherfoucaultsbookshop.com/) with the warm wood, arched window and face-up display tables at [Daunt Books in Marylebone](https://dauntbooks.co.uk/shops/marylebone/). The game builds all models from its own geometry and palette. The photos stay out of the build.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

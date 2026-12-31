@@ -611,7 +611,7 @@ export class Game {
     // before the camera looks for them
     const driver = this.state.kind === 'claim' ? this.state.driver : fling?.foot?.drive, doorway = fling?.foot?.doorway
     if (driver?.car || driver?.transfer) driver.draw(fling && !fling.done ? dt * slow : 0, fling?.foot?.foot)
-    else if (fling?.foot?.sitting) fling.foot.sitting.draw()
+    else if (fling?.foot?.sitting) fling.foot.sitting.draw(fling.foot.reach)
     else if (fling?.foot && !fling.done) this.walker.draw(dt * slow, fling.foot.foot, fling.foot.reach, doorway?.tuck, doorway?.pass)
     this.nitrous.draw(fling && !fling.done ? driver : undefined, dt * slow)
     const car = driver?.car
@@ -622,7 +622,7 @@ export class Game {
     // A dive can cut the handoff short. The case stays on that wrist
     // through the tumble, until impact or the next handoff.
     const left = boarding?.left ?? doorway?.pass.left ?? (!!fling && this.doll.carryingLeft)
-    this.doll.stow(driver?.stowed ?? fling?.foot?.sitting?.slot ?? fling?.foot?.carry?.slot ?? fling?.foot?.pushCar.slot ?? fling?.foot?.fuel.tricks.slot, left, boarding?.caseTurn ?? doorway?.caseTurn)
+    this.doll.stow(driver?.stowed ?? fling?.foot?.sitting?.slot ?? (fling?.foot?.visit.reader?.page ? fling.foot.visit.reader.slot : undefined) ?? fling?.foot?.carry?.slot ?? fling?.foot?.pushCar.slot ?? fling?.foot?.fuel.tricks.slot, left, boarding?.caseTurn ?? doorway?.caseTurn)
     this.doll.steer(driver?.wheel, driver?.honk.reach, driver?.release)
     this.doll.root.scale.setScalar(scale)
     if (scale !== 1) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)
@@ -646,6 +646,7 @@ export class Game {
     this.grapnel.draw(fling?.hook, this.ragdoll, this.rig.reveal)
     this.town.station.pocket.draw(this.ragdoll, fling?.foot?.fuel.tricks.lighter)
     fling?.foot?.fuel.draw()
+    fling?.foot?.visit.reader?.draw()
     const watch = driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor)
     const swing = !!driver?.transfer || this.rig.leavingDoor || !!doorway?.busy
     this.town.draw(dt * slow, this.camera, watch ? this.walker.pos : undefined, swing)

@@ -4,6 +4,8 @@ import type { Site } from '../context.ts'
 import { doorLeaf, doorPaint } from '../joinery.ts'
 import { ITEMS, type ItemKey } from '../rooms/items.ts'
 import type { Tint } from '../rooms/item.ts'
+import { bookshop } from './bookshop.ts'
+import { bookcase } from './stacks.ts'
 import { point, type Footprint, type Lot } from './blocks.ts'
 
 /** The skin and the body share an origin. A disturbed item is no longer
@@ -54,6 +56,7 @@ export function furnishing(s: Site, key: ItemKey, at: readonly [number, number, 
 export function furnish(s: Site, l: Footprint, tone: number) {
   const ry = Math.atan2(l.sin, l.cos)
   return (key: ItemKey, right: number, front: number, turn = 0) => {
+    if (key === 'bookcase') return bookcase(s, l, right, front, turn, 'home', Math.abs(Math.round(l.x + l.z)))
     const { x, z } = point(l, right, front)
     return furnishing(s, key, [x, .018, z], ry + turn, tone)
   }
@@ -81,6 +84,7 @@ export function stock(s: Site, l: Lot, index: number) {
       put((v + index) % 3 ? 'armchair' : 'monstera', e * 2.7, 2.55, -e * 2.3)
       break
     case 'shop': {
+      if (v === 2) return bookshop(s, l, index, put)
       const stock = wares[v]!
       put('desk', -2.32, -2.57)
       put(stock[1], -3, -5.05)
