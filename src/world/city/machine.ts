@@ -81,6 +81,7 @@ export class Machine {
   private elapsed = 0
   private readonly powered: Part[] = []
   private readonly rest: (() => void)[] = []
+  onPowerLoss?: () => void
   use: (customer: Customer) => void = () => {}
 
   constructor(s: Site, thing: Thing, tip: string, verb: string, [x, y, z]: Point) {
@@ -147,6 +148,7 @@ export class Machine {
   step(h: number) {
     if (this.thing.displaced) {
       for (const part of this.powered) part.show(false)
+      this.onPowerLoss?.()
       this.stop()
       return
     }

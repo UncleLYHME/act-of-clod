@@ -330,6 +330,7 @@ export class Town {
     this.station.step(h)
     this.herd.step(h, this.site.events.pedestrian()?.pos ?? this.site.events.claimant())
     this.site.tick(h)
+    this.east.clock?.()
     this.site.rubble.step(h)
     this.fuses.step(h)
     this.grudges.step(h)

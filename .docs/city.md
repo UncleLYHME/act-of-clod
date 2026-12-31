@@ -57,7 +57,16 @@ The public photographs below informed proportions, colours and layout. Every fit
 | Office | Run the copier and pull out the jammed pages. | Group seating, prints, suspended lights and exposed ducts at [Kiln Portland](https://kiln.com/communities/portland/) |
 | Freight shed | Start and stop the belt. Try putting something else on it once the load is off. | Timber crates and handling gear at the [Port of Portland](https://www.portofportland.com/Marine) |
 
-Run `node --test test/{blocks,business,reading,sitting}.test.ts` after rearranging furniture. These check every parcel for overlaps and trace a clear route to each fixture in each distinct layout. Use `node tools/business.mjs 60` with the local dev server for the actual hand and camera. Pass 30 or 120 to check other input rates.
+### Public buildings
+
+| Place | What to try | Photo studies |
+| --- | --- | --- |
+| Pine Park School | Walk the central hall from the park side through to the playing field side. Ring the bell, draw on the board, take a seat, find a book or spin the planets. | The timber entrance, brickwork, display boards and broad windows at [May Street](https://opsisarch.com/project/may-street-elementary-school/) and [McDaniel](https://opsisarch.com/project/portland-public-schools-mcdaniel-high-school/) |
+| Alder Gallery | Start and stop the brass turntables, then sit and watch. Eight original prints surround the three moving sculptures. | Freestanding plinths and pale walls at the [Portland Art Museum](https://www.portlandartmuseum.org/) |
+| City Hall | Ring the bronze bell outside. Take the microphone and watch the four votes come in. | The [Portland council chamber](https://www.portland.gov/council) inspired the timber wall, crest, monitors and lectern. The [welcome page](https://www.portland.gov/hello) shows the bell frame. |
+| 15th Precinct | Stand by the green or red switch and press **E** to answer each question. Five right answers out of seven put a badge on the console until the town resets. | Timber, crest and blue band from [Albany](https://mackenzie.inc/project/albany-police-station), storage from [Molalla](https://mackenzie.inc/project/molalla-police-station) and the canopy at [Rockwood](https://mackenzie.inc/project/rockwood-public-safety-facility) |
+
+Run `node --test test/{blocks,business,civic,reading,sitting}.test.ts` after rearranging furniture. These check every parcel for overlaps and trace a clear route to each fixture in each distinct layout. Use `node tools/business.mjs 60` and `node tools/civic.mjs 60` with the local dev server for the actual hand and camera. Pass 30 or 120 to check other input rates.
 
 ## Future journeys
 

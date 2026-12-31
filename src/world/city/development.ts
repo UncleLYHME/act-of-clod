@@ -7,7 +7,12 @@ import { ceiling, opening, structure } from './buildings.ts'
 import { meetingRoom } from './interiors.ts'
 import { shopWalls } from './shopwalls.ts'
 import { buildLibrary } from './library.ts'
-import { venues, type Venue } from './venues.ts'
+import { buildCivic } from './civic.ts'
+import { hangGallery } from './gallery.ts'
+import { classrooms } from './school.ts'
+import { precinct } from './precinct.ts'
+import { chamber } from './council.ts'
+import { school, police, council, gallery, venues, type Venue } from './venues.ts'
 import { lettering } from './lettering.ts'
 import { entrance, stock, type Entrances } from './contents.ts'
 
@@ -35,7 +40,8 @@ function approach(s: Site, l: Lot) {
 export class EastBank implements Entrances {
   readonly glazed: Thing[] = []
   readonly timber: Thing[] = []
-  readonly doors = new Map<Lot, Thing>();
+  readonly doors = new Map<Lot, Thing>()
+  clock?: () => void;
 
   *build(s: Site) {
     for (const [i, l] of lots.entries()) {
@@ -65,6 +71,16 @@ export class EastBank implements Entrances {
       if (i % 8 === 0) yield
     }
     buildLibrary(s, this)
+    for (const v of [school, police, council, gallery]) {
+      yield
+      buildCivic(s, this, v)
+      switch (v.use) {
+        case 'school': classrooms(s); break
+        case 'police': precinct(s); break
+        case 'gallery': hangGallery(s); break
+        case 'council': this.clock = chamber(s); break
+      }
+    }
   }
 
   inside(p: { x: number; y: number; z: number }): Lot | Venue | undefined {
