@@ -1,3 +1,4 @@
+import { Vector3 } from 'three'
 import type { Batch } from '../../gfx/batch.ts'
 import { LOOK, type Look } from '../../gfx/surface.ts'
 
@@ -47,8 +48,8 @@ function branch(b: Batch, l: Limb, segment = 5): void {
   limb(b, l.a, l.c, l.ra, l.rb, l.color, LOOK.wood, l.seg ?? segment)
 }
 
-function puff(b: Batch, p: Puff, draft = false): void {
-  b.gem(p.r, draft ? 0 : p.d, p.x, p.y, p.z, p.c, LOOK.matte, {
+function puff(b: Batch, p: Puff): void {
+  b.gem(p.r, p.d, p.x, p.y, p.z, p.c, LOOK.matte, {
     s: [p.sx ?? 1, p.sy ?? 1, p.sz ?? 1],
     ry: p.ry ?? 0,
     rx: p.rx ?? 0,
@@ -99,12 +100,13 @@ const MAPLE_PUFFS: readonly Puff[] = [
   { x: -0.36, y: 3.5, z: -0.46, r: 0.5, sx: 0.95, sy: 0.70, sz: 0.92, c: MAPLE_F.deep, d: 0, ry: 1.2 },
 ]
 
-const MAPLE_DRAFT = [0, 5, 6, 9, 10] as const
-
 function maple(b: Batch, draft: boolean): void {
   if (draft) {
-    limb(b, [0, 0, 0], [-0.01, 2.84, 0], 0.25, 0.17, 0x634b3b, LOOK.wood, 5)
-    for (const i of MAPLE_DRAFT) puff(b, MAPLE_PUFFS[i]!, true)
+    limb(b, [0, 0, 0], [-0.01, 3.64, 0], 0.25, 0.17, 0x634b3b, LOOK.wood, 5)
+    b.gem(1, 0, 0, 4.23, 0, MAPLE_F.shade, LOOK.matte, { s: [1.65, 1.31, 1.96] })
+      .gem(1, 0, .04, 5.15, .06, MAPLE_F.light, LOOK.matte, { s: [1.48, 1.12, 1.26] })
+      .gem(1, 0, -1.25, 4.22, .09, MAPLE_F.leaf, LOOK.matte, { s: [1.13, 1.17, .95] })
+      .gem(1, 0, 1.25, 4.15, -.04, MAPLE_F.mid, LOOK.matte, { s: [1.14, 1.11, .91] })
     return
   }
   for (const t of MAPLE_TRUNK) branch(b, t, 7)
@@ -153,12 +155,13 @@ const CHERRY_PUFFS: readonly Puff[] = [
   { x: 1.55, y: 3.72, z: 0.15, r: 0.32, sx: 0.95, sy: 0.82, sz: 0.92, c: CHERRY_F.light, d: 0, ry: 0.3 },
 ]
 
-const CHERRY_DRAFT = [11, 0, 3, 4, 5] as const
-
 function cherry(b: Batch, draft: boolean): void {
   if (draft) {
-    limb(b, [0, 0, 0], [-0.015, 2.70, 0], 0.21, 0.17, 0x5c3b39, LOOK.wood, 5)
-    for (const i of CHERRY_DRAFT) puff(b, CHERRY_PUFFS[i]!, true)
+    limb(b, [0, 0, 0], [-0.015, 3.38, 0], 0.21, 0.17, 0x5c3b39, LOOK.wood, 5)
+    b.gem(1, 0, 0, 3.54, 0, CHERRY_F.shade, LOOK.matte, { s: [1.43, .78, 1.82] })
+      .gem(1, 0, -.05, 3.98, .04, CHERRY_F.blush, LOOK.matte, { s: [1.13, .68, .94] })
+      .gem(1, 0, -.98, 3.62, .1, CHERRY_F.mid, LOOK.matte, { s: [.94, .65, .88] })
+      .gem(1, 0, 1.02, 3.56, -.09, CHERRY_F.blossom, LOOK.matte, { s: [.96, .62, .89] })
     return
   }
   for (const t of CHERRY_TRUNK) branch(b, t, 7)
@@ -182,6 +185,18 @@ const FIR_TIERS: readonly Tier[] = [
   { a: [-0.04, 6.50, -0.03], c: [0.02, 8.25, 0.02], ra: 1.10, rb: 0.30, color: FIR_F.light, seg: 7 },
   { a: [0.03, 7.90, 0.02], c: [-0.02, 9.00, -0.01], ra: 0.56, rb: 0.035, color: FIR_F.sun, seg: 7 },
 ]
+
+/** The street fir is twice as tall as the other crowns. Follow its
+ * tapered outline from the first skirt to the tip. The short trees
+ * still need clearance for a pedestrian below the lowest fronds. */
+function firCrown(size: number) {
+  const points = [new Vector3(...FIR_TIERS.at(-1)!.c).multiplyScalar(size)]
+  for (const { a: [x, y, z], ra, seg } of FIR_TIERS) for (let i = 0; i < seg; i++) {
+    const angle = 2 * Math.PI * i / seg
+    points.push(new Vector3((x + ra * Math.sin(angle)) * size, Math.max(1.91, y * size), (z + ra * Math.cos(angle)) * size))
+  }
+  return points
+}
 
 const FIR_BOUGHS: readonly Limb[] = [
   { a: [-0.10, 3.55, 0.05], c: [-1.80, 2.95, 0.22], ra: 0.30, rb: 0.018, color: FIR_F.shade },
@@ -255,12 +270,13 @@ const PLANE_PUFFS: readonly Puff[] = [
   { x: 0.68, y: 4.72, z: 1.42, r: 0.42, sx: 0.94, sy: 0.84, sz: 0.92, c: PLANE_F.gold, d: 0, ry: 0.3 },
 ]
 
-const PLANE_DRAFT = [0, 5, 6, 11, 12] as const
-
 function plane(b: Batch, draft: boolean): void {
   if (draft) {
-    limb(b, [0, 0, 0], [-0.01, 2.82, 0], 0.25, 0.18, 0x958c77, LOOK.wood, 5)
-    for (const i of PLANE_DRAFT) puff(b, PLANE_PUFFS[i]!, true)
+    limb(b, [0, 0, 0], [-0.01, 3.78, 0], 0.25, 0.18, 0x958c77, LOOK.wood, 5)
+    b.gem(1, 0, 0, 4.63, .02, PLANE_F.shade, LOOK.matte, { s: [1.86, 1.65, 2.43] })
+      .gem(1, 0, .04, 6.12, .06, PLANE_F.light, LOOK.matte, { s: [1.44, 1.56, 1.39] })
+      .gem(1, 0, -1.38, 4.76, .1, PLANE_F.leaf, LOOK.matte, { s: [1.31, 1.4, 1.12] })
+      .gem(1, 0, 1.38, 4.64, -.06, PLANE_F.mid, LOOK.matte, { s: [1.34, 1.38, 1.18] })
     return
   }
   for (const t of PLANE_TRUNK) branch(b, t, 7)
@@ -277,4 +293,43 @@ export function streetTree(b: Batch, draft: boolean, kind: Kind): void {
   else if (kind === 'cherry') cherry(b, draft)
   else if (kind === 'fir') fir(b, draft)
   else plane(b, draft)
+}
+
+/** Sample the outermost leaf clusters around each broadleaf crown.
+ * The three rings follow its underside, shoulders and top. A single
+ * hull can then move with the trunk if the whole tree falls. */
+function broadleaf(puffs: readonly Puff[], size: number) {
+  const points: Vector3[] = []
+  for (const slope of [-1, 0, 1]) for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, x = Math.cos(a), z = Math.sin(a)
+    let best = -Infinity
+    const point = new Vector3()
+    for (const p of puffs) {
+      const w = p.r * (p.sx ?? 1), h = p.r * (p.sy ?? 1), d = p.r * (p.sz ?? 1)
+      const length = Math.hypot(x * w, slope * h, z * d)
+      const reach = p.x * x + p.y * slope + p.z * z + length
+      if (reach <= best) continue
+      best = reach
+      point.set(p.x + x * w * w / length, p.y + slope * h * h / length, p.z + z * d * d / length)
+    }
+    points.push(point.multiplyScalar(size))
+  }
+  for (const side of [-1, 1]) {
+    const end = (p: Puff) => p.y + side * p.r * (p.sy ?? 1)
+    const p = puffs.reduce((best, p) => side * end(p) > side * end(best) ? p : best)
+    points.push(new Vector3(p.x, end(p), p.z).multiplyScalar(size))
+  }
+  return points
+}
+
+const crowns = new Map<string, Vector3[]>()
+export function crown(kind: Kind, size: number) {
+  const key = kind + size
+  let points = crowns.get(key)
+  if (!points) {
+    points = kind === 'fir' ? firCrown(size) :
+      broadleaf(kind === 'plane' ? PLANE_PUFFS : kind === 'maple' ? MAPLE_PUFFS : CHERRY_PUFFS, size)
+    crowns.set(key, points)
+  }
+  return points
 }

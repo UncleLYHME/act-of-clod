@@ -15,6 +15,7 @@ const WAVES = 9
  * so the lens can get wet too, without looking through to the lawn. */
 export class Water {
   readonly surface: THREE.Mesh
+  readonly river: THREE.Mesh
   readonly reflection = new Reflection()
   readonly ferry = new THREE.Vector2(-300, 0)
   private readonly waves = Array.from({ length: WAVES }, () => new THREE.Vector4(0, 0, -15, 0))
@@ -127,6 +128,7 @@ export class Water {
       vertexShader: material.vertexShader, fragmentShader: material.fragmentShader, fog: true,
     })
     const river = new THREE.Mesh(new THREE.PlaneGeometry(2 * RIVER.half, DEPTH * 2 + 4).rotateX(-Math.PI / 2), current)
+    this.river = river
     river.position.set(RIVER.x, TIDE, STUDIO.z)
     river.onBeforeRender = () => { this.clock.value = s.time }
     s.scene.add(water, river)

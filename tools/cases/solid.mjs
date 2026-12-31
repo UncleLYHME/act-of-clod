@@ -1,24 +1,52 @@
 // What you see is what you hit, nobody leaves the set, and the camera stays out of the walls.
-const ghosts = (k) => ({
-  name: `solid-${k}`,
+import { STUDIO } from '../../src/world/layout.ts'
+import { DEPTH, LENGTH, rim, SIDES } from '../../src/world/city/extent.ts'
+import { terrain } from '../../src/world/city/terrain.ts'
+
+const diagonal = Math.hypot(LENGTH + 2 * STUDIO.rx, 2 * DEPTH, STUDIO.top)
+// The original west half-ellipse and its much wider eastern end are
+// joined by straight panels. Measure against their actual lower edges.
+const panels = Array.from({ length: SIDES }, (_, i) => rim(i, 1))
+  .filter(p => p.x >= 0 && p.x <= LENGTH && p.z > STUDIO.z)
+const boundary = `
+  const panels = ${JSON.stringify(panels)}
+  function radius({ x, z }) {
+    const dz = z - (${STUDIO.z})
+    if (x <= 0) return Math.hypot(x / ${STUDIO.rx}, dz / ${STUDIO.rz})
+    if (x >= ${LENGTH}) return Math.hypot((x - ${LENGTH}) / ${STUDIO.rx}, dz / ${DEPTH})
+    const i = panels.findIndex(p => p.x >= x), a = panels[i - 1], b = panels[i]
+    return Math.abs(dz) / (a.z + (b.z - a.z) * (x - a.x) / (b.x - a.x) - (${STUDIO.z}))
+  }
+`
+
+const ghosts = (k, east = false) => ({
+  name: `solid-${east ? 'east-' : ''}${k}`,
   // compares the picture with the physics along rays fired from all over town
   js: `(() => {
     // things that have just been put somewhere are only there after a step, and what the pool draws only after a picture
+    ${east ? `
+      clod.game.setting({ mode: 'roam', time: 'day', weather: 'clear' })
+      clod.game.play('roam')
+      clod.game.stroll(new clod.THREE.Vector3(517, .18, 14), 1.57, false, () => {})
+      clod.step(25, 1 / 60, false)
+    ` : ''}
     clod.step(3, 1 / 60, true)
     const { game, THREE } = clod, { world } = game.physics, ray = new THREE.Raycaster(), meshes = [], bad = {}
     game.scene.updateMatrixWorld(true)
     // confetti, the sling and the player are not part of the town
     const skip = new Set([game.dots, game.sling.seat, game.sling.table, ...game.sling.tapes.map((t) => t.mesh)])
-    // The water surface is not a solid. Check its depth directly, then
-    // trace the normal rays through to the pontoons and floor below.
-    const tide = game.town.harbour.water.surface
-    skip.add(tide)
-    for (const x of [-38, -6, 6, 38]) for (const z of [-167, -175, -194]) {
-      const origin = new THREE.Vector3(x, 2.1, z), dir = new THREE.Vector3(0, -1, 0)
-      ray.set(origin, dir)
-      const surface = ray.intersectObject(tide)[0]
-      const bed = world.castRay({ origin, dir, pointAt: () => origin }, 3, true)
-      if (!surface || !bed || Math.abs(surface.distance + .68 - bed.timeOfImpact) > .01) throw Error('no floor under the harbour at ' + [x,z])
+    // Water lets you wade. Check both depths directly, then trace the
+    // ordinary rays through to the pontoons, bridge piers and floor.
+    const { surface, river } = game.town.harbour.water
+    for (const [water, xs, zs] of [[surface, [-38, -6, 6, 38], [-167, -175, -194]], [river, [146, 167, 188], [-240, -120, -45, 44, 228]]]) {
+      for (const x of xs) for (const z of zs) {
+        const origin = new THREE.Vector3(x, 2.1, z), dir = new THREE.Vector3(0, -1, 0)
+        ray.set(origin, dir)
+        const tide = ray.intersectObject(water)[0]
+        const bed = world.castRay({ origin, dir, pointAt: () => origin }, 3, true)
+        if (!water.visible || !tide || !bed || Math.abs(tide.distance + .68 - bed.timeOfImpact) > .01) throw Error('wrong water depth at ' + [x,z])
+      }
+      skip.add(water)
     }
     game.doll.root.traverse((o) => skip.add(o))
     for (const kind of Object.values(game.particles.kinds)) skip.add(kind.mesh)
@@ -31,22 +59,25 @@ const ghosts = (k) => ({
       const from = { x: c.x, y: c.y - 5, z: c.z }, hit = world.castRay({ origin: from, dir: { x: 0, y: 1, z: 0 }, pointAt: () => from }, 5, true)
       if (hit?.collider.parent()?.handle !== sky[i].body.handle) throw new Error('nothing holds up the cloud at ' + [c.x, c.y, c.z].map(Math.round))
     }
-    let n = 0, wrong = 0, i = ${k} * 1000
+    let n = 0, wrong = 0, i = ${east ? 7500 + k * 5000 : k * 1000}
     const R = (a) => { const s = Math.sin((i += 1) * 12.9898) * 43758.5453; return (s - Math.floor(s)) * a }
     const end = performance.now() + 14000
     while (performance.now() < end && n < 500) {
+      ${east ? `
+      const o = new THREE.Vector3(R(830) + 206, 1.5 + R(36), R(540) - 290)
+      if (game.town.east.inside(o)) continue` : `
       const o = new THREE.Vector3(R(226) - 113, 1.5 + R(40), R(378) - 209)
-      if (Math.hypot(o.x / (74 * Math.sqrt(3)), (o.z + 20) / (122 * Math.sqrt(3))) > 0.9 || game.town.buildings.some((b) => b.near(o.x, o.z, 1) && o.y < b.spec.h + 3)) continue
+      if (Math.hypot(o.x / (74 * Math.sqrt(3)), (o.z + 20) / (122 * Math.sqrt(3))) > 0.9 || game.town.buildings.some((b) => b.near(o.x, o.z, 1) && o.y < b.spec.h + 3)) continue`}
       const d = new THREE.Vector3(R(2) - 1, R(1.3) - 0.8, R(2) - 1).normalize()
       ray.set(o, d)
-      const seen = ray.intersectObjects(meshes, false)[0], felt = world.castRay({ origin: o, dir: d, pointAt: () => o }, 450, true)
+      const seen = ray.intersectObjects(meshes, false)[0], felt = world.castRay({ origin: o, dir: d, pointAt: () => o }, ${diagonal}, true)
       n++
       if (!felt) { bad['a way out'] = [o, d].flatMap((v) => v.toArray().map((x) => +x.toFixed(1))); wrong++; continue }
       if (!seen || felt.timeOfImpact - seen.distance < 0.75 || fluff(seen.point)) continue
       // skimming past the edge of an awning is not going through it: nobody is as thin as a ray
       const side = new THREE.Vector3(d.z, 0, -d.x).normalize(), up = new THREE.Vector3().crossVectors(d, side)
       if ([[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].some(([a, b]) => {
-        const from = o.clone().addScaledVector(side, a * 0.25).addScaledVector(up, b * 0.25), hit = world.castRay({ origin: from, dir: d, pointAt: () => from }, 450, true)
+        const from = o.clone().addScaledVector(side, a * 0.25).addScaledVector(up, b * 0.25), hit = world.castRay({ origin: from, dir: d, pointAt: () => from }, ${diagonal}, true)
         return hit && hit.timeOfImpact - seen.distance < 0.75
       })) continue
       wrong++
@@ -62,6 +93,7 @@ const contained = (k) => ({
   // flings in every direction, hard, watching the player and the lens
   js: `(() => {
     const { game, camera, step } = clod, { world } = game.physics
+    ${boundary}
     let frames = 0, buried = 0, worst = 0, where
     for (let j = 0; j < 7; j++) {
       const yaw = (${k} + j / 7) * Math.PI / 2 - Math.PI
@@ -71,7 +103,7 @@ const contained = (k) => ({
       for (let n = 0; n < 420 && game.state.kind === 'flight'; n++) {
         step(1, 1 / 60, false)
         for (const l of game.physics.limbs) {
-          const p = l.body.translation(), out = Math.hypot(p.x / (74 * Math.sqrt(3)), (p.z + 20) / (122 * Math.sqrt(3)))
+          const p = l.body.translation(), out = radius(p)
           worst = Math.max(worst, out)
           if (out > 1 || p.y < -0.6 || p.y > 81) throw new Error('left the set at ' + [p.x, p.y, p.z].map((v) => v.toFixed(1)) + ' yaw ' + yaw.toFixed(2))
         }
@@ -162,16 +194,22 @@ const alley = {
 }
 const limits = {
   name: 'walk-the-boundary',
-  // Reach all four new outer neighbourhoods under our own steam.
+  // Keep all four original runs, cross the former east wall and
+  // reach the new north, south and east walls beyond the mountains.
   js: `(() => {
     const { game, input, step, THREE } = clod
     game.setting({ mode: 'roam', time: 'day', weather: 'clear' })
     game.play('roam')
     const advance = n => step(n, 1 / 60, false)
     advance(8)
+    ${boundary}
     const results = []
-    for (const [x, z, heading] of [[-114, 27.2, -Math.PI/2], [114, 27.2, Math.PI/2], [0, -209, 0], [0, 169, Math.PI]]) {
-      game.stroll(new THREE.Vector3(x, .91, z), heading, false, () => {})
+    const runs = ${JSON.stringify([
+      [-114, 27.2, -Math.PI/2], [114, 27.2, Math.PI/2], [0, -209, 0], [0, 169, Math.PI],
+      [1318, 33, Math.PI/2], [320, -470, 0], [520, 430, Math.PI],
+    ].map(([x, z, heading]) => [x, z, heading, terrain(x, z)]))}
+    for (const [x, z, heading, y] of runs) {
+      game.stroll(new THREE.Vector3(x, y + .91, z), heading, false, () => {})
       advance(20)
       input.press('KeyW')
       input.press('ShiftLeft')
@@ -180,7 +218,7 @@ const limits = {
         if (i === 106) { input.press('Space'); input.release('Space') }
         advance(1)
         const p = game.walker.pos
-        const r = Math.hypot(p.x / (74 * Math.sqrt(3)), (p.z + 20) / (122 * Math.sqrt(3)))
+        const r = radius(p)
         if (r >= 1 || p.y < 0 || !game.walker.on) throw Error('escaped the set at ' + p.toArray())
         furthest = Math.max(furthest, r)
       }
@@ -189,11 +227,12 @@ const limits = {
       // Let the last headlong collision finish before checking the landing.
       advance(80)
       const p = game.walker.pos
-      if (furthest < .942 || Math.hypot(p.x - x, p.z - z) < 3 || !game.walker.grounded)
+      const short = x === 114 ? p.x < 140 : furthest < (y ? .99 : .942)
+      if (short || radius(p) >= 1 || Math.hypot(p.x - x, p.z - z) < 3 || !game.walker.grounded)
         throw Error('stopped short of the skyline at ' + [x,z] + ' to ' + p.toArray() + ' radius ' + furthest)
       results.push(+furthest.toFixed(3))
     }
     return results
   })()`,
 }
-export default [limits, ...[0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)]), sides, alley]
+export default [limits, ...[0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)]), ghosts(0, true), ghosts(1, true), sides, alley]

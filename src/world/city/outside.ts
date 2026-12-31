@@ -5,7 +5,7 @@ import type { Point } from './blocks.ts'
 import { corral } from './corral.ts'
 import { fit } from './fittings.ts'
 import { picnicTable, roseBed } from './gardenkit.ts'
-import { streetTree, type Kind } from './groves.ts'
+import { crown, streetTree, type Kind } from './groves.ts'
 
 const sheet = new PlaneGeometry().rotateX(-Math.PI / 2)
 const roots = new CircleGeometry(1, 11).rotateX(-Math.PI / 2)
@@ -54,7 +54,7 @@ export function tree(s: Site, p: Point, kind: Kind, yaw = 0, size = 1) {
     at, ry: yaw, nature: 'bolted', cover: 'street', value: 345, mass: 270 * size, grip: 390 * size,
     shapes: [
       { kind: 'post', r: (cherry ? .21 : .25) * size, h: 3.75 * size, at: [0, 1.875 * size, 0] },
-      { kind: 'ball', r: (fir ? 1.22 : cherry ? 1.48 : 1.86) * size, at: [0, (cherry ? 3.89 : 4.43) * size, 0] },
+      { kind: 'hull', points: crown(kind, size) },
     ],
     skin: { place: (p, q) => s.goods.place(id, p, q), show: on => s.goods.show(id, on) },
     debris: { bit: 'crumb', color: [0x684533, ...colour], n: 18 },
