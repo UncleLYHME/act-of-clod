@@ -33,6 +33,7 @@ import { BASIN_Z } from './basin.ts'
 import { barrel, crate, Fuses, gasMain, where } from './bangs.ts'
 import { Grudges } from './grudges.ts'
 import { gnomes, loo, phones } from './hidden.ts'
+import { EastBank } from './city/development.ts'
 import { eastBank } from './city/bridges.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
@@ -78,6 +79,7 @@ export class Town {
   bunting!: ReturnType<typeof grounds>
   striker!: Strongman
   tins!: Tins
+  readonly east = new EastBank()
   readonly herd = new Herd()
   gardens!: Gardens
   station!: Station
@@ -184,9 +186,11 @@ export class Town {
     this.railway = new Railway(s, this.vehicles)
     this.playground = new Park(s)
     this.glassworks = new Glassworks(s)
+    await report(.58, 'Opening up the east bank')
+    await gradually(this.east.build(s))
     const gates = this.playground.gates.map(g => g.leaf)
-    const glazed = [...this.gardens.glazed, ...this.glassworks.bays.map(bay => bay.door)]
-    this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds, ...gates], glazed)
+    const glazed = [...this.gardens.glazed, ...this.glassworks.bays.map(bay => bay.door), ...this.east.glazed]
+    this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds, ...gates, ...this.east.timber], glazed)
     await report(0.585, 'Gluing it all together')
     s.scene.add(scenery(s.scenery))
     await s.masonry.finish(s.scene, (done) => report(0.585 + done * 0.36, 'Gluing it all together'))
@@ -384,11 +388,11 @@ export class Town {
     this.site.later(seconds, act)
   }
   counterSlope(p: THREE.Vector3, yaw: number): number | null {
-    return this.districts.inside(p) || this.tins.atCounter(p) ? 0 : this.harbour.market.incline(p, yaw)
+    return this.east.inside(p) || this.districts.inside(p) || this.tins.atCounter(p) ? 0 : this.harbour.market.incline(p, yaw)
   }
 
   sheltered(p: THREE.Vector3): boolean {
-    return this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
+    return !!this.east.inside(p) || this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
       this.harbour.market.underRoof(p) || this.gardens.inside(p) || this.glassworks.inside(p) || inLight(p)
   }
 

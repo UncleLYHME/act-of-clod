@@ -191,7 +191,7 @@ export class Site {
 /** Local coordinates of a building or a stall to world coordinates. */
 export const place = (x: number, z: number, ry: number) => (lx: number, y: number, lz: number): [number, number, number] => [x + lx * Math.cos(ry) + lz * Math.sin(ry), y, z - lx * Math.sin(ry) + lz * Math.cos(ry)]
 
-const MAX_PANES = 2000
+const MAX_PANES = 3200
 const M = new THREE.Matrix4(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 
 class GlassField {
