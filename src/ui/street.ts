@@ -219,7 +219,7 @@ export class Street {
       return 'Stop on the gold circle'
     }
     if (drive.car && g.target === g.garage && g.speed > 24 && g.metres(g.garage) < 22) return 'Slow down for the repair bay'
-    const repair = g.town.lift.hint(g.at, !!drive.car)
+    const repair = g.town.garages.nearest(g.at).hint(g.at, !!drive.car)
     if (repair) return repair
     const tank = drive.car?.spec.axles?.tank
     if (tank?.empty) return g.speed > 1 ? 'Out of fuel · Coasting' : 'Out of fuel'

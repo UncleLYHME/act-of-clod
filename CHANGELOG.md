@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Find eight more petrol stations and ten working garages across the East Bank. A tow now takes your car to the nearest workshop on your side of the river.
 - Wave to the librarian, cross paths with runners on the forest trail and find the desk officer on the night shift. Staff, visitors and residents keep different hours.
 - Climb the orange-marked trail to Clod Peak and sit above the city. Look for firs, hemlocks and berry canes in the foothills and wild oats and dandelions along the kerbs.
 

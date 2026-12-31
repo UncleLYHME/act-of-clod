@@ -111,7 +111,7 @@ function stock(s: Site, x: number, z: number): void {
 export function workshop(s: Site, y: Yards, x: number, z: number): void {
   const b = new Batch(), shade = new THREE.Group()
   const shapes: Shape[] = []
-  y.flags(-23.56, z - .135, .88, 9.12, 0x80757a, LOOK.setts)
+  y.flags(x + 6.44, z - .135, .88, 9.12, 0x80757a, LOOK.setts)
   for (const u of [2.632, 5.47]) {
     b.box(.121, .181, 7.31, u, 2.612, .291, BLUE, LOOK.metal, .013)
     b.cyl(.065, .065, 2.65, u, 1.331, 3.847, STEEL, LOOK.metal, 12)

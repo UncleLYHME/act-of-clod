@@ -13,7 +13,7 @@ import { Carts } from './franks.ts'
 import { milkFloat } from './dairy/float.ts'
 import { Wash, courtesyCar } from './wash/wash.ts'
 import { speedShop } from './garage/speed-shop.ts'
-import { Lift } from './garage/lift.ts'
+import { Garages } from './garage/network.ts'
 import { stuntCar, Stunts } from './stunts.ts'
 import { Footprints } from './footprints.ts'
 import { Tracks } from './tracks.ts'
@@ -97,7 +97,8 @@ export class Town {
   meadow!: Meadow
   readonly carts = new Carts()
   wash!: Wash
-  lift!: Lift
+  garages!: Garages
+  get lift() { return this.garages.active }
   shopView!: ReturnType<typeof speedShop>
   spout!: Spout
   tower!: Tower
@@ -177,7 +178,7 @@ export class Town {
     parkway(s)
     eastBank(s)
     this.districts = new Districts(s, spec => this.park(spec), this.harbour.water)
-    this.lift = new Lift(s, this.districts.yards)
+    this.garages = new Garages(s, this.districts.yards)
     this.shopView = speedShop(s, this.districts.yards)
     await breathe()
     this.meadow = new Meadow(s.scene, s.trees.roots(), this.districts.yards)
@@ -220,7 +221,7 @@ export class Town {
     this.harbour.market.staff()
     this.wheel.queue.fill(s)
     this.districts.fill(this.parked)
-    this.lift.staff(this.districts.rounds)
+    this.garages.staff(this.districts.rounds)
     this.pedestrians.push(...this.life.streets.people.map(p => p.actor), ...this.life.east.people.map(p => p.actor), ...s.extras)
     for (const t of s.physics.things) if (t.spec.axles) this.vehicles.push(t)
     for (const t of this.vehicles) s.parts.reserve(t.spec.axles!)
@@ -228,7 +229,10 @@ export class Town {
       if (t.spec.footprint) this.furniture.push(t)
     }
     this.movers.ahead = (x, way) => this.life.traffic.inTheWay(x, way)
-    for (const depot of this.stations) depot.trail.onFlare = at => this.life.streets.scare(at, 3.5)
+    for (const depot of this.stations) depot.trail.onFlare = at => {
+      this.life.streets.scare(at, 3.5)
+      this.life.east.scare(at, 3.5)
+    }
     await report(0.976, 'Winding everybody up')
     await gradually(this.restore())
     await s.physics.settle((done) => report(0.985 + done * 0.015, 'Putting the furniture down'))
@@ -288,7 +292,7 @@ export class Town {
     // The four rounded contacts roll freely while the driver supplies the tyre forces.
     // Handbrake back on before abandoning a car, even when a reset interrupts a drive.
     if (this.driven) this.wash.leave(this.driven)
-    this.lift.reset()
+    this.garages.reset()
     // The driver keeps the same light switch setting after a tow.
     if (car !== this.driven) this.driven?.spec.axles?.input(null)
     this.handbrake(true)
@@ -507,7 +511,7 @@ export class Town {
     this.striker.reset()
     this.tins.reset()
     this.wash.reset()
-    this.lift.reset()
+    this.garages.reset()
     this.railway.reset()
     this.meadow.reset()
     this.playground.reset()

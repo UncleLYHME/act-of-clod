@@ -92,8 +92,10 @@ export class Guide {
 
   /** The key, touch button and paused map all send the same truck. */
   requestTow(car = this.recovery.offer): boolean {
-    if (!car || this.trial || this.recovery.active || car !== this.recovery.offer || !this.town.lift.accepts(car)) return false
-    this.recovery.call(car)
+    if (!car || this.trial || this.recovery.active || car !== this.recovery.offer) return false
+    const yard = this.town.garages.dispatch(car)
+    if (!yard) return false
+    this.recovery.call(car, yard)
     return true
   }
   private readonly walkingStops = [...this.places, this.fuel, this.customs]
@@ -368,7 +370,7 @@ export class Guide {
     this.cue = null
     this.recovery.offer = undefined
     const visit = fling.foot ? this.walk(fling, walker) : null
-    this.canTow = !!this.recovery.offer && this.town.lift.accepts(this.recovery.offer)
+    this.canTow = !!this.town.garages.dispatch(this.recovery.offer)
     const drive = fling.foot?.drive
     const car = drive?.car ?? this.recovery.offer ?? (drive?.nearby?.spec.axles?.parked ? drive.nearby : null)
     this.pump = car && !drive?.busy && !fling.foot?.servicing ? pumpFor(fling.w, car) : undefined

@@ -3,14 +3,13 @@ import { clamp } from '../../core/math.ts'
 import { FEET, GRAVITY, RAPIER } from '../../physics/physics.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
-import { REPAIRS } from '../layout.ts'
+import { originalGarage, type Garage } from './locations.ts'
 import type { Rounds, Stop } from '../streets/rounds.ts'
 import type { Yards } from '../streets/yards.ts'
 import { Feeder } from './feeder.ts'
 import { workshop } from './equipment.ts'
 import { fittingBay } from './shop.ts'
 
-const { x, z } = REPAIRS
 const RISE = .71, HIGH = 1.56, FIT = 2.42, DOWN = 3.37, END = 4.76
 const smooth = THREE.MathUtils.smoothstep
 const speed = new THREE.Vector3(), turn = new THREE.Quaternion(), axis = new THREE.Vector3()
@@ -21,7 +20,8 @@ export class Lift {
   private readonly site: Site
   private readonly rack: ReturnType<typeof fittingBay>
   private readonly feeder: Feeder
-  private readonly centre = new THREE.Vector3(x, 1, z)
+  readonly place: Garage
+  private readonly centre = new THREE.Vector3()
   private car?: Thing
   private time = 0
   private hold = 0
@@ -36,14 +36,18 @@ export class Lift {
   private reach = 0
   private ready = false
 
-  constructor(s: Site, yards: Yards) {
+  constructor(s: Site, yards: Yards, place = originalGarage) {
     this.site = s
-    this.rack = fittingBay(s, yards, REPAIRS)
+    this.place = place
+    const { x, z } = place
+    this.centre.set(x, 1, z)
+    this.rack = fittingBay(s, yards, place)
     workshop(s, yards, x, z)
     this.feeder = new Feeder(this.rack.house)
   }
 
   staff(rounds: Rounds): void {
+    const { x, z } = this.place
     // Stand one forearm and one socket away from the rim. The right
     // hand is a little to one side of the worker's centre line.
     for (const side of [-1, 1]) for (const end of [-1, 1]) {
@@ -79,10 +83,18 @@ export class Lift {
    * the car will occupy after the lift replaces its missing wheels.
    * Both the car and the person calling travel with the tow truck. */
   accepts(t: Thing): boolean {
+    const { x, z } = this.place
     const lane = new RAPIER.Cuboid(1.48, 1.95, 7.5)
     return !this.busy && !this.site.physics.world.intersectionWithShape(
       { x, y: 2, z: z + 4.5 }, new THREE.Quaternion(), lane,
-      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, undefined, t.body)
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, FEET, undefined, t.body, c => {
+        const o = this.site.physics.ownerOf(c)
+        if (o?.kind !== 'thing') return true
+        // The cab sticks out over the pavement during the cutaway.
+        // Keep the actual drop zone clear, even of people on foot.
+        const p = o.thing
+        return p.cover !== 'people' || p.state !== 'home' || p.body.translation().z < z + 9
+      })
   }
 
   reset(): void {
@@ -95,6 +107,7 @@ export class Lift {
   }
 
   hint(at: THREE.Vector3, driving: boolean): string | undefined {
+    const { x, z, name } = this.place
     if (at.distanceToSquared(this.centre) > 12 ** 2 || at.y > 3.6) return
     if (this.car) {
       if (this.cancelled) return 'Lowering the car'
@@ -103,7 +116,7 @@ export class Lift {
       if (this.time < DOWN) return 'Glass & lights'
       return 'Lowering the car'
     }
-    if (!driving) return Math.abs(at.x - x) < 5 && Math.abs(at.z - z) < 5 ? 'Rear End Repairs · Drive between the posts' : undefined
+    if (!driving) return Math.abs(at.x - x) < 5 && Math.abs(at.z - z) < 5 ? name + ' · Drive between the posts' : undefined
     if (this.finished && this.reserve) return 'Quarter tank added · Drive on'
     if (this.finished) return this.mended ? 'Good as new · Drive on' : 'Back on the ground'
     if (this.ready) return this.stopped ? 'Hold the brake for service' : 'Brake for service'
@@ -115,6 +128,7 @@ export class Lift {
    * The car stays dynamic: another vehicle can still dislodge it. */
   guide(t: Thing, h: number, brake: boolean, leaving: boolean): boolean {
     const { body } = t, p = body.translation()
+    const { x, z } = this.place
     const dx = x - p.x, dz = z - p.z
     if (Math.abs(dx) > 4 || Math.abs(dz) > 5 || p.y > 2.4 || t.state !== 'home' || t.spec.burning?.()) {
       if (this.car || this.finished || this.ready) this.reset()

@@ -167,16 +167,25 @@ export class Flatbed {
     cable.scale.y = drum.distanceTo(hook)
     cable.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, drum.sub(hook).normalize())
     t.carried(car.add(root.position), turn)
+    this.view(camera, calm, .224 * out + .776 * roll)
+  }
+
+  view(camera: THREE.PerspectiveCamera, calm: boolean, progress: number): void {
+    const { root } = this
     // Look from the side of the winch. Coming in from the opposite
     // side puts a lift post and the tyre rack directly over the car.
-    const move = calm ? .42 : .224 * out + .776 * roll
+    const move = calm ? .42 : progress
     const d = Math.max(1, .82 / camera.aspect)
     this.focus.set(0, 1.57 - .462 * move, 7.376 - 7.212 * move).add(root.position)
     this.offset.set(-7.734 + 3.378 * move, 3.31 - 1.338 * move, 9.193 - 4.014 * move)
     if (calm) this.offset.set(-9.617, 4.495, 9.591)
-    camera.position.copy(this.offset).add(root.position).sub(this.focus).multiplyScalar(d).add(this.focus)
+    // A phone's pull-back can put the lens inside the next row of
+    // shops. Keep the shot inside the yard and widen the lens instead.
+    const distance = root.position.x === REPAIRS.x ? d : Math.min(d, 7.25 / Math.abs(this.offset.x))
+    camera.position.copy(this.offset).add(root.position).sub(this.focus).multiplyScalar(distance).add(this.focus)
     camera.lookAt(this.focus)
-    camera.fov = Math.min(79, 2 * Math.atan(.455 * Math.max(1, 1.43 / camera.aspect)) * 180 / Math.PI)
+    const tan = Math.min(Math.tan(79 * Math.PI / 360), .455 * Math.max(1, 1.43 / camera.aspect))
+    camera.fov = 2 * Math.atan(tan * d / distance) * 180 / Math.PI
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }

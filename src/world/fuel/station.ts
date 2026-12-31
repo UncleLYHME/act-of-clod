@@ -68,13 +68,15 @@ export class Station {
     this.trail = new FuelTrail(s, place)
     this.pocket = pocket
     const { x, z, floor } = place, b = s.scenery, y = floor + .017
+    const { compact } = place
     if (place !== original) {
-      b.box(19.07, .04, 19.38, x, -.015, z, 0x938e90, LOOK.asphalt, 0)
-      // The widest block leaves 11.7 m to the back of the sidewalk.
-      // Let the driveway run under it so there's no strip of grass.
-      for (const e of [-1, 1]) b.box(5.31, .012, 5.8, x, .001, z + e * 9.1, 0x908a8c, LOOK.asphalt, 0)
+      b.box(compact ? 14.98 : 19.07, .04, compact ? 16.48 : 19.38, x, -.015, z, 0x938e90, LOOK.asphalt, 0)
+      // Run the paving under the footpath, even on a double block.
+      const length = (place.drive ?? 18) - 11
+      for (const e of [-1, 1])
+        b.box(4.97, .012, length, x, .001, z + e * (6.25 + length / 2), 0x908a8c, LOOK.asphalt, 0)
     }
-    b.box(17, .09, 13, x, y - .05, z, 0x88828a, LOOK.asphalt, 0)
+    b.box(compact ? 14.8 : 17, .09, 13, x, y - .05, z, 0x88828a, LOOK.asphalt, 0)
     for (const e of [-1, 1]) {
       const island = x + e * 3.6
       b.box(.096, .006, 9.7, x + e * 1.74, y, z, CREAM, LOOK.paint, 0)
@@ -92,7 +94,7 @@ export class Station {
       }
     }
     board(s, { name: place === original ? 'Petrol prices' : place.name, lines: [place.name.toUpperCase(), 'NO SMOKING, NO FALLING'],
-      w: 5.4, h: 1.7, bg: '#cf3a2f', ink: '#fff2d0', at: [x - 6, 3.06 + floor, z + 6.4], legs: 2.2 })
+      w: 5.4, h: 1.7, bg: '#cf3a2f', ink: '#fff2d0', at: [x - (compact ? 4.7 : 6), 3.06 + floor, z + 6.4], legs: 2.2 })
     for (const [dx, dz] of [[-6.6, -4.4], [-5.8, -4.9], [6.8, 4]] as const) barrel(s, [x + dx, z + dz], floor)
     this.hoses.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, 1, z), 12)
     this.hoses.count = 0

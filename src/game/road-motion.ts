@@ -58,7 +58,7 @@ export class RoadMotion {
     this.boosting = false
     const body = car.body
     q.copy(body.rotation() as THREE.Quaternion)
-    if (this.world.town.lift.guide(car, h, this.brake, leaving)) {
+    if (this.world.town.garages.guide(car, h, this.brake, leaving)) {
       this.grounded = false
       car.spec.axles?.load(0, 0)
       return

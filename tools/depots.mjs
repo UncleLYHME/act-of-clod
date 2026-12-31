@@ -1,15 +1,18 @@
-// All three east-bank forecourts use the same controls as the hotel.
+// All east-bank forecourts use the same controls as the hotel.
+import { depots } from '../src/world/fuel/locations.ts'
 import { forecourt } from './forecourt.mjs'
 
 const hz = Number(process.argv[2] ?? 60)
 await forecourt(hz, async (page, shot) => {
-  for (const depot of [1, 2, 3]) {
+  const count = await page.evaluate(() => bay.town.stations.length)
+  if (count !== depots.length + 1) throw Error('missing station')
+  for (let depot = 1; depot < count; depot++) {
     await page.evaluate(depot => {
       const { need, start, town, tap, wait, move, stand, g } = bay
       const { station, p, f, tank } = bay.here = start({ depot, pump: depot === 3 ? 1 : 2, fuel: 36 })
-      need(town.stations.length === 4 && station.open && p.ready && f.action === 'Nozzle', 'missing nozzle ' + depot)
+      need(station.open && p.ready && f.action === 'Nozzle', 'missing nozzle ' + depot)
       const sign = town.site.boards.get(station.place.name)
-      need(sign?.lines[0] === station.place.name.toUpperCase() && sign.at.x === station.place.x - 6, 'wrong forecourt sign')
+      need(sign?.lines[0] === station.place.name.toUpperCase() && sign.at.x === station.place.x - (station.place.compact ? 4.7 : 6), 'wrong forecourt sign')
       need(town.site.boards.get('Petrol prices').lines[0] === 'PUMP & CIRCUMSTANCE', 'lost the hotel sign')
       need(town.sheltered(g.walker.pos), 'no canopy')
       tap()
@@ -67,5 +70,5 @@ await forecourt(hz, async (page, shot) => {
     need(Math.abs(p.nozzle.position.y - .071) < .005, 'detached handle above ground')
   })
   await shot('east-hose')
-  console.log('Three fuel stops, separate sales and spills, flame and breakaway OK at', hz)
+  console.log(count - 1, 'East Bank fuel stops, separate sales and spills, flame and breakaway OK at', hz)
 })

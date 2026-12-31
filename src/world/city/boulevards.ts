@@ -1,5 +1,6 @@
 import { makeRng } from '../../core/math.ts'
 import { depots } from '../fuel/locations.ts'
+import { workshops } from '../garage/locations.ts'
 import { AVENUE, kerb, STREETS, WALK, type Street } from './avenues.ts'
 import { gap, lots, type Footprint, type Point } from './blocks.ts'
 import { trail } from './paths.ts'
@@ -36,9 +37,10 @@ const gates = lots.map(l => ({
 export function streetLights() {
   const r = makeRng(8148)
   const plan: Post[] = []
+  const drives = [...depots, ...workshops]
   const available = (x: number, z: number, s: Street) => {
     if (x < 231 || kerb(x, z, s) < 4.08 || Math.abs(x - 904) < 2.18 && z > -86 && z < -39) return false
-    if (depots.some(p => Math.abs(x - p.x) < 4.53 && Math.abs(z - p.z) < 19)) return false
+    if (drives.some(p => Math.abs(x - p.x) < 4.53 && Math.abs(z - p.z) < (p.drive ?? 18) + 1)) return false
     if (laybys.some(p => gap(p, x, z) < 2.84)) return false
     if (trail.some(p => gap(p, x, z) < .52)) return false
     for (const g of gates) if (Math.abs(x - g.x) < g.half && Math.abs(z - g.z) < g.half) return false

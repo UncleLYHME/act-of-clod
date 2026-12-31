@@ -1,5 +1,6 @@
 import { makeRng } from '../../core/math.ts'
 import { depots } from '../fuel/locations.ts'
+import { workshops } from '../garage/locations.ts'
 import { BRIDGES, kerb, WALK } from './avenues.ts'
 import { gap, lots, sites, yard, type Footprint, type Point } from './blocks.ts'
 import { trail } from './paths.ts'
@@ -54,7 +55,7 @@ export function plantings() {
   }
   const reserved = [...Object.values(sites), ...lots.map(yard), ...laybys, ...trail,
     ...[...markers, ...restStops].map(([x, z]) => ({ x, z, w: 3, d: 3, cos: 1, sin: 0 })),
-    ...depots.map(d => ({ ...d, w: 21, d: 26, cos: 1, sin: 0 }))]
+    ...[...depots, ...workshops].map(p => ({ ...p, w: 21, d: p.drive ? 2 * p.drive : 26, cos: 1, sin: 0 }))]
   for (const plot of reserved) reserve(plot, 3.22)
 
   function plant(x: number, z: number) {

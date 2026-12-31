@@ -67,9 +67,10 @@ export function mapPage(g: Guide, back: HTMLButtonElement, resume: () => void, v
   const bonus = PRIZES.find(p => p.at > g.completed)
   const trip = bonus ? `Finish activities for stamps. ${money(bonus.fee)} at ${bonus.at}.` : 'Every place stamped! Pin one to play again.'
   const wreck = !g.trial && g.recovery.offer
-  const blocked = !!wreck && !g.town.lift.accepts(wreck)
+  const towBay = wreck && g.town.garages.dispatch(wreck)
+  const blocked = !!wreck && !towBay
   const service = blocked ? 'Clear the repair bay before calling a tow.'
-    : wreck && wreck.spec.axles?.tank?.empty ? 'Free tow and a quarter tank at the garage.' : 'Tow to Rear End Repairs for free.'
+    : wreck && wreck.spec.axles?.tank?.empty ? 'Free tow and a quarter tank at the garage.' : towBay ? 'Tow to ' + towBay.name + ' for free.' : ''
   const hint = wreck ? service : inside || g.tower ? '≈ Straight-line distances. Go outside for directions.'
     : g.target === g.garage || g.target === g.fuel || g.target === g.customs ? g.target.tip : wide ? trip
     : progress.count === progress.total ? `All ${progress.total} rooms inspected!`

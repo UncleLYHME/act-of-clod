@@ -13,7 +13,7 @@ try {
       value: 0, shapes: [{ kind: 'box', half: [2, 1, .43] }] })
     const hatch = town.parked.find(c => c.name === 'Family hatchback')
     const paint = hatch.spec.axles.chassis.geometry, bodies = physics.world.bodies.len()
-    const staff = town.districts.rounds.people.map(p => p.actor).filter(a => a.thing.name === 'Tyre fitter')
+    const staff = town.districts.rounds.people.map(p => p.actor).filter(a => a.thing.name === 'Tyre fitter' && Math.abs(a.at.x - lift.place.x) < 4)
     const bumpers = () => lift.feeder.bars.filter(b => b.jack.visible)
     const feeds = () => lift.feeder.tables.filter(f => f.ram.visible)
     const sounds = [], play = g.sound.play.bind(g.sound)
