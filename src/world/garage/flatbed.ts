@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Batch, prototype } from '../../gfx/batch.ts'
+import { keepWithParent } from '../../gfx/pool.ts'
 import type { Contact } from '../../gfx/contact.ts'
 import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
@@ -57,7 +58,7 @@ function carrier(root: THREE.Group): THREE.Mesh[] {
     b.box(.372, .444, 1.538, .872 * e, .428, 8.732, BLUE, LOOK.metal, .031)
     b.box(.071, .075, .245, 1.054 * e, .481, 8.731, STEEL, LOOK.metal, .008)
     b.box(.51, .177, .241, .42 * e, 2.688, 10.941, 0xde6513, LOOK.gloss, .049)
-    const glow = new Batch().box(.493, .151, .254, .42 * e, 2.697, 10.941, 0xffda55, LOOK.lamp, .035).mesh(false)
+    const glow = keepWithParent(new Batch().box(.493, .151, .254, .42 * e, 2.697, 10.941, 0xffda55, LOOK.lamp, .035).mesh(false))
     lights.push(glow)
     root.add(glow)
     for (const z of [6.432, 7.377, 10.973]) {

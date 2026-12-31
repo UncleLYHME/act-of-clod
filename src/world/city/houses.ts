@@ -46,6 +46,33 @@ function flowerBox(b: Batch, x: number, y: number, w: number, h: number, p: Pale
   for (const e of [-1, 1] as const) b.ball(0.075, x + e * w * 0.25, cy + 0.185, 4.27, e < 0 ? p.flower : p.flower2, LOOK.matte)
 }
 
+function pitchedRoof(b: Batch, p: Palette, eaves: number) {
+  const mx = ROOF_X / 2, my = eaves + RISE - ROOF_X * Math.tan(PITCH) / 2
+  const ox = mx - Math.sin(PITCH) * ROOF_T / 2, oy = my - Math.cos(PITCH) * ROOF_T / 2
+  b.put(GABLE, p.gable, p.gableLook, 0, eaves, 0)
+  for (const sx of [-1, 1]) b.box(SLOPE, ROOF_T, 2 * ROOF_Z, sx * ox, oy, 0, p.roof, LOOK.tiles, 0, { rz: -sx * PITCH })
+  return { mx, my }
+}
+
+/** From the other bank the doors and window frames are a few pixels.
+ * Keep the same roof pitch, chimney, porch and colours on the skyline. */
+export function distantHouse(b: Batch, variant: number) {
+  const p = HOMES[variant]!, e = variant % 2 ? 6.4 : 3.5
+  b.box(8, e, 8, 0, e / 2, 0, p.wall, p.wallLook, 0)
+    .box(.58, 1.9, .64, variant % 4 < 2 ? 2.35 : -2.35, e + 1.3, -2.2, 0x9d5942, LOOK.brick, 0)
+    .box(3.4, .14, 1.28, 0, 2.8, 4.59, p.roof, LOOK.tiles, 0)
+    .box(1.52, 2.3, .08, 0, 1.15, 4, p.door, LOOK.paint, 0)
+  pitchedRoof(b, p, e)
+  for (let y = 1.55; y < e; y += 3) {
+    const upper = y > 3, h = upper ? 1.25 : 1.15
+    windowBox(b, 0, y, -4, Math.PI, 1.4, h, p, false, false)
+    for (const side of [-1, 1]) {
+      windowBox(b, side * (upper ? 2.45 : 2.55), y, 4, 0, upper ? 1 : 1.26, upper ? h : 1.3, p, false, false)
+      windowBox(b, side * 4, y, -.65, side * Math.PI / 2, 1.15, h, p, false, false)
+    }
+  }
+}
+
 /** Detached east-city home, 8 x 8 m, facing +z; even variants are single-storey. */
 export function house(b: Batch, variant: number, draft: boolean): void {
   const v = ((Math.floor(variant) % 8) + 8) % 8, p = HOMES[v]!, odd = (v & 1) === 1
@@ -53,10 +80,7 @@ export function house(b: Batch, variant: number, draft: boolean): void {
   const shutters = full && (flags & SHUTTERS) !== 0
 
   // Walls, filled gable and pitched roof (ridge along z).
-  b.put(GABLE, p.gable, p.gableLook, 0, E, 0)
-  const mx = ROOF_X / 2, drop = ROOF_X * Math.tan(PITCH), my = R - drop / 2
-  const ox = mx - Math.sin(PITCH) * ROOF_T / 2, oy = my - Math.cos(PITCH) * ROOF_T / 2
-  for (const sx of [-1, 1] as const) b.box(SLOPE, ROOF_T, 2 * ROOF_Z, sx * ox, oy, 0, p.roof, LOOK.tiles, 0, { rz: -sx * PITCH })
+  const { mx, my } = pitchedRoof(b, p, E)
   b.box(0.24, 0.12, 2 * ROOF_Z, 0, R - 0.06, 0, p.roof, LOOK.tiles, 0)
 
   if (full) {

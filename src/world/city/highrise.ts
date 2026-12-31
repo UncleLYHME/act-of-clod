@@ -1,6 +1,6 @@
-import { BoxGeometry } from 'three'
 import type { Batch } from '../../gfx/batch.ts'
-import { LOOK, looks, PATTERN } from '../../gfx/surface.ts'
+import { LOOK } from '../../gfx/surface.ts'
+import { windows } from '../../gfx/windows.ts'
 import type { Shape } from '../../physics/thing.ts'
 import type { Lot } from './blocks.ts'
 
@@ -8,23 +8,6 @@ const masonry = [0xb86848, 0xe7b773, 0xae7068, 0x95a498, 0xa46048, 0xd29572, 0xa
 const towers = [0x9da7af, 0xb37c69, 0xd9b584, 0xa0b2bc, 0x95aca2, 0xc59482]
 const trim = [0x3a4861, 0x873d2f, 0x485955, 0x38567b, 0x296a6f, 0x6c3e54]
 const IVORY = 0xf7deae, BRASS = 0xe4aa56, SLATE = 0x45445a
-
-/** A block has four different banks of windows. Use the same animated
- * blinds and room lights as the older skyline without an object per pane. */
-export function windows(b: Batch, w: number, h: number, d: number, y: number, rows: number, seed: number, color: number, pitch = 2.1) {
-  const box = new BoxGeometry(), uv = box.getAttribute('uv'), normal = box.getAttribute('normal')
-  const finish = new Float32Array(normal.count * 4)
-  for (let i = 0; i < normal.count; ++i) {
-    if (normal.getY(i)) finish.set(LOOK.plaster, 4 * i)
-    else {
-      const columns = Math.max(1, Math.round((normal.getX(i) ? d : w) / pitch))
-      const face = Math.floor(i / 4)
-      finish.set([columns * uv.getX(i), rows * uv.getY(i), seed + .37 * face, PATTERN.towers], i * 4)
-    }
-  }
-  box.setAttribute('aLook', looks(finish))
-  b.put(box, color, LOOK.matte, 0, y + h / 2, 0, { s: [w, h, d] })
-}
 
 /** Street floor, then floors of flats above a shop, or distinct stepped
  * towers. Draw and collide from the same ledge heights. */

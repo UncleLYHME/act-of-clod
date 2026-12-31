@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Batch } from '../../gfx/batch.ts'
+import { keepWithParent } from '../../gfx/pool.ts'
 import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Shape } from '../../physics/thing.ts'
@@ -153,7 +154,7 @@ export class Gantry {
     for (const side of [-1, 1]) b.box(.097, .012, 8.89, BERTH.land + side * 1.696, .019, -.111, 0xffd568, LOOK.paint, 0)
     b.cyl(.158, .178, .267, POST.x, 2.327, END + .308, 0x86481f, LOOK.gloss, 12)
       .cyl(.211, .214, .104, POST.x, 2.149, END + .308, IRON, LOOK.metal, 12)
-    this.light = new Batch().cyl(.166, .181, .276, POST.x, 2.328, END + .308, 0xffc234, LOOK.lamp, 12).mesh(false)
+    this.light = keepWithParent(new Batch().cyl(.166, .181, .276, POST.x, 2.328, END + .308, 0xffc234, LOOK.lamp, 12).mesh(false))
     this.light.visible = false
     g.add(b.mesh(), this.light)
     g.userData.stir = 0

@@ -5,6 +5,7 @@ import { place, type Site } from '../context.ts'
 import type { Water } from '../harbour/water.ts'
 import { address, gap, lots, type Lot } from './blocks.ts'
 import { ceiling, opening, structure } from './buildings.ts'
+import { distantHouse } from './houses.ts'
 import { meetingRoom } from './interiors.ts'
 import { shopWalls } from './shopwalls.ts'
 import { buildLibrary } from './library.ts'
@@ -69,7 +70,9 @@ export class EastBank implements Entrances {
     for (const [i, l] of lots.entries()) {
       const { use, variant: v, x, z, ry, d, floors } = l, name = address(l)
       const key = 'east-' + [use, v, floors].join('-')
-      s.goods.of(key, b => structure(l, b), [x, 0, z], ry, b => structure(l, b, true))
+      s.goods.of(key, b => structure(l, b), [x, 0, z], ry, l.use === 'house'
+        ? { draft: b => structure(l, b, true), from: 210, outline: b => distantHouse(b, v) }
+        : b => structure(l, b, true))
       s.add({ name, nature: 'fixed', cover: 'building', value: 530, at: [x, 0, z], ry, shapes: structure(l) })
       if (use === 'shop' && v !== 2) {
         s.goods.of('shop-decor-' + v, b => shopWalls(b, v), [x, 0, z], ry,

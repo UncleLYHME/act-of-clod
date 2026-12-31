@@ -68,7 +68,10 @@ export function leaflet(): THREE.BufferGeometry {
 }
 
 const LEAF = leaflet(), TIP = LEAF.clone().setIndex([0, 1, 3, 3, 4, 0])
-const SHADE = new THREE.IcosahedronGeometry(1, 1)
+// Beyond the river a leaf only needs its tip and two shoulders.
+// Keep all seven clumps and all the visible tips at their original positions.
+const SPECK = LEAF.clone().setIndex([1, 3, 4])
+const SHADE = new THREE.IcosahedronGeometry(1, 1), LOBE = new THREE.IcosahedronGeometry(1, 0)
 const points = SHADE.getAttribute('position')
 // Break up the outline of a bough without opening gaps between its faces.
 for (let i = 0; i < points.count; i++) {
@@ -86,7 +89,8 @@ export function canopy(color: number, size: number, variety: number): THREE.Mesh
   const rng = makeRng(329 + variety * 3)
   boughs(size, variety, (x, y, z, r, i) => {
     const hue = new THREE.Color(color).offsetHSL((i % 3 - 1) * 0.017, -0.04, 0)
-    for (const [view, tint, scale] of [[core[0], 0.47, 1], [core[1], 0.51, 1.03], [core[2], 0.69, 1.11], [core[3], 0.84, 1.16]] as const) {
+    core[3].put(LOBE, hue.clone().multiplyScalar(.84), LOOK.matte, x, y, z, { s: [r * .88, r * .59, r * .88], ry: i })
+    for (const [view, tint, scale] of [[core[0], 0.47, 1], [core[1], 0.51, 1.03], [core[2], 0.69, 1.11]] as const) {
       view.put(SHADE, hue.clone().multiplyScalar(tint), LOOK.matte, x, y, z, { s: r * scale, ry: i })
     }
     // Two tiers of overlapping fans and a light, upward-growing tip.
@@ -107,7 +111,7 @@ export function canopy(color: number, size: number, variety: number): THREE.Mesh
         middle.put(TIP, tint, LOOK.matte, x + dx, atY, z + dz, { s: [width * 1.36, length, length], rx, ry, rz })
         if (k === 0 || k === 5) continue
         far.put(TIP, tint, LOOK.matte, x + dx, atY, z + dz, { s: [width * 1.83, length, length], rx, ry, rz })
-        if (k === 2 + j % 2) last.put(TIP, tint, LOOK.matte, x + dx, atY, z + dz, { s: [width * 2.08, length, length], rx, ry, rz })
+        if (k === 2 + j % 2) last.put(SPECK, tint, LOOK.matte, x + dx, atY, z + dz, { s: [width * 2.08, length, length], rx, ry, rz })
       }
     }
   })

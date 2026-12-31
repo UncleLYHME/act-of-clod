@@ -473,7 +473,7 @@ export class Town {
   /** How closely to look at everything. */
   see(t: Tier): void {
     this.meadow.range = t.fine <= 26 ? 28 : t.fussy ? 60 : 46
-    this.blinds.nosy = t.nosy
+    this.panels.nosy = this.blinds.nosy = t.nosy
     this.site.distance.sharp = t.sharp
     this.panels.shadows = this.site.goods.shadows = this.site.crowd.fussy = t.fussy
     this.site.goods.care = t

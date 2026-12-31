@@ -48,7 +48,7 @@ export function tree(s: Site, p: Point, kind: Kind, yaw = 0, size = 1) {
       if (i % 3 === 1) b.gem(.047, 0, u, .179, v, cherry ? 0xffc2cf : i % 2 ? 0xffebae : 0xffce40, LOOK.matte)
     }
   }, at, yaw, b => b.put(roots, 0x737747, LOOK.grass, 0, .008, 0, { s: [.79, 1, .64] }), 'ground')
-  const id = s.goods.of('street-' + kind + size, model(false), at, yaw, model(true), 'street')
+  const id = s.goods.of('street-' + kind + size, model(false), at, yaw, { draft: model(true), from: 64 }, 'street')
   return s.add({
     name: ({ maple: 'Maple', cherry: 'Cherry tree', plane: 'Plane tree', fir: 'Douglas fir' })[kind],
     at, ry: yaw, nature: 'bolted', cover: 'street', value: 345, mass: 270 * size, grip: 390 * size,

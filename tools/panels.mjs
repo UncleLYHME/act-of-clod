@@ -79,6 +79,10 @@ try {
       eye(43)
       eye(38)
       expect(shown() === '0,1', 'panel failed to return')
+      eye(160)
+      expect(shown() === '0,0', 'interior door still drawn across the river')
+      eye(60)
+      expect(shown() === '0,1', 'missing interior door on return from the river')
     }
     return { leaves, styles: panels.stacks.length, difference, error: gl.getError() }
   })

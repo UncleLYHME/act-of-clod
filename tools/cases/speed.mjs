@@ -1,9 +1,27 @@
+import { crown } from '../../src/world/city/avenues.ts'
+import { terrain } from '../../src/world/city/terrain.ts'
+
 // What a frame is allowed to cost on Low, which is what phones play on. Counts, not times: no test machine is a phone.
 const COUNT = `
   const C = bot.count()
   // shadows are not drawn every time
   const frames = (n) => { C.draws = C.pieces = C.corners = 0; for (let i = 0; i < n; i++) clod.step(1, 1 / 60, true); return { draws: Math.round(C.draws / n), pieces: Math.round(C.pieces / n), triangles: Math.round(C.corners / 3 / n) } }
 `
+const budget = `
+  for (const [k, v] of Object.entries(out)) if (v.triangles > 1.2e6 || v.draws > 320 || v.pieces > 2400) throw new Error('too much to draw: ' + k + ' ' + JSON.stringify(v))
+`
+const streets = [
+  ['bridge', 159, 9.05, 1.57, .02],
+  ['park', 862, -31, -1.8, -.11],
+  ['peak', 1228, -88, -1.74, .09],
+  ['ridge', 1110, -110, -1.5, 0],
+  ['city', 517, 14, 1.57, -.08],
+  ['west', 1043, 14, -1.57, .01],
+  ['river', 238, 14, -1.54, -.03],
+  ['approach', 368, 12, -1.57, -.06],
+  ['crossing', 517, 12, -1.57, -.06],
+].map(([k, x, z, yaw, tilt]) => [k, x, z, yaw, tilt, k === 'bridge' ? crown(x) : terrain(x, z)])
+
 export default [
   {
     name: 'speed-budget',
@@ -28,7 +46,31 @@ export default [
         clod.step(50, 1 / 60, false)
         out.flight = frames(6)
       } finally { C.stop() }
-      for (const [k, v] of Object.entries(out)) if (v.triangles > 1.2e6 || v.draws > 320 || v.pieces > 2400) throw new Error('too much to draw: ' + k + ' ' + JSON.stringify(v))
+      ${budget}
+      return out
+    })()`,
+  },
+  {
+    name: 'speed-city',
+    js: `(() => {
+      const { game, camera, post, input, THREE } = clod, out = {}
+      if (post.quality !== 'low') throw Error('expected Fast graphics')
+      ${COUNT}
+      try {
+        game.setting({ mode: 'roam', time: 'day', weather: 'clear' })
+        game.play('roam')
+        for (const [k, x, z, yaw, tilt, y] of ${JSON.stringify(streets)}) {
+          const start = new THREE.Vector3(x, y + .18, z)
+          game.stroll(start.clone(), yaw, false, () => {})
+          clod.step(22, 1 / 60, false)
+          input.look(0, tilt / (.0022 * input.sensitivity))
+          clod.step(28, 1 / 60, false)
+          out[k] = frames(6)
+          if (!game.walker.on || camera.position.distanceTo(start) > 10 || out[k].triangles < 1e5)
+            throw Error('lost the view at ' + k)
+        }
+      } finally { C.stop() }
+      ${budget}
       return out
     })()`,
   },
@@ -105,7 +147,7 @@ export default [
         for (const { all, members, material } of pool.tubs) for (const m of members) {
           let shown = !m.mesh.layers.isEnabled(1)
           if (m.mesh.geometry !== m.geometry || m.mesh.material !== material) {
-            if (m.mesh.layers.isEnabled(0) !== shown || m.mesh.layers.isEnabled(2) || all.getVisibleAt(m.id) || m.seen) throw new Error('private copy still in pool')
+            if (m.mesh.layers.isEnabled(0) !== shown || m.mesh.layers.isEnabled(2) || all.getVisibleAt(m.id) || m.copy?.visible || m.seen) throw new Error('private copy still in pool')
             continue
           }
           if (!m.mesh.layers.isEnabled(2) || m.mesh.layers.isEnabled(0)) throw new Error('original outside pool')
@@ -115,7 +157,10 @@ export default [
           // They should still track their parent, ready to come back.
           const shape = m.shapes[m.level]
           if (shown && (shape === undefined || (shape === null && m.level === 0))) throw new Error('missing detail level')
-          if (all.getVisibleAt(m.id) !== (shown && shape !== null && !m.tiny)) throw new Error('wrong visibility at level ' + m.level)
+          const repeated = Boolean(m.copy && shown && m.level === 3)
+          if (Boolean(m.copy?.visible) !== repeated || repeated && !m.copy.matrix.equals(m.mesh.matrixWorld))
+            throw new Error('wrong pose or visibility for a repeated silhouette')
+          if (all.getVisibleAt(m.id) !== (!repeated && shown && shape !== null && !m.tiny)) throw new Error('wrong visibility at level ' + m.level)
           // Resting stock takes turns over six pictures. Test its size
           // from the eye that last looked at it, including cuts and moves.
           const last = eyes.get(m)

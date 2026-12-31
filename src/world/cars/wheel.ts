@@ -39,7 +39,7 @@ function rim(b: Batch, radius: number, style?: string): void {
  * face. Overlapping sheets shimmer at a distance with a 24-bit depth
  * buffer. Both faces meet the last ring of the sidewall exactly. */
 function alloy(b: Batch, r: number, style?: string): void {
-  const near = distance(b) === 1, sides = near ? 20 : 16, rim = .633 * r
+  const near = distance(b) === 1, sides = near ? 20 : 12, rim = .633 * r
   const lip = near ? .122 : .126
   const side = near ? [[rim, -lip], [r * .9, -lip], [r, -.082], [r, .082], [r * .9, lip], [rim, lip]] as const
     : [[rim, -lip], [r, -.094], [r, .094], [rim, lip]] as const
@@ -48,7 +48,7 @@ function alloy(b: Batch, r: number, style?: string): void {
   const point = (a: number, radius: number) => new THREE.Vector2(Math.sin(a), Math.cos(a)).multiplyScalar(radius)
   const circle = (radius: number, n: number) => Array.from({ length: n }, (_, i) => point(i * Math.PI * 2 / n, radius))
   const face = new THREE.Shape(circle(rim, sides))
-  const gaps = [new THREE.Shape(circle(.09 * r, 10))]
+  const gaps = [new THREE.Shape(circle(.09 * r, near ? 10 : 6))]
   for (let i = 0; i < 5; i++) {
     const start = i * Math.PI * .4, end = (i + 1) * Math.PI * .4
     const arc = near ? 4 : 2, points = [point(start + .417, .202 * r)]

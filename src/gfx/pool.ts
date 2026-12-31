@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { breathe } from '../core/breathe.ts'
 import { bounds } from './bounds.ts'
+import { Distant, type Copy } from './distant.ts'
+import { surface } from './surface.ts'
 import { LAYER } from './layers.ts'
 import { rest, type Rest } from './rest.ts'
 import { Roll } from './roll.ts'
@@ -38,6 +40,7 @@ interface Member {
   seen: boolean
   tiny: boolean
   kept: boolean
+  copy?: Copy
   separate: boolean
   shapes: readonly (number | null)[]
   r: number
@@ -79,7 +82,11 @@ export class Pool {
     // a scene that has its own place worked out again tells everything in it to do the same
     scene.matrixAutoUpdate = false
     // after everything has been put in its place, before anything is drawn
-    scene.onBeforeRender = (_renderer, _scene, camera) => { if (scene.matrixWorldAutoUpdate) this.sync(V.setFromMatrixPosition(camera.matrixWorld)) }
+    const before = scene.onBeforeRender
+    scene.onBeforeRender = (...args) => {
+      before.apply(scene, args)
+      if (scene.matrixWorldAutoUpdate) this.sync(V.setFromMatrixPosition(args[2].matrixWorld))
+    }
   }
 
   /**
@@ -128,18 +135,30 @@ export class Pool {
       return had
     }
     const ids = new Map([...shapes].map(([g, list]) => [g, list.map((l) => l && add(l))]))
+    // A parked fleet has hundreds of the same tyres, lights and doors.
+    // Only group an artist's last drawing, on the standard material.
+    const distant = new Distant()
+    if (first.material === surface()) {
+      const uses = new Map<THREE.BufferGeometry, number>()
+      for (const { geometry } of meshes) uses.set(geometry, (uses.get(geometry) ?? 0) + 1)
+      for (const [g, count] of uses) {
+        const far = silhouettes.get(g)?.[2]
+        if (far && count >= FEW) distant.register(g.id, far, 0)
+      }
+    }
     const members = meshes.map((mesh): Member => {
       const shapes = ids.get(mesh.geometry) ?? [0], id = all.addInstance(shapes[0] ?? 0)
       all.setMatrixAt(id, mesh.matrixWorld)
       mesh.layers.enable(LAYER.pooled)
       mesh.layers.disable(LAYER.shown)
       return { mesh, geometry: mesh.geometry, id, seen: true, tiny: false, kept: silhouettes.has(mesh.geometry) || integral.has(mesh.geometry),
-        separate: false, shapes, r: (mesh.geometry.boundingSphere?.radius ?? 1) * mesh.matrixWorld.getMaxScaleOnAxis(),
+        copy: distant.copy(mesh.geometry.id, mesh.matrixWorld), separate: false, shapes, r: (mesh.geometry.boundingSphere?.radius ?? 1) * mesh.matrixWorld.getMaxScaleOnAxis(),
         level: -1, rest: rests.get(top(mesh)) ?? null, news: -1 }
     })
     all.castShadow = all.receiveShadow = true
     this.tubs.push({ material: first.material, all, members })
     this.scene.add(all)
+    distant.finish(this.scene)
   }
 
   private sync(eye: THREE.Vector3): void {
@@ -151,7 +170,8 @@ export class Pool {
       // nothing new, and the distance to it can wait a moment
       if (!cut && m.rest && m.rest.news === m.news && (frame + i) % 6) continue
       if (m.rest) m.news = m.rest.news
-      const { mesh } = m
+      const { mesh, copy } = m
+      if (copy) copy.visible = false
       // A dented panel is drawn separately. Keep its place in the
       // batch for the original pressing when the garage refits it.
       if (mesh.geometry !== m.geometry || mesh.material !== material) {
@@ -184,7 +204,11 @@ export class Pool {
       // whole object. The wheels and lights belong to the car's outline.
       const margin = m.tiny ? .95 : 1
       m.tiny = !m.kept && !all.within(m.id, eye, 2 * this.fine * margin, 2 * this.sharp * margin)
-      all.seen(m.id, !m.tiny && shape !== null, !m.tiny && shade !== null && mesh.castShadow && far < m.r * SHADOW)
+      if (copy && level === 3) {
+        if (!copy.matrix.equals(mesh.matrixWorld)) copy.place(mesh.matrixWorld)
+        copy.visible = true
+      }
+      all.seen(m.id, !copy?.visible && !m.tiny && shape !== null, !m.tiny && shade !== null && mesh.castShadow && far < m.r * SHADOW)
     }
   }
   private shows(mesh: THREE.Object3D): boolean {

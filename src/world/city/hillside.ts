@@ -21,7 +21,7 @@ export function conifer(s: Site, p: Plant) {
   const size = p.size < 1 ? .83 : p.size > 1.3 ? 1.13 : 1
   const model = (d: boolean) => (b: Batch) => b.at(0, 0, 0, 0, () => alpine(b, d, style), size)
   const at = [x, y, z] as const
-  const id = s.goods.of('alpine-' + style + '-' + size, model(false), at, angle, model(true), 'street')
+  const id = s.goods.of('alpine-' + style + '-' + size, model(false), at, angle, { draft: model(true), from: 64 }, 'street')
   const mid = [6.6, 8.1, 4.7][style]! * size
   s.add({
     name: ['Douglas fir', 'Western hemlock', 'Ridge pine'][style]!,

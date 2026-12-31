@@ -2,12 +2,15 @@ import * as THREE from 'three'
 import { breathe } from '../core/breathe.ts'
 import { Batch, type Cut, type Detail } from './batch.ts'
 import { bounds } from './bounds.ts'
+import { Distant, type Copy } from './distant.ts'
 import { MOST } from './facets.ts'
 import { Packer, type Face } from './pack.ts'
 import { Roll } from './roll.ts'
 import { surface } from './surface.ts'
-import { build, type Tier } from './tier.ts'
+import { windows } from './windows.ts'
+import { build, TIERS, type Tier } from './tier.ts'
 
+const SKYLINE = -2, HAZE = 344
 const EDGE = 0.12
 /** From closer than this, see everything. */
 const NEXT_DOOR = 22
@@ -26,7 +29,11 @@ const V = new THREE.Vector3(), Q = new THREE.Quaternion(), C = new THREE.Color()
 /** A room is visible through a window. Ground cover is seen nearly
  * edge-on. A street tree keeps its full silhouette against the sky. */
 type Range = 'room' | 'ground' | 'street'
+type Draw = (b: Batch) => void
+/** Beyond this distance on Fast, repeat one outline per style. */
+interface Repeated { draft: Draw; from: number; outline?: Draw }
 interface DetailView {
+  copy?: Copy
   id: number
   full: number
   draft: number
@@ -51,6 +58,8 @@ interface Item {
 /** Half a floor of a building. `out` is the way its windows face, `ends` the ways its other sides do. */
 export interface Group {
   key: string
+  /** The building's wall colour on the skyline. */
+  color?: number
   out: readonly [x: number, z: number]
   ends: readonly (readonly [x: number, z: number])[]
   /** Never hidden behind the rest of its building. */
@@ -68,7 +77,8 @@ interface Bundle {
   views: readonly (readonly Side[])[]
   /** As a plain block, for shadows. */
   block: number
-  /** Which of the views the camera gets. -1 is none of them. */
+  skyline?: Copy
+  /** Which of the views the camera gets. -1 is hidden, -2 is the skyline. */
   view: number
   /** Too far for a shadow with trimmings. */
   away: boolean
@@ -109,6 +119,7 @@ export class Kit {
   private readonly shared = new Map<string, number>()
   private readonly small = new Map<number, number>()
   private readonly details: DetailView[] = []
+  private readonly distant = new Distant()
   private nosy = Infinity
   private fine = 32
   private readonly bundles = new Map<string, Bundle>()
@@ -140,17 +151,25 @@ export class Kit {
   /** One more of something. Only give a range to pieces that can drop
    * out of sight. Keep the skyline, bridge decks and tracks intact. */
   of(key: string, build: (b: Batch) => void, at: readonly [number, number, number], ry = 0,
-    indoor: boolean | ((draft: Batch) => void) = false, range?: Range): number {
+    indoor: boolean | Draw | Repeated = false, range?: Range): number {
     let geo = this.shared.get(key)
     if (geo === undefined) {
       const b = new Batch()
       build(b)
       let draft = indoor === true ? b.distant() : null
       geo = this.geos.push(b.bake()) - 1
-      if (typeof indoor === 'function') {
+      const draw = typeof indoor === 'object' ? indoor.draft : indoor
+      if (typeof draw === 'function') {
         const far = new Batch()
-        indoor(far)
+        draw(far)
         draft = far.bake()
+        if (typeof indoor === 'object') {
+          if (indoor.outline) {
+            const outline = new Batch()
+            indoor.outline(outline)
+            this.distant.register(geo, outline.bake(), indoor.from)
+          } else this.distant.register(geo, draft.clone(), indoor.from)
+        }
       }
       if (draft) this.small.set(geo, this.geos.push(draft) - 1)
       this.shared.set(key, geo)
@@ -193,6 +212,7 @@ export class Kit {
       if (draft !== undefined || it.range) {
         const span = !it.range ? Infinity : it.range === 'room' ? 0 : it.range === 'ground' ? 1 : 2
         it.detail = { id, full, draft: draft ?? full, near: true, span, far: false }
+        it.detail.copy = this.distant.copy(it.geo, it.at)
         this.details.push(it.detail)
       }
     }
@@ -202,6 +222,13 @@ export class Kit {
       if (prev !== undefined && row[i] === prev + 1) mesh.join(prev, 2)
     }
     this.rows.length = 0
+    // Negative keys keep these apart from the stock shape numbers.
+    const palette = new Set(bundles.map(b => b.group.color ?? 0xb49984))
+    for (const color of palette) {
+      const floor = new Batch()
+      windows(floor, 1, 1, 1, -.5, 1, (color % 1009) / 100, color, .25)
+      this.distant.register(-1 - color, floor.bake(), HAZE)
+    }
     bundles.forEach((bundle, b) => {
       bundle.views = (views[b] ?? []).map((sides) => {
         const view = sides.map(({ shape, way, from }): Side => {
@@ -216,6 +243,9 @@ export class Kit {
         return view
       })
       bundle.block = mesh.addInstance(plain)
+      // Beyond the river the old town is a silhouette in the haze.
+      // Each half-floor still comes apart if its building is damaged.
+      bundle.skyline = this.distant.copy(-1 - (bundle.group.color ?? 0xb49984), M.compose(bundle.box.getCenter(V), Q, bundle.box.getSize(S)))
       // just inside the walls, or they would stand in their own shade
       mesh.setMatrixAt(bundle.block, M.compose(bundle.box.getCenter(V), Q, bundle.box.getSize(S).subScalar(EDGE * 2)))
     })
@@ -232,6 +262,7 @@ export class Kit {
     this.order.push(...this.bundles.values())
     for (const b of this.order) this.wrap(b)
     scene.add(mesh)
+    this.distant.finish(scene)
   }
   /** How much trouble to go to. */
   set care({ sharp, fussy, nosy = Infinity, fine = 32 }: Pick<Tier, 'sharp' | 'fussy'> & Partial<Pick<Tier, 'nosy' | 'fine'>>) {
@@ -280,6 +311,15 @@ export class Kit {
       }
       if (far) return
     }
+    const copy = item.copy
+    if (copy) {
+      const distance = copy.from * Math.max(1, this.sharp / TIERS.low.sharp)
+      const beyond = !mesh.within(item.id, eye, distance * (copy.beyond ? .95 : 1))
+      if (copy.beyond !== beyond) {
+        copy.beyond = beyond
+        this.look(item.id)
+      }
+    }
     if (item.full === item.draft) return
     const near = mesh.within(item.id, eye, item.near ? this.fine : this.fine - 3)
     if (near === item.near) return
@@ -290,6 +330,12 @@ export class Kit {
   /** True if it shows a different side. */
   private judge(b: Bundle, eye: THREE.Vector3): boolean {
     const far = b.far = b.box.distanceToPoint(eye), { out, ends, top } = b.group
+    const horizon = b.skyline && b.skyline.from * Math.max(1, this.sharp / TIERS.low.nosy)
+    if (horizon && !this.fussy && far > horizon * (b.view === SKYLINE ? .95 : 1)) {
+      b.view = SKYLINE
+      b.away = true
+      return false
+    }
     if (far > NEXT_DOOR && !top && !past(b.box, out, eye) && !ends.some((e) => past(b.box, e, eye))) {
       b.view = b.group.middle ? Math.max(FAR, this.level(far)) : -1
       if (b.view < 0) return false
@@ -313,6 +359,7 @@ export class Kit {
   private wrap(b: Bundle): void {
     const { mesh } = this, whole = b.astray === 0, plain = !this.fussy || b.view < 0, camera = whole ? b.view : -1, sun = !whole || plain ? -1 : b.away ? Math.max(FAR, b.view) : b.view
     if (!mesh) return
+    if (b.skyline) b.skyline.visible = whole && b.view === SKYLINE
     // the sun draws the backs of things
     for (let k = 0; k < b.views.length; k++) for (const s of b.views[k] ?? []) mesh.seen(s.id, k === camera && s.seen, k === sun)
     mesh.seen(b.block, false, whole && plain)
@@ -320,7 +367,11 @@ export class Kit {
 
   private look(id: number): void {
     const it = this.items[id]
-    if (it) this.mesh?.setVisibleAt(id, it.on && !it.hidden && !it.detail?.far && it.bundle?.astray !== 0)
+    if (!it || !this.mesh) return
+    const shown = it.on && !it.hidden && !it.detail?.far && it.bundle?.astray !== 0
+    const copy = it.detail?.copy
+    if (copy) copy.visible = shown && copy.beyond && !copy.tinted
+    this.mesh.seen(id, shown && !copy?.visible, shown)
   }
   private change(id: number, on: boolean, home: boolean): void {
     const it = this.items[id]
@@ -342,6 +393,11 @@ export class Kit {
   /** How well lit a piece is, by colour. */
   tint(id: number, r: number, g: number, b: number): void {
     this.mesh?.setColorAt(id, C.setRGB(r, g, b))
+    const copy = this.items[id]?.detail?.copy
+    if (copy) {
+      copy.tinted = r !== 1 || g !== 1 || b !== 1
+      this.look(id)
+    }
   }
   show(id: number, on: boolean): void {
     this.change(id, on, this.items[id]?.home ?? true)
@@ -366,10 +422,11 @@ export class Kit {
     if (pivot) M.multiply(BACK.makeTranslation(-pivot.x, -pivot.y, -pivot.z))
     this.mesh?.setMatrixAt(id, M)
     const it = this.items[id]
+    it?.detail?.copy?.place(M)
     // Once outside its original slot, model indoor stock like any
     // street object. A physics reset can also bring it back via place().
     if (it?.range === 'room' && it.detail) it.detail.span = V.setFromMatrixPosition(it.at).distanceToSquared(p) > .09 ? 2 : 0
-    if (it?.range && it.detail && this.mesh && !this.stale) this.focus(this.mesh, it.detail, this.was)
+    if (it?.detail && (it.range || it.detail.copy) && this.mesh && !this.stale) this.focus(this.mesh, it.detail, this.was)
     if (it?.home) this.change(id, it.on, false)
   }
   /** Back to where it was built. */
@@ -378,8 +435,9 @@ export class Kit {
     if (!it || !this.mesh) return
     if (!it.home) {
       this.mesh.setMatrixAt(id, it.at)
+      it.detail?.copy?.place(it.at)
       if (it.range === 'room' && it.detail) it.detail.span = 0
-      if (it.range && it.detail && !this.stale) this.focus(this.mesh, it.detail, this.was)
+      if (it.detail && (it.range || it.detail.copy) && !this.stale) this.focus(this.mesh, it.detail, this.was)
     }
     this.change(id, true, true)
   }
