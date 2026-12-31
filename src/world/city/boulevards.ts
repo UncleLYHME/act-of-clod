@@ -2,10 +2,11 @@ import { makeRng } from '../../core/math.ts'
 import { depots } from '../fuel/locations.ts'
 import { workshops } from '../garage/locations.ts'
 import { AVENUE, kerb, STREETS, WALK, type Street } from './avenues.ts'
-import { gap, lots, type Footprint, type Point } from './blocks.ts'
+import { gap, lots, point, type Footprint, type Point } from './blocks.ts'
 import { shafts } from '../transit/lines.ts'
 import { pullIns } from './calls.ts'
 import { trail } from './paths.ts'
+import { venues } from './venues.ts'
 
 // Stable points on street centre lines. Save files identify a parked
 // car by its home coordinates. A new shop must never move a tuned car.
@@ -31,10 +32,12 @@ export interface Post extends Point {
   lamp: number
   bin?: Point
 }
-const gates = lots.map(l => ({
-  x: l.x + (l.path + WALK - .5) * l.sin, z: l.z + (l.path + WALK - .5) * l.cos,
-  half: l.use === 'shed' ? 3.05 : 1.32,
-}))
+const gates = [...lots, ...venues].map(l => {
+  // Civic buildings face the kerb across a forecourt of their own.
+  const door = point(l, 0, l.d / 2)
+  const edge = 'path' in l ? l.path + WALK : l.d / 2 + kerb(door.x, door.z)
+  return { ...point(l, 0, edge - .5), half: l.use === 'shed' ? 3.05 : 1.32 }
+})
 
 export function streetLights() {
   const r = makeRng(8148)

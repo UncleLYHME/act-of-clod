@@ -31,11 +31,14 @@ await forecourt(hz, async (page, shot) => {
   }
   await page.evaluate(({ x, z }) => {
     const { g, wait, until, stand, need, input } = bay
-    stand(x, z + 11.6)
+    // Start on the road side of the kerb so a lamp in the approach
+    // cannot hide between the street and our starting point.
+    stand(x, z + 14.9)
     const door = g.town.doors.entranceAt(new bay.T.Vector3(x, 1, z + 7.78), .65)
     input.press('KeyW')
     let swung = false
     until(() => {
+      if (g.walker.pos.z > z + 11) need(Math.abs(g.walker.pos.x - x) < .2, 'obstruction on the library approach')
       swung ||= !!g.town.doors.swing(door)
       return g.walker.pos.z < z + 4
     }, 4.45, 'library doorway')

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { backup, parseSave, readBackup } from '../src/core/save.ts'
 import { kerb, STREETS, WALK } from '../src/world/city/avenues.ts'
-import { gap, lots, overlaps, pavement, sites, yard, type Footprint } from '../src/world/city/blocks.ts'
+import { gap, lots, overlaps, pavement, point, sites, yard, type Footprint } from '../src/world/city/blocks.ts'
 import { laybys, streetLights } from '../src/world/city/boulevards.ts'
 import { reach } from '../src/world/city/extent.ts'
 import { plantings } from '../src/world/city/greenway.ts'
 import { promenades, trail as paths } from '../src/world/city/paths.ts'
+import { venues } from '../src/world/city/venues.ts'
 
 const plots = [...lots.map(yard), ...Object.values(sites)]
 const lanes = STREETS.map(pavement)
@@ -39,6 +40,21 @@ test('street furniture stays on the outside edge of the kerb and leaves the scho
       assert.ok(!laybys.some(l => gap(l, p.x, p.z) < 2.84))
       assert.ok(!paths.some(l => gap(l, p.x, p.z) < .52))
       assert.ok(p.z < -86 || p.z > -39 || Math.abs(p.x - 904) >= 2.18)
+    }
+  }
+})
+
+test('a walker coming from the road has a clear approach to each public entrance', () => {
+  const posts = streetLights()
+  for (const v of venues) {
+    const door = point(v, 0, v.d / 2)
+    const length = kerb(door.x, door.z)
+    for (const post of posts) for (const p of [post, post.bin]) {
+      if (!p) continue
+      const dx = p.x - door.x, dz = p.z - door.z
+      const along = dx * v.sin + dz * v.cos
+      if (along < 0 || along > length) continue
+      assert.ok(Math.abs(dx * v.cos - dz * v.sin) >= 1.32, 'obstruction at ' + v.name)
     }
   }
 })
