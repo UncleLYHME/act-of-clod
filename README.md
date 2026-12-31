@@ -8,7 +8,7 @@
 
 You work for an insurance company with one business model. Two giant pencils and a lot of red tape fling you into a busy town, and everything you break on the way goes on the claim form. Spend the payout on a better fall.
 
-- **Everything breaks.** Smash windows, doors, walls and signs. Land in a tailor’s shop, a boxing gym or somebody’s kitchen. Nearly every building can come down.
+- **Watch the roof.** Knock the ground floor out of an Old Town hotel and the rooms above come down with it. Across the river, the buildings stay up but the windows, doors and contents are fair game.
 - **Nobody is waiting for you.** People cook, argue, carry glass and sleep. Police chases, robberies, a runaway cheese and a piano on a tired rope all happen with or without you. Joining in pays.
 - **It leaves a mark.** Injuries show, over whatever you are wearing, until you pay for a night in hospital.
 - **All of it is made in code.** Every model, texture and sound is built while the game loads.
@@ -25,7 +25,7 @@ You work for an insurance company with one business model. Two giant pencils and
 - **One fling** gives you one shot at a fresh town. Try again as often as you like.
 - **Five flings** gives you five goes at the same town. Nothing gets mended in between.
 - **Bowling** puts ten protesters in the plaza. You get three flings to knock them over.
-- **Free roam** starts you beside a parked hatchback. Take a job, collect 24 activity stamps, explore 24 addresses on foot or race a route.
+- **Free roam** starts you beside a parked hatchback. Take a job, collect 24 activity stamps, inspect Old Town or cross the river to 674 more addresses.
 
 Link 5, 12 or 25 different mishaps in a fling for a bonus at each milestone. On the claim form, **Replay** shows a short clip of your hardest knock. Watching it again costs nothing and pays exactly as much.
 
@@ -39,7 +39,7 @@ Pick **Play → Free roam → Start**. Turn right towards **Suits You**. The pur
 
 Follow the hall past the numbered rooms and look for the stairs. The brass stripe leads round the landing and up the second flight. Head back to ground level to leave through the yard.
 
-Press **M** outside to pin a building, or inside for the floor plan. Pick a floor and a room to get directions. Look for a gold star by the room number. After your visit a green tick appears there and on the plan. The insurers pay bonuses for finishing a floor, a whole building and, eventually, all 924 rooms. A smashed room still needs a visit. Restart Free roam to rebuild the town and keep your checklist.
+Press **M** outside to pin a building. Inside one of the 24 Old Town inspection addresses, **M** opens the floor plan. Pick a floor and a room to get directions. Look for a gold star by the room number. After your visit a green tick appears there and on the plan. The insurers pay bonuses for finishing a floor, a whole building and, eventually, all 924 rooms. A smashed room still needs a visit. Restart Free roam to rebuild the town and keep your checklist.
 
 For a timed run, pick **Routes** on the street map. The first stop starts the clock. Beat your best time on four courses from Lunch rush to Corporate ladder.
 
@@ -62,6 +62,30 @@ Carry some speed onto clear, level ground to roll out of a big drop. Clip a wind
 You can also set out on foot where you landed after a claim. Damage on foot pays a quarter. To end a walk, press **Enter** and choose **Back to the sling**.
 
 If an angry driver knocks you down, tap **W**, **↑** or **Space**. You can press it while you're falling. You'll roll to your feet once you land and have a moment to get away. Hold a direction to keep moving.
+
+## Across the river
+
+Open **M → City**, or tap the pocket map and choose **City**. Search by street, business or district. Pick a result to pin its door. Follow the dots on foot or the solid line by car. **Here** finds you again and **Fit** shows both banks.
+
+### Take the train
+
+From the starting car in Free roam, pick **M → City → Trains → Ankeny**. The shortcut goes through **Suits You**. Walk straight through the shop to the **Yard exit**, then follow the dots to the **Old Town** lift beside the bridge.
+
+Walk into the lift. At the top, follow the gold arrows. The train comes when you approach. You can also press **E** at the **East Woods** post. When the gate opens, walk into the middle carriage. Press **E** beside a blue seat to sit and again to stand.
+
+At **Grand Square**, take the stairs and change to the **Grand** line towards **North Quay**. Get off at **Ankeny** and take the lift to the street. Missed it? Keep the pin. The train turns around at the end of the line and the directions change with it.
+
+There are three lines, 18 stations and 20 platforms. **Morrison** crosses the river. For **Twentieth**, change at **Pine Park** and ride north to Flanders Heights or south to Grant Street. The little garden railway still runs in Old Town.
+
+### Spend an afternoon on the East Bank
+
+Each address has a furnished ground floor. The upper windows are scenery. For the library, stay aboard the **Morrison** train for four stops from **Old Town** to **City Hall**. Take the lift down to the street, then search for **632 Alder** under **M → City → Buildings**. It’s a short walk past the council chamber.
+
+- At **632 Alder**, face a book on the library shelf and press **E** to take it. Find a chair and press **E** to sit. **Q** opens the book and turns the pages. Press **E** to close it, again to stand and once more at its shelf to put it back.
+- At **633 Alder**, call a vote. At **664**, take the precinct quiz. At **665**, turn the gallery sculptures on their plinths.
+- Further east, press the crossing button outside **Pine Park School** at **904 Stark**. Wait for the walking figure. Try the blackboard, ring the bell and head out the back for five-a-side.
+
+For the long way home, take the 2.5 km forest walk or follow the orange blazes up **Clod Peak**. There’s a bench at the top. Down by the river, use the orange button to call the **water taxi** between East Market and West Bank.
 
 ## The grappling hook
 
@@ -87,11 +111,17 @@ Your total is at the top left and the map is at the top right. Once you’re in 
 
 Press **V** for the view from the driver’s seat and **H** for headlights. Hold **E** or tap it twice to brake and get out. A single tap lets you keep driving.
 
-Open **M → Places** and pin **Taxi shift**. Follow the solid line by car or the dots on foot. Get in a taxi, stop in a yellow bay facing the arrows and honk with **F**. Wait for the passenger to shut the door. Honk at the destination to let them out. Easy corners and a clean ride earn a $75 tip. Four fares make a shift.
+### Get a job
 
-Prefer cargo? Honk at five postboxes in the red van or serve four pink bays in the mint ice cream van.
+Open **M → City → Jobs** to find a vehicle. Each job has three paid rounds across both banks. The first earns your activity stamp. Clear any other pin to follow the next stop.
 
-Hit a wall hard enough and you can lose a wheel. Hold **Space** between the blue posts at **Rear End Repairs** for a service.
+- **Taxi shift.** Take one of four taxis to a yellow rank. Face the arrows and honk with **F**. Wait for the passenger to shut the door. Honk at the destination to let them out. Easy corners and a clean ride earn a $75 tip. Four fares make a round.
+- **Air Mail.** Drive the red van to five numbered postboxes in order. Honk and hold the brake until the letter lands.
+- **Split Second Ices.** Stop the mint van at four different pink bays in any order. Honk to serve either side of the van.
+
+### Repairs
+
+Hit a wall hard enough and you can lose a wheel. Choose **Repairs** on the map for a nearby garage on your bank. Drive onto the lift and hold **Space** for the crew. Choose **City → Services** to pick any of the 11 garages or 12 petrol stations.
 
 If you roll the car, you stay in your seat. Hold **E** to climb out through a clear door once the car settles. Both doors blocked? Press **T** when the tow is offered.
 
@@ -113,13 +143,13 @@ Return to **Boost → Refill bottle** to pay for just what you used, at $25 per 
 
 Each petrol car and van has its own tank. The gauge beside the speedometer warns you at 20%. The electric milk float skips the pumps.
 
-Open **M → Fuel** and follow the line to **Pump & Circumstance**. Park between the pumps, get out and walk up to the number shown. Tap **E** to take the nozzle. Walk it over to the gold cap above the driver’s rear wheel and tap **E** to fill. The pump counts litres and shuts off when full. Tap **E** again or walk away to stop early. You keep what went in. Walk the nozzle back to the same numbered pump and tap **E** to hang it up before you get back in.
+Open **M → Fuel** for a nearby working station on your bank. Park between the pumps, get out and walk up to the number shown. Tap **E** to take the nozzle. Walk it over to the gold cap above the driver’s rear wheel and tap **E** to fill. The pump counts litres and shuts off when full. Tap **E** again or walk away to stop early. You keep what went in. Walk the nozzle back to the same numbered pump and tap **E** to hang it up before you get back in.
 
 With the nozzle in hand, tap **Q** and walk to draw a trail. Tap **Q** again to stop. Stand beside the wet trail and tap **X** to crouch and flick your lighter. If it won’t catch, tap **X** again. You can hang up the nozzle first. Fire follows every fork, stops at gaps and leaves a black mark. The pump counts every litre, even the ones that missed the car.
 
 Ease off when the hose goes taut. Keep pulling and the nozzle snaps off. The loose hose whips around, spraying more fuel until the pump breaks or the town resets. You can still use the other pumps.
 
-Run dry and the car coasts. You can still steer and brake. Get out and tap **E** behind the car to push. Use **W/S** to push or pull, **A/D** to steer, **Space** to brake and **E** to let go. Too far to push or missing a wheel? Call a tow from the seat or beside the car. Rear End Repairs puts a quarter tank in an empty car.
+Run dry and the car coasts. You can still steer and brake. Get out and tap **E** behind the car to push. Use **W/S** to push or pull, **A/D** to steer, **Space** to brake and **E** to let go. Too far to push or missing a wheel? Call a tow from the seat or beside the car. The nearest workshop on your bank puts a quarter tank in an empty car.
 
 ## A day out
 
@@ -131,7 +161,7 @@ Finish the activity for a stamp. Six stamps pay $2,500, twelve pay another $5,00
 
 Pick up whatever you like. The hints on screen change to match, and menus work with all of them.
 
-On a phone, walk up to a handle for **Open**, **Close**, **Get in** or **Steal**. The pedals appear once you’re seated. The steering circle disappears after a full drag. Start your next drag anywhere on the left.
+On a phone, walk up to a handle for **Open**, **Close**, **Get in** or **Steal**. The pedals appear once you’re in the driver’s seat. The steering circle disappears after a full drag. Start your next drag anywhere on the left.
 
 If the car rolls, keep your thumb down on **Gas** to accelerate again when you land. Lift it to coast, even while the pedal is hidden. If the car loses two wheels, you can still brake as it coasts. Once the wreck settles, look for **Call a tow**.
 
@@ -173,6 +203,11 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Cut the last tether | X with the hook out | Click right stick | **Cut** |
 | Dive | F | RB / R1 | **Dive** |
 | Open or close a door | E | B / Circle | **Open** or **Close** |
+| Sit or stand | E | B / Circle | **Sit** or **Stand** |
+| Take or return a book | E | B / Circle | **Take** or **Return** |
+| Read or turn the page | Q or left button | LB / L1 | **Read** or **Next** |
+| Close the book | E | B / Circle | **Close** |
+| Toss a closed book while standing | G | LT / L2 | **Toss** |
 | Take or release the mower | E | B / Circle | **Mow** or **Let go** |
 | Open or close a car door, hood or trunk | B | Tap D-pad right | **Open** or **Close** |
 | Change seats at a stop | B or 1–4 | Tap D-pad right | **Seat** |
@@ -279,6 +314,13 @@ node tools/tour.mjs              # check the activity map and stamps
 node tools/context.mjs           # check which controls appear through each transition
 node tools/speedometer.mjs       # compare the speed display, dashboard needle and claim
 node tools/taxi-shift.mjs        # pick up and drop off each fare
+node tools/city-map.mjs 60       # find a building, route and change service stops
+node tools/interurban.mjs 60     # ride over the river and change at Grand Square
+node tools/twentieth.mjs 60      # change at Pine Park and miss a stop
+node tools/shifts.mjs 60         # work the three jobs on the East Bank
+node tools/service-lanes.mjs 60  # drive into both ends of the new fuel and repair sites
+node tools/reading.mjs 60        # borrow, sit, read, throw and return a book
+node tools/highlands.mjs 60      # climb Clod Peak, sit and walk back down
 node tools/kerbs.mjs             # cross kerbs and drains, then trip the gas valve
 node tools/fuses.mjs             # step over cables before and after ignition
 node tools/glazing.mjs           # hit greenhouse glass, frames and sills
@@ -294,8 +336,12 @@ pnpm e2e        # plays the real game in Chrome; needs `pnpm dev` running
 
 [TypeScript](https://www.typescriptlang.org), [Three.js](https://threejs.org) for drawing, [Rapier](https://rapier.rs) for physics and [Vite](https://vite.dev) for building.
 
+The East Bank adapts streets from Portland, Oregon. The [city guide](.docs/city.md) covers the street layout and the photographs behind the buildings, parks and stations.
+
 The look was inspired by [High Rinse](https://github.com/vkhrystych/highrinse), and the idea of flinging a person at a town by PAIN on the PlayStation 3. This is a separate project with its own code and art, and is not connected to either.
 
 ## License
 
 [MIT](LICENSE). The libraries and fonts it uses keep [their own licenses](public/licenses.txt).
+
+Street data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Download the [street extract](src/world/city/portland.ts) here or choose **City → Data** in the game.

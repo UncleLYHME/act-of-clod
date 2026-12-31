@@ -2,6 +2,11 @@
 
 ## 2026-12-31
 
+- Walk straight from the kerb to the library and gallery on Alder. The street lamps now stand to one side of each entrance.
+- From Clod Peak, the distant hills fade into the haze and the sun stays round as you climb.
+- Follow the compass out from behind the Old Town shops. It sends you around the timber supports and keeps the uphill shortcuts on Clod Peak.
+- Long views from the bridges and Clod Peak take less work to draw. Distant cars keep their wheels and the traffic lights stay visible down the street.
+- Aim for a gap in the branches. The parts of the street trees and mountain firs you can hit now follow their outlines more closely.
 - Pick a station under **M → City → Trains**. Follow the gold arrows, check the destination on the platform and watch for your change. Miss your stop and the directions update on the way back.
 - On portrait phones, the seat and camera controls leave the steering wheel and speedometer in view.
 - Open **M → City** for both banks. Search 674 new addresses by street or business, tap a roof to pin its door, or choose **Trains**, **Services** or **Jobs**. Zoom in for street names and house numbers.

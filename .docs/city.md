@@ -129,6 +129,7 @@ Head south on 28th from East Burnside. Take the east path at (1064, −114), tur
 
 - [Mount Hood and the Gorge](https://traveloregon.com/places-to-go/regions/mt-hood-columbia-river-gorge/) informed the exposed rock and the broken snow line. [Forest Park](https://www.portland.gov/parks/forest-park) and [Oxbow Regional Park](https://www.oregonmetro.gov/parks/oxbow-regional-park) informed the deep fir and hemlock stands. The open grass comes from [Cooper Mountain](https://www.oregonmetro.gov/parks/cooper-mountain-nature-park). No photographs ship with the game.
 - The terrain grid in `src/world/city/terrain.ts` supplies elevation to the renderer, Rapier, walking directions, contact shadows and tree roots. Each square is bisected along the same diagonal. Preserve the old limit used for parcel generation when widening the edge of the world.
+- `wallPanels()` measures the perimeter at the base of the set. The plaster joints stay about 16 m apart as the wall curves. Fade the painted hills with the scene fog and keep the lamp aligned with the original sling. Check both with `node tools/e2e.mjs weather-ridge secret-sky secret-sun`.
 - Run `node --test test/terrain.test.ts test/verges.test.ts test/bridges.test.ts`. Run `node tools/highlands.mjs 60` with the game running to climb, take a seat and walk down. Set `OUT` to a directory to see the views.
 
 ### The people on the East Bank
@@ -177,6 +178,8 @@ The 674 new addresses are separate from the original 24 inspections and 924 room
 
 The map uses the real service lanes, lift entrances, taxi ranks, serving bays and postboxes. A dotted path is a walk. A solid line is a drive. The list estimates distances until a preview or pin requests a street route. A broken group of pumps closes just that station. The **Data** link saves the street extract and its licence, even in the offline game.
 
+Behind the Old Town terraces, a walker can stand in a gap too narrow for the metre grid. If the first mapped square is over 1.6 m away, `Itinerary.find` checks that approach with the walking capsule and tries another way out if fixed scenery blocks it. Keep the walker's height in the starting point. Leave climbs to the terrain grid because a horizontal sweep hits the rising ground. Run `node tools/terraces.mjs` for both alcoves and the paths around the wooden supports.
+
 Check lookup and route selection with `node --test test/city-map.test.ts test/itinerary.test.ts`. Run `node tools/city-map.mjs 60` for the loaded street survey, touch, keyboard, controller, station closures and small displays. Run `node tools/service-lanes.mjs 60` for the 42 approaches. Pass stop indices after the frame rate for selected sites. Fuel stations come first, then garages.
 
 ## Future journeys
@@ -185,7 +188,7 @@ The [activity list](roadmap.md) tracks later resident simulation work.
 
 Start with one trip. Follow the baker from a house across the river to Crumbs at 3 Excess Avenue. Anyone who stays with the baker should see them come out of a front door, get into a particular car, stop at the lights, cross the bridge, park, enter the shop and get to work. Try the same trip after knocking down a signal or blocking the bridge.
 
-## Residents with plans of their own
+### Residents with plans of their own
 
 The 0.7 glaziers already keep an errand after a fall. In `src/life/exit.ts`, a worker inside a ground-floor room can find the handle, go round furniture and use the hall to reach the pavement. In `src/life/collection.ts`, a blocked door can change the plan. Keep those behaviours when adding stairs and a return journey. The current route covers the ground floor only.
 
@@ -199,9 +202,9 @@ Follow one resident between the two banks before extending the simulation to eve
 
 Use the existing street walkers, resident poses, clock, weather, traffic and physical doors. Let distant people take less frequent turns while keeping their progress. A trip should take the same time whether the player follows on foot or drives ahead. Compare a quiet run with a blocked door, then watch the first trip back after the blockage clears.
 
-## A sketch of the streets
+### Original planning sketch
 
-North is up. The left bank keeps the playable centre. The river and everything east of it are proposed additions. The lines show which streets connect.
+The first sketch put a single bridge between the old loop and a school. It records the ideas for resident journeys, including places still on the roadmap. Use **M → City → Fit** for the playable layout.
 
 ```text
                      Clod Harbour and Market Quay
@@ -219,9 +222,9 @@ North is up. The left bank keeps the playable centre. The river and everything e
        tuning bay -------- Folly Fair
 ```
 
-Keep the sling at HQ and the existing downtown blocks. The current loop runs along x = ±81 between z = −148 and 108. The tram crosses at z = −8. Start the bridge approach east of the loop, beyond the car wash and the old play boundary. Survey the approaches on foot and from the driver's seat. Give each bank a way down from the bridge and leave headroom for boats.
+In 0.7 the sling is still at HQ. The original road loop runs along x = ±81 between z = −148 and 108. The tram crosses at z = −8. Burnside, Morrison and Hawthorne bridges carry cars and pedestrians at z = −148, 14 and 108. The elevated Morrison line crosses above the middle bridge, with transfers at Grand Square and Pine Park. The water taxi runs between West Bank and East Market.
 
-## Give each street a reason to exist
+### Ideas for future journeys
 
 | District | What brings people here | What a player can do |
 | --- | --- | --- |
@@ -235,7 +238,7 @@ Keep the sling at HQ and the existing downtown blocks. The current loop runs alo
 
 For the first commute, choose the baker’s house, school crossing, bridge and bakery. Walk both pavements and drive the route both ways before expanding the grid. Every new block should have a destination, a reason for someone to travel there and a consequence the player can interrupt.
 
-## Follow the baker
+### Follow the baker
 
 1. **Leave home.** Start in a particular kitchen. Walk to the driveway and use the driver's door. Keep the same resident and car through the trip. If the player took the car, walk to the tram instead.
 2. **Wait at the school.** The pedestrian button requests a crossing. Approaching cars brake before the line and queue behind the first car. Give anyone already crossing time to reach the other pavement. A car with no space on the far side waits outside the junction.
@@ -245,7 +248,7 @@ For the first commute, choose the baker’s house, school crossing, bridge and b
 
 The player can interrupt any leg. Preserve the destination, possessions and damage when a resident goes off camera. Follow one person without cuts, then drive ahead and watch them arrive. A blocked door, a stolen car or an arrest needs a visible way forward. Always leave a way out of the jail, even when debris blocks the normal exit.
 
-## Build on the existing town
+### Build on the existing town
 
 - **Street geometry.** Use `src/world/layout.ts` and `src/world/streets/plan.ts`. Keep lane widths, kerbs, trees, signage and the town's hand-painted look. The new street segments live in `src/world/city/avenues.ts`. Keep the licence and attribution with the input data. See the [map and camera references](roadmap.md#the-east-bank-in-07).
 - **Traffic.** Keep the west-side tram checks in `src/life/traffic.ts`. East Bank drivers use `src/life/regional.ts` and the same signal phases as the lamps in `src/world/city/lights.ts`. Move the route in `src/life/happenings/ducks.ts` to the park when there is a pond to reach.

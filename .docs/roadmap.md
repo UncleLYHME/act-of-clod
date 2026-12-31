@@ -75,7 +75,7 @@ On foot, tap **B** beside a stopped car to try a handle without getting in. Chec
 
 A parked car offers the seat by the handle. **B** moves to the next free seat at a stop, or use **1** through **4**. Leave the other passengers where they are. In traffic, take a stopped car through the driver’s door first.
 
-**M → Fuel** marks the centre lane at Pump & Circumstance. Cars and vans can run dry, coast and be pushed over the kerb. Get out and take the nozzle from the suggested pump to the driver’s rear wing. The hose has a limited reach. Shutoff leaves the nozzle in hand until you walk back to its rack and tap **E**. Partial fills stay with the car, including after theft. A flatbed gives a stranded driver another way out.
+**M → Fuel** finds a working station on the player’s bank. **M → City → Services** lists all 12 stations and 11 garages. Cars and vans can run dry, coast and be pushed over the kerb. Get out and take the nozzle from the suggested pump to the driver’s rear wing. The hose has a limited reach. Shutoff leaves the nozzle in hand until you walk back to its rack and tap **E**. Partial fills stay with the car, including after theft. A flatbed gives a stranded driver another way out.
 
 Tap **Q** with the nozzle to start or stop pouring. Press **X** beside wet fuel to crouch and try the pocket lighter. A failed draw leaves the trail wet for another try. Fire follows connected trails, including forks, until it reaches a gap or a spent patch. A pump or car in its path can start a chain reaction. The trail stays on the ground after hang-up until the town resets.
 

@@ -23,6 +23,8 @@ These failed because the game was wrong, and the game was changed to make them p
 | `life-trees` | Leaves that stayed on through a storm |
 | `life-event-chase` | Police car stuck behind another car for ever; tram and police car in the same place |
 | `speed-budget` | Low quality drawing 2.2 million triangles |
+| `speed-city` | Clod Peak drawing 3,631 pieces on Fast. Keep the long views across the river as well as the summit. |
+| `weather-ridge` | The western ridge showed through the fog from Clod Peak and the sun flattened overhead. Check the plaster joints from two positions along the north wall and at the eastern bend, where a single panel once stretched to 80 m. |
 | `speed-pool` | Things a metre across missing from the picture |
 | `fair-spring` | Trampoline that hardly bounced |
 | `foot-tram`, `foot-hit` | Sliding about on the roof of a tram; being swept along by one standing up |
@@ -38,6 +40,8 @@ These failed because the game was wrong, and the game was changed to make them p
 - `node tools/glassworks.mjs` follows each sheet by identity, blocks a doorway and checks a second accident after the carriers recover. Keep the landings inside the shopfront, beside the bath and sofa and in the bank. In the alley behind Side Effects, check that the worker clears the open door without making their partner abandon the pickup. Check the shoes on the bank step with `test/stride.test.ts`.
 - The same command runs `tools/glass-streets.mjs`. Leave Gary where he broke the glass and check that the workers can walk round him. Try a blocked crossing and a second hit that lands a worker on the opposite pavement.
 - `node tools/zebras.mjs` walks both ways along the centre and each edge of both avenue crossings. Keep parked cars and street furniture in place for all 12 walks.
+- `node tools/reading.mjs 60` starts on the road side of the kerb. A lamp used to push Gary sideways before he reached the library. Keep the straight approach and pair it with `test/verges.test.ts` for all five civic entrances.
+- `node tools/terraces.mjs` follows the compass from behind flats 48 and 62. The closest mapped square at 48 was on the other side of the plywood. At 62, skipping the first square sent the walker into a support. Pair this with `test/terrain.test.ts` so a level clearance check cannot send a walker downhill to avoid an open slope.
 
 ## Unit tests (`test`)
 
