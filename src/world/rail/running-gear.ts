@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { prototype } from '../../gfx/batch.ts'
+import { keepWithParent } from '../../gfx/pool.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import { RAIL } from './line.ts'
 
@@ -10,7 +11,7 @@ const { rail, deck, gauge } = RAIL
 /** In wheel coordinates the axle is X and the direction of travel is +Z.
  * The valve gear on the opposite side leads by a quarter turn. */
 function wheel(side: number, r: number, linked: boolean) {
-  return prototype('rail-wheel-' + side + '-' + r, b => {
+  return keepWithParent(prototype('rail-wheel-' + side + '-' + r, b => {
     const x = (d: number) => side * d
     const rim = r - .033
     b.ring(r - .021, .021, 0, 0, 0, RIM, LOOK.metal, { ry: Math.PI / 2, s: [1, 1, 1.56] }, 30)
@@ -27,7 +28,7 @@ function wheel(side: number, r: number, linked: boolean) {
       b.box(.064, .178, .092, x(.036), -.082, 0, LIVERY, LOOK.gloss, .014)
       b.box(.055, .086, .234, 0, .207, 0, IRON, LOOK.metal, .023)
     }
-  })
+  }))
 }
 
 export function runningGear(o: THREE.Group, engine: boolean) {

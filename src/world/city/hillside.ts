@@ -21,7 +21,7 @@ export function conifer(s: Site, p: Plant) {
   const size = p.size < 1 ? .83 : p.size > 1.3 ? 1.13 : 1
   const model = (d: boolean) => (b: Batch) => b.at(0, 0, 0, 0, () => alpine(b, d, style), size)
   const at = [x, y, z] as const
-  const id = s.goods.of('alpine-' + style + '-' + size, model(false), at, angle, model(true))
+  const id = s.goods.of('alpine-' + style + '-' + size, model(false), at, angle, model(true), 'street')
   const mid = [6.6, 8.1, 4.7][style]! * size
   s.add({
     name: ['Douglas fir', 'Western hemlock', 'Ridge pine'][style]!,
@@ -40,7 +40,7 @@ function scrub(s: Site, x: number, z: number, style: number, yaw: number, herb =
   const y = floor ?? terrain(x, z) - (herb ? .003 : .029)
   const plant = herb ? weeds : bracken
   s.goods.of((herb ? 'weeds' : 'bracken') + style,
-    b => plant(b, false, style), [x, y, z], yaw, b => plant(b, true, style))
+    b => plant(b, false, style), [x, y, z], yaw, b => plant(b, true, style), 'ground')
 }
 
 function outcrop(s: Site, x: number, z: number, size: number, yaw: number) {
@@ -56,7 +56,7 @@ function outcrop(s: Site, x: number, z: number, size: number, yaw: number) {
         i % 3 ? 0xaba962 : 0xa39571, LOOK.matte, { s: [1.67, .45, 1] })
     }
   }, size)
-  const id = s.goods.of('outcrop' + size, b => rock(b, false), at, yaw, b => rock(b, true))
+  const id = s.goods.of('outcrop' + size, b => rock(b, false), at, yaw, b => rock(b, true), 'street')
   s.add({ name: 'Basalt', cover: 'street', value: 35, nature: 'fixed', at, ry: yaw, skin: skin(s, id),
     shapes: [{ kind: 'ball', r: size }, { kind: 'ball', r: .65 * size, at: [.71 * size, 0, .29 * size] }],
     debris: { bit: 'crumb', n: 4, color: [0x716a6b] },

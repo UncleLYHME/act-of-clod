@@ -234,7 +234,7 @@ async function boot(): Promise<void> {
     const detail = post.detail
     game.sky.setShadows(detail.shadow.size)
     game.town.see(detail)
-    if (game.pool) game.pool.fine = detail.fine
+    if (game.pool) game.pool.care = detail
   }
   setQuality = (q, automatic) => {
     post.setQuality(q, automatic)

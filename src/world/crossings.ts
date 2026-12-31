@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { prototype, type Batch } from '../gfx/batch.ts'
+import { keepWithParent } from '../gfx/pool.ts'
 import { LOOK, type Look } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Site } from './context.ts'
@@ -34,7 +35,7 @@ function icon(b: Batch, go: boolean): void {
 
 function lens(lit: boolean): THREE.Mesh {
   const glow: Look = lit ? LOOK.lamp : LOOK.gloss
-  return prototype('amber' + lit, b => b.ball(.187, 0, 1.725, 0, lit ? 0xffb129 : 0xbe621b, glow))
+  return keepWithParent(prototype('amber' + lit, b => b.ball(.187, 0, 1.725, 0, lit ? 0xffb129 : 0xbe621b, glow)))
 }
 
 /** Each side has its own plunger. Both pairs either side of the rails
@@ -66,7 +67,7 @@ export class Crossing {
       b.cyl(.061, .061, .012, 0, 0, .033, WHITE, LOOK.glow, 12, { rx: Math.PI / 2 })
     })
     const pale = lens(false), bright = lens(true)
-    const stop = prototype('redPalm', b => icon(b, false)), go = prototype('walkIcon', b => icon(b, true))
+    const stop = keepWithParent(prototype('redPalm', b => icon(b, false))), go = keepWithParent(prototype('walkIcon', b => icon(b, true)))
     for (const sign of [stop, go]) {
       sign.rotation.y = face
       sign.position.set(.161 * Math.sin(face), .922, .161 * Math.cos(face))

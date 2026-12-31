@@ -28,7 +28,7 @@ const stalls = [
 
 const booths = stalls.map((_, i): Footprint => {
   const sin = i < 3 ? 1 : -1
-  return { x: 248 - 5.75 * sin, z: -38.5 + (i % 3) * 6.5, cos: 0, sin, w: 4.6, d: 4.6 }
+  return { x: 248 - 5.75 * sin, z: -38.5 + (i % 3) * 6.5, cos: 0, sin, w: 4.6, d: 4.6, openAir: true }
 })
 
 export function underCanvas(p: Vector3) {

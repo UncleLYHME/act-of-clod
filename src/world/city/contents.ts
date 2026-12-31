@@ -12,6 +12,7 @@ import { pharmacist, florist } from './specialists.ts'
 import { studio } from './studio.ts'
 import { bookshop } from './bookshop.ts'
 import { bookcase } from './stacks.ts'
+import { exposure, ranges } from './fittings.ts'
 import { point, type Footprint, type Lot } from './blocks.ts'
 
 /** The skin and the body share an origin. A disturbed item is no longer
@@ -28,7 +29,7 @@ export interface Entrances {
 export function entrance(s: Site, doors: Entrances, name: string, x: number, z: number, ry: number, opening: number, glazed: boolean, style: number) {
   const w = 1.44, h = opening - .07, at: At = [x, opening / 2, z]
   const id = s.goods.of('east-door-' + [style, h, glazed].join('-'), b => doorLeaf(b, w, h, style, glazed), at, ry,
-    b => glazed ? b.box(w, h, .08, 0, 0, 0, doorPaint(style), undefined, 0) : doorLeaf(b, w, h, style, false, true))
+    b => glazed ? b.box(w, h, .08, 0, 0, 0, doorPaint(style), undefined, 0) : doorLeaf(b, w, h, style, false, true), 'street')
   const thing = s.add({
     name: name + ' door', nature: 'bolted', value: glazed ? 340 : 180, cover: 'building',
     at, ry, mass: glazed ? 26 : 18, grip: glazed ? 45 : 34, friction: .5, bounce: .15,
@@ -45,16 +46,18 @@ export function entrance(s: Site, doors: Entrances, name: string, x: number, z: 
 const tints: readonly Tint[] = [[0x267678, 0xffcd59], [0xb75b3b, 0xfee7c0], [0x446186, 0x90bbaa], [0x95506a, 0xe2c488]]
 /** A subset of the existing furniture catalogue, one rigid body per
  * piece. Furniture stands on its feet until struck or picked up. */
-export function furnishing(s: Site, key: ItemKey, at: readonly [number, number, number], ry: number, tone = 0): Thing {
+export function furnishing(s: Site, key: ItemKey, at: readonly [number, number, number], ry: number,
+  tone = 0, range: 'room' | 'street' = 'street'): Thing {
   const item = ITEMS[key], [w, h, d] = item.half, tint = tints[tone % tints.length]!
   const p: At = [at[0], at[1] + h, at[2]]
   const id = s.goods.of('east-' + key + (item.build.length > 1 ? tint[0] : ''), b => item.build(b, tint), p, ry,
-    b => b.box(w * 1.95, h * 1.96, d * 1.92, 0, 0, 0, tint[0], undefined, 0))
+    b => b.box(w * 1.95, h * 1.96, d * 1.92, 0, 0, 0, tint[0], undefined, 0), range)
   const thing = s.add({ name: item.name, cover: item.cover ?? 'contents', value: item.value, groups: CONTENTS,
     nature: 'bolted', mass: item.mass, grip: Math.max(9, item.mass * .66), spring: item.spring, bounce: item.bounce ?? .2,
     at: p, ry, shapes: item.shapes ?? [{ kind: 'box', half: item.half }],
     debris: item.debris, skin: skin(s, id), onKnock: item.sound && (t => s.sound.play(item.sound!, { at: t.body.translation() })),
   })
+  ranges.set(thing, range)
   s.fixtures.furniture(thing, key)
   return thing
 }
@@ -64,7 +67,7 @@ export function furnish(s: Site, l: Footprint, tone: number) {
   return (key: ItemKey, right: number, front: number, turn = 0) => {
     if (key === 'bookcase') return bookcase(s, l, right, front, turn, 'home', Math.abs(Math.round(l.x + l.z)))
     const { x, z } = point(l, right, front)
-    return furnishing(s, key, [x, .018, z], ry + turn, tone)
+    return furnishing(s, key, [x, .018, z], ry + turn, tone, exposure(l, right, front))
   }
 }
 

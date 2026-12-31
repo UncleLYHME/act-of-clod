@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { prototype, type Batch } from '../../gfx/batch.ts'
+import { keepWithParent } from '../../gfx/pool.ts'
 import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Thing } from '../../physics/thing.ts'
@@ -48,7 +49,7 @@ function barrier(s: Site, x: number, z: number, yaw: number) {
     const label = sign(['WATER WORKS'], 1.366, .402, { bg: '#175772', ink: '#fff1ca', border: '#f6bd40', res: 174 })
     label.position.set(0, .027, .039 * side)
     label.rotation.y = side > 0 ? 0 : Math.PI
-    const lamp = prototype('works-lamp', b => b.cyl(.092, .092, .179, 0, 0, 0, AMBER, LOOK.lamp, 16, cross))
+    const lamp = keepWithParent(prototype('works-lamp', b => b.cyl(.092, .092, .179, 0, 0, 0, AMBER, LOOK.lamp, 16, cross)))
     lamp.position.set(.902 * side, .737, 0)
     root.add(lamp, label)
     return lamp

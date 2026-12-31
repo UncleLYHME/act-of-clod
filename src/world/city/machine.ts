@@ -5,6 +5,7 @@ import type { Thing } from '../../physics/thing.ts'
 import type { Wear } from '../../rules/wear.ts'
 import type { Site } from '../context.ts'
 import type { Fixture } from '../fixtures.ts'
+import { ranges } from './fittings.ts'
 
 const v = new Vector3(), q = new Quaternion(), euler = new Euler(0, 0, 0, 'YXZ')
 type Build = (b: Batch) => void
@@ -28,7 +29,7 @@ export class Part {
     this.owner = owner
     const { s, thing } = owner
     this.local.set(x, y - owner.height, z)
-    this.id = s.goods.of('control-' + key, build, this.position(new Vector3()).toArray(), thing.spec.ry ?? 0, true)
+    this.id = s.goods.of('control-' + key, build, this.position(new Vector3()).toArray(), thing.spec.ry ?? 0, true, ranges.get(thing))
     s.goods.show(this.id, false)
   }
 

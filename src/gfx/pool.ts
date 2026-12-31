@@ -5,6 +5,7 @@ import { LAYER } from './layers.ts'
 import { rest, type Rest } from './rest.ts'
 import { Roll } from './roll.ts'
 import { simplifier } from './simplify.ts'
+import type { Tier } from './tier.ts'
 
 /** Below this it is not worth a pool of its own. */
 const FEW = 12
@@ -21,12 +22,22 @@ const SHADOW = 90
  * are welded together. Their artist supplies the three smaller views. */
 export const silhouettes = new WeakMap<THREE.BufferGeometry, readonly [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry]>()
 
+/** Some ordinary stock also needs to stay with its parent. A signal
+ * without its lights would give a driver the wrong message. */
+const integral = new WeakSet<THREE.BufferGeometry>()
+export function keepWithParent(mesh: THREE.Mesh): THREE.Mesh {
+  integral.add(mesh.geometry)
+  return mesh
+}
+
 /** `shapes`: whole, out of reach, down the road, across town. Null is too small to see from there. */
 interface Member {
   mesh: THREE.Mesh
   geometry: THREE.BufferGeometry
   id: number
   seen: boolean
+  tiny: boolean
+  kept: boolean
   separate: boolean
   shapes: readonly (number | null)[]
   r: number
@@ -55,6 +66,13 @@ export class Pool {
   private readonly eye = new THREE.Vector3(Infinity, 0, 0)
   /** Metres within which everything has all its corners. */
   fine = 90
+  private sharp = 260
+
+  set care({ fine, sharp }: Pick<Tier, 'fine' | 'sharp'>) {
+    this.fine = fine
+    this.sharp = sharp
+    this.eye.set(Infinity, 0, 0)
+  }
 
   constructor(scene: THREE.Scene) {
     this.scene = scene
@@ -115,7 +133,9 @@ export class Pool {
       all.setMatrixAt(id, mesh.matrixWorld)
       mesh.layers.enable(LAYER.pooled)
       mesh.layers.disable(LAYER.shown)
-      return { mesh, geometry: mesh.geometry, id, seen: true, separate: false, shapes, r: (mesh.geometry.boundingSphere?.radius ?? 1) * mesh.matrixWorld.getMaxScaleOnAxis(), level: -1, rest: rests.get(top(mesh)) ?? null, news: -1 }
+      return { mesh, geometry: mesh.geometry, id, seen: true, tiny: false, kept: silhouettes.has(mesh.geometry) || integral.has(mesh.geometry),
+        separate: false, shapes, r: (mesh.geometry.boundingSphere?.radius ?? 1) * mesh.matrixWorld.getMaxScaleOnAxis(),
+        level: -1, rest: rests.get(top(mesh)) ?? null, news: -1 }
     })
     all.castShadow = all.receiveShadow = true
     this.tubs.push({ material: first.material, all, members })
@@ -159,8 +179,12 @@ export class Pool {
       const level = far < this.fine ? 0 : far < this.fine * DOWN_THE_ROAD ? 1 : far < this.fine * ACROSS_TOWN ? 2 : 3, shape = m.shapes[level] ?? null, shade = m.shapes[2] ?? null
       if (level !== m.level) all.shape(m.id, shape ?? 0, shade ?? 0)
       m.level = level
-      all.seen(m.id, shape !== null, shade !== null && mesh.castShadow && far < m.r * SHADOW)
       all.setMatrixAt(m.id, mesh.matrixWorld)
+      // Keep signals and silhouettes together until Distance hides the
+      // whole object. The wheels and lights belong to the car's outline.
+      const margin = m.tiny ? .95 : 1
+      m.tiny = !m.kept && !all.within(m.id, eye, 2 * this.fine * margin, 2 * this.sharp * margin)
+      all.seen(m.id, !m.tiny && shape !== null, !m.tiny && shade !== null && mesh.castShadow && far < m.r * SHADOW)
     }
   }
   private shows(mesh: THREE.Object3D): boolean {

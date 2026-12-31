@@ -9,6 +9,7 @@ export interface Point { x: number; z: number }
 export interface Footprint extends Point {
   /** Local right = (cos, -sin), local front = (sin, cos). */
   cos: number; sin: number; w: number; d: number
+  openAir?: boolean
 }
 export interface Lot extends Footprint {
   use: Use; variant: number; floors: number

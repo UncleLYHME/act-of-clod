@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { prototype } from '../../gfx/batch.ts'
+import { keepWithParent } from '../../gfx/pool.ts'
 import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import { RAPIER } from '../../physics/physics.ts'
@@ -84,7 +85,7 @@ export class Barrier {
   private readonly boom = arm()
   private readonly button = prototype('short-line-test', b => b.cyl(.11, .117, .081, 0, 0, 0, RED, LOOK.gloss, 16, FORE))
   private readonly lights = lamps.map(([x, y], i) => {
-    const lens = prototype('short-line-light' + i, b => b.cyl(.137, .137, .032, 0, 0, 0, i ? 0xff221a : 0xffb614, LOOK.lamp, 17, FORE))
+    const lens = keepWithParent(prototype('short-line-light' + i, b => b.cyl(.137, .137, .032, 0, 0, 0, i ? 0xff221a : 0xffb614, LOOK.lamp, 17, FORE)))
     lens.position.set(x, y, -.086)
     return lens
   })

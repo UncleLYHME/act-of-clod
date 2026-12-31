@@ -22,8 +22,8 @@ export class Volume {
     this.title = title
     this.shelf = shelf
     const at = shelf.at.toArray(), ry = shelf.yaw
-    const cover = this.closed = s.goods.of('bound-' + title.color, b => hardback(b, title.color), at, ry, true)
-    this.spread = s.goods.of('spread-' + title.color, b => hardback(b, title.color, true), at, ry, true)
+    const cover = this.closed = s.goods.of('bound-' + title.color, b => hardback(b, title.color), at, ry, true, 'room')
+    this.spread = s.goods.of('spread-' + title.color, b => hardback(b, title.color, true), at, ry, true, 'room')
     s.goods.show(this.spread, false)
     this.thing = s.add({ name: title.title, cover: 'contents', nature: 'loose', groups: CONTENTS, value: 24, mass: .68,
       at, ry, offstage: 'carried', friction: .75, bounce: .21, damping: .88,

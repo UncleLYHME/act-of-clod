@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { prototype } from '../gfx/batch.ts'
+import { keepWithParent } from '../gfx/pool.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { Thing } from '../physics/thing.ts'
 import { where } from './bangs.ts'
@@ -69,12 +70,12 @@ export class Mower {
     this.starter.position.set(0, .216, -.067)
     o.add(this.starter)
     for (const e of [-1, 1]) for (const z of [-.29, .29]) {
-      const wheel = prototype('mowerWheel', b => {
+      const wheel = keepWithParent(prototype('mowerWheel', b => {
         b.cyl(.129, .129, .081, 0, 0, 0, dark, LOOK.rubber, 13, { rz: Math.PI / 2 })
         b.cyl(.077, .077, .091, 0, 0, 0, 0xfbe389, LOOK.gloss, 11, { rz: Math.PI / 2 })
         b.cyl(.025, .025, .103, 0, 0, 0, silver, LOOK.metal, 7, { rz: Math.PI / 2 })
         b.box(.095, .015, .047, 0, 0, .048, 0xd59836, LOOK.metal, 0)
-      })
+      }))
       wheel.position.set(e * .324, -.196, z)
       this.wheels.push(wheel)
       o.add(wheel)

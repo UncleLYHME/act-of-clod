@@ -6,7 +6,7 @@ import { MOST } from './facets.ts'
 import { Packer, type Face } from './pack.ts'
 import { Roll } from './roll.ts'
 import { surface } from './surface.ts'
-import { build } from './tier.ts'
+import { build, type Tier } from './tier.ts'
 
 const EDGE = 0.12
 /** From closer than this, see everything. */
@@ -23,6 +23,18 @@ const VIEWS: readonly (Detail & { from: number })[] = [
 const FAR = 2
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), C = new THREE.Color(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), BACK = new THREE.Matrix4(), S = new THREE.Vector3(), BOX = new THREE.Box3()
 
+/** A room is visible through a window. Ground cover is seen nearly
+ * edge-on. A street tree keeps its full silhouette against the sky. */
+type Range = 'room' | 'ground' | 'street'
+interface DetailView {
+  id: number
+  full: number
+  draft: number
+  near: boolean
+  span: number
+  far: boolean
+}
+
 interface Item {
   geo: number
   at: THREE.Matrix4
@@ -33,6 +45,8 @@ interface Item {
   /** Not worth drawing from here. */
   hidden: boolean
   bundle: Bundle | null
+  range?: Range
+  detail?: DetailView
 }
 /** Half a floor of a building. `out` is the way its windows face, `ends` the ways its other sides do. */
 export interface Group {
@@ -94,7 +108,9 @@ export class Kit {
   private readonly rows: number[][] = []
   private readonly shared = new Map<string, number>()
   private readonly small = new Map<number, number>()
-  private readonly details: { id: number; full: number; draft: number; near: boolean }[] = []
+  private readonly details: DetailView[] = []
+  private nosy = Infinity
+  private fine = 32
   private readonly bundles = new Map<string, Bundle>()
   private mesh: Roll | null = null
   private readonly cracks: boolean
@@ -121,8 +137,10 @@ export class Kit {
     }
     return this.items.push({ geo: this.geos.length - 1, at: new THREE.Matrix4(), on: true, home: true, hidden: false, bundle }) - 1
   }
-  /** One more of something. Indoor pieces can use an automatic or a hand-made distant view. */
-  of(key: string, build: (b: Batch) => void, at: readonly [number, number, number], ry = 0, indoor: boolean | ((draft: Batch) => void) = false): number {
+  /** One more of something. Only give a range to pieces that can drop
+   * out of sight. Keep the skyline, bridge decks and tracks intact. */
+  of(key: string, build: (b: Batch) => void, at: readonly [number, number, number], ry = 0,
+    indoor: boolean | ((draft: Batch) => void) = false, range?: Range): number {
     let geo = this.shared.get(key)
     if (geo === undefined) {
       const b = new Batch()
@@ -137,7 +155,7 @@ export class Kit {
       if (draft) this.small.set(geo, this.geos.push(draft) - 1)
       this.shared.set(key, geo)
     }
-    return this.items.push({ geo, at: new THREE.Matrix4().makeRotationY(ry).setPosition(...at), on: true, home: true, hidden: false, bundle: null }) - 1
+    return this.items.push({ geo, at: new THREE.Matrix4().makeRotationY(ry).setPosition(...at), on: true, home: true, hidden: false, bundle: null, range }) - 1
   }
 
   /** `told` hears how far along it is, 0 to 1. */
@@ -172,7 +190,11 @@ export class Kit {
     for (const it of items) {
       const full = shapes[it.geo] ?? 0, id = mesh.addInstance(full), draft = shapes[this.small.get(it.geo) ?? -1]
       mesh.setMatrixAt(id, it.at)
-      if (draft !== undefined) this.details.push({ id, full, draft, near: true })
+      if (draft !== undefined || it.range) {
+        const span = !it.range ? Infinity : it.range === 'room' ? 0 : it.range === 'ground' ? 1 : 2
+        it.detail = { id, full, draft: draft ?? full, near: true, span, far: false }
+        this.details.push(it.detail)
+      }
     }
     this.small.clear()
     for (const row of this.rows) for (let i = 1; i < row.length; ++i) {
@@ -212,9 +234,11 @@ export class Kit {
     scene.add(mesh)
   }
   /** How much trouble to go to. */
-  set care({ sharp, fussy }: { sharp: number; fussy: boolean }) {
+  set care({ sharp, fussy, nosy = Infinity, fine = 32 }: Pick<Tier, 'sharp' | 'fussy'> & Partial<Pick<Tier, 'nosy' | 'fine'>>) {
     this.sharp = sharp
     this.fussy = fussy
+    this.nosy = nosy
+    this.fine = Math.min(fine, 32)
     this.stale = true
   }
   set shadows(on: boolean) {
@@ -234,11 +258,7 @@ export class Kit {
     if (mesh) for (let i = all ? 0 : this.turn; i < this.details.length; i += all ? 1 : LAP) {
       const item = this.details[i]
       if (!item) continue
-      const near = mesh.within(item.id, eye, item.near ? 32 : 29)
-      if (near === item.near) continue
-      const shape = near ? item.full : item.draft
-      item.near = near
-      mesh.shape(item.id, shape, shape)
+      this.focus(mesh, item, eye)
     }
     for (let i = 0; i < order.length; i++) {
       const b = order[i]
@@ -247,6 +267,25 @@ export class Kit {
       if (this.judge(b, eye) || b.view !== view || b.away !== away || this.stale) this.wrap(b)
     }
     this.stale = false
+  }
+  /** Use the sphere at its current pose, including a loose or carried
+   * object. A separate flag leaves shutters and damaged parts alone. */
+  private focus(mesh: Roll, item: DetailView, eye: THREE.Vector3): void {
+    if (item.span !== Infinity) {
+      const margin = item.far ? .95 : 1
+      const far = !mesh.within(item.id, eye, this.nosy * margin, item.span * this.sharp * margin)
+      if (far !== item.far) {
+        item.far = far
+        this.look(item.id)
+      }
+      if (far) return
+    }
+    if (item.full === item.draft) return
+    const near = mesh.within(item.id, eye, item.near ? this.fine : this.fine - 3)
+    if (near === item.near) return
+    const shape = near ? item.full : item.draft
+    item.near = near
+    mesh.shape(item.id, shape, shape)
   }
   /** True if it shows a different side. */
   private judge(b: Bundle, eye: THREE.Vector3): boolean {
@@ -281,7 +320,7 @@ export class Kit {
 
   private look(id: number): void {
     const it = this.items[id]
-    if (it) this.mesh?.setVisibleAt(id, it.on && !it.hidden && it.bundle?.astray !== 0)
+    if (it) this.mesh?.setVisibleAt(id, it.on && !it.hidden && !it.detail?.far && it.bundle?.astray !== 0)
   }
   private change(id: number, on: boolean, home: boolean): void {
     const it = this.items[id]
@@ -327,13 +366,21 @@ export class Kit {
     if (pivot) M.multiply(BACK.makeTranslation(-pivot.x, -pivot.y, -pivot.z))
     this.mesh?.setMatrixAt(id, M)
     const it = this.items[id]
+    // Once outside its original slot, model indoor stock like any
+    // street object. A physics reset can also bring it back via place().
+    if (it?.range === 'room' && it.detail) it.detail.span = V.setFromMatrixPosition(it.at).distanceToSquared(p) > .09 ? 2 : 0
+    if (it?.range && it.detail && this.mesh && !this.stale) this.focus(this.mesh, it.detail, this.was)
     if (it?.home) this.change(id, it.on, false)
   }
   /** Back to where it was built. */
   home(id: number): void {
     const it = this.items[id]
     if (!it || !this.mesh) return
-    if (!it.home) this.mesh.setMatrixAt(id, it.at)
+    if (!it.home) {
+      this.mesh.setMatrixAt(id, it.at)
+      if (it.range === 'room' && it.detail) it.detail.span = 0
+      if (it.range && it.detail && !this.stale) this.focus(this.mesh, it.detail, this.was)
+    }
     this.change(id, true, true)
   }
   /** Pieces drawn as part of something bigger, and pieces in all. */

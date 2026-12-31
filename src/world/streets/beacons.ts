@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { prototype } from '../../gfx/batch.ts'
+import { keepWithParent } from '../../gfx/pool.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Site } from '../context.ts'
 import { LOOP } from '../layout.ts'
@@ -18,8 +19,8 @@ export function beacons(s: Site): () => void {
       b.cyl(.124, .082, .178, 0, 1.169, 0, BLACK, LOOK.gloss, 10)
         .cyl(.088, .122, .064, 0, 1.594, 0, BLACK, LOOK.gloss, 10)
     })
-    const off = prototype('belisha-off', b => b.ball(.192, 0, 1.411, 0, 0xe78a21, LOOK.gloss))
-    const on = prototype('belisha-on', b => b.ball(.192, 0, 1.411, 0, AMBER, LOOK.lamp))
+    const off = keepWithParent(prototype('belisha-off', b => b.ball(.192, 0, 1.411, 0, 0xe78a21, LOOK.gloss)))
+    const on = keepWithParent(prototype('belisha-on', b => b.ball(.192, 0, 1.411, 0, AMBER, LOOK.lamp)))
     root.add(upright, off, on)
     root.userData.stir = 0
     on.visible = false

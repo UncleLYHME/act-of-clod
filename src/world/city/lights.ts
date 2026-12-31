@@ -52,7 +52,7 @@ function head(s: Site, into: Lane): Head {
 function pushButton(s: Site, school: School, side: number) {
   const { x, z } = school.at
   const post = fit(s, outside, x + side * 1.52, z + side * (LANE + .62), side > 0 ? 0 : Math.PI, {
-    name: 'School crossing', size: [.43, 2.58, .45], mass: 57,
+    name: 'School crossing', size: [.43, 2.58, .45], mass: 57, signal: true,
     model: (b, draft) => b.at(0, 0, 0, Math.PI, () => crosswalk(b, draft)),
     shapes: [{ kind: 'post', r: .137, h: 2.58 }, { kind: 'box', half: [.23, .32, .14], at: [0, .81, -.105] }],
   })

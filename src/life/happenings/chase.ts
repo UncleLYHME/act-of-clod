@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { damp, type Rng } from '../../core/math.ts'
 import { prototype } from '../../gfx/batch.ts'
+import { keepWithParent } from '../../gfx/pool.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { ThingSpec } from '../../physics/thing.ts'
 import { combustible } from '../../world/bangs.ts'
@@ -39,7 +40,7 @@ export class Chase implements Happening {
   constructor(stage: Stage) {
     this.stage = stage
     const { site } = stage, van = vanSpec([0, 0, 0], 0, { name: 'Getaway van', color: 0x2f313c, band: 0xcf3a2f, value: 2400 }), car = carSpec([0, 0, 0], 0, 0xf4f4f0)
-    const lamp = (e: number): THREE.Object3D => prototype(`siren${e}`, (b) => b.box(0.46, 0.2, 0.3, e * 0.3, 1.2, -0.3, e < 0 ? 0x2f6fff : 0xff3322, LOOK.lamp, 0.05))
+    const lamp = (e: number): THREE.Object3D => keepWithParent(prototype(`siren${e}`, (b) => b.box(0.46, 0.2, 0.3, e * 0.3, 1.2, -0.3, e < 0 ? 0x2f6fff : 0xff3322, LOOK.lamp, 0.05)))
     this.lamps = [lamp(-1), lamp(1)]
     const body = new THREE.Group()
     const livery = prototype('police', (b) => {

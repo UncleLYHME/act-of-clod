@@ -35,7 +35,7 @@ export function bed(s: Site, x: number, z: number, size: number): void {
   // longer draws 120 blades of grass or casts all of their shadows.
   const seed = Math.round(x * 313 + z * 87), variant = Math.abs(seed) % 6
   s.goods.of(`mulch-${size}-${variant}`, b => soil(b, variant, size, false),
-    [x, 0, z], seed * .51, b => soil(b, variant, size, true))
+    [x, 0, z], seed * .51, b => soil(b, variant, size, true), 'ground')
 }
 
 function soil(b: Batch, variant: number, size: number, far: boolean): void {

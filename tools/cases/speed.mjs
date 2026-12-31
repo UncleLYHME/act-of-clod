@@ -84,7 +84,7 @@ export default [
     name: 'speed-pool',
     js: `(() => {
       // drawn together has to mean drawn in the same place, and not at all when it is hidden
-      const { game, THREE } = clod, { pool, scene } = game, M = new THREE.Matrix4()
+      const { game, THREE, camera, post } = clod, { pool, scene } = game, M = new THREE.Matrix4(), ball = new THREE.Sphere()
       game.play('single')
       // The serving counter takes the ice cream van past the normal
       // limit for pooled meshes. Its lighter drawings still have to run.
@@ -93,11 +93,14 @@ export default [
       const body = tub?.members.find(m => m.mesh === van)
       if (!body || body.shapes.length !== 4) throw new Error('missing distant van')
       bot.fling({ yaw: 0.02, pitch: 0.05 })
-      let checked = 0, tiny = 0
+      let checked = 0, tiny = 0, distant = 0
+      const eyes = new Map()
       ${COUNT}
       try { for (let n = 0; n < 6; n++) {
         clod.step(30, 1 / 60, false)
+        const before = pool.eye.clone()
         clod.step(1, 1 / 60, true)
+        const eye = camera.position.clone(), cut = before.distanceToSquared(eye) > 9
         if (!n && (body.level < 1 || !(tub.all.camera.count[body.id] < van.geometry.index.count / 2))) throw new Error('full counter from the sling')
         for (const { all, members, material } of pool.tubs) for (const m of members) {
           let shown = !m.mesh.layers.isEnabled(1)
@@ -112,8 +115,20 @@ export default [
           // They should still track their parent, ready to come back.
           const shape = m.shapes[m.level]
           if (shown && (shape === undefined || (shape === null && m.level === 0))) throw new Error('missing detail level')
-          if (all.getVisibleAt(m.id) !== (shown && shape !== null)) throw new Error('wrong visibility at level ' + m.level)
+          if (all.getVisibleAt(m.id) !== (shown && shape !== null && !m.tiny)) throw new Error('wrong visibility at level ' + m.level)
+          // Resting stock takes turns over six pictures. Test its size
+          // from the eye that last looked at it, including cuts and moves.
+          const last = eyes.get(m)
+          if (!last || !m.rest || cut || last.news !== m.news || (pool.frame - 1 + m.id) % 6 === 0)
+            eyes.set(m, { eye, news: m.news })
           if (!shown) continue
+          ball.copy(m.geometry.boundingSphere).applyMatrix4(m.mesh.matrixWorld)
+          const range = 2 * Math.max(post.detail.fine, post.detail.sharp * ball.radius)
+          const distance = ball.distanceToPoint(eyes.get(m).eye)
+          if (m.tiny && distance < range * .95 - .01) throw new Error('lost a nearby fitting ' + [distance, range])
+          if (m.kept && m.tiny) throw new Error('lost a signal or silhouette')
+          if (!m.kept && !m.tiny && distance > range + .01) throw new Error('kept a distant fitting ' + [distance, range])
+          if (m.tiny && shape !== null) distant++
           if (shape === null) tiny++
           all.getMatrixAt(m.id, M)
           if (M.elements.some((e, i) => Math.abs(e - m.mesh.matrixWorld.elements[i]) > 1e-3)) throw new Error('left behind')
@@ -122,7 +137,8 @@ export default [
       } } finally { C.stop() }
       if (!C.draws) throw new Error('nothing was drawn')
       if (pool.size < 500 || checked < 500) throw new Error('nobody in the pool: ' + [pool.size, checked])
-      return { size: pool.size, checked, tiny }
+      if (!distant) throw new Error('no distant fittings')
+      return { size: pool.size, checked, tiny, distant }
     })()`,
   },
   {

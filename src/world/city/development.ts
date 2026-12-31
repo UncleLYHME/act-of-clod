@@ -73,11 +73,11 @@ export class EastBank implements Entrances {
       s.add({ name, nature: 'fixed', cover: 'building', value: 530, at: [x, 0, z], ry, shapes: structure(l) })
       if (use === 'shop' && v !== 2) {
         s.goods.of('shop-decor-' + v, b => shopWalls(b, v), [x, 0, z], ry,
-          b => b.box(11.2, .025, 11.2, 0, .01, 0, 0xceae80, LOOK.wood, 0))
+          b => b.box(11.2, .025, 11.2, 0, .01, 0, 0xceae80, LOOK.wood, 0), 'room')
       }
       if (use === 'office') {
         s.goods.of('office-decor-' + v, b => meetingRoom(b, v), [x, 0, z], ry,
-          b => b.box(3.178, .008, 5.528, 0, .029, 1.436, 0xa68065, LOOK.matte, 0))
+          b => b.box(3.178, .008, 5.528, 0, .029, 1.436, 0xa68065, LOOK.matte, 0), 'room')
       }
       approach(s, l)
       const to = place(x, z, ry)

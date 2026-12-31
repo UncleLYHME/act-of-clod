@@ -49,7 +49,7 @@ function parcel(s: Site, l: Lot, x: number, z: number) {
       .box(.124, .56, .584, 0, 0, 0, bands[v]!, LOOK.matte, .006)
       .box(.171, .115, .012, .166, .119, .289, 0xffefd0, LOOK.matte, .003)
     for (const e of [-1, 0, 1]) b.box(e ? .107 : .132, .011, .013, .162, .12 + e * .021, .297, black, LOOK.matte, 0)
-  }, at, l.ry, true)
+  }, at, l.ry, true, 'room')
   s.add({ name: labels[v]! + ' crate', nature: 'loose', cover: 'contents', value: 92, groups: CONTENTS, mass: 7,
     at, ry: l.ry, friction: .61, bounce: .19, shapes: [{ kind: 'box', half: [.347, .28, .292] }],
     skin: { show: on => s.goods.show(model, on), place: (p, q) => s.goods.place(model, p, q) },

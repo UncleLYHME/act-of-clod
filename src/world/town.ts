@@ -476,6 +476,7 @@ export class Town {
     this.blinds.nosy = t.nosy
     this.site.distance.sharp = t.sharp
     this.panels.shadows = this.site.goods.shadows = this.site.crowd.fussy = t.fussy
+    this.site.goods.care = t
     this.site.masonry.care = { sharp: t.nosy, fussy: t.fussy }
     this.life.see(t.nosy)
     this.site.mess = t.mess

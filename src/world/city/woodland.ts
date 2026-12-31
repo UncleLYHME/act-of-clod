@@ -38,7 +38,7 @@ export function understory(s: Site, p: Plant, i: number) {
       }
     }
   }
-  s.goods.of('forest floor ' + style, b => floor(b, false), [p.x, 0, p.z], p.angle, b => floor(b, true))
+  s.goods.of('forest floor ' + style, b => floor(b, false), [p.x, 0, p.z], p.angle, b => floor(b, true), 'ground')
 }
 
 /** Four inks on the inside of the studio wall, below the join with

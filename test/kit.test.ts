@@ -6,7 +6,7 @@ import { bounds } from '../src/gfx/bounds.ts'
 import { Kit } from '../src/gfx/kit.ts'
 import type { Roll } from '../src/gfx/roll.ts'
 import { LOOK } from '../src/gfx/surface.ts'
-import { build } from '../src/gfx/tier.ts'
+import { build, TIERS } from '../src/gfx/tier.ts'
 import { doorLeaf } from '../src/world/joinery.ts'
 import { plainPiece, plainSides } from './plain.ts'
 
@@ -203,4 +203,49 @@ test('distant doors retain their size and panels without paying for every fittin
   kit.view(eye.setZ(-60))
   assert.deepEqual([camera.count[near], camera.count[far]], [simple, full])
   assert.deepEqual([sun.count[near], sun.count[far]], [simple, full])
+})
+
+test('across town, draw the trees and the building without the weeds or the furniture inside', async () => {
+  const kit = new Kit(false), at = [0, 0, 90] as const
+  const box = (b: Batch) => b.box(.6, .6, .6, 0, 0, 0, 0xe6ce97)
+  const leaves = kit.of('leaves', box, at, 0, true, 'ground')
+  const chair = kit.of('stock', box, at, 0, box, 'room')
+  const tree = kit.of('fir', b => b.box(2, 8, 2, 0, 4, 0, 0x548039), at, 0, box, 'street')
+  const wall = kit.of('house', box, at, 0, box)
+  const sign = kit.of('post', box, [0, 0, 240], 0, false, 'street')
+  await kit.finish(new THREE.Scene())
+  const { mesh } = kit as unknown as Inside
+  const eye = new THREE.Vector3()
+  const picture = () => {
+    kit.view(eye)
+    return [leaves, chair, tree, wall, sign].map(i => mesh.getVisibleAt(i))
+  }
+  kit.care = TIERS.low
+  assert.deepEqual(picture(), [false, false, true, true, false])
+  // A quality change at a stationary camera applies immediately.
+  kit.care = TIERS.high
+  assert.deepEqual(picture(), [true, true, true, true, false])
+  kit.care = TIERS.low
+  kit.show(leaves, false)
+  kit.hide(chair, true)
+  eye.z = 86
+  assert.deepEqual(picture(), [false, false, true, true, false])
+  kit.hide(chair, false)
+  assert.ok(mesh.getVisibleAt(chair))
+  eye.z = 0
+  picture()
+  kit.show(leaves, true)
+  assert.ok(!mesh.getVisibleAt(leaves))
+  kit.place(chair, eye, new THREE.Quaternion())
+  assert.ok(mesh.getVisibleAt(chair), 'the chair was thrown into view between camera updates')
+  kit.place(chair, new THREE.Vector3(0, 0, 57), new THREE.Quaternion())
+  assert.ok(mesh.getVisibleAt(chair), 'thrown furniture in the street can still be seen beyond the room limit')
+  kit.home(chair)
+  assert.ok(!mesh.getVisibleAt(chair))
+  eye.z = 35
+  assert.ok(!picture()[1], 'back in the room')
+  kit.place(chair, new THREE.Vector3(0, 0, 90.00001), new THREE.Quaternion())
+  assert.ok(!mesh.getVisibleAt(chair), 'a physics sync at home leaves the room limit in effect')
+  eye.z = 239
+  assert.ok(picture()[4])
 })

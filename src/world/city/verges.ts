@@ -16,7 +16,7 @@ import { cascades, understory } from './woodland.ts'
  * light on the pavement follow the same night and damage rules. */
 function install(s: Site, { x, z, ry, lamp, bin }: Post, recycle = false) {
   const at = [x, 2.41, z] as const
-  const id = s.goods.of('bank-lamp' + lamp, b => lampStandard(b, false, lamp), at, ry, b => lampStandard(b, true, lamp))
+  const id = s.goods.of('bank-lamp' + lamp, b => lampStandard(b, false, lamp), at, ry, b => lampStandard(b, true, lamp), 'street')
   const post = s.add({
     name: 'Lamp post', cover: 'street', value: 320, nature: 'bolted', at, ry, mass: 60, grip: 210,
     shapes: [{ kind: 'post', r: .11, h: 4.8 }, { kind: 'ball', r: .34, at: [0, 2.5, 0] }],
@@ -27,7 +27,7 @@ function install(s: Site, { x, z, ry, lamp, bin }: Post, recycle = false) {
   const style = recycle ? 1 : 0
   const p = [bin.x, .53, bin.z] as const
   const binId = s.goods.of('bank-bin' + style, b => b.at(0, -.52, 0, 0, () => wasteBin(b, false, style)),
-    p, ry, b => b.at(0, -.52, 0, 0, () => wasteBin(b, true, style)))
+    p, ry, b => b.at(0, -.52, 0, 0, () => wasteBin(b, true, style)), 'street')
   s.add({
     name: recycle ? 'Recycling bin' : 'Litter bin', nature: 'bolted', cover: 'street', value: 95,
     at: p, ry, mass: 31, grip: 24, shapes: [{ kind: 'post', h: 1.04, r: .39 }],
