@@ -90,6 +90,12 @@ Find the amber control stand under the crane south of Hawthorne Bridge. Use **E*
 
 The portal legs, triangular truss, painted containers and loading apron draw on [Port of Portland marine terminal photos](https://www.portofportland.com/Marine). Run `node --test test/port.test.ts` with Rapier and `node tools/quay.mjs 60` to try it from the ground.
 
+### West Bank and East Market
+
+Follow the path east from the loop at z = −67 or head north from the market picnic tables. The orange buttons at both landings summon the water taxi. Step into the centre of the deck to leave. The boat will wait for a swimmer or a car in the channel. Sit down, get up midway or stay aboard for the return. The harbour ferry keeps its own route.
+
+The canopy and open boarding edge draw on [Frog Ferry](https://www.frogferry.com/). The slim rails, trees and cycle parking follow Portland’s [Eastbank Esplanade](https://www.portland.gov/parks/eastbank-esplanade). Run `node --test test/{shuttle,crossing}.test.ts` and `node tools/shuttle.mjs 60` to check the calls, seats and both ramps.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

@@ -280,7 +280,7 @@ export class Street {
     if (match) return match
     const beacon = !drive.car && g.town.harbour.light.hint(g.at)
     if (beacon) return beacon
-    const ferry = !drive.car && g.town.harbour.ferry.hint(g.at)
+    const ferry = !drive.car && (g.town.east.shuttle.hint(g.at) ?? g.town.harbour.ferry.hint(g.at))
     if (ferry) return ferry
     const market = !drive.car && g.town.harbour.market.hint(g.at)
     if (market) return market

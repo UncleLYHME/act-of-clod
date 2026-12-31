@@ -58,7 +58,7 @@ import { Nitrous } from './nitrous.ts'
 import type { Drive } from './drive.ts'
 import { clear } from './overlook.ts'
 
-type State = { kind: 'menu' } | { kind: 'aim' } | { kind: 'flight'; fling: Fling } | { kind: 'claim'; next: () => void; driver?: Drive; view: ClaimView }
+type State = { kind: 'menu' } | { kind: 'aim' } | { kind: 'flight'; fling: Fling } | { kind: 'claim'; next: () => void; driver?: Drive; seat?: Fling['claimSeat']; view: ClaimView }
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion()
 /** Slower than this, in metres a second, nobody will notice if physics takes bigger steps. */
@@ -553,7 +553,7 @@ export class Game {
     this.perks = perksAt(rank)
     const news = goodNews(this.save, payout, was)
     const driver = fling.foot?.drive.car ? fling.foot.drive : undefined
-    this.state = { kind: 'claim', next: again, driver, view: new ClaimView(this.physics, driver?.car ?? undefined) }
+    this.state = { kind: 'claim', next: again, driver, seat: fling.claimSeat, view: new ClaimView(this.physics, driver?.car ?? undefined) }
     this.hud.show(false)
     this.replay.finish()
     this.menus.form({
@@ -611,8 +611,9 @@ export class Game {
     this.physics.sync()
     // before the camera looks for them
     const driver = this.state.kind === 'claim' ? this.state.driver : fling?.foot?.drive, doorway = fling?.foot?.doorway
+    const seat = this.state.kind === 'claim' ? this.state.seat : fling?.claimSeat ?? fling?.foot?.sitting
     if (driver?.car || driver?.transfer) driver.draw(fling && !fling.done ? dt * slow : 0, fling?.foot?.foot)
-    else if (fling?.foot?.sitting) fling.foot.sitting.draw(fling.foot.reach)
+    else if (seat) seat.draw(fling?.foot?.reach)
     else if (fling?.foot && !fling.done) this.walker.draw(dt * slow, fling.foot.foot, fling.foot.reach, doorway?.tuck, doorway?.pass)
     this.nitrous.draw(fling && !fling.done ? driver : undefined, dt * slow)
     const car = driver?.car
@@ -623,7 +624,7 @@ export class Game {
     // A dive can cut the handoff short. The case stays on that wrist
     // through the tumble, until impact or the next handoff.
     const left = boarding?.left ?? doorway?.pass.left ?? (!!fling && this.doll.carryingLeft)
-    this.doll.stow(driver?.stowed ?? fling?.foot?.sitting?.slot ?? (fling?.foot?.visit.reader?.page ? fling.foot.visit.reader.slot : undefined) ?? fling?.foot?.carry?.slot ?? fling?.foot?.pushCar.slot ?? fling?.foot?.fuel.tricks.slot, left, boarding?.caseTurn ?? doorway?.caseTurn)
+    this.doll.stow(driver?.stowed ?? seat?.slot ?? (fling?.foot?.visit.reader?.page ? fling.foot.visit.reader.slot : undefined) ?? fling?.foot?.carry?.slot ?? fling?.foot?.pushCar.slot ?? fling?.foot?.fuel.tricks.slot, left, boarding?.caseTurn ?? doorway?.caseTurn)
     this.doll.steer(driver?.wheel, driver?.honk.reach, driver?.release)
     this.doll.root.scale.setScalar(scale)
     if (scale !== 1) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)

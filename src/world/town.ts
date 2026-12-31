@@ -190,7 +190,7 @@ export class Town {
     this.playground = new Park(s)
     this.glassworks = new Glassworks(s)
     await report(.58, 'Opening up the east bank')
-    await gradually(this.east.build(s))
+    await gradually(this.east.build(s, this.harbour.water))
     this.schoolPitch = new Pitch(s, SCHOOL_FIELD)
     const gates = this.playground.gates.map(g => g.leaf)
     const glazed = [...this.gardens.glazed, ...this.glassworks.bays.map(bay => bay.door), ...this.east.glazed]
@@ -394,7 +394,7 @@ export class Town {
     this.site.later(seconds, act)
   }
   counterSlope(p: THREE.Vector3, yaw: number): number | null {
-    return this.east.inside(p) || this.districts.inside(p) || this.tins.atCounter(p) ? 0 : this.harbour.market.incline(p, yaw)
+    return this.east.shuttle.aboard(p) || this.east.inside(p) || this.districts.inside(p) || this.tins.atCounter(p) ? 0 : this.harbour.market.incline(p, yaw)
   }
 
   sheltered(p: THREE.Vector3): boolean {

@@ -327,7 +327,8 @@ export class OnFoot implements Encounters {
       boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
     const deck = this.deck
-    const aisle = this.w.town.harbour.ferry.aisle.floor(this.me.pos, this.me.underfoot)
+    const aisle = this.w.town.east.shuttle.aisle.floor(this.me.pos, this.me.underfoot)
+      ?? this.w.town.harbour.ferry.aisle.floor(this.me.pos, this.me.underfoot)
       ?? this.w.town.districts.boatyard.aisle.floor(this.me.pos, this.me.underfoot)
     this.me.step(h, this, carrier ?? wheel.carrier(this.me.pos) ?? whirl.carrier(this.me.pos) ?? aisle, this.hop)
     // Open decks don't cage the rider like a train. Keep the velocity
@@ -365,8 +366,8 @@ export class OnFoot implements Encounters {
 
   /** Include the gunwale, steps and seats outside the flat aisle. */
   private get deck(): Thing | undefined {
-    const floor = this.me.underfoot, { harbour, districts } = this.w.town
-    if (floor === harbour.ferry.boat || floor === districts.boatyard.boat.body) return floor
+    const floor = this.me.underfoot, { harbour, districts, east } = this.w.town
+    if (floor === east.shuttle.boat || floor === harbour.ferry.boat || floor === districts.boatyard.boat.body) return floor
   }
 
   /** Nobody is going to throw them, so they do it themselves. */

@@ -67,7 +67,7 @@ export function closestFixture(w: FlingWorld, heading: number, holding?: Volume)
     const look = (dx * Math.sin(heading) - dz * Math.cos(heading)) / distance
     const cost = distance + (1 - look) * 1.4
     if (look < .42 || cost >= best || !reachable(w, eye, at, item)) continue
-    if (item.kind === 'seat' && occupied(w, item)) continue
+    if (item.kind === 'seat' && (thing.spec.nature === 'moved' && w.walker.underfoot !== thing || occupied(w, item))) continue
     best = cost
     found = item
   }
@@ -82,6 +82,7 @@ export class Sitting {
   private readonly w: FlingWorld
   private readonly feet: Vector3
   private readonly first: number
+  private readonly previous?: Vector3
   private time = 0
   private look = 0
   private leaving = false
@@ -94,6 +95,7 @@ export class Sitting {
     const { walker } = w
     this.feet = walker.pos.clone()
     this.feet.y = Math.max(0, this.feet.y - HEIGHT)
+    if (seat.thing.spec.nature === 'moved') this.previous = seat.at.clone()
     this.first = walker.yaw
     walker.board()
     walker.vel.set(0, 0, 0)
@@ -124,9 +126,20 @@ export class Sitting {
     }
   }
 
+  /** The claim keeps the final pose but has no more walking steps.
+   * Match the deck on both sides of that transition. */
+  private ride() {
+    if (!this.previous) return
+    const movement = delta.subVectors(this.seat.at, this.previous)
+    this.feet.add(movement)
+    this.w.walker.pos.add(movement)
+    this.previous.copy(this.seat.at)
+  }
+
   /** Return true when the feet are back on the floor. */
   step(h: number): boolean {
     const { walker, rig, sound } = this.w, { yaw, at } = this.seat
+    this.ride()
     if (this.requested && this.settled) {
       this.requested = this.released = false
       const exit = this.landing()
@@ -156,6 +169,7 @@ export class Sitting {
   }
 
   draw(reach?: Reach) {
+    this.ride()
     const { walker, ragdoll } = this.w
     const k = ease(this.time, .3, 1), bend = Math.sin(k * Math.PI)
     ragdoll.place(walker.pos, Q.setFromAxisAngle(UP, walker.yaw), {

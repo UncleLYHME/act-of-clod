@@ -43,7 +43,7 @@ export function room(t: TestContext) {
 // Lettering is exercised in the game. Only blank sign geometry is
 // needed in the physics harness below.
 export function signs() {
-  const ctx = { fillRect: blank, fillText: blank, save: blank, restore: blank, translate: blank, measureText: () => ({ width: 10 }),
+  const ctx = { fillRect: blank, strokeRect: blank, fillText: blank, save: blank, restore: blank, translate: blank, measureText: () => ({ width: 10 }),
     getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8Array(w * h * 4) }) }
   Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => ctx }) } })
 }

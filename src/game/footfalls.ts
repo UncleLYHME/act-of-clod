@@ -14,7 +14,7 @@ export function tread({ town, sound, walker }: FlingWorld, at: Vector3, k: numbe
   let cue = treadOf(step, walker.soles?.kind)
   if (cue === TREAD.pavement) {
     const floor = walker.underfoot
-    if (floor === town.harbour.ferry.boat || floor === town.railway.van.body || floor === town.districts.boatyard.boat.body) cue = TREAD.boards
+    if (floor === town.east.shuttle.boat || floor === town.harbour.ferry.boat || floor === town.railway.van.body || floor === town.districts.boatyard.boat.body) cue = TREAD.boards
     else if (at.y < .12) {
       if (gravel(at.x, at.z)) cue = TREAD.gravel
       else if (town.meadow.brushing(at.x, at.z)) cue = TREAD.grass

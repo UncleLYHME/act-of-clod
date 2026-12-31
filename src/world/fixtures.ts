@@ -40,16 +40,34 @@ export class Fixtures {
     const fixture = { thing, at, yaw: thing.spec.ry ?? 0, kind }
     this.all.push(fixture)
     if (kind === 'shelf') this.shelves.push(fixture)
+    this.file(fixture)
+    return fixture
+  }
+
+  /** An open deck can cross many cells. Move its seats between bins
+   * only when the two-metre approach crosses a boundary. */
+  slide(f: Fixture, x: number, z: number) {
+    const move = cell(f.at.x - 2, f.at.z - 2) !== cell(x - 2, z - 2)
+    if (move) this.file(f, true)
+    f.at.set(x, f.at.y, z)
+    if (move) this.file(f)
+  }
+
+  private file(fixture: Fixture, remove = false) {
+    const { at } = fixture
     // Duplicate only at tile edges. No scanning the whole town for a
     // button prompt as we walk. Keep the actual reach below two metres.
     const sx = Math.floor((at.x - 2) / 4), sz = Math.floor((at.z - 2) / 4)
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
       const key = (sx + i) * 4096 + sz + j
       const list = this.cells.get(key)
-      if (list) list.push(fixture)
+      if (remove) {
+        const n = list?.indexOf(fixture) ?? -1
+        if (list && n >= 0) list.splice(n, 1)
+        if (!list?.length) this.cells.delete(key)
+      } else if (list) list.push(fixture)
       else this.cells.set(key, [fixture])
     }
-    return fixture
   }
 
   near(p: { x: number; z: number }) { return this.cells.get(cell(p.x, p.z)) }

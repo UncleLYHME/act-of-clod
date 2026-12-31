@@ -97,6 +97,7 @@ export class Fling implements Shaken {
   readonly strolling: boolean
   /** On their feet right now. */
   foot: OnFoot | null = null
+  claimSeat?: OnFoot['sitting']
   private readonly start = new THREE.Vector3()
   readonly w: FlingWorld
   private bruised = false
@@ -485,7 +486,7 @@ export class Fling implements Shaken {
     this.hook.finish()
     if (this.stunt >= 0) this.cashStunt()
     this.w.ragdoll.release()
-    const seated = !!this.foot?.sitting
+    this.claimSeat = this.foot?.sitting
     this.foot?.drive.stop()
     this.foot?.stopGestures()
     this.foot?.mowing.stop()
@@ -493,7 +494,7 @@ export class Fling implements Shaken {
     // The claim still shows the seated player. Keep limbs clear of the
     // cushion or car until the next round takes the occupant away.
     if (this.foot?.drive.car) this.w.town.takeWheel(null)
-    else if (!seated) this.w.walker.stop()
+    else if (!this.claimSeat) this.w.walker.stop()
     const d = this.distance()
     if (d > 20 && !this.strolling) this.claim.feat(`Unplanned travel, ${Math.round(d)} m`, Math.round(d) * 8)
     this.done = true

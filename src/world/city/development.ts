@@ -2,6 +2,7 @@ import { PlaneGeometry, type Vector3 } from 'three'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Thing } from '../../physics/thing.ts'
 import { place, type Site } from '../context.ts'
+import type { Water } from '../harbour/water.ts'
 import { address, gap, lots, type Lot } from './blocks.ts'
 import { ceiling, opening, structure } from './buildings.ts'
 import { meetingRoom } from './interiors.ts'
@@ -9,6 +10,8 @@ import { shopWalls } from './shopwalls.ts'
 import { buildLibrary } from './library.ts'
 import { farmersMarket, underCanvas } from './farmers.ts'
 import { cargoYard } from './port.ts'
+import { Shuttle } from './shuttle.ts'
+import { underShelter } from './landings.ts'
 import { Parks } from './parks.ts'
 import { buildCivic } from './civic.ts'
 import { hangGallery } from './gallery.ts'
@@ -45,14 +48,16 @@ export class EastBank implements Entrances {
   readonly timber: Thing[] = []
   readonly doors = new Map<Lot, Thing>()
   parks!: Parks
+  shuttle!: Shuttle
   private clock?: () => void
 
   step(h: number) {
     this.clock?.()
     this.parks.step(h)
+    this.shuttle.step(h)
   }
 
-  *build(s: Site) {
+  *build(s: Site, water: Water) {
     for (const [i, l] of lots.entries()) {
       const { use, variant: v, x, z, ry, d, floors } = l, name = address(l)
       const key = 'east-' + [use, v, floors].join('-')
@@ -96,9 +101,12 @@ export class EastBank implements Entrances {
     yield
     farmersMarket(s)
     cargoYard(s)
+    this.shuttle = new Shuttle(s, water)
   }
 
-  covered(p: Vector3) { return this.parks.covered(p) || underCanvas(p) || !!this.inside(p) }
+  covered(p: Vector3) {
+    return this.parks.covered(p) || underCanvas(p) || underShelter(p) || this.shuttle.aboard(p) || !!this.inside(p)
+  }
 
   inside(p: { x: number; y: number; z: number }): Lot | Venue | undefined {
     if (p.x < 199 || p.y > 5.75) return
