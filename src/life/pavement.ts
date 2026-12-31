@@ -2,6 +2,7 @@ import type { Rng } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
 import { BAKERY_ZEBRA, BORDER, GLASSWORKS, newRoad } from '../world/layout.ts'
 import { deckAt } from '../world/city/avenues.ts'
+import { terrain } from '../world/city/terrain.ts'
 import { apronHeight, KERB, paved } from '../world/ground.ts'
 import type { Building } from '../world/building.ts'
 
@@ -68,7 +69,7 @@ const ZEBRAS: readonly (readonly [number, number, number, number])[] = [
 
 export const onRoad = (x: number, z: number): boolean => (Math.abs(x) < 4.95 && z > -40 && z < 47) || (z > -12.05 && z < -3.95 && Math.abs(x) < BORDER.end) || newRoad(x, z)
 /** Road, pavement, or grass. */
-export const groundAt = (x: number, z: number, y = Infinity): number => apronHeight(x, z) ?? deckAt(x, z, y) + (onRoad(x, z) ? 0.02 : paved(x, z) ? KERB : 0)
+export const groundAt = (x: number, z: number, y = Infinity): number => apronHeight(x, z) ?? terrain(x, z) + deckAt(x, z, y) + (onRoad(x, z) ? 0.02 : paved(x, z) ? KERB : 0)
 const DOWN = { x: 0, y: 0, z: 0, w: 1 }, WAIST = 0.85
 
 /** Works out for itself where people can walk, by trying. */

@@ -1,3 +1,4 @@
+import { summit } from '../world/city/terrain.ts'
 import { pitchAt } from '../world/football.ts'
 import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
 import { incline } from '../world/harbour/spiral.ts'
@@ -19,6 +20,10 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   if (foot.drive.car) return
   const { pos } = walker, { yaw } = rig, { doorway } = foot
   if (foot.sitting) {
+    if (Math.abs(pos.x - summit.x) < 4 && Math.abs(pos.z - summit.z) < 4) {
+      target.copy(pos).y += .73
+      return { at: pos, slope: null, seated: true, turnTo: Math.PI - foot.sitting.seat.yaw, railPitch: -.29 }
+    }
     const set = foot.visit.remote?.receiver
     if (set && set.verb !== 'TV on') {
       target.copy(pos).lerp(set.at, .45)

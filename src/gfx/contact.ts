@@ -5,6 +5,7 @@ import { FEET as WAIST } from '../life/actor.ts'
 import { groundAt } from '../life/pavement.ts'
 import { RAPIER, type Physics, FEET } from '../physics/physics.ts'
 import { grade } from '../world/city/avenues.ts'
+import { highlands, terrain } from '../world/city/terrain.ts'
 import { STUNT } from '../world/layout.ts'
 import type { Town } from '../world/town.ts'
 
@@ -53,9 +54,11 @@ export class Contact {
     m.compose(spot.set(p.x, floor + .026, p.z), q.setFromEuler(tilt), scale.set(w, l, opacity))
     // Project both footprint axes along the world-space slope, regardless
     // of steering. Leave the spare opacity column intact.
-    const slope = grade(p.x, p.z, floor)
-    m.elements[1] += slope * m.elements[0]
-    m.elements[5] += slope * m.elements[4]
+    const hill = highlands(p.x, p.z) && Math.abs(terrain(p.x, p.z) - floor) < .28
+    const dx = hill ? terrain(p.x + .5, p.z) - terrain(p.x - .5, p.z) : grade(p.x, p.z, floor)
+    const dz = hill ? terrain(p.x, p.z + .5) - terrain(p.x, p.z - .5) : 0
+    m.elements[1] += dx * m.elements[0] + dz * m.elements[2]
+    m.elements[5] += dx * m.elements[4] + dz * m.elements[6]
     mesh.setMatrixAt(mesh.count++, m)
   }
 

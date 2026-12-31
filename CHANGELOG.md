@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Climb the orange-marked trail to Clod Peak and sit above the city. Look for firs, hemlocks and berry canes in the foothills and wild oats and dandelions along the kerbs.
+
 - Follow the green signs to a 2.5 km forest walk, find benches on the river and look for a sunset mural on the old tunnel. Streetlamps light the way to 16 parked vehicles including two more taxis.
 - Check a garden letterbox for a neighbour’s invitation or take a seat under a café parasol. Look for picket fences, rose hedges and deliveries waiting outside the workshops.
 - Fill up at Port Excess Fuel, Burnside Motor Co. or Grant Service. Each has four pumps, a drive straight through to the next street and a sign you can spot above the roofs.

@@ -1,7 +1,7 @@
 import { makeRng, type Rng } from '../../core/math.ts'
 import { AVENUE, BRIDGES, GARDEN, STREETS, WALK, type Street } from './avenues.ts'
 import { district } from './areas.ts'
-import { reach } from './extent.ts'
+import { cityLimit } from './extent.ts'
 import { PORTLAND } from './portland.ts'
 
 export type Use = 'house' | 'shop' | 'office' | 'shed'
@@ -93,7 +93,7 @@ function subdivide(): Lot[] {
     const path = d / 2 + (home ? r.range(4.3, 7.4) : works ? 5.4 : office ? 3.6 : 2.75)
     const distance = s.half + WALK + path
     const x = s.x + along * s.dx - sin * distance, z = s.z + along * s.dz - cos * distance
-    if (x < 208 || reach(x, z) > .902) return false
+    if (x < 208 || cityLimit(x, z) > .902) return false
     const lot: Lot = { x, z, w, d, cos, sin, ry: Math.atan2(sin, cos), path, street: s, use, variant: 0, floors: 1 }
     const pad = yard(lot)
     if (reserved.some(b => overlaps(b, pad))) return false

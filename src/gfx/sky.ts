@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { TimeId, WeatherId } from '../rules/conditions.ts'
+import { terrain } from '../world/city/terrain.ts'
 import { surfaceUniforms } from './surface.ts'
 import { LAYER } from './layers.ts'
 
@@ -43,6 +44,25 @@ const paint = (extra: string, centre = new THREE.Vector3()): THREE.ShaderMateria
 export function skyDome(geometry: THREE.BufferGeometry, centre: THREE.Vector3): THREE.Mesh {
   const origin = centre.clone()
   const m = new THREE.Mesh(geometry, paint(`
+    // Distant foothills on the part of the western wall above the
+    // wooden terraces. World coordinates keep the paint fixed when
+    // the eye pans around a chimney or the ferry comes into view.
+    vec3 wall = dir + centre;
+    if (wall.x < 122. && wall.y < 53.) {
+      float arc = wall.x < 0. ? atan(wall.z + 20., -wall.x) * 148. :
+        sign(wall.z + 20.) * (232.478 + wall.x);
+      float fall = 28. * smoothstep(36.,122.,wall.x);
+      float crag = 1. - abs(fract((arc + 31.) * .0081) * 2. - 1.);
+      float rock = 23. + 23. * crag + sin(arc*.17) * 2.8 + sin(arc*.39) * 1.26
+        + sin(arc*.81) * .65 - fall;
+      float frost = 37. + 2.76 * sin(arc*.16) + sin(arc*.78) + cos(arc*1.66) - fall;
+      float fold = sin(.095 * arc + .216 * wall.y) + .54 * sin(.31 * arc - .27 * wall.y);
+      vec3 blue = mix(mid, horizon, .36) * vec3(.69,.77,.86);
+      vec3 ridge = mix(blue * (.86 + .12*step(0.,fold)), horizon * 1.18, step(frost,wall.y));
+      if (wall.y < 24. + 4.9 * sin(.09*arc) + 1.4 * cos(.54*arc) - fall)
+        ridge = blue * vec3(.58,.68,.65);
+      c = mix(c, ridge, 1. - smoothstep(rock-.12,rock+.12,wall.y));
+    }
     c += warm * smoothstep(.994, .996, dot(d, sun)) * 3.;
     float a = atan(d.x, d.z) * 9., near = 1. - smoothstep(18., 46., length(dir - (cameraPosition - centre)));
     vec2 seam = vec2(abs(fract(a) - .5), abs(fract(dir.y / 7.) - .5)); c *= 1. - .16 * near * max(smoothstep(.012, .004, seam.x), smoothstep(.02, .008, seam.y));
@@ -83,6 +103,7 @@ export class Sky {
   readonly sun = new THREE.DirectionalLight()
   private readonly fill = new THREE.HemisphereLight()
   private readonly fog = new THREE.Fog(0)
+  private air = AIR.clear
   private readonly scene: THREE.Scene
   private readonly renderer: THREE.WebGLRenderer
   private readonly pmrem: THREE.PMREMGenerator
@@ -129,6 +150,7 @@ export class Sky {
     for (const [c, from] of [[TOP, h.top], [MID, h.mid], [HORIZON, h.horizon], [this.fog.color, h.haze]] as const) c.set(from).lerp(wash, a.much)
     WARM.set(h.warm).multiplyScalar(1 - a.much * 0.85)
     SUN.set(...h.sun).normalize()
+    this.air = a
     this.fog.near = a.near
     this.fog.far = a.far
     this.sun.color.set(h.beam)
@@ -192,7 +214,13 @@ export class Sky {
   update(focus: THREE.Vector3): void {
     const snap = 2
     const x = Math.round(focus.x / snap) * snap, z = Math.round(focus.z / snap) * snap
-    this.sun.target.position.set(x, 0, z)
-    this.sun.position.set(x, 0, z).addScaledVector(SUN, 130)
+    const ground = terrain(focus.x, focus.z), y = Math.round(ground / snap) * snap
+    this.sun.target.position.set(x, y, z)
+    this.sun.position.set(x, y, z).addScaledVector(SUN, 130)
+    // Above the valleys the city is visible in clear air. Rain and
+    // fog keep the same short sight lines on the summit as in town.
+    const lift = this.air === AIR.clear ? THREE.MathUtils.smoothstep(ground, 21, 55) : 0
+    this.fog.near = this.air.near + 135 * lift
+    this.fog.far = this.air.far + 482 * lift
   }
 }

@@ -2,6 +2,7 @@ import type { Shape, Thing } from '../physics/thing.ts'
 import { DECK, EAST, LIGHT, NORTH, SOUTH, WHARF, shallows } from '../world/harbour/chart.ts'
 import { BORDER, CROSS, CUSTOMS, LOOP, PETROL, REPAIRS, SPURS, STUDIO, YARD, fromLoop, newRoad } from '../world/layout.ts'
 import { DEPTH, LENGTH, reach } from '../world/city/extent.ts'
+import { fromPath, highlands, terrain } from '../world/city/terrain.ts'
 import { BRIDGES, crossing, deckAt, inRiver, kerb, RIVER } from '../world/city/avenues.ts'
 import { PLANS } from '../world/plans.ts'
 
@@ -64,6 +65,18 @@ export class Survey {
         const i = cell(a, b), x = Math.abs(a)
         if (a > 107) {
           if (inRiver(a) && !crossing(b)) continue
+          if (highlands(a, b)) {
+            // Prefer the switchbacks to a scramble. A road route can
+            // still lead people back to town from a gentle hillside.
+            const dx = terrain(a + .5, b) - terrain(a - .5, b)
+            const dz = terrain(a, b + .5) - terrain(a, b - .5)
+            const rise = dx * dx + dz * dz
+            if (rise > .8) continue
+            this.corner[i] = 1
+            this.foot[i] = fromPath(a, b) < 1.32 ? 10 : 19
+            if (rise < .12) this.road[i] = 55
+            continue
+          }
           const edge = kerb(a, b)
           this.corner[i] = +(!inRiver(a + .5) || crossing(b + .5))
           this.foot[i] = edge <= 0 ? 14 : 10
@@ -188,7 +201,7 @@ export class Survey {
     const x = at[0] + u * cs + v * sn, z = at[2] + v * cs - u * sn
     // Allow for the raised stone wharves and the ramps up to them.
     const base = z < SOUTH + 5 && Math.abs(x) < EAST + 5 ? DECK : 0
-    y += at[1] - base
+    y += at[1] - base - terrain(x, z)
     const angle = yaw + (s.kind === 'box' ? s.ry ?? 0 : 0)
     if (s.kind === 'box' && s.rx) {
       const strip = atStreet(y, h, d, s.rx)

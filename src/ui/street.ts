@@ -4,6 +4,7 @@ import { isPlayStation } from '../core/input.ts'
 import { speedIn, speedText, speedUnit } from '../core/speed.ts'
 import { BOTTLE } from '../rules/nitrous.ts'
 import { district } from '../world/city/areas.ts'
+import { terrain } from '../world/city/terrain.ts'
 import { CASTLE } from '../world/inflatables.ts'
 import { TRAMPOLINE } from '../world/layout.ts'
 import type { Drive } from '../game/drive.ts'
@@ -321,7 +322,7 @@ export class Street {
     }
     if (Math.hypot(g.at.x - CASTLE.x, g.at.z - CASTLE.z) < 7.8) return 'Bouncy castle · Hold jump to keep bouncing'
     if (Math.hypot(Math.abs(g.at.x) - TRAMPOLINE.x, g.at.z - TRAMPOLINE.z) < 3.7) return 'Trampoline · Hold jump to keep bouncing'
-    if (g.at.y > 12) return this.arrival('On foot · Quarter pay')
+    if (g.at.y > 12 + terrain(g.at.x, g.at.z)) return this.arrival('On foot · Quarter pay')
     if (g.at.x > 107) return this.arrival(district(g.at.x, g.at.z))
     if (g.at.z < -154) return this.arrival(g.at.z < -201 ? 'Market Quay' : 'Clod Harbour')
     if (g.at.z > 112) return this.arrival('Folly Fair')

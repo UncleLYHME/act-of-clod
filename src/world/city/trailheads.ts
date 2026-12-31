@@ -5,9 +5,12 @@ import type { Site } from '../context.ts'
 import { bench } from '../props.ts'
 import { markers, restStops } from './greenway.ts'
 import { pad } from './outside.ts'
+import { blazes, lookout } from './lookout.ts'
 import { waypost } from './waypost.ts'
 
 export function trailheads(s: Site) {
+  lookout(s)
+  blazes(s)
   for (const [x, z, heading] of restStops) {
     const yaw = heading * Math.PI / 2
     pad(s, x + Math.sin(yaw) * .54, z + Math.cos(yaw) * .54, 3.6, 1.96, 0xd8c19e, .002, undefined, yaw)
@@ -25,8 +28,13 @@ export function trailheads(s: Site) {
         if (e < 0) face.rotation.y = Math.PI
         g.add(face)
       }
-      label('← ' + (e > 0 ? left : right), 2.61)
-      label((e > 0 ? right : left) + ' →', 2.16)
+      if (left === 'Clod Peak') {
+        label(left, 2.61)
+        label(e > 0 ? '↑ ' + right : '↓ East woods', 2.16)
+      } else {
+        label('← ' + (e > 0 ? left : right), 2.61)
+        label((e > 0 ? right : left) + ' →', 2.16)
+      }
     }
     s.add({
       name: 'Trail sign', at: [x, 1.5, z], ry: heading * Math.PI / 2,

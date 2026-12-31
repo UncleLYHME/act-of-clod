@@ -5,7 +5,8 @@ import { surfaceUniforms } from '../gfx/surface.ts'
 import { RAPIER } from '../physics/physics.ts'
 import { WEATHER, type TimeId, type Weather, type WeatherId } from '../rules/conditions.ts'
 import type { Site } from './context.ts'
-import { reach } from './edge.ts'
+import { ceiling, reach } from './edge.ts'
+import { terrain } from './city/terrain.ts'
 import type { Thing } from '../physics/thing.ts'
 import { Glints } from './glints.ts'
 import { Exhaust } from './cars/exhaust.ts'
@@ -172,7 +173,10 @@ export class Climate {
     this.strike(x, z)
   }
   private strike(x: number, z: number): void {
-    const { site: s } = this, up = 44, hit = s.physics.world.castRay(new RAPIER.Ray({ x, y: up, z }, { x: 0, y: -1, z: 0 }), up, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS)
+    // Start above the slope but below the curved studio roof.
+    const { site: s } = this, up = Math.min(terrain(x, z) + 44, ceiling(x, z) - 4)
+    const hit = s.physics.world.castRay(new RAPIER.Ray({ x, y: up, z }, { x: 0, y: -1, z: 0 }), up, true,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS)
     const at = new THREE.Vector3(x, up - (hit?.timeOfImpact ?? up), z), b = this.bolts[this.left % this.bolts.length]
     if (b) {
       b.position.copy(at)

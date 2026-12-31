@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import type { Shape, Thing } from '../physics/thing.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { deckAt } from './city/avenues.ts'
+import { terrain } from './city/terrain.ts'
 import { DEPTH, LENGTH } from './city/extent.ts'
 import { boulevard } from './boulevard.ts'
 import { BAKERY_ZEBRA, BORDER, LOOP, newRoad, STUDIO } from './layout.ts'
@@ -42,7 +43,7 @@ export function apronHeight(x: number, z: number): number | undefined {
 /** Height under a shoe. Let the toe climb the bevel before the whole
  * sole is over it, without moving the physical edge of the pavement. */
 export function footing(x: number, z: number, y = Infinity): number {
-  if (x > 107) return deckAt(x, z, y) + (asphalt(x, z) ? .02 : 0)
+  if (x > 107) return terrain(x, z) + deckAt(x, z, y) + (asphalt(x, z) ? .02 : 0)
   const slope = apronHeight(x, z)
   if (slope !== undefined) return slope
   const base = asphalt(x, z) ? .02 : 0

@@ -20,7 +20,7 @@ export const taper = (y: number): number => (y <= STUDIO.wall ? 1 : Math.sqrt(Ma
 
 const CENTRE = new THREE.Vector3(0, 4, STUDIO.z)
 /** Height of the painted ceiling above a spot on the ground. */
-const ceiling = (x: number, z: number): number => STUDIO.wall + (STUDIO.top - STUDIO.wall) * Math.sqrt(Math.max(0, 1 - reach(x, z) ** 2))
+export const ceiling = (x: number, z: number): number => STUDIO.wall + (STUDIO.top - STUDIO.wall) * Math.sqrt(Math.max(0, 1 - reach(x, z) ** 2))
 const RINGS = [-2, 12, 34, 50, 63, 73, 79, 80] as const
 
 function shell(): { shapes: Shape[]; geometry: THREE.BufferGeometry } {

@@ -5,6 +5,8 @@ import { BRIDGES, RIVER } from './avenues.ts'
 import { streetLights, type Post } from './boulevards.ts'
 import { skin } from './contents.ts'
 import { plantings } from './greenway.ts'
+import { conifer, thickets } from './hillside.ts'
+import { highlands } from './terrain.ts'
 import { promenades } from './paths.ts'
 import { pad, path, tree } from './outside.ts'
 import { trailheads } from './trailheads.ts'
@@ -62,9 +64,14 @@ export function* verges(s: Site) {
     install(s, post, !!(i % 2))
     if (i % 80 === 0) yield
   }
-  for (const [i, p] of plantings().entries()) {
-    if (p.x > 1089 || p.z < -317 || p.z > 286) understory(s, p, i)
-    tree(s, p, p.kind, p.angle, p.size)
+  const plans = plantings()
+  for (const [i, p] of plans.entries()) {
+    if (highlands(p.x, p.z)) conifer(s, p)
+    else {
+      if (p.x > 1089 || p.z < -317 || p.z > 286) understory(s, p, i)
+      tree(s, p, p.kind, p.angle, p.size)
+    }
     if (i % 100 === 0) yield
   }
+  yield* thickets(s, plans)
 }

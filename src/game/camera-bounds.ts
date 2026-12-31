@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { clamp, damp } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
 import { axis } from '../world/city/extent.ts'
+import { terrain } from '../world/city/terrain.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
 import { besideCar, clear, GROUPS } from './overlook.ts'
 import { room } from './shoulder.ts'
@@ -152,7 +153,7 @@ export class CameraBounds {
       const x = axis(p.x)
       p.set(x + (p.x - x) * most / out, p.y, STUDIO.z + (p.z - STUDIO.z) * most / out)
     }
-    p.y = clamp(p.y, 0.4, STUDIO.top - 4)
+    p.y = clamp(p.y, terrain(p.x, p.z) + .4, STUDIO.top - 4)
     return p
   }
   private walled(p: THREE.Vector3): boolean {

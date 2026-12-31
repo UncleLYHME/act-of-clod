@@ -2,18 +2,24 @@ import { STUDIO } from '../layout.ts'
 
 /** The painted sky is stretched between two half domes. The original
  * western curve still hugs the docks, stunt strip and fairground. */
-export const LENGTH = 1032, DEPTH = 337
-export const axis = (x: number): number => Math.max(0, Math.min(LENGTH, x))
-export function depth(x: number): number {
-  const t = Math.max(0, Math.min(1, x / 224))
-  return STUDIO.rz + (DEPTH - STUDIO.rz) * t * t * (3 - 2 * t)
+export const LENGTH = 1200, DEPTH = 464
+
+// Keep the original city boundary for parcel and garden generation.
+export function cityLimit(x: number, z: number) {
+  return Math.hypot(Math.max(0, x - 1032) / STUDIO.rx, (z - STUDIO.z) / width(x, 337))
 }
+export const axis = (x: number): number => Math.max(0, Math.min(LENGTH, x))
+function width(x: number, edge: number): number {
+  const t = Math.max(0, Math.min(1, x / 224))
+  return STUDIO.rz + (edge - STUDIO.rz) * t * t * (3 - 2 * t)
+}
+export const depth = (x: number) => width(x, DEPTH)
 
 export function reach(x: number, z: number): number {
   return Math.hypot((x - axis(x)) / STUDIO.rx, (z - STUDIO.z) / depth(x))
 }
 
-const end = 48, flare = 20, straight = 16, side = flare + straight
+const end = 48, flare = 32, straight = 20, side = flare + straight
 export const SIDES = 2 * (end + side)
 
 /** One trip round a horizontal section of the set. Use shorter panels

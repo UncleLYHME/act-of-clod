@@ -4,6 +4,7 @@ read_when:
   - planning a bigger city, schools, suburbs, a police station or a jail
   - changing city traffic, pedestrian crossings, residents or duck routes
   - evaluating an imported street plan
+  - adjusting mountain collision, woodland planting or sight lines from Clod Peak
   - giving a resident a goal, a daily routine or a choice of routes
 ---
 
@@ -117,6 +118,14 @@ Run `node --test test/frontages.test.ts` for clear paths through all the frontag
 The river walk runs between the two ends of a 2.5 km woodland trail. Six shorter paths lead back to the grid, including Taylor at 28th. Leave open routes for both walkers and the workshop vans. The lamp and bin plans check the through path, crossings, forecourts and door approaches. Turn on night and rain to see bulbs, pools and reflections. The mural behind the old tunnel conceals both offstage lanes from the river.
 
 A parked vehicle’s coordinates in millimetres form its saved tuning key. The easternmost bay needs seven digits. Leave these positions fixed when changing roads. The new taxis use the four existing ranks. Run `node --test test/verges.test.ts test/tuning.test.ts`, then `node tools/verges.mjs 60`, `node tools/parks.mjs 60` and `node tools/taxi.mjs` to check the real doors, the walk, lamps and fares.
+
+### Clod Peak and the Cascade Range
+
+Head south on 28th from East Burnside. Take the east path at (1064, −114), turn right at the forest walk and follow the orange blazes from (1098, −108). The switchbacks lead up to the lookout at (1228, −88). Sit on the bench for a view across the city. The climbing trail, distant peaks and loose trees are original models. The western ridges are painted behind the original studio skyline.
+
+- [Mount Hood and the Gorge](https://traveloregon.com/places-to-go/regions/mt-hood-columbia-river-gorge/) informed the exposed rock and the broken snow line. [Forest Park](https://www.portland.gov/parks/forest-park) and [Oxbow Regional Park](https://www.oregonmetro.gov/parks/oxbow-regional-park) informed the deep fir and hemlock stands. The open grass comes from [Cooper Mountain](https://www.oregonmetro.gov/parks/cooper-mountain-nature-park). No photographs ship with the game.
+- The terrain grid in `src/world/city/terrain.ts` supplies elevation to the renderer, Rapier, walking directions, contact shadows and tree roots. Each square is bisected along the same diagonal. Preserve the old limit used for parcel generation when widening the edge of the world.
+- Run `node --test test/terrain.test.ts test/verges.test.ts test/bridges.test.ts`. Run `node tools/highlands.mjs 60` with the game running to climb, take a seat and walk down. Set `OUT` to a directory to see the views.
 
 ## Future journeys
 

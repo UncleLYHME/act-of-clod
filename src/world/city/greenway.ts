@@ -4,7 +4,8 @@ import { BRIDGES, kerb, WALK } from './avenues.ts'
 import { gap, lots, sites, yard, type Footprint, type Point } from './blocks.ts'
 import { trail } from './paths.ts'
 import { laybys } from './boulevards.ts'
-import { reach } from './extent.ts'
+import { cityLimit, reach } from './extent.ts'
+import { fromPath, highlands, terrain } from './terrain.ts'
 import type { Kind } from './groves.ts'
 
 /** Each facing is in quarter turns. Names are ordered left to right
@@ -12,6 +13,7 @@ import type { Kind } from './groves.ts'
 export const markers = [
   [809, -327.1, 0, 'North quay', 'East woods'],
   [1101, -114, -1, 'Flanders', 'Taylor'],
+  [1102, -105.52, -1, 'Clod Peak', '56 m summit'],
   [1101, 45, -1, 'Ankeny', 'Division'],
   [712, 299.2, 2, 'East woods', 'Port Excess'],
   [201.64, -215, -1, 'Forest walk', 'Burnside'],
@@ -56,14 +58,17 @@ export function plantings() {
   for (const plot of reserved) reserve(plot, 3.22)
 
   function plant(x: number, z: number) {
-    if (x < 204 || reach(x, z) > .977 || kerb(x, z) < WALK + 1.35) return
+    if (x < 204 || cityLimit(x, z) > .977 || kerb(x, z) < WALK + 1.35) return
     if (x < 227 && BRIDGES.some(b => Math.abs(z - b) < 10)) return
     const woods = z < -317 || z > 286 || x > 1089
     const size = woods ? r.pick([1.01, 1.28, 1.55]) : r.pick([.91, .91, 1.01])
     const kind: Kind = woods ? r.pick(['fir', 'fir', 'fir', 'maple']) : r.pick(['plane', 'cherry', 'maple', 'maple', 'fir'])
     const ring = (kind === 'fir' ? 1.68 : 2.04) * size
     if (blocks.get(key(x, z))?.some(b => gap(b, x, z) < ring)) return
-    plans.push({ x, z, size, kind, angle: r.range(0, Math.PI * 2) })
+    const angle = r.range(0, Math.PI * 2)
+    // Still claim the space in the original plan so the mountain
+    // forest cannot reshuffle the plants next to a shop.
+    if (fromPath(x, z) >= 4.3) plans.push({ x, z, size, kind, angle })
     reserve({ x, z, w: 4.3, d: 4.3, cos: 1, sin: 0 }, 3.22)
   }
   for (let x = 207; x < 1153; x += 7.28) {
@@ -71,6 +76,21 @@ export function plantings() {
       const edge = x > 1089 || z < -315 || z > 285
       if (r.chance(edge ? .78 : .58)) plant(x + r.range(-2.5, 2.5), z + r.range(-2.5, 2.5))
     }
+  }
+  // The gaps between thickets follow the folds of the land. Keep the
+  // randomly sampled stands clear of the first row and the switchbacks.
+  for (let i = 0; i < 11600; i++) {
+    const x = r.range(204, 1326), z = r.range(-480, 440)
+    if (!highlands(x, z) || reach(x, z) >= .979 || fromPath(x, z) < 4.3) continue
+    const glade = Math.sin(x * .075 + z * .029) + Math.cos(.08 * z - .033 * x)
+    const y = terrain(x, z)
+    if (y > 32 + 3 * glade || glade < -1.57 || r.chance(.16 - glade * .08)) continue
+    if (Math.hypot(terrain(x + .5, z) - terrain(x - .5, z),
+      terrain(x, z + .5) - terrain(x, z - .5)) > .86) continue
+    if (blocks.get(key(x, z))?.some(b => gap(b, x, z) < 2.27)) continue
+    const size = r.pick([.91, 1.01, 1.28, 1.55])
+    plans.push({ x, z, size, angle: r.range(0, Math.PI * 2), kind: 'fir' })
+    reserve({ x, z, w: 4.5, d: 4.5, cos: 1, sin: 0 }, 2.27)
   }
   return plans
 }

@@ -1,8 +1,13 @@
+import { highlands, summit } from './terrain.ts'
 import { BRIDGES, RIVER } from './avenues.ts'
 
 /** The same boundaries govern where the yards, offices and houses go
  * and what the directory calls them. The river takes its bridge's name. */
 export function district(x: number, z: number): string {
+  if (highlands(x, z)) {
+    if (Math.hypot(x - summit.x, z - summit.z) < 43) return 'Clod Peak'
+    return x > 1108 ? 'East Woods' : 'Cascade Range'
+  }
   if (x <= 227) {
     if (Math.abs(z - BRIDGES[0]) <= RIVER.edge) return 'Burnside Bridge'
     if (Math.abs(z - BRIDGES[1]) <= RIVER.edge) return 'Morrison Bridge'

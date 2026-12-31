@@ -12,6 +12,7 @@ import { farmersMarket, underCanvas } from './farmers.ts'
 import { cargoYard } from './port.ts'
 import { Shuttle } from './shuttle.ts'
 import { underShelter } from './landings.ts'
+import { mountains } from './range.ts'
 import { riverWall } from './riverwall.ts'
 import { verges } from './verges.ts'
 import { frontage } from './frontages.ts'
@@ -109,6 +110,8 @@ export class EastBank implements Entrances {
     cargoYard(s)
     this.shuttle = new Shuttle(s, water)
     riverWall(s)
+    mountains(s)
+    yield
     yield* verges(s)
   }
 
