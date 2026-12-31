@@ -1,4 +1,5 @@
 import { Itinerary, type Hall, type Leg, type Mode, type Passage } from './itinerary.ts'
+import type { RailPlan } from './rail-guide.ts'
 import type { Point, Survey } from './survey.ts'
 
 const gap = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z)
@@ -10,6 +11,7 @@ export interface Trail {
   metres: number
   park: boolean
   via?: Hall
+  rail?: RailPlan
 }
 
 function closest(p: Point, a: Point, b: Point): Point {

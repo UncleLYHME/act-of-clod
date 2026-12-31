@@ -23,6 +23,7 @@ export interface Line {
 
 export const OFFSET = 7.57, LOW = 8.45, HIGH = 13.6
 export const EDGE = 1.342, BACK = 4.46, SPAN = 7.46
+export const STAIR_RUN = 8.4, STAIR_INSET = 3.25, CALL_OFFSET = 1.97
 
 type Row = [string, number, Side, string?, number?]
 function line(name: string, colour: number, axis: number, rows: Row[]): Line {
@@ -51,7 +52,7 @@ export const grand = line('Grand', 0xb95028, 328, [
   ['North Quay', -265, -1],
   ['Couch Street', -176, 1],
   ['Ankeny', -96, 1],
-  ['Grand Square', 14 + BACK + 8.4 + SPAN, -1, 'Morrison'],
+  ['Grand Square', 14 + BACK + STAIR_RUN + SPAN, -1, 'Morrison'],
   ['Port Excess', 172, 1],
   ['Division', 238, -1],
 ])
@@ -60,7 +61,7 @@ export const twentieth = line('Twentieth', 0x684d99, 808, [
   ['Flanders Heights', -271, -1],
   ['Burnside', -167, -1],
   ['School Lane', -103, 1],
-  ['Pine Park', 14 - BACK - 8.4 - SPAN, -1, 'Morrison'],
+  ['Pine Park', 14 - BACK - STAIR_RUN - SPAN, -1, 'Morrison'],
   ['Ladd’s Gardens', 132, -1],
   ['Grant Street', 245, -1],
 ])

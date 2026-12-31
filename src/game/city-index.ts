@@ -1,5 +1,4 @@
-import { morrison, type Line, type Stop as RailStop } from '../world/transit/lines.ts'
-import { buildings, garages, highlights, platforms, stations, type CityStop } from './city-stops.ts'
+import { buildings, garages, highlights, platforms, stations } from './city-stops.ts'
 import type { Destination, Guide } from './guide.ts'
 import type { Landmark } from './places.ts'
 
@@ -77,25 +76,4 @@ export function directory(g: Guide, tab: Section, text = ''): Destination[] {
   if (tab === 'Trains') return platforms
   const stops: Destination[] = tab === 'Buildings' ? [...buildings] : tab === 'Explore' ? [...highlights] : services
   return stops.sort((a, b) => distance(a) - distance(b))
-}
-
-// Two north-south services meet the same cross-town line. Use the
-// actual destination boards, skipping changes that amount to no ride.
-export function trainAdvice(stop: CityStop, here: CityStop) {
-  const to = stop.platform, from = here.platform
-  if (!to || !from || to === from) return
-  if (from.stop.name === to.stop.name) return 'Take the stairs to the ' + to.line.name + ' platform'
-  const lines = from.line === to.line ? [from.line] : [from.line, morrison, to.line]
-    .filter((l, i, all) => l !== all[i - 1])
-  const change = (line: Line, other: Line): RailStop => line.stops.find(s => s.change === other.name)!
-  const legs: string[] = []
-  for (const [i, line] of lines.entries()) {
-    const before = lines[i - 1], after = lines[i + 1]
-    const start = before ? change(line, before) : from.stop
-    const end = after ? change(line, after) : to.stop
-    if (start === end) continue
-    const board = line.stops.at(end.at > start.at ? -1 : 0)!
-    legs.push(line.name + ' toward ' + board.name + (board === end ? '' : ' → ' + end.name))
-  }
-  return legs.join(' · ')
 }

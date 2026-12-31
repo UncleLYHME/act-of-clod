@@ -1,5 +1,4 @@
-import { directory, jobNote, names, sectionOf, sections, subheading, trainAdvice, type Section } from '../game/city-index.ts'
-import { platforms } from '../game/city-stops.ts'
+import { directory, jobNote, names, sectionOf, sections, subheading, type Section } from '../game/city-index.ts'
 import type { Trail } from '../game/directions.ts'
 import type { Destination, Guide } from '../game/guide.ts'
 import { PORTLAND } from '../world/city/portland.ts'
@@ -28,7 +27,7 @@ const hints: Record<Section, string> = {
   Explore: 'Pick a place for directions. Drag the map or tap a street to zoom in.',
   Buildings: 'Tap a roof or search by street, district or trade.',
   Services: 'Choose a pump, repair bay or tuning shop.',
-  Trains: 'Pin a lift. Take the stairs at Grand Square or Pine Park to change lines.',
+  Trains: 'Pin a station for directions. Change at Grand Square or Pine Park.',
   Jobs: 'Pick a job to find the vehicle. Small dots show its stops.',
 }
 
@@ -53,7 +52,6 @@ export function cityPage(g: Guide, tabs: HTMLElement, actions: Actions) {
   const list = h('ol', { class: 'directory', 'aria-label': 'City destinations' })
   const search = h('input', { type: 'search', class: 'city-search', 'aria-label': 'Search the city',
     placeholder: 'Find a place or street', autocomplete: 'off', enterkeyhint: 'go', maxlength: 80 })
-  const nearest = platforms.reduce((a, b) => g.metres(a) <= g.metres(b) ? a : b)
   const selected = g.target ?? undefined
   const rows = new Map<Destination, HTMLButtonElement>()
   let tab = sectionOf(g.target), stops: Destination[] = [], lit: Destination | undefined, sent = 0
@@ -72,7 +70,7 @@ export function cityPage(g: Guide, tabs: HTMLElement, actions: Actions) {
     if (!g.available(a)) return a.name + ' is closed.'
     if (a.building) return subheading(a) + ' · ' + (a.visited ? 'Visited' : 'Go inside to collect a stamp')
     if ('icon' in a) {
-      if (a.platform) return trainAdvice(a, nearest) ?? a.tip
+      if (a.platform) return trail(a)?.rail?.summary ?? a.tip
       return a.area + ' · ' + a.tip
     }
     const next = jobNote(g, a)
@@ -100,8 +98,12 @@ export function cityPage(g: Guide, tabs: HTMLElement, actions: Actions) {
     const icon = h('b', { class: 'map-symbol' }, key(names(a)))
     icon.style.backgroundColor = !open ? '#696965' : 'icon' in a ? colour(a) : ink(names(a))
     const note = a.building || 'icon' in a ? undefined : jobNote(g, a)
-    const name = h('span', {}, a.name, h('em', {}, note ? 'Next · ' + note : subheading(a)))
-    const metres = picked && open ? trail(a)?.metres : undefined
+    const route = picked && open ? trail(a) : null
+    // The full itinerary folds away on short phones. The pinned row
+    // always has room for the next boarding or transfer instruction.
+    const detail = route?.rail ? subheading(a) + ' · ' + route.rail.hint : note ? 'Next · ' + note : subheading(a)
+    const name = h('span', {}, a.name, h('em', {}, detail))
+    const metres = route?.metres
     const distance = !open ? 'Closed' : metres === undefined ? '≈' + g.metres(a) + ' m' : metres + ' m'
     const b = h('button', { type: 'button', disabled: !open, 'aria-pressed': String(picked) },
       icon, name, h('small', {}, distance))
@@ -142,7 +144,8 @@ export function cityPage(g: Guide, tabs: HTMLElement, actions: Actions) {
     // actual stamp-book entry, even when opening the larger sheet.
     if (selected && !query && tab !== 'Trains' && sectionOf(selected) === tab)
       stops = [selected, ...stops.filter(p => p !== selected)]
-    total.textContent = stops.length + (stops.length === 1 ? ' stop' : ' stops')
+    total.textContent = !query && tab === 'Trains' ? stops.length + ' platforms' :
+      stops.length + (stops.length === 1 ? ' stop' : ' stops')
     rows.clear()
     list.replaceChildren()
     sent = 0

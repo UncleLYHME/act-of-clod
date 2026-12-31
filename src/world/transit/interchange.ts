@@ -1,18 +1,18 @@
 import { LOOK } from '../../gfx/surface.ts'
 import type { Shape } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
-import { BACK, HIGH, LOW, lines, morrison } from './lines.ts'
+import { BACK, HIGH, LOW, lines, morrison, STAIR_INSET, STAIR_RUN } from './lines.ts'
 
 /** A straight flight between viaducts. The opening on the west edge
  * of the upper platform is 1.9 m wide at both interchanges. */
 export function interchanges(s: Site) {
-  const rise = HIGH - LOW, run = 8.4
+  const rise = HIGH - LOW, run = STAIR_RUN
   const n = Math.ceil(rise / .19)
   const angle = -Math.atan2(rise, run), h = Math.hypot(run, rise)
   for (const stop of morrison.stops) {
     if (!stop.change) continue
     const cross = lines.find(l => l.name === stop.change)!
-    const x = cross.axis - 3.25, z = morrison.axis + stop.side * (BACK + run / 2)
+    const x = cross.axis - STAIR_INSET, z = morrison.axis + stop.side * (BACK + run / 2)
     const turn = stop.side === 1 ? 0 : Math.PI
     const middle = rise / 2 - .1 / Math.cos(angle)
     const shapes: Shape[] = [{ kind: 'box', half: [.931, .1, h / 2], at: [0, middle, 0],

@@ -10,6 +10,7 @@ import { boardroomAbove, FLIGHT, HALL_END, levelOf } from '../world/interiors.ts
 import { RUN, WELL } from '../world/belfry.ts'
 import { attractions, type Landmark } from './places.ts'
 import { Directions, type Trail } from './directions.ts'
+import { trainRoute, reachedPlatform } from './rail-guide.ts'
 import type { CityStop } from './city-stops.ts'
 import { Survey } from './survey.ts'
 import { Recovery } from './recovery.ts'
@@ -273,9 +274,6 @@ export class Guide {
   routeTo(a: Destination): Trail | null {
     if (!this.directions || !this.gear && (this.inside || this.tower)) return null
     const mode = !this.gear ? 'walk' : this.byCar(a) ? 'drive' : 'park'
-    // Keep the pin, but don't solve a new walk every few metres from
-    // an elevated train. The street search resumes after disembarking.
-    if (mode === 'walk' && this.town.east.transit.trains.some(t => t.aboard(this.at))) return null
     // A driver already in service range needn't drive out to the road
     // grid and back. Keep the pin until the last order is complete.
     if (mode === 'drive') {
@@ -285,6 +283,12 @@ export class Guide {
       if (aim) return { legs: [], aim, metres: 0, park: false }
     }
     const nav = a === this.target ? this.directions : this.directions.preview()
+    if (mode === 'walk') {
+      const trip = 'platform' in a && a.platform && trainRoute(this, a, nav)
+      if (trip) return trip
+      // Keep other pins without searching the street below a moving train.
+      if (this.town.east.transit.trains.some(t => t.aboard(this.at))) return null
+    }
     // Leave enough road to turn a car through a right angle and be
     // facing straight ahead by the time the bonnet reaches the posts.
     const radius = this.vehicle?.spec.axles?.truck ? 4.24 : 3.51
@@ -458,7 +462,8 @@ export class Guide {
       return null
     }
     if (this.target && !this.target.building && this.target !== this.lookout && walker.grounded &&
-      !this.inside && !this.tower && this.at.distanceTo(this.door(this.target)) < 3.2) this.arrive(fling)
+      !this.inside && !this.tower && (this.at.distanceTo(this.door(this.target)) < 3.2 ||
+        'platform' in this.target && reachedPlatform(this.at, this.target))) this.arrive(fling)
     const a = this.here
     if (!a) return null
     const room = this.inside?.suite

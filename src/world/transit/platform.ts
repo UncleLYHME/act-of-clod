@@ -8,7 +8,7 @@ import { awning } from './awning.ts'
 import { Elevator } from './elevator.ts'
 import { Gate } from './gate.ts'
 import type { Headway } from './headway.ts'
-import { BACK, EDGE, OFFSET, SPAN, face, sideOf, stationAt, type Line, type Side, type Stop } from './lines.ts'
+import { BACK, CALL_OFFSET, EDGE, OFFSET, SPAN, face, sideOf, stationAt, type Line, type Side, type Stop } from './lines.ts'
 
 const ink = 0x193b45, teal = 0x237575, amber = 0xffb726, paper = 0xfcf0d9
 const tag = (l: Line) => '#' + l.colour.toString(16).padStart(6, '0')
@@ -26,7 +26,7 @@ function request(s: Site, run: Headway, i: number, d: Side) {
   const line = run.line, stop = line.stops[i]!
   const to = line.stops.at(d === 1 ? -1 : 0)!
   if (to === stop) return
-  const { x, z } = stationAt(line, stop, EDGE + .39, 1.97 * d)
+  const { x, z } = stationAt(line, stop, EDGE + .39, CALL_OFFSET * d)
   const turn = face(line, stop) + Math.PI
   const y = line.floor, at = [x, y, z] as const
   s.goods.of('train post', b => {

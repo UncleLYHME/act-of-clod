@@ -1,3 +1,5 @@
+import type { RailPlan } from '../game/rail-guide.ts'
+import type { Electric } from '../world/transit/electric.ts'
 import { lines, stationAt, type Line, type Stop } from '../world/transit/lines.ts'
 
 const INK = '#1c2444', PAPER = '#fff4d7', TAU = Math.PI * 2
@@ -22,9 +24,77 @@ for (const line of lines) for (const stop of line.stops) {
   if (other && mate) pairs.push([railPoint(line, stop), railPoint(other, mate), stop.name])
 }
 
+const GOLD = '#ffd447'
+
+/** A little side view, with two paper windows and a pointed leading
+ * cab. During a reversal, follow the car's motion until it stops. */
+function carriage(c: CanvasRenderingContext2D, train: Electric, size: number) {
+  const { at, run } = train
+  const sign = Math.sign(run.speed) || run.direction
+  c.save()
+  c.translate(at.x, at.z)
+  c.rotate((run.line.across ? 0 : Math.PI / 2) + (sign < 0 ? Math.PI : 0))
+  c.scale(size, size)
+  c.beginPath()
+  c.moveTo(-8, -4.2)
+  c.lineTo(5, -4.2)
+  c.lineTo(9, 0)
+  c.lineTo(5, 4.2)
+  c.lineTo(-8, 4.2)
+  c.closePath()
+  c.lineWidth = 4.6
+  c.strokeStyle = PAPER
+  c.stroke()
+  c.lineWidth = 2.1
+  c.strokeStyle = INK
+  c.stroke()
+  c.fillStyle = colour(run.line)
+  c.fill()
+  c.fillStyle = PAPER
+  for (const x of [-6, -1]) c.fillRect(x, -2.2, 3.4, 3.5)
+  c.fillStyle = GOLD
+  c.fillRect(4, -1.5, 2, 3)
+  c.restore()
+}
+
+/** Ink runs exactly from the lift or moving car to the next change.
+ * The arrows are spaced in screen pixels, even on a short phone. */
+function rideInk(c: CanvasRenderingContext2D, px: number, rail: RailPlan) {
+  for (const { line, from, to } of rail.tracks) {
+    const length = Math.abs(to - from) / px
+    if (length < 1) continue
+    c.save()
+    c.translate(line.across ? from : line.axis, line.across ? line.axis : from)
+    c.rotate((line.across ? 0 : Math.PI / 2) + (to < from ? Math.PI : 0))
+    c.scale(px, px)
+    c.beginPath()
+    c.moveTo(0, 0)
+    c.lineTo(length, 0)
+    c.lineWidth = 7
+    c.strokeStyle = INK
+    c.stroke()
+    c.lineWidth = 4.5
+    c.strokeStyle = GOLD
+    c.stroke()
+    const count = Math.max(1, Math.round(length / 54))
+    c.lineWidth = 1.9
+    c.strokeStyle = INK
+    for (let i = 0; length > 22 && i < count; i++) {
+      const x = length * (i + .5) / count
+      c.beginPath()
+      c.moveTo(x - 1.8, -2)
+      c.lineTo(x + .7, 0)
+      c.lineTo(x - 1.8, 2)
+      c.stroke()
+    }
+    c.restore()
+  }
+}
+
 /** Selected rail layer: three coloured services with paper-cut casings,
  * interchange capsules, stop rings and, when zoomed, guides to the lifts. */
-export function railInk(c: CanvasRenderingContext2D, scale: number, local: boolean): void {
+export function railInk(c: CanvasRenderingContext2D, scale: number, local: boolean,
+  trains: readonly Electric[], rail?: RailPlan, labels?: { except?: string }): void {
   const px = 1 / scale
   const core = local ? 1.8 : 3, halo = local ? 3.5 : 5.6
   const r = local ? 2.6 : 3.25
@@ -48,6 +118,8 @@ export function railInk(c: CanvasRenderingContext2D, scale: number, local: boole
     c.lineWidth = core * px
     c.stroke()
   }
+
+  if (rail) rideInk(c, local ? px * .56 : px, rail)
 
   // Walking-lift links stay hidden until the map is opened out.
   if (scale >= 1.5) for (const line of lines) {
@@ -79,14 +151,14 @@ export function railInk(c: CanvasRenderingContext2D, scale: number, local: boole
   }
 
   // One shared capsule encases both platform rings at each interchange.
-  for (const [a, b] of pairs) {
+  for (const [a, b, name] of pairs) {
     c.beginPath()
     c.moveTo(a.x, a.z)
     c.lineTo(b.x, b.z)
     c.strokeStyle = INK
     c.lineWidth = 2 * plateOuter * px
     c.stroke()
-    c.strokeStyle = PAPER
+    c.strokeStyle = rail?.changes.includes(name) ? GOLD : PAPER
     c.lineWidth = 2 * plate * px
     c.stroke()
   }
@@ -101,7 +173,8 @@ export function railInk(c: CanvasRenderingContext2D, scale: number, local: boole
       c.strokeStyle = lineColour; c.lineWidth = r * .6 * px; c.stroke()
     }
   }
-  if (local || scale < .62) { c.restore(); return }
+  for (const train of trains) carriage(c, train, (local ? .38 : scale < .4 ? .68 : 1) * px)
+  if (!labels || scale < .28) { c.restore(); return }
 
   // Labels sit opposite their lift side so dotted walks stay clear. The two
   // interchanges get hand-set positions outside their capsules.
@@ -111,7 +184,10 @@ export function railInk(c: CanvasRenderingContext2D, scale: number, local: boole
   c.fillStyle = INK
   const seen = new Set<string>()
   for (const line of lines) for (const stop of line.stops) {
-    if (seen.has(stop.name)) continue
+    if (seen.has(stop.name) || stop.name === labels.except) continue
+    // Label the changes first. The ends appear when their destination
+    // boards fit, then the local stops as the player zooms in.
+    if (scale < .62 && !stop.change && (scale < .4 || stop !== line.stops[0] && stop !== line.stops.at(-1))) continue
     seen.add(stop.name)
     let x: number, z: number, align: CanvasTextAlign, baseline: CanvasTextBaseline
     const pair = pairs.find(p => p[2] === stop.name)

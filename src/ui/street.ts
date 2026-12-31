@@ -123,6 +123,7 @@ export class Street {
     this.stamp = Math.max(0, this.stamp - dt)
     const inside = !drive.car && g.inside, tower = !drive.car && g.tower, roof = !drive.car && g.roof
     const plan = !!(inside || tower || roof)
+    const trail = g.target && !plan ? g.trail : null
     if (this.node.hidden || !!this.rooms !== plan || (this.owed -= dt) <= 0) {
       if (tower) this.rooms = drawTower(this.canvas, g, tower)
       else if (inside) this.rooms = drawFloor(this.canvas, g, inside)
@@ -132,14 +133,13 @@ export class Street {
       } else {
         if (this.rooms) this.canvas.setAttribute('aria-label', OUTSIDE)
         this.rooms = ''
-        drawMap(this.canvas, g, 'local')
+        drawMap(this.canvas, g, 'local', undefined, trail)
       }
       this.owed = 1 / 24
     }
     this.node.hidden = false
     this.node.classList.toggle('indoors', plan)
     this.speed.hidden = !drive.car || drive.busy || !g.gear
-    const trail = g.target && !plan ? g.trail : null
     this.aim.hidden = !g.target || plan || trail?.metres === 0 || g.metres(g.target) < 2
     const done = g.count === g.addresses.length
     this.node.classList.toggle('filed', this.stamp > 0 || done && !plan)
@@ -183,14 +183,15 @@ export class Street {
     if (g.target && !this.aim.hidden) {
       const via = trail?.via
       const distance = g.metres(g.target), remaining = trail?.metres ?? distance
-      this.destination.copy(via?.entry ?? g.door(g.target))
-      this.near = via ? this.destination.distanceTo(g.at) < 12 : distance < 23 && remaining < distance + 4
+      const lift = trail?.rail?.lift
+      this.destination.copy(via?.entry ?? lift?.front ?? g.door(g.target))
+      this.near = via || lift ? this.destination.distanceTo(g.at) < 12 : !trail?.rail && distance < 23 && remaining < distance + 4
       this.destination.y += 1.4
       const service = g.target.building ? null : g.target.symbol === 'repairs' ? this.wrench : g.target.symbol === 'fuel' ? this.pump : g.target === g.customs ? this.customs : null
       if (!via && service) {
         if (this.marker.firstChild !== service) this.marker.replaceChildren(service)
       } else label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
-      this.pointer.style.transform = `rotate(${bearing(g)}deg)`
+      this.pointer.style.transform = `rotate(${bearing(g, trail)}deg)`
       const stop = !g.target.building && g.driveUp ? g.target.symbol : null
       const next = stop === 'post' || stop === 'ices' || stop === 'taxi' ? g.town.districts[stop].current : null
       label(this.stop, next?.name ?? g.target.name)
@@ -274,6 +275,8 @@ export class Street {
     if (counter) return counter
     const park = !drive.car && g.town.playground.hint(g.at)
     if (park) return park
+    // Let the lift itself explain when to enter and leave the cabin.
+    if (trail?.rail && !trail.rail.lift) return trail.rail.hint
     const train = !drive.car && (g.town.east.transit.hint(g.at) ?? g.town.railway.hint(g.at))
     if (train) return train
     const horn = !drive.car && g.town.stunts.stand.hint(g.at)
@@ -289,9 +292,9 @@ export class Street {
     const errand = !drive.car && g.town.districts.hint(g.at)
     if (errand) return errand
     if (g.target) {
-      const trail = g.trail
       if (trail?.park) return 'Park and get out'
       if (!drive.car && trail?.via) return 'Through ' + trail.via.shop.name
+      if (trail?.rail) return trail.rail.hint
       if (g.target === g.lookout) return 'Ring the bell'
       if (g.room) return roomName(g.room)
       if (!g.target.building && g.metres(g.target) < 9) return drive.car && !g.driveUp ? 'Park and get out' : g.target.tip

@@ -1,7 +1,7 @@
 // Test the other interchange, both directions on the stairs, a jump in
 // a moving train and the automatic change of direction at the terminus.
 import { forecourt } from './forecourt.mjs'
-import { rider } from './rail-rider.mjs'
+import { pinStation, rider } from './rail-rider.mjs'
 
 const hz = Number(process.argv[2] ?? 60)
 await forecourt(hz, async (page, shot) => {
@@ -20,6 +20,8 @@ await forecourt(hz, async (page, shot) => {
     need(Math.abs(p.y - lines[0].floor - .88) < .04, 'bad south stairs ' + info())
     return info()
   }))
+  await pinStation(page, 'Ladd’s Gardens')
+  await page.evaluate(() => { bay.expectRoute('Up the stairs to Twentieth') })
   await shot('pine-transfer')
   console.log('south', await page.evaluate(() => {
     const { park, walk, look, board, lines, need, g, wait, tap, info, w } = bay
@@ -61,15 +63,21 @@ await forecourt(hz, async (page, shot) => {
   await shot('twentieth-aisle')
   console.log('terminus', await page.evaluate(() => {
     const { park, lines, until, board, p, need, w, info, walk } = bay
+    bay.expectRoute('Get off at Ladd’s Gardens')
     board(park, 4)
+    bay.expectRoute('Get off here · Ladd’s Gardens')
     need(park.aboard(p) && w.grounded, 'lost rider at Ladd’s Gardens ' + info())
     until(() => park.run.speed > 10, 10, 'no departure')
+    bay.expectRoute('Stay aboard · Return toward Flanders Heights')
     board(park, 5)
+    bay.expectRoute('Ride to Ladd’s Gardens')
     need(park.run.direction === -1 && park.run.next.name === 'Ladd’s Gardens', 'no return service')
     const z = lines[2].stops[5].at
     walk(808, z)
     walk(804.74, z)
     need(!park.aboard(p) && w.grounded, 'missed platform ' + info())
+    need(bay.g.guide.target?.name === 'Ladd’s Gardens', 'a missed stop cleared the pin')
+    bay.expectRoute('Board for Flanders Heights')
     return info()
   }))
   await shot('grant-street')

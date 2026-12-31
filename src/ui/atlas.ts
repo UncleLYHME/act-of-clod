@@ -356,7 +356,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   if (!local || x < 165) townInk(c, g, area)
   if (local && x > 32) {
     cityBase(c)
-    railInk(c, scale * .58, true)
+    railInk(c, scale * .58, true, g.town.east.transit.trains, trail?.rail)
   }
   directions(c, g, wide ? 2.4 : local ? g.gear ? 1.2 : 1 : 1.39, trail)
   const clock = g.lookout.front

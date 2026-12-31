@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 
+- Pick a station under **M → City → Trains**. Follow the gold arrows, check the destination on the platform and watch for your change. Miss your stop and the directions update on the way back.
 - On portrait phones, the seat and camera controls leave the steering wheel and speedometer in view.
 - Open **M → City** for both banks. Search 674 new addresses by street or business, tap a roof to pin its door, or choose **Trains**, **Services** or **Jobs**. Zoom in for street names and house numbers.
 - Choose **Fuel** or **Repairs** for a nearby stop on your bank. On a shift, open **Jobs** to see the next pickup, order or collection.

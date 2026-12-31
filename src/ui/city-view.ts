@@ -235,16 +235,19 @@ export class CityView {
     if (f.x - f.w / (2 * f.scale) < 145) townInk(c, g, 'city')
     cityBase(c)
     if (f.scale >= 1.4) blocksInk(c, { x: f.x, z: f.z, w: f.w / (2 * f.scale), h: f.h / (2 * f.scale) })
-    if (tab === 'Trains' && !searching) railInk(c, f.scale, false)
+    const focus = lit ?? g.target
+    const rail = this.trail?.rail
+    const transit = tab === 'Trains' && !searching
+    if (transit || rail) railInk(c, f.scale, false, g.town.east.transit.trains, rail,
+      transit ? { except: focus?.name } : undefined)
     directions(c, g, 1.78 / f.scale, this.trail)
     c.restore()
     this.marks = pins(f, g, this.rows, tab, searching)
-    if (tab !== 'Trains' || searching) lettering(c, f, this.marks, searching)
+    if (!transit) lettering(c, f, this.marks, searching)
     if (!searching && tab === 'Jobs') jobDots(c, g, f)
-    if (!searching && tab !== 'Trains' && tab !== 'Buildings' && this.factor < 4.5) districts(c, f, this.marks)
+    if (!searching && !transit && tab !== 'Buildings' && this.factor < 4.5) districts(c, f, this.marks)
     drawPins(c, this.marks, g, lit)
     player(c, f, g)
-    const focus = lit ?? g.target
     if (focus) caption(c, f, this.marks, g, focus)
     if (f.w >= 305 && f.h >= 200 && !this.marks.some(m => m.size && m.x > f.w - 120 && m.y < 36))
       scaleBar(c, f)

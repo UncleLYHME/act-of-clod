@@ -1,5 +1,5 @@
 import { clamp } from '../../core/math.ts'
-import type { Line, Side } from './lines.ts'
+import type { Line, Side, Stop } from './lines.ts'
 
 const OPEN = .68, CLOSE = .9, DWELL = 5.2
 const ACCEL = 5.5, BRAKE = 7.5
@@ -43,6 +43,16 @@ export class Headway {
 
   private depart(i: number, side: Side) {
     return i === 0 ? 1 : i === this.line.stops.length - 1 ? -1 : side
+  }
+
+  /** A direction has already been chosen, or the next arrival will
+   * depart that way. Don't ask for a second press while it's coming. */
+  expected(stop: Stop, terminal: Stop): boolean {
+    if (this.phase !== 'running' && this.here === stop) return this.phase !== 'closing' && this.end === terminal
+    if (this.line.stops[this.request] !== stop) return false
+    const side = this.phase === 'running' ? this.direction : stop.at > this.position ? 1 : -1
+    const outgoing = this.depart(this.request, this.picked ?? side)
+    return this.line.stops.at(outgoing > 0 ? -1 : 0) === terminal
   }
 
   /** Buttons under the canopy let the player choose the other direction

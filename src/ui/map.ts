@@ -241,8 +241,8 @@ function floorPage(g: Guide, address: Address, at: Inside, back: HTMLButtonEleme
       g.target ? button(g.trial ? 'End route' : 'Clear pin', () => pin(null), { class: 'quiet' }) : h('span', {}, 'Pick a room to pin it.')))
 }
 
-export function bearing(g: Guide): number {
+export function bearing(g: Guide, trail = g.trail): number {
   if (!g.target) return 0
-  const p = g.trail?.aim ?? g.door(g.target)
+  const p = trail?.aim ?? g.door(g.target)
   return direction(Math.atan2(p.x - g.at.x, g.at.z - p.z) - g.heading)
 }

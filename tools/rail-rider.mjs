@@ -37,6 +37,31 @@ export async function rider(page) {
       }
       need(run.index === index && run.door === 1, 'waited for ' + index + ' at ' + info() + ' train ' + run.position)
     }
-    Object.assign(bay, { main, grand, park, lines, p, w, turn, look, walk, point, info, board })
+    const expectRoute = (...options) => {
+      const { trail, target } = g.guide
+      const hint = trail?.rail?.hint
+      need(options.includes(hint), 'expected ' + options.join(' or ') + ', got ' + [hint, target?.name, info()])
+      return trail.rail
+    }
+    Object.assign(bay, { expectRoute, main, grand, park, lines, p, w, turn, look, walk, point, info, board })
   }, lines)
+}
+
+/** Pick a platform from the same directory as a walking player. */
+export async function pinStation(page, name) {
+  const key = async code => {
+    await page.keyboard.press(code)
+    await page.evaluate(() => bay.wait(.08))
+  }
+  await key('m')
+  if (!await page.locator('.city-map').isVisible()) {
+    await page.getByRole('button', { name: 'City', exact: true }).click()
+    await page.evaluate(() => bay.wait(.08))
+  }
+  await page.locator('.city-search').fill(name)
+  await key('Enter')
+  await page.evaluate(name => {
+    const target = bay.g.guide.target
+    bay.need(target?.platform && target.name === name, 'missed station ' + name)
+  }, name)
 }

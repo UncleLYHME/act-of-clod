@@ -145,9 +145,11 @@ Walk into a signed lift. Step off at the top and walk into the middle carriage. 
 
 Morrison crosses the river at Old Town and runs to East Woods. Take the stairs at Grand Square for the Grand line to North Quay or Division. At Pine Park, Twentieth runs between Flanders Heights and Grant Street. The garden railway and its whistle stay in the old town.
 
+Pin one of the 20 platforms at 18 stations under **City → Trains**. The map follows your ride in gold. The compass points to the first lift, then to a direction post, an open gate or the transfer stairs. The line names and termini match the boards. A rider who stays seated past a stop keeps the pin. The directions use the next stop and the train's actual direction, including the automatic reversal at either end.
+
 The [TriMet MAX boarding guide](https://trimet.org/howtoride/max.htm) and [light rail photos](https://trimet.org/max/) informed the platform edge, canopy, destination boards and poles inside the train. All models are original. The stop names and service are fictional.
 
-Run `node --test test/urban-rail.test.ts` for both directions and demand calls. Run `node tools/platforms.mjs 60` for all 20 lifts and the clearances along the track. `node tools/interurban.mjs 60` covers a seated river trip and a change at Grand Square. `node tools/twentieth.mjs 60` covers both directions of the Pine Park stairs, moving inside the train and the turnaround at Grant Street.
+Run `node --test test/urban-rail.test.ts test/rail-guide.test.ts` for all platform pairs, both directions and demand calls. Run `node tools/platforms.mjs 60` for all 20 lifts and the clearances along the track. `node tools/interurban.mjs 60` covers a seated river trip, a phone rotation and a change at Grand Square. `node tools/twentieth.mjs 60` covers both directions of the Pine Park stairs, moving inside the train and missing a stop before the turnaround at Grant Street.
 
 ### Jobs on both banks
 
