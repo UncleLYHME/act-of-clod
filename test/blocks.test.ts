@@ -6,7 +6,7 @@ import { Batch } from '../src/gfx/batch.ts'
 import type { ThingSpec } from '../src/physics/thing.ts'
 import { district } from '../src/world/city/areas.ts'
 import { kerb, offset, STREETS, WALK } from '../src/world/city/avenues.ts'
-import { lots, overlaps, pavement, point, sites, yard } from '../src/world/city/blocks.ts'
+import { type Footprint, lots, overlaps, pavement, point, sites, yard } from '../src/world/city/blocks.ts'
 import { ceiling, opening, structure } from '../src/world/city/buildings.ts'
 import { stock } from '../src/world/city/contents.ts'
 import { reach } from '../src/world/city/extent.ts'
@@ -72,15 +72,19 @@ test('near and distant models share wall openings, pitched roofs and real floors
 
 test('the aisle from each entrance is open and contents remain within their own walls', () => {
   const contents: ThingSpec[] = []
-  const site = { fixtures: new Fixtures(), goods: { of: () => 0, show() {} }, add(spec: ThingSpec) {
+  const site = { fixtures: new Fixtures(), goods: { of: () => 0, show() {}, place() {} }, add(spec: ThingSpec) {
     contents.push(spec)
     const home = { p: new Vector3(...spec.at), q: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), spec.ry ?? 0) }
     return { home, spec, ride() {} }
   } } as unknown as Site
   for (const [i, l] of lots.entries()) {
     contents.length = 0
+    const start = site.fixtures.all.length
     stock(site, l, i)
+    const fixtures = site.fixtures.all.slice(start)
+    assert.ok(fixtures.some(f => f.book || f.machine?.verb), [l.use, l.variant, i].join())
     assert.ok(contents.length >= 5)
+    const solids: (Footprint & { name: string; h: number; y: number })[] = []
     for (const t of contents) {
       const [x, , z] = t.at, yaw = t.ry! - l.ry
       const dx = (x - l.x) * l.cos - (z - l.z) * l.sin
@@ -90,6 +94,15 @@ test('the aisle from each entrance is open and contents remain within their own 
       const [w, , d] = shape.half, c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw))
       assert.ok(Math.abs(dx) + w * c + d * s < l.w / 2 - .22, t.name)
       assert.ok(Math.abs(dz) + w * s + d * c < l.d / 2 - .22, t.name)
+      if (!t.offstage) {
+        const box = { name: t.name, x: dx, z: dz, y: t.at[1], w: 2 * w, d: 2 * d, h: shape.half[1], cos: Math.cos(yaw), sin: Math.sin(yaw) }
+        for (const other of solids) {
+          if (Math.abs(other.y - box.y) + .003 < box.h + other.h) {
+            assert.ok(!overlaps(box, other), [l.use, l.variant, box.name, other.name].join())
+          }
+        }
+        solids.push(box)
+      }
       if (dz >= 0) assert.ok(Math.abs(dx) - w * c - d * s > .8, t.name)
     }
   }

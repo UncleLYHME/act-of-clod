@@ -33,6 +33,7 @@ export interface FootView {
   nozzle?: boolean
   detail?: number
   inspectPitch?: number
+  counterPitch?: number
   gesture?: number
   carrying?: number
   panorama?: boolean

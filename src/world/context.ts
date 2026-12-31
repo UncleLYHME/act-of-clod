@@ -136,7 +136,7 @@ export class Site {
   }
   tick(h: number): void {
     this.time += h
-    this.fixtures.step()
+    this.fixtures.step(h)
     for (let i = this.timers.length - 1; i >= 0; i--) {
       const t = this.timers[i]
       if (!t || (t.left -= h) > 0) continue

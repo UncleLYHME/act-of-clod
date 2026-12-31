@@ -6,6 +6,7 @@ import type { Lot } from './blocks.ts'
 import { bookRoom } from './bookshop.ts'
 import { display } from './displays.ts'
 import { highrise, lobby } from './highrise.ts'
+import { livingRoom, loadingBay } from './interiors.ts'
 import { HOMES, house } from './houses.ts'
 import { canopyWidth, SHEDS, shed } from './sheds.ts'
 
@@ -122,7 +123,9 @@ export function structure(l: Lot, b?: Batch, draft = false): Shape[] {
 function interior(b: Batch, l: Lot, a: number, c: number, h: number) {
   const home = l.use === 'house', works = l.use === 'shed'
   const paint = home ? 0xffefcf : works ? 0x827570 : 0xf2debe
-  if (l.use === 'shop' && l.variant === 2) bookRoom(b)
+  if (home) livingRoom(b, l.variant)
+  else if (works) loadingBay(b, l.variant)
+  else if (l.use === 'shop' && l.variant === 2) bookRoom(b)
   const band = home ? 0x855138 : works ? 0x343b52 : 0x3d6265
   b.box(a * 2 - .4, .05, c * 2 - .4, 0, h, 0, paint, LOOK.plaster, 0)
     .box(a * 2 - .44, h, .02, 0, h / 2, -c + .224, paint, LOOK.plaster, 0)

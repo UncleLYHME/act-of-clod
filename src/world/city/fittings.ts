@@ -1,3 +1,4 @@
+import { LOOK } from '../../gfx/surface.ts'
 import type { Batch } from '../../gfx/batch.ts'
 import { CONTENTS } from '../../physics/physics.ts'
 import type { Shape } from '../../physics/thing.ts'
@@ -29,4 +30,19 @@ export function fit(s: Site, room: Footprint, right: number, front: number, turn
     skin: { place: (p, q) => s.goods.place(id, p, q), show: on => s.goods.show(id, on) },
     debris: { bit: 'crumb', color: [0xe0ad72, 0x7c5034, 0x725034], n: 14 },
   })
+}
+
+function chair(b: Batch, draft: boolean) {
+  b.box(.555, .086, .542, 0, .447, 0, 0x38565c, LOOK.matte, 0)
+    .box(.584, .286, .065, 0, .823, -.226, 0x20585c, LOOK.paint, 0, { rx: -.113 })
+  for (const e of [-1, 1]) {
+    b.box(.054, .78, .063, .225 * e, .39, -.204, 0xdaac6a, LOOK.wood, 0)
+    b.box(.054, .41, .054, .225 * e, .205, .21, 0xdaac6a, LOOK.wood, 0)
+    if (!draft) b.box(.036, .045, .42, .22 * e, .205, 0, 0xdaac6a, LOOK.wood, 0)
+  }
+}
+
+export function readingChair(s: Site, room: Footprint, x: number, z: number, turn: number) {
+  const t = fit(s, room, x, z, turn, { name: 'Reading chair', size: [.56, .98, .55], model: chair, mass: 9, price: 65 })
+  s.fixtures.add(t, 'seat', 0, 0, .043)
 }

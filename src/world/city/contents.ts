@@ -4,6 +4,12 @@ import type { Site } from '../context.ts'
 import { doorLeaf, doorPaint } from '../joinery.ts'
 import { ITEMS, type ItemKey } from '../rooms/items.ts'
 import type { Tint } from '../rooms/item.ts'
+import { cafe, market, records } from './retail.ts'
+import { office } from './office.ts'
+import { warehouse } from './dispatch.ts'
+import { television } from './entertainment.ts'
+import { pharmacist, florist } from './specialists.ts'
+import { studio } from './studio.ts'
 import { bookshop } from './bookshop.ts'
 import { bookcase } from './stacks.ts'
 import { point, type Footprint, type Lot } from './blocks.ts'
@@ -62,57 +68,33 @@ export function furnish(s: Site, l: Footprint, tone: number) {
   }
 }
 
-const wares: readonly (readonly [ItemKey, ItemKey, ItemKey])[] = [
-  ['breadrack', 'mixer', 'bagels'], ['stock', 'cooler', 'cabinet'],
-  ['bookcase', 'bookpile', 'bookcase'], ['speaker', 'gramophone', 'drums'],
-  ['coffee', 'cake', 'dining'], ['flowers', 'cactus', 'monstera'],
-  ['easel', 'statue', 'easel'], ['stock', 'cheese', 'fishcounter'],
-]
 const study: readonly ItemKey[] = ['bookcase', 'wardrobe', 'desk', 'upright', 'gramophone', 'cabinet', 'desk', 'bookcase']
-const industry: readonly ItemKey[] = ['sawbox', 'sacks', 'engine', 'boxes', 'barrels', 'engine']
 const right = Math.PI / 2
 
 export function stock(s: Site, l: Lot, index: number) {
   const { variant: v } = l, e = index % 2 ? -1 : 1
   const put = furnish(s, l, (v + index) % 4)
   switch (l.use) {
-    case 'house':
-      put('sofa', e * -1.86, -.27, e * right)
-      put('telly', e * 3.31, -.27, -e * right)
+    case 'house': {
+      const sofa = put('sofa', e * -1.86, -.27, e * right)
+      const remote = television(s, put('telly', e * 3.31, -.27, -e * right))
+      const seat = s.fixtures.near(sofa.home.p)?.find(f => f.thing === sofa)
+      if (seat) seat.remote = remote
       put(study[v]!, -e * 2.39, -3.08)
       put(index % 3 ? 'fridge' : 'washer', e * 2.93, -3.21)
       put((v + index) % 3 ? 'armchair' : 'monstera', e * 2.7, 2.55, -e * 2.3)
       break
-    case 'shop': {
-      if (v === 2) return bookshop(s, l, index, put)
-      const stock = wares[v]!
-      put('desk', -2.32, -2.57)
-      put(stock[1], -3, -5.05)
-      put(stock[2], 2.1, -4.95)
-      for (const side of [-1, 1]) {
-        put(stock[0], side * 4.86, -2, -side * right)
-        put(stock[2], side * 4.86, 1.3, -side * right)
-        put(v === 4 ? 'dining' : stock[1], side * 2.55, 2.86)
-      }
-      break
     }
-    case 'office':
-      put('desk', 0, -2.95)
-      put(v % 2 ? 'papers' : 'cabinet', -3.8, -5)
-      put('copier', 4.72, -4.82)
-      put('cooler', -5.5, -.2)
-      put(v === 2 ? 'bigstamp' : 'boardroom', 4.44, -.2, right)
-      for (const side of [-1, 1]) {
-        put('sofa', side * 4.68, 2.28, -side * right)
-        put('monstera', side * 5.4, 4.69)
-      }
-      break
-    case 'shed':
-      for (const side of [-1, 1]) {
-        put(industry[v]!, side * 5.42, -4, -side * right)
-        put('stock', side * 5.94, .74, -side * right)
-        for (const z of [-2.35, .09, 2.58]) put(side === e ? 'boxes' : 'barrels', side * 3.68, z)
-      }
-      break
+    case 'shop': {
+      if (v === 0 || v === 4) return cafe(s, l, put)
+      if (v === 2) return bookshop(s, l, index, put)
+      if (v === 3) return records(s, l, put)
+      if (v === 7) return market(s, l, put, index)
+      if (v === 1) return pharmacist(s, l, put)
+      if (v === 5) return florist(s, l, put, index)
+      return studio(s, l, put, index)
+    }
+    case 'office': return office(s, l, put)
+    case 'shed': return warehouse(s, l, put)
   }
 }

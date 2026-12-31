@@ -56,6 +56,7 @@ export function closestFixture(w: FlingWorld, heading: number, holding?: Volume)
   }
   if (!candidates) return found
   for (const item of candidates) {
+    if (item.kind === 'switch' && (holding || !item.machine?.verb)) continue
     if (item.kind === 'shelf' && (holding ? item.book !== holding : item.book?.location !== 'shelf')) continue
     const { at, yaw, thing } = item
     const dx = at.x - pos.x, dz = at.z - pos.z

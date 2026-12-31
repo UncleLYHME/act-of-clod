@@ -38,6 +38,27 @@ Alder Street Library occupies the corner of 14th and Alder. The stacks, pendant 
 
 For Dust Jacket Books and the other booksellers, compare the wall-to-wall shelves, dark teal and prints at [Mother Foucault’s Bookshop in Portland](https://www.motherfoucaultsbookshop.com/) with the warm wood, arched window and face-up display tables at [Daunt Books in Marylebone](https://dauntbooks.co.uk/shops/marylebone/). The game builds all models from its own geometry and palette. The photos stay out of the build.
 
+## An activity at each address
+
+Face a fitting and use **E**, the B button or the labelled touch button. The player walks the last step and reaches for the control. A clear view of the target is required until the hand touches it. **Q** doubles as the television remote from the sofa when both the sofa and television are intact. Each appliance has its own state during a visit to town. A full town reset clears it.
+
+The public photographs below informed proportions, colours and layout. Every fitting is built from game geometry.
+
+| Place | What to try | Reference |
+| --- | --- | --- |
+| Coffee house | Brew, wait for the stream to stop, then drink the espresso. | The slatted bar and pendants at [Coava](https://www.coavacoffee.com/locations) |
+| Bakeshop | Bake a tray, then eat the rolls one at a time. | Menu boards and wood counters at [Grand Central Bakery](https://www.grandcentralbakery.com/all-locations) |
+| Pharmacy | Check the meter with an uninjured character and again after a hard fall. A walk does not heal injuries. | The white aisles and timber at [Brooklyn Pharmacy](https://brooklynpharmacyrx.com/) |
+| Flower shop | Turn on the tap, watch the shoot bloom, prune and try another colour. | The trailing greenery, pottery and sink at [Pistils Nursery](https://pistilsnursery.com/) |
+| Record shop | Play the record and stop it, or wait for it to finish. | Red overhead panels, pendant bulbs, sleeve displays and bins at [Jackpot Records](https://jackpotrecords.com/pages/about-us) |
+| Art supplies | Paint the river bridge, wash the easel and paint at a different time of day. | Studio worktables at [Radius](https://www.radiusstudio.org/) and sculpture displays at the [Portland Art Museum](https://www.portlandartmuseum.org/) |
+| Grocer | Weigh the apples. Watch the needle change as each apple is eaten. | Colour bands and produce baskets at [Portland Farmers Market](https://www.portlandfarmersmarket.org/) |
+| House | Sit down, watch the weather forecast and change channels for the derby. | Woven rugs and mushroom lamps at [Schoolhouse](https://www.schoolhouse.com/) |
+| Office | Run the copier and pull out the jammed pages. | Group seating, prints, suspended lights and exposed ducts at [Kiln Portland](https://kiln.com/communities/portland/) |
+| Freight shed | Start and stop the belt. Try putting something else on it once the load is off. | Timber crates and handling gear at the [Port of Portland](https://www.portofportland.com/Marine) |
+
+Run `node --test test/{blocks,business,reading,sitting}.test.ts` after rearranging furniture. These check every parcel for overlaps and trace a clear route to each fixture in each distinct layout. Use `node tools/business.mjs 60` with the local dev server for the actual hand and camera. Pass 30 or 120 to check other input rates.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

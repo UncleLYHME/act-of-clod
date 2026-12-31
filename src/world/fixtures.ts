@@ -1,3 +1,4 @@
+import type { Machine } from './city/machine.ts'
 import type { Volume } from './city/lending.ts'
 import { Vector3 } from 'three'
 import type { Thing } from '../physics/thing.ts'
@@ -9,7 +10,9 @@ export interface Fixture {
   thing: Thing
   at: Vector3
   yaw: number
-  kind: 'seat' | 'shelf' | 'pickup'
+  kind: 'seat' | 'shelf' | 'pickup' | 'switch'
+  machine?: Machine
+  remote?: { receiver: Machine; press(): void }
   book?: Volume
 }
 
@@ -20,7 +23,10 @@ export class Fixtures {
   readonly loose = new Set<Volume>()
   private readonly shelves: Fixture[] = []
 
-  step() {
+  readonly running = new Set<Machine>()
+
+  step(h = 0) {
+    for (const controller of this.running) controller.step(h)
     for (const shelf of this.shelves) {
       if (shelf.thing.displaced && shelf.book?.location === 'shelf') shelf.book.spill()
     }

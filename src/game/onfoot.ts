@@ -112,7 +112,7 @@ export class OnFoot implements Encounters {
 
   get reach() {
     if (this.hook.active) return this.hook.hand
-    return this.carry?.reach ?? this.panels.reach ?? this.pushCar.reach ?? this.fuel.reach ?? this.doorway.reach ?? this.visit.reader?.hand ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
+    return this.carry?.reach ?? this.panels.reach ?? this.pushCar.reach ?? this.fuel.reach ?? this.doorway.reach ?? this.visit.operator?.hand ?? this.visit.reader?.hand ?? this.mowing.reach ?? this.smack.reach ?? this.wave.reach
   }
 
   aim(heading: number): number | undefined {
@@ -134,14 +134,14 @@ export class OnFoot implements Encounters {
     return this.peal > 0 && this.w.town.tower.board.open && this.highDive
   }
 
-  constructor(w: FlingWorld, gear: Gear, wear: Wear, hook: Grapple, then: Consequences) {
+  constructor(w: FlingWorld, gear: Gear, wear: () => Wear, hook: Grapple, then: Consequences) {
     this.w = w
     this.hook = hook
     this.gear = gear
     this.then = then
     this.exitWalk = new ExitWalk(w.town.buildings)
     this.doorway = new Doorway(w)
-    this.visit = new Visit(w)
+    this.visit = new Visit(w, wear)
     this.drive = new Drive(w, this.doorway.pass)
     this.mowing = new Mowing(w)
     this.panels = new OpenPanel(w)
@@ -152,7 +152,7 @@ export class OnFoot implements Encounters {
     this.me.spring = gear.spring
     this.me.glide = clamp(gear.glide, -0.3, 0.8)
     this.me.grip = w.ragdoll.grip
-    this.favour(wear)
+    this.favour(wear())
   }
   /** Legs that have had a day of it. */
   favour(wear: Wear): void {
@@ -165,7 +165,8 @@ export class OnFoot implements Encounters {
   }
 
   control(c: Controls, heading: number, dt: number): void {
-    this.stairHeading = this.visit.focus = undefined
+    this.stairHeading = undefined
+    this.visit.look(c)
     if (this.visit.busy) {
       this.visit.control(c, heading, this.doorway.busy || !!this.doorway.reach || this.doorway.pass.moving)
       this.walk = { ...steer(c.x, c.y, heading), jump: false, run: 0, pose: null }

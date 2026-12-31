@@ -2,9 +2,9 @@
 
 ## 2026-12-30
 
+- Try **E** at a shop counter. Brew espresso, bake bread, weigh apples, grow a flower, paint a picture, play a record or check your injuries. Load the freight belt at the port, unjam the office copier or change the channel with **Q** from the sofa.
 - Borrow a book from Alder Street Library, the bookshops or a living room. Press **E** at a shelf, **Q** to read and turn pages, then **E** to close it. Sit with it, put it back or press **G** to throw it. You can find the same book where it lands.
 - Walk up to a sofa or armchair and press **E** to sit. Look around, then move or press **E** again to get up.
-
 - Walk into the houses around Ladd’s Gardens, nose through the bookshops and office lobbies on Grand or back a van into the open loading bays at Port Excess. Front doors swing, panes break and the furniture comes loose.
 - Head east from the loop. Cross the river on the teal truss by the harbour, the blue suspension bridge past the parkway or the red arch by the fair. There’s a footway on both sides of each bridge.
 - Open **M → Tune** and park on the gold circle at Clod Customs. Press **Q** to try paint, rims, spoilers and engine upgrades. Check the bill before fitting them. The Custard respray is on the house.

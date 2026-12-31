@@ -240,7 +240,7 @@ export class Fling implements Shaken {
   private up(at: THREE.Vector3, yaw: number, lying: boolean): void {
     const { walker, sound } = this.w
     walker.start(at, yaw, lying)
-    this.foot = new OnFoot(this.w, this.gear, this.worn, this.hook, {
+    this.foot = new OnFoot(this.w, this.gear, () => this.worn, this.hook, {
       crash: (part, t, speed, v) => this.barge(part, t, speed, v),
       topple: (v, bruised) => this.topple(v, bruised),
       push: (t) => this.blame.push(t),

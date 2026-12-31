@@ -225,7 +225,8 @@ export class Rig {
     this.view = null
     this.hole(null, 0)
     this.peep = 0
-    const want = this.idle > 0.32 && !this.calm && slope ? slope * (slope > 0 ? 0.37 : 0.56) : 0
+    const want = this.idle <= .32 || this.calm ? 0 : walk.counterPitch !== undefined ? walk.counterPitch - this.pitch
+      : slope ? slope * (slope > 0 ? .37 : .56) : 0
     this.incline = damp(this.incline, want, 6, dt)
     if (!this.calm && this.idle > 1.3) this.pitch = damp(this.pitch, this.shoulder.restPitch(this.pitch, walk.lookout), walk.lookout ? 5 : 2, dt)
     const pitch = clamp(this.pitch + this.incline - this.shoulder.dip, -1.32, 0.87)

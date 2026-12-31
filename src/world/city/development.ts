@@ -4,6 +4,8 @@ import type { Thing } from '../../physics/thing.ts'
 import { place, type Site } from '../context.ts'
 import { address, gap, lots, type Lot } from './blocks.ts'
 import { ceiling, opening, structure } from './buildings.ts'
+import { meetingRoom } from './interiors.ts'
+import { shopWalls } from './shopwalls.ts'
 import { buildLibrary } from './library.ts'
 import { venues, type Venue } from './venues.ts'
 import { lettering } from './lettering.ts'
@@ -41,6 +43,14 @@ export class EastBank implements Entrances {
       const key = 'east-' + [use, v, floors].join('-')
       s.goods.of(key, b => structure(l, b), [x, 0, z], ry, b => structure(l, b, true))
       s.add({ name, nature: 'fixed', cover: 'building', value: 530, at: [x, 0, z], ry, shapes: structure(l) })
+      if (use === 'shop' && v !== 2) {
+        s.goods.of('shop-decor-' + v, b => shopWalls(b, v), [x, 0, z], ry,
+          b => b.box(11.2, .025, 11.2, 0, .01, 0, 0xceae80, LOOK.wood, 0))
+      }
+      if (use === 'office') {
+        s.goods.of('office-decor-' + v, b => meetingRoom(b, v), [x, 0, z], ry,
+          b => b.box(3.178, .008, 5.528, 0, .029, 1.436, 0xa68065, LOOK.matte, 0))
+      }
       approach(s, l)
       const to = place(x, z, ry)
       if (use !== 'shed') {

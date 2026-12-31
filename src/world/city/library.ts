@@ -4,7 +4,7 @@ import { LOOK, type Look } from '../../gfx/surface.ts'
 import type { Shape } from '../../physics/thing.ts'
 import { place, type Site } from '../context.ts'
 import { entrance, furnish, type Entrances } from './contents.ts'
-import { fit } from './fittings.ts'
+import { fit, readingChair } from './fittings.ts'
 import { readingRoof } from './readingroof.ts'
 import { libraryDesk, studyTable } from './readingroom.ts'
 import { bookcase } from './stacks.ts'
@@ -69,21 +69,6 @@ export function libraryShell(b?: Batch, draft = false) {
   }
   shapes.push(...readingRoof(b, draft))
   return { shapes, panes }
-}
-
-function chair(b: Batch, draft: boolean) {
-  b.box(.555, .086, .542, 0, .447, 0, 0x38565c, LOOK.matte, 0)
-    .box(.584, .286, .065, 0, .823, -.226, TEAL, LOOK.paint, 0, { rx: -.113 })
-  for (const e of [-1, 1]) {
-    b.box(.054, .78, .063, .225 * e, .39, -.204, OAK, LOOK.wood, 0)
-    b.box(.054, .41, .054, .225 * e, .205, .21, OAK, LOOK.wood, 0)
-    if (!draft) b.box(.036, .045, .42, .22 * e, .205, 0, OAK, LOOK.wood, 0)
-  }
-}
-
-export function readingChair(s: Site, room: typeof library, x: number, z: number, turn: number) {
-  const t = fit(s, room, x, z, turn, { name: 'Reading chair', size: [.56, .98, .55], model: chair, mass: 9, price: 65 })
-  s.fixtures.add(t, 'seat', 0, 0, .043)
 }
 
 function tree(b: Batch, draft: boolean) {

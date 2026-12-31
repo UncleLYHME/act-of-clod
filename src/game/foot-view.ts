@@ -18,8 +18,19 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   if (foot.drive.car) return
   const { pos } = walker, { yaw } = rig, { doorway } = foot
   if (foot.sitting) {
+    const set = foot.visit.remote?.receiver
+    if (set && set.verb !== 'TV on') {
+      target.copy(pos).lerp(set.at, .45)
+      target.y += .85
+      return { at: pos, slope: null, seated: true, detail: .82, sidestep: .142, inspectPitch: -.14,
+        turnTo: Math.PI - foot.sitting.seat.yaw }
+    }
     target.copy(pos).y += .49
     return { at: pos, slope: null, seated: true, detail: .78, sidestep: .32, inspectPitch: -.228 }
+  }
+  const use = foot.visit.counter(yaw)
+  if (use && !foot.drive.busy && !foot.hook.active && !doorway.busy) {
+    return { at: pos, slope: 0, counterPitch: use.pitch, turnTo: use.yaw }
   }
   const counter = town.districts.watch(pos, yaw)
   const boat = town.districts.boatyard.view(pos, yaw)
