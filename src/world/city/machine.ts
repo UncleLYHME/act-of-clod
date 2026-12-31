@@ -77,7 +77,10 @@ export class Machine {
   eyeLevel: number
   /** A result away from the button, such as the patch of water where the ducks gather. */
   watch?: Vector3
-  verb: string | undefined
+  /** A remote control requires its target as well as the switch itself. */
+  available?: () => boolean
+  private action: string | undefined
+  get verb() { return !this.available || this.available() ? this.action : undefined }
   private readonly original: string
   private motion?: (seconds: number, h: number) => void
   private elapsed = 0
@@ -91,7 +94,7 @@ export class Machine {
     this.s = s
     this.tip = tip
     this.eyeLevel = y
-    this.verb = this.original = verb
+    this.action = this.original = verb
     this.at = thing.home.p.clone()
     this.turn = thing.home.q.clone()
     this.height = this.at.y - .018
@@ -141,7 +144,7 @@ export class Machine {
 
   run(motion: (seconds: number, h: number) => void, interrupt?: string) {
     this.elapsed = 0
-    this.verb = interrupt
+    this.action = interrupt
     this.motion = motion
     this.s.fixtures.running.add(this)
     motion(0, 0)
@@ -169,6 +172,6 @@ export class Machine {
     this.motion = undefined
     this.tool?.show(false)
     this.tool = undefined
-    this.verb = next
+    this.action = next
   }
 }

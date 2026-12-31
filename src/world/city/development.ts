@@ -8,6 +8,7 @@ import { meetingRoom } from './interiors.ts'
 import { shopWalls } from './shopwalls.ts'
 import { buildLibrary } from './library.ts'
 import { farmersMarket, underCanvas } from './farmers.ts'
+import { cargoYard } from './port.ts'
 import { Parks } from './parks.ts'
 import { buildCivic } from './civic.ts'
 import { hangGallery } from './gallery.ts'
@@ -94,6 +95,7 @@ export class EastBank implements Entrances {
     }
     yield
     farmersMarket(s)
+    cargoYard(s)
   }
 
   covered(p: Vector3) { return this.parks.covered(p) || underCanvas(p) || !!this.inside(p) }

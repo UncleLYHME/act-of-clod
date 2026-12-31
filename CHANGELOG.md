@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Work the crane at Port Excess. Lift a container off the river barge, stop it in mid-air, or clear the landing and send it back.
 - Shop under the six striped canopies at Alder Street Market. Follow a coffee with a bun, weigh fruit, grow a flower, play a record or borrow a paperback.
 - Stroll through Pine Park. Feed the ducks, try the drum kit and upright piano, turn the water on and off at the splash pad or sit at a picnic table. Visit Rose Circle for a dip in the fountain. You can sit on memorial benches on either bank too.
 - Walk out the back of Pine Park School and cross the road for five-a-side. The school and the original pitch keep separate scores.

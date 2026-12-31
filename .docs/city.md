@@ -84,6 +84,12 @@ Walk from 2nd to 3rd between Alder and Stark. The rows of white pop-up canopies,
 
 Run `node tools/farmers.mjs 60` to cross the market and try all six stalls. `node tools/market.mjs` checks the original fish market across town.
 
+### Port Excess
+
+Find the amber control stand under the crane south of Hawthorne Bridge. Use **E** to unload, stop, resume or reload. The spreader travels along the truss once the red container clears the stone wall. Leave something in the striped bay to stop the descent. The crane keeps the same load until a collision takes it off the lines. Knocking the controls loose disconnects the winch.
+
+The portal legs, triangular truss, painted containers and loading apron draw on [Port of Portland marine terminal photos](https://www.portofportland.com/Marine). Run `node --test test/port.test.ts` with Rapier and `node tools/quay.mjs 60` to try it from the ground.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

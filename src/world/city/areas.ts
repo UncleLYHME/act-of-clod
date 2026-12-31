@@ -7,6 +7,7 @@ export function district(x: number, z: number): string {
     if (Math.abs(z - BRIDGES[0]) <= RIVER.edge) return 'Burnside Bridge'
     if (Math.abs(z - BRIDGES[1]) <= RIVER.edge) return 'Morrison Bridge'
     if (Math.abs(z - BRIDGES[2]) <= RIVER.edge) return 'Hawthorne Bridge'
+    if (x >= 188 && z >= 140 && z <= 204) return 'Port Excess'
     return x < RIVER.x ? 'West Embankment' : 'East Esplanade'
   }
   if (x < 392 && (z < -148 || z > 108)) return 'Port Excess'
