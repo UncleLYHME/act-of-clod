@@ -21,7 +21,7 @@ import type { Room } from './rooms/deal.ts'
 import type { Decor } from './rooms/decor.ts'
 import type { Put } from './rooms/layout.ts'
 import { ITEMS, type ItemKey } from './rooms/items.ts'
-import type { Tint } from './rooms/item.ts'
+import { furnitureBounce, type Tint } from './rooms/item.ts'
 import { board } from './signage.ts'
 import { LOOK } from '../gfx/surface.ts'
 import type { BuildingSpec, Tenants } from './specs.ts'
@@ -86,8 +86,6 @@ const DOORPLATE: Record<Tenants, string> = { flats: 'Flat', offices: 'Suite', ho
 
 /** How close you have to be for the furniture to explode at you. */
 const GUEST = 7
-/** Any bouncier and a trampoline left alone jumps higher every time, until it leaves through a wall. */
-const LIVELY = 0.7
 
 let suites = -1, doors = 1
 
@@ -388,7 +386,7 @@ export class Shell {
     const id = s.goods.of(it.build.length > 1 ? `${key}|${tint.join()}` : key, (b) => it.build(b, tint), at, ry, true), cash = it.cash ?? 0, lift = it.lift ?? ((it.bounce ?? 0) > 1 ? 7 : 0)
     const parts = it.parts?.map((part, i) => s.goods.of(`${key}.${i}${part.length > 1 ? '|' + tint.join() : ''}`, b => part(b, tint), at, ry, true))
     const thing = s.add({
-      groups: CONTENTS, name: it.name, cover: it.cover ?? 'contents', value: it.value, nature: 'loose', at, ry, mass: it.mass, friction: 0.5, spring: it.spring, bounce: Math.min(LIVELY, it.bounce ?? 0.2), shapes: it.shapes ?? [{ kind: 'box', half: [hx, hy, hz] }],
+      groups: CONTENTS, name: it.name, cover: it.cover ?? 'contents', value: it.value, nature: 'loose', at, ry, mass: it.mass, friction: 0.5, spring: it.spring, bounce: furnitureBounce(it), shapes: it.shapes ?? [{ kind: 'box', half: [hx, hy, hz] }],
       ...(it.debris ? { debris: it.debris } : {}), ...(it.mark ? { mark: it.mark } : {}),
       skin: { place: (p, q) => s.goods.place(id, p, q), show: (on) => s.goods.show(id, on) },
       // First contact is voiced by onKnock. A second push can still

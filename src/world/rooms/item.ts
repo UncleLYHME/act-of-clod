@@ -48,6 +48,9 @@ export interface Item {
   move?: (display: Display) => void
 }
 
+/** Spring and lift can launch the player. The furniture itself must lose energy on each bounce. */
+export const furnitureBounce = (item: Item): number => Math.min(.7, item.bounce ?? .2)
+
 export const WOOD = 0xb87a44, DARK = 0x33384a, CREAM = 0xf0e6d2, NOTE = 0x7fb069, INK = 0x1d1b2b, STEEL = 0xb9bcc0, GOLD = 0xf2b82a, RED = 0xcf3a2f, LEAF = 0x4f8a45, SKIN = 0xe8b08a
 export const GILT: Look = [0.25, 0.7, 0.25, 0]
 export const BRIGHT = [0xd9674f, 0xf2c23a, 0x5f9fb0, 0x7fb069, 0xe88fb0, 0x9f6fd0] as const

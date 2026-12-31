@@ -3,7 +3,7 @@ import type { Skin, Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import { doorLeaf, doorPaint } from '../joinery.ts'
 import { ITEMS, type ItemKey } from '../rooms/items.ts'
-import type { Tint } from '../rooms/item.ts'
+import { furnitureBounce, type Tint } from '../rooms/item.ts'
 import { cafe, market, records } from './retail.ts'
 import { office } from './office.ts'
 import { warehouse } from './dispatch.ts'
@@ -53,7 +53,7 @@ export function furnishing(s: Site, key: ItemKey, at: readonly [number, number, 
   const id = s.goods.of('east-' + key + (item.build.length > 1 ? tint[0] : ''), b => item.build(b, tint), p, ry,
     b => b.box(w * 1.95, h * 1.96, d * 1.92, 0, 0, 0, tint[0], undefined, 0), range)
   const thing = s.add({ name: item.name, cover: item.cover ?? 'contents', value: item.value, groups: CONTENTS,
-    nature: 'bolted', mass: item.mass, grip: Math.max(9, item.mass * .66), spring: item.spring, bounce: item.bounce ?? .2,
+    nature: 'bolted', mass: item.mass, grip: Math.max(9, item.mass * .66), spring: item.spring, bounce: furnitureBounce(item),
     at: p, ry, shapes: item.shapes ?? [{ kind: 'box', half: item.half }],
     debris: item.debris, skin: skin(s, id), onKnock: item.sound && (t => s.sound.play(item.sound!, { at: t.body.translation() })),
   })

@@ -54,6 +54,15 @@ function room(t: TestContext, use: Lot['use'], variant: number, index = 0) {
   return { m: f?.machine!, w, walker, site, guest, fixtures, say, physics, world, add, run, shown, lot }
 }
 
+test('a loose bakery mixer loses energy on impact like the one in Old Town', t => {
+  const { physics } = room(t, 'shop', 0)
+  const mixer = physics.things.find(o => o.name === 'Dough, escaping')!
+  mixer.loosen()
+  assert.equal(mixer.state, 'loose')
+  assert.ok(mixer.colliders[0]!.restitution() > 0)
+  assert.ok(mixer.colliders[0]!.restitution() <= .7)
+})
+
 test('visible progress, real injury reading, interruption and reset', t => {
   const { m, guest, fixtures, run, say, shown } = room(t, 'shop', 1)
   m.use(guest)
