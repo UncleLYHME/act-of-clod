@@ -11,8 +11,9 @@ import { portal } from './portal.ts'
 import { Flat, Timber } from './flats.ts'
 import { mural, paintedStreet } from './skyline.ts'
 
-import { BORDER, oval, reach, STUDIO } from './layout.ts'
-export { reach, STUDIO } from './layout.ts'
+import { BORDER, oval, STUDIO } from './layout.ts'
+import { axis, depth, LENGTH, reach, rim, SIDES } from './city/extent.ts'
+export { reach, STUDIO }
 
 /** Share of the full width left at height `y`. */
 export const taper = (y: number): number => (y <= STUDIO.wall ? 1 : Math.sqrt(Math.max(0, 1 - ((y - STUDIO.wall) / (STUDIO.top - STUDIO.wall)) ** 2)))
@@ -20,12 +21,12 @@ export const taper = (y: number): number => (y <= STUDIO.wall ? 1 : Math.sqrt(Ma
 const CENTRE = new THREE.Vector3(0, 4, STUDIO.z)
 /** Height of the painted ceiling above a spot on the ground. */
 const ceiling = (x: number, z: number): number => STUDIO.wall + (STUDIO.top - STUDIO.wall) * Math.sqrt(Math.max(0, 1 - reach(x, z) ** 2))
-const RINGS = [-2, 12, 34, 50, 63, 73, 79, 80] as const, SIDES = 92
+const RINGS = [-2, 12, 34, 50, 63, 73, 79, 80] as const
 
 function shell(): { shapes: Shape[]; geometry: THREE.BufferGeometry } {
   const shapes: Shape[] = [], at = (i: number, y: number, out: number): THREE.Vector3 => {
-    const p = oval((i / SIDES) * Math.PI * 2, taper(y))
-    return new THREE.Vector3(p.x, y, p.z).add(new THREE.Vector3(p.x, y > STUDIO.wall ? (y - STUDIO.wall) * 2 : 0, p.z - STUDIO.z).normalize().multiplyScalar(out))
+    const p = rim(i, taper(y))
+    return new THREE.Vector3(p.x, y, p.z).add(new THREE.Vector3(p.x - axis(p.x), y > STUDIO.wall ? (y - STUDIO.wall) * 2 : 0, p.z - STUDIO.z).normalize().multiplyScalar(out))
   }
   const position: number[] = [], index: number[] = []
   RINGS.forEach((y, r) => {
@@ -40,7 +41,7 @@ function shell(): { shapes: Shape[]; geometry: THREE.BufferGeometry } {
     }
   })
   // where all the wedges meet, one lid over the lot
-  shapes.push({ kind: 'box', half: [9, 2, 12], at: [0, STUDIO.top + 1.4, STUDIO.z] })
+  shapes.push({ kind: 'box', half: [LENGTH / 2 + 9, 2, 12], at: [LENGTH / 2, STUDIO.top + 1.4, STUDIO.z] })
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
   geometry.setIndex(index)
@@ -75,7 +76,7 @@ export function studio(s: Site, reflect?: (face: THREE.Mesh) => void): () => voi
   s.scene.add(skyDome(geometry, CENTRE), ...scars)
   // The camera rarely sees even half of the perimeter. The harbour
   // reflection can still use the whole world-space geometry in one pass.
-  const skyline = new Batch(), backing = mural(skyline), relief = scenery(skyline, 'Studio skyline', false)
+  const skyline = new Batch(), backing = mural(skyline, true), relief = scenery(skyline, 'Studio skyline', false)
   s.scene.add(relief)
   reflect?.(relief)
   const bright = (k: number): void => s.events.lights(k)
@@ -94,7 +95,7 @@ export function studio(s: Site, reflect?: (face: THREE.Mesh) => void): () => voi
     onStrike: (_, hit) => {
       if (hit.speed < 6 || (hit.by && hit.by.mass < 20) || s.time < rest) return 0
       rest = s.time + 0.3
-      const out = new THREE.Vector3(-hit.at.x / STUDIO.rx ** 2, hit.at.y > STUDIO.wall ? -(hit.at.y - STUDIO.wall) / (STUDIO.top - STUDIO.wall) ** 2 : 0, -(hit.at.z - STUDIO.z) / STUDIO.rz ** 2).normalize()
+      const out = new THREE.Vector3((axis(hit.at.x) - hit.at.x) / STUDIO.rx ** 2, hit.at.y > STUDIO.wall ? -(hit.at.y - STUDIO.wall) / (STUDIO.top - STUDIO.wall) ** 2 : 0, -(hit.at.z - STUDIO.z) / depth(hit.at.x) ** 2).normalize()
       const m = scars[next % scars.length], chunk = chunks[next % chunks.length]
       next++
       if (m) {
@@ -135,7 +136,7 @@ export function backdrop(s: Site, busy: (x: number, z: number, pad: number) => b
     // clearance for the returns of neighbouring bays and canopies.
     const tangent = Math.hypot(STUDIO.rx * Math.cos(t), STUDIO.rz * Math.sin(t))
     const w = Math.min(r.range(9, 12), tangent * .952 * Math.PI * 2 / 78 - .39), h = r.range(13, 25)
-    if (Math.abs(p.z + 8) < 9 || busy(p.x, p.z, 5)) continue
+    if (p.x > 60 || Math.abs(p.z + 8) < 9 || busy(p.x, p.z, 5)) continue
     const shapes: Shape[] = []
     const at = [p.x, 0, p.z] as const
     const flat = new Flat(s, i, at, p.ry, h)

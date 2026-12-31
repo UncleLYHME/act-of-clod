@@ -28,9 +28,9 @@ export class Glints {
     g.setAttribute('anchor', this.source)
     g.setAttribute('tint', this.tint)
     g.setAttribute('axis', this.axis)
-    const { uGrain, uTime } = surfaceUniforms
+    const { uGrain, uTime, uRoads } = surfaceUniforms
     const m = new THREE.ShaderMaterial({
-      uniforms: { uGrain, uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uGrain, uTime, uRoads }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
       vertexShader: /* glsl */ `
         attribute vec4 anchor, tint, axis;

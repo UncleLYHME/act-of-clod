@@ -108,7 +108,7 @@ function tank(b: Batch, x: number, y: number): void {
 
 /** Low relief on the painted wall. Solid backing all the way through the
  * studio shell, including the steps in the silhouette. */
-export function mural(b: Batch): Shape[] {
+export function mural(b: Batch, openEast = false): Shape[] {
   const r = makeRng(47), detail = makeRng(438), shapes: Shape[] = []
   for (let i = 0; i < 110; i++) {
     const t = (i / 110) * Math.PI * 2 + 0.03, offset = detail.range(0.979, 0.989)
@@ -117,6 +117,7 @@ export function mural(b: Batch): Shape[] {
     const setback = Math.cos(t) < -.936 ? .994 : offset, p = oval(t, setback)
     // The normal distance to the tangent cannot exceed the radial
     // inset along the long axis. Take the backing past that tangent.
+    if (openEast && p.x > 60) continue
     const depth = Math.max(3.2, STUDIO.rz * (1 - setback) + .4)
     // The spacing along the straight sides is wider than at the ends.
     // Overlap at the back so no strip of sky reaches the pavement.

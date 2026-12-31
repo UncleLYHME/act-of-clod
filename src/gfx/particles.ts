@@ -185,7 +185,7 @@ export class Particles {
         it.p.addScaledVector(it.v, dt)
         // Keep the broad base just above the drawn road, kerb or cobbles.
         const floor = bit === 'shard'
-          ? Math.max(footing(it.p.x, it.p.z), footpath(it.p.x, it.p.z) ? .018 : 0) + .04 * it.size + .003
+          ? Math.max(footing(it.p.x, it.p.z, it.p.y - it.v.y * dt), footpath(it.p.x, it.p.z) ? .018 : 0) + .04 * it.size + .003
           : .05
         if (it.p.y < floor && bit !== 'puff') {
           it.p.y = floor

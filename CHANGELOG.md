@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Head east from the loop. Cross the river on the teal truss by the harbour, the blue suspension bridge past the parkway or the red arch by the fair. There’s a footway on both sides of each bridge.
 - Open **M → Tune** and park on the gold circle at Clod Customs. Press **Q** to try paint, rims, spoilers and engine upgrades. Check the bill before fitting them. The Custard respray is on the house.
 - Bring the red Hot hatch or the striped Stunt double to Clod Customs. Fit a nitrous kit under **Boost**, then hold **N** for up to five seconds of extra speed. Release it to save the rest for the next straight.
 - Pick your door to pick your seat. At a stop, **B** moves Gary to the next empty seat. Press **1** to slide behind the wheel. Passengers leave the fuel and pedals alone.

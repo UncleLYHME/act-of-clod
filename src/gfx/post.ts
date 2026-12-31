@@ -18,7 +18,7 @@ const FINISH = {
     tPeople: { value: null as THREE.Texture | null }, tPeopleZ: { value: null as THREE.Texture | null }, passing: { value: false },
     tSoft: { value: null as THREE.Texture | null }, tGlow: { value: null as THREE.Texture | null }, grid: { value: new THREE.Vector2() }, glow: { value: 0 }, shade: { value: 0 },
     worldFromClip: { value: new THREE.Matrix4() }, streetUp: { value: new THREE.Vector4() }, streetEye: { value: new THREE.Vector3() },
-    roadGrain: { value: null as THREE.Texture | null }, reflecting: { value: 0 },
+    uRoads: { value: null as THREE.Texture | null }, roadGrain: { value: null as THREE.Texture | null }, reflecting: { value: 0 },
   },
   vertexShader: FLAT,
   fragmentShader: /* glsl */ `
@@ -289,6 +289,7 @@ export class Post {
     const u = this.uniforms
     u.reflecting.value = surfaceUniforms.uWet.value > .8 && this.quality !== 'low' && !this.bare && camera.position.y > .14 ? 1 : 0
     if (u.reflecting.value) {
+      u.uRoads.value = surfaceUniforms.uRoads.value
       u.roadGrain.value = surfaceUniforms.uGrain.value
       u.streetEye.value.copy(camera.position)
       u.worldFromClip.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)

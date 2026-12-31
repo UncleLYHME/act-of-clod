@@ -5,7 +5,8 @@ import { ClaimView } from '../src/game/claim-view.ts'
 import { Physics, RAPIER } from '../src/physics/physics.ts'
 import { Thing } from '../src/physics/thing.ts'
 import { carSpec } from '../src/world/vehicles.ts'
-import { reach, STUDIO } from '../src/world/layout.ts'
+import { STUDIO } from '../src/world/layout.ts'
+import { LENGTH, reach } from '../src/world/city/extent.ts'
 
 await RAPIER.init()
 
@@ -128,8 +129,8 @@ test('calm keeps a stationary view of the driver side, inside the studio', () =>
   lens.copy(view.eye)
   for (let i = 0; i < 180; i++) view.frame(at, lens, 1 / 60, true)
   assert.ok(lens.equals(view.eye))
-  at.set(STUDIO.rx - 1, 1, STUDIO.z)
-  lens.copy(at).setX(STUDIO.rx)
+  at.set(LENGTH + STUDIO.rx - 1, 1, STUDIO.z)
+  lens.copy(at).setX(LENGTH + STUDIO.rx)
   const edge = new ClaimView(physics)
   edge.frame(at, lens, 1 / 60, true)
   assert.ok(reach(edge.eye.x, edge.eye.z) <= .965)

@@ -41,11 +41,18 @@ const paint = (extra: string, centre = new THREE.Vector3()): THREE.ShaderMateria
 
 /** Painted plaster, with seams and brush strokes if you look closely. */
 export function skyDome(geometry: THREE.BufferGeometry, centre: THREE.Vector3): THREE.Mesh {
+  const origin = centre.clone()
   const m = new THREE.Mesh(geometry, paint(`
     c += warm * smoothstep(.994, .996, dot(d, sun)) * 3.;
     float a = atan(d.x, d.z) * 9., near = 1. - smoothstep(18., 46., length(dir - (cameraPosition - centre)));
     vec2 seam = vec2(abs(fract(a) - .5), abs(fract(dir.y / 7.) - .5)); c *= 1. - .16 * near * max(smoothstep(.012, .004, seam.x), smoothstep(.02, .008, seam.y));
-    c *= 1. + .05 * near * sin(dir.y * 9. + sin(a * 20.) * 2.);`, centre))
+    c *= 1. + .05 * near * sin(dir.y * 9. + sin(a * 20.) * 2.);`, origin))
+  // Keep the studio lamp above the new districts too, without shifting
+  // the painted sun target when the camera is in the original town.
+  m.onBeforeRender = (_r, _s, camera) => {
+    origin.x = Math.max(0, camera.position.x - 96)
+    origin.z = centre.z + Math.sign(camera.position.z) * Math.max(0, Math.abs(camera.position.z) - 180)
+  }
   m.frustumCulled = false
   return m
 }

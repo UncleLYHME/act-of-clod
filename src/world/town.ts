@@ -33,6 +33,7 @@ import { BASIN_Z } from './basin.ts'
 import { barrel, crate, Fuses, gasMain, where } from './bangs.ts'
 import { Grudges } from './grudges.ts'
 import { gnomes, loo, phones } from './hidden.ts'
+import { eastBank } from './city/bridges.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
 import { Park } from './park/park.ts'
@@ -166,6 +167,7 @@ export class Town {
     tunnels(s)
     flies(s)
     parkway(s)
+    eastBank(s)
     this.districts = new Districts(s, spec => this.park(spec), this.harbour.water)
     this.lift = new Lift(s, this.districts.yards)
     this.shopView = speedShop(s, this.districts.yards)

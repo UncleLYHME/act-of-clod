@@ -3,6 +3,9 @@ import { surfaceUniforms } from '../../gfx/surface.ts'
 import { SUN } from '../../gfx/sky.ts'
 import type { Site } from '../context.ts'
 import { COAST, EAST, NORTH, SOUTH, TIDE, shallows } from './chart.ts'
+import { RIVER } from '../city/avenues.ts'
+import { DEPTH } from '../city/extent.ts'
+import { STUDIO } from '../layout.ts'
 import { Reflection } from './reflection.ts'
 
 const WAVES = 9
@@ -117,7 +120,16 @@ export class Water {
       material.uniforms.reflected!.value = mix
       if (mix && camera instanceof THREE.PerspectiveCamera) this.reflection.draw(renderer, camera)
     }
-    s.scene.add(water)
+    // Use the same wakes and waterline all along the river, without
+    // rendering the ferry reflection a second time on the other shore.
+    const current = new THREE.ShaderMaterial({
+      uniforms: { ...material.uniforms, reflected: { value: 0 } }, side: material.side,
+      vertexShader: material.vertexShader, fragmentShader: material.fragmentShader, fog: true,
+    })
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(2 * RIVER.half, DEPTH * 2 + 4).rotateX(-Math.PI / 2), current)
+    river.position.set(RIVER.x, TIDE, STUDIO.z)
+    river.onBeforeRender = () => { this.clock.value = s.time }
+    s.scene.add(water, river)
   }
 
   reset(): void {

@@ -12,7 +12,9 @@ test('the promenade path stops at the gravel edge, including at a junction', () 
   yards.terraces()
   for (const side of [1, -1]) {
     assert.equal(roadbed(yards, side * 92, 12.4), 'hard')
-    assert.equal(roadbed(yards, side * 94.57, 12.4), 'gravel')
+    // The east path now crosses the asphalt leading to Morrison Bridge.
+    assert.equal(roadbed(yards, side * 94.57, 12.4), side > 0 ? 'hard' : 'gravel')
+    assert.equal(roadbed(yards, side * 94.57, 8), 'gravel')
     assert.equal(roadbed(yards, side * 98, 12.4), 'hard')
   }
   assert.equal(roadbed(yards, 0, 47.75), 'hard')

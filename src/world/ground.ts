@@ -1,6 +1,8 @@
 import { Vector3 } from 'three'
 import type { Shape, Thing } from '../physics/thing.ts'
 import { LOOK } from '../gfx/surface.ts'
+import { deckAt } from './city/avenues.ts'
+import { DEPTH, LENGTH } from './city/extent.ts'
 import { boulevard } from './boulevard.ts'
 import { BAKERY_ZEBRA, BORDER, LOOP, newRoad, STUDIO } from './layout.ts'
 import { lanes } from './backyards.ts'
@@ -39,7 +41,8 @@ export function apronHeight(x: number, z: number): number | undefined {
 
 /** Height under a shoe. Let the toe climb the bevel before the whole
  * sole is over it, without moving the physical edge of the pavement. */
-export function footing(x: number, z: number): number {
+export function footing(x: number, z: number, y = Infinity): number {
+  if (x > 107) return deckAt(x, z, y) + (asphalt(x, z) ? .02 : 0)
   const slope = apronHeight(x, z)
   if (slope !== undefined) return slope
   const base = asphalt(x, z) ? .02 : 0
@@ -77,10 +80,10 @@ export function ground(s: Site): Thing {
   const b = s.scenery
   lanes(s)
   boulevard(b)
-  const width = STUDIO.rx + 2, depth = STUDIO.rz + 2
+  const width = STUDIO.rx + 2 + LENGTH / 2, depth = DEPTH + 2
   b.box(10.4, 0.1, 90, 0, -0.03, 3, 0x8a8086, LOOK.asphalt, 0)
   b.box(2 * BORDER.end, 0.1, 8.4, 0, -0.029, -8, 0x8a8086, LOOK.asphalt, 0)
-  const road = s.add({ name: 'The road', cover: 'street', value: 80, nature: 'fixed', at: [0, -1, STUDIO.z], shapes: [{ kind: 'box', half: [width, 1, depth] }], friction: 0.75, debris: { bit: 'puff', color: [0xb8aca0], n: 3 } })
+  const road = s.add({ name: 'The road', cover: 'street', value: 80, nature: 'fixed', at: [0, -1, STUDIO.z], shapes: [{ kind: 'box', half: [width, 1, depth], at: [LENGTH / 2, 0, 0] }], friction: 0.75, debris: { bit: 'puff', color: [0xb8aca0], n: 3 } })
   for (const [name, x0, x1, z0, z1, color] of SLABS) {
     const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2
     b.box(w, 0.4, d, x, KERB - 0.2, z, color, LOOK.paving, 0.03)

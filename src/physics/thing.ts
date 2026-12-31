@@ -23,7 +23,7 @@ export type Shape =
   | { kind: 'box'; half: readonly [number, number, number]; at?: readonly [number, number, number]; ry?: number; rx?: number; massless?: boolean; treads?: Treads }
   | { kind: 'ball'; r: number; at?: readonly [number, number, number] }
   | { kind: 'post'; r: number; h: number; at?: readonly [number, number, number]; axis?: 'x' | 'y' | 'z' }
-  | { kind: 'mesh'; geometry: THREE.BufferGeometry; treads?: Treads }
+  | { kind: 'mesh'; geometry: THREE.BufferGeometry; treads?: Treads; smooth?: boolean }
   /** Smallest solid around some points. */
   | { kind: 'hull'; points: readonly THREE.Vector3[] }
 
@@ -373,7 +373,8 @@ function shapeDesc(s: Shape): InstanceType<typeof RAPIER.ColliderDesc> {
     }
     case 'mesh': {
       const g = s.geometry
-      return RAPIER.ColliderDesc.trimesh(new Float32Array(g.getAttribute('position').array), new Uint32Array(g.index?.array ?? []))
+      return RAPIER.ColliderDesc.trimesh(new Float32Array(g.getAttribute('position').array), new Uint32Array(g.index?.array ?? []),
+        s.smooth ? RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
     }
     case 'hull': {
       const d = RAPIER.ColliderDesc.convexHull(new Float32Array(s.points.flatMap((p) => p.toArray())))

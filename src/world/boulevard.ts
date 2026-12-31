@@ -56,6 +56,7 @@ export function boulevard(b: Batch): void {
     for (const side of [-1, 1]) {
       const gaps: Gap[] = [[CROSS, 4.2]]
       if (e > 0 && side > 0) gaps.unshift([WASH.exit, WASH.half + .03])
+      if (e > 0 && side > 0) gaps.push([14, 3.9])
       if (side < 0) gaps.push([YARD, 3])
       between(TOP, END, gaps, (a, c) => {
         along(x + side * e * (W - .27), a, c, .126, .033, STRAW)

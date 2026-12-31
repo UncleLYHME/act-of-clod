@@ -1,6 +1,17 @@
 Act of Clod is under the MIT License (see LICENSE in its repository).
 The built game also contains the following, each under its own licence.
 
+================================================================
+Street data © OpenStreetMap contributors
+================================================================
+
+East bank street layout adapted from OpenStreetMap, Portland, Oregon.
+https://www.openstreetmap.org/copyright
+The derived street database is available under the Open Database License 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+A machine-readable copy is in src/world/city/portland.ts in the source
+distribution.
+
 
 ================================================================
 three 0.188.0

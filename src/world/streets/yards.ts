@@ -1,6 +1,7 @@
 import { RingGeometry } from 'three'
 import { makeRng, TAU } from '../../core/math.ts'
 import { LOOP, reach, STUDIO } from '../layout.ts'
+import { kerb, WALK } from '../city/avenues.ts'
 import { FLAGS } from './plan.ts'
 import type { Tuft } from '../verge.ts'
 import type { Batch } from '../../gfx/batch.ts'
@@ -25,7 +26,8 @@ export class Yards {
 
   /** The meadow skips all cleared ground. Tyres still turn up soil in planted rows. */
   paved = (x: number, z: number, hardOnly = false): boolean => {
-    if (this.promenade && reach(x, z) >= INNER - .0008) return true
+    if (x > STUDIO.rx) return kerb(x, z) <= WALK
+    if (this.promenade && reach(x, z) >= INNER - .0008 && reach(x, z) <= 1) return true
     for (const p of this.circles) if ((x - p.x) ** 2 + (z - p.z) ** 2 <= p.radius ** 2) return true
     for (const p of this.plots) {
       if (hardOnly && !p.hard) continue

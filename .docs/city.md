@@ -1,5 +1,5 @@
 ---
-summary: A proposal for growing Lower Premium around a river crossing and a trip the player can follow
+summary: East bank street data, bridge tests and future journeys for Lower Premium
 read_when:
   - planning a bigger city, schools, suburbs, a police station or a jail
   - changing city traffic, pedestrian crossings, residents or duck routes
@@ -7,9 +7,34 @@ read_when:
   - giving a resident a goal, a daily routine or a choice of routes
 ---
 
-# A first neighbourhood across the river
+# Lower Premium across the river
 
-This is a future direction. The [activity list](roadmap.md) keeps everyday interactions in the existing town ahead of a new district.
+The west end keeps its existing streets, saves and sling. The east bank uses street geometry from Portland, Oregon, chosen for its three bridgeheads, Sandy Boulevard and Ladd’s Addition. Buildings, props and uses of land are original. The imported lines are compressed for the game and are unsuitable for real navigation.
+
+## Street data
+
+The street database is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The dated extract in `src/world/city/portland.ts` is the input to the game. No service, map tile or external model is required at runtime. Keep the attribution and the downloadable street data together with the map when redistributing the game.
+
+To refresh the data, export the following query from Overpass as JSON. Use a fresh scratch path and inspect the generated diff before replacing the checked-in extract.
+
+```overpass
+[out:json][timeout:18];
+way["highway"~"^(primary|secondary|tertiary|unclassified|residential|living_street|trunk)$"](45.5017,-122.666,45.5265,-122.635);
+out geom;
+```
+
+```sh
+node tools/city-import.mjs /path/to/overpass.json > "$scratch/portland.ts"
+diff -u src/world/city/portland.ts "$scratch/portland.ts"
+```
+
+The importer bins by street name, projects coordinates onto local axes, thins short blocks and snaps the observed intervals to the retained grid. It samples the Sandy diagonal and takes the outer ends of the two garden diagonals. `src/world/city/avenues.ts` joins the clipped perimeter, rounds the garden crossing, joins divided approaches and ties the three bridgeheads to the loop. The resulting centre lines supply the road paint, surface queries and route finder. Keep new roads inside the metre texture in `src/gfx/rain.ts`.
+
+Run `node --test test/bridges.test.ts` after changing the grid or sky. With Vite on the usual loopback port, `BASE=http://127.0.0.1:5260 node tools/bridges.mjs` drives both ways and runs along both footways on all three spans.
+
+## Future journeys
+
+The [activity list](roadmap.md) tracks later resident simulation work.
 
 Start with one trip. Follow the baker from a house across the river to Crumbs at 3 Excess Avenue. Anyone who stays with the baker should see them come out of a front door, get into a particular car, stop at the lights, cross the bridge, park, enter the shop and get to work. Try the same trip after knocking down a signal or blocking the bridge.
 

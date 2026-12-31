@@ -1,3 +1,4 @@
+import { kerb, WALK } from '../city/avenues.ts'
 import { CROSS, fromLoop, LOOP, SPURS, WASH, YARD } from '../layout.ts'
 
 /** Level stone flags. Wheelchairs, pushchairs and the sprinting public
@@ -16,7 +17,7 @@ export interface RoadPoint {
 }
 
 export const ZEBRAS: RoadPoint[] = [
-  ...SIDE_STREETS.flatMap(z => [-LOOP.x, LOOP.x].map(x => ({ x, z, across: false }))),
+  ...SIDE_STREETS.flatMap(z => (z === 12.4 ? [-LOOP.x] : [-LOOP.x, LOOP.x]).map(x => ({ x, z, across: false }))),
   ...QUAY_STREETS.map(x => ({ x, z: LOOP.north, across: true })),
   ...FAIR_STREETS.map(x => ({ x, z: LOOP.south, across: true })),
 ]
@@ -32,7 +33,7 @@ export function drains(): RoadPoint[] {
     const strip = side * (half + .117)
     for (let z = north + 24; z < south - 17; z += 19) {
       if (Math.abs(z - CROSS) < 6 || side < 0 && Math.abs(z - YARD) < 4 ||
-        e > 0 && side > 0 && Math.abs(z - WASH.exit) < 4) continue
+        e > 0 && side > 0 && (Math.abs(z - WASH.exit) < 4 || Math.abs(z - 14) < 5)) continue
       add(e * (X + strip), z, false)
     }
     for (const u of [9.1, 33, 48, 62]) {
@@ -47,6 +48,7 @@ export function drains(): RoadPoint[] {
  * grass off both the pavement and its links to the gravel walk. */
 export function footpath(x: number, z: number): boolean {
   const a = Math.abs(x)
+  if (kerb(x, z) <= WALK + .06) return true
   if (fromLoop(x, z) <= LOOP.half + FLAGS + .06) return true
   if (a > LOOP.x && a < 96.1) {
     if (Math.abs(z - CROSS) < 6.64) return true

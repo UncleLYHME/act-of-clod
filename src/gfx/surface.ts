@@ -4,7 +4,7 @@ import { ENAMEL, FOLDS, TREAD } from './vehicle-finish.ts'
 import { TERRACES } from './terraces.ts'
 import { STRAW } from './straw.ts'
 import { BEAMS, dipped, LIT_SURFACE } from './dipped.ts'
-import { HOLLOWS, RIPPLES } from './rain.ts'
+import { HOLLOWS, RIPPLES, roadTexture } from './rain.ts'
 
 /** Surface patterns drawn in the shader, in the local space of the mesh. */
 export const PATTERN = { none: 0, brick: 1, plaster: 2, paving: 3, asphalt: 4, towers: 5, wood: 6, grass: 7, tiles: 8, setts: 9, cobbles: 10, stripes: 11, checks: 12, dots: 13, diamonds: 14, waves: 15, panels: 16, squares: 17, zigzag: 18, stars: 19, bricks: 20, tyre: 21, boxwood: 22, straw: 23, enamel: 24 } as const
@@ -52,7 +52,7 @@ export function looks(all: Float32Array): THREE.BufferAttribute {
 const CRACKS = 28
 /** uLit: how much brighter than usual the lights are on indoors. uWet and uSnow: how much of either is lying about outside.
  * uPeep: middle (0..1), radius (share of the height) and depth of the hole that walls leave around the player when they are in the way. */
-export const surfaceUniforms = { uTime: { value: 0 }, uLit: { value: 1 }, uWet: { value: 0 }, uSnow: { value: 0 }, uPeep: { value: new THREE.Vector4() }, uFrame: { value: new THREE.Vector2(1, 1) }, uFeet: { value: 0 }, uGrain: { value: null as THREE.Texture | null }, uRooms: { value: null as THREE.Texture | null }, uCrackCount: { value: 0 }, uCracks: { value: Array.from({ length: CRACKS }, () => new THREE.Vector4()) },
+export const surfaceUniforms = { uTime: { value: 0 }, uLit: { value: 1 }, uWet: { value: 0 }, uSnow: { value: 0 }, uPeep: { value: new THREE.Vector4() }, uFrame: { value: new THREE.Vector2(1, 1) }, uFeet: { value: 0 }, uRoads: { value: null as THREE.Texture | null }, uGrain: { value: null as THREE.Texture | null }, uRooms: { value: null as THREE.Texture | null }, uCrackCount: { value: 0 }, uCracks: { value: Array.from({ length: CRACKS }, () => new THREE.Vector4()) },
   uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() } }
 
 /** Where masonry has been hit. Newest replaces oldest. */
@@ -440,6 +440,7 @@ const shared: { plain?: THREE.MeshStandardMaterial; cracked?: THREE.MeshStandard
 export function surface(cracked = false): THREE.MeshStandardMaterial {
   const known = cracked ? shared.cracked : shared.plain
   if (known) return known
+  surfaceUniforms.uRoads.value ??= roadTexture()
   surfaceUniforms.uGrain.value ??= grainTexture()
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })
   m.onBeforeCompile = (s) => {

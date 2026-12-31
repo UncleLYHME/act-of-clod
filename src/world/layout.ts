@@ -1,3 +1,5 @@
+import { kerb } from './city/avenues.ts'
+
 /** Metres. Keep downtown and the sling where they were. Both horizontal
  * radii grow by √3 so the enclosed area triples at the original scale. */
 const SCALE = Math.sqrt(3)
@@ -62,6 +64,7 @@ export function washLane(x: number, z: number): boolean {
 export function newRoad(x: number, z: number): boolean {
   const u = Math.abs(x)
   if (Math.abs(x - STUNT.x) <= STUNT.lane && z < CROSS - 4 && z >= STUNT.end) return true
+  if (x >= 60 && kerb(x, z) <= 0) return true
   if (washLane(x, z)) return true
   if (u > BORDER.end || z < LOOP.north - LOOP.half || z > LOOP.south + LOOP.half) return false
   if (u < LOOP.x && Math.abs(z - YARD) < 3) return true

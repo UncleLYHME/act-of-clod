@@ -4,6 +4,7 @@ import type { Walker } from '../game/walker.ts'
 import { FEET as WAIST } from '../life/actor.ts'
 import { groundAt } from '../life/pavement.ts'
 import { RAPIER, type Physics, FEET } from '../physics/physics.ts'
+import { grade } from '../world/city/avenues.ts'
 import { STUNT } from '../world/layout.ts'
 import type { Town } from '../world/town.ts'
 
@@ -49,7 +50,13 @@ export class Contact {
     const mesh = this.patches
     if (mesh.count >= mesh.instanceMatrix.count) return
     tilt.y = yaw
-    mesh.setMatrixAt(mesh.count++, m.compose(spot.set(p.x, floor + 0.026, p.z), q.setFromEuler(tilt), scale.set(w, l, opacity)))
+    m.compose(spot.set(p.x, floor + .026, p.z), q.setFromEuler(tilt), scale.set(w, l, opacity))
+    // Project both footprint axes along the world-space slope, regardless
+    // of steering. Leave the spare opacity column intact.
+    const slope = grade(p.x, p.z, floor)
+    m.elements[1] += slope * m.elements[0]
+    m.elements[5] += slope * m.elements[4]
+    mesh.setMatrixAt(mesh.count++, m)
   }
 
   /** Add a patch to the current batch on a moving surface, with the
@@ -88,7 +95,7 @@ export class Contact {
     for (const actor of town.pedestrians) {
       const p = actor.at
       if (!actor.up || p.distanceToSquared(eye) >= 35 ** 2) continue
-      const floor = groundAt(p.x, p.z)
+      const floor = groundAt(p.x, p.z, p.y)
       // A few members of the cast work on roofs or ride the airship.
       if (Math.abs(p.y - WAIST - floor) < 0.38) this.put(p, floor, actor.yaw, 1.08, 1.17)
     }
@@ -102,7 +109,7 @@ export class Contact {
         if (!range) continue
         for (const patch of size.patches) {
           point.fromArray(patch.at).applyQuaternion(o.quaternion).add(o.position)
-          const y = groundAt(point.x, point.z)
+          const y = groundAt(point.x, point.z, point.y)
           const rise = Math.max(0, point.y - y - patch.rest)
           const soft = THREE.MathUtils.smoothstep(rise, 0, Math.max(.62, patch.diameter))
           if (soft >= 1 || point.y < y - .15) continue
@@ -110,7 +117,7 @@ export class Contact {
           this.put(point, y, 0, width, width, (patch.strength ?? 1) * range * (1 - soft))
         }
       } else if (t.state === 'home' && p.distanceToSquared(eye) < 33 ** 2) {
-        this.put(p, groundAt(p.x, p.z), t.spec.ry ?? 0, size[0], size[1])
+        this.put(p, groundAt(p.x, p.z, p.y), t.spec.ry ?? 0, size[0], size[1])
       }
     }
     for (const car of town.vehicles) {
@@ -118,7 +125,7 @@ export class Contact {
       if (!o || car.state === 'gone') continue
       const d = o.position.distanceToSquared(eye)
       if (d > 46 ** 2) continue
-      const p = o.position, floor = groundAt(p.x, p.z)
+      const p = o.position, floor = groundAt(p.x, p.z, p.y)
       const rise = p.y - floor
       if (rise > 5.6) continue
       const yaw = tilt.setFromQuaternion(o.quaternion, 'YXZ').y
@@ -134,7 +141,7 @@ export class Contact {
         const wheel = full ? axles.tyres[i]! : axles.hubs[i]!
         const radius = full ? axles.radius : axles.truck ? .173 : .146
         point.copy(wheel.position).applyQuaternion(o.quaternion).add(p)
-        const road = groundAt(point.x, point.z)
+        const road = groundAt(point.x, point.z, point.y)
         const deck = STUNT.height * (1 - (point.z - STUNT.lip) / STUNT.run)
         const gap = point.y - radius
         const ramp = over && Math.abs(gap - deck) < .14

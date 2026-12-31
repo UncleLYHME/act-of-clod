@@ -1,12 +1,14 @@
 import type { Shape, Thing } from '../physics/thing.ts'
 import { DECK, EAST, LIGHT, NORTH, SOUTH, WHARF, shallows } from '../world/harbour/chart.ts'
 import { BORDER, CROSS, CUSTOMS, LOOP, PETROL, REPAIRS, SPURS, STUDIO, YARD, fromLoop, newRoad } from '../world/layout.ts'
+import { DEPTH, LENGTH, reach } from '../world/city/extent.ts'
+import { BRIDGES, crossing, deckAt, inRiver, kerb, RIVER } from '../world/city/avenues.ts'
 import { PLANS } from '../world/plans.ts'
 
 /** A one-metre town plan. Leave a band of impassable cells on every
  * side so even diagonal steps have an address in the array. */
-const X = Math.ceil(STUDIO.rx) + 2, Z = Math.ceil(STUDIO.rz) + 2
-export const STRIDE = 2 * X + 1, AREA = STRIDE * (2 * Z + 1)
+const X = Math.ceil(STUDIO.rx) + 2, Z = DEPTH + 2
+export const STRIDE = 2 * X + LENGTH + 1, AREA = STRIDE * (2 * Z + 1)
 export const cell = (x: number, z: number): number => x + X + (z - STUDIO.z + Z) * STRIDE
 export const east = (i: number): number => i % STRIDE - X
 export const south = (i: number): number => Math.floor(i / STRIDE) - Z + STUDIO.z
@@ -57,10 +59,17 @@ export class Survey {
   constructor(things: readonly Thing[]) {
     for (let z = 1; z < 2 * Z; ++z) {
       const b = z - Z + STUDIO.z
-      const half = Math.floor(STUDIO.rx * Math.sqrt(Math.max(0, .98 - ((b - STUDIO.z) / STUDIO.rz) ** 2)))
-      if (!half) continue
-      for (let a = -half; a <= half; ++a) {
+      for (let a = 1 - X; a < LENGTH + X; ++a) {
+        if (reach(a, b) >= .99) continue
         const i = cell(a, b), x = Math.abs(a)
+        if (a > 107) {
+          if (inRiver(a) && !crossing(b)) continue
+          const edge = kerb(a, b)
+          this.corner[i] = +(!inRiver(a + .5) || crossing(b + .5))
+          this.foot[i] = edge <= 0 ? 14 : 10
+          this.road[i] = edge < -1.4 ? 10 : edge <= 0 ? 15 : 45
+          continue
+        }
         if (shallows(a, b)) {
           if (pier(a, b)) this.foot[i] = 10
           continue
@@ -80,6 +89,10 @@ export class Survey {
         }
       }
     }
+    // This is a map of the upper road. A pier or a towpath wall below
+    // the bridge must never cut a lane or its two pavements in half.
+    for (const z of BRIDGES) for (const e of [-1, 1])
+      this.block(RIVER.x, z + e * 6.3, RIVER.span + RIVER.ramp, .17, 0)
     for (const s of PLANS) if (!s.base) this.block(s.x - Math.sin(s.ry) * s.d / 2, s.z - Math.cos(s.ry) * s.d / 2, s.w / 2, s.d / 2, s.ry)
     // Mark the original parking bays and street furniture. Moving traffic
     // and people aren't obstacles on a printed plan.
@@ -182,17 +195,18 @@ export class Survey {
       if (strip) this.block(x + strip.shift * Math.sin(angle), z + strip.shift * Math.cos(angle), w, strip.half, angle)
       return
     }
-    if (y + h <= STEP || y - h > HEAD) return
-    this.block(x, z, w, d, angle)
+    if (y + h <= STEP || y - h > HEAD + deckAt(x, z)) return
+    this.block(x, z, w, d, angle, y + h)
   }
 
-  private block(x: number, z: number, w: number, d: number, yaw: number): void {
+  private block(x: number, z: number, w: number, d: number, yaw: number, top = Infinity): void {
     const s = Math.sin(yaw), c = Math.cos(yaw)
     const dx = Math.abs(w * c) + Math.abs(d * s) + 1.7
     const dz = Math.abs(w * s) + Math.abs(d * c) + 1.7
-    const right = Math.min(X, x + dx), bottom = Math.min(Z + STUDIO.z, z + dz)
+    const right = Math.min(LENGTH + X, x + dx), bottom = Math.min(Z + STUDIO.z, z + dz)
     for (let b = Math.max(STUDIO.z - Z, Math.ceil(z - dz)); b <= bottom; ++b) {
       for (let a = Math.max(-X, Math.ceil(x - dx)); a <= right; ++a) {
+        if (top <= RIVER.high && top < deckAt(a, b)) continue
         const along = (a - x) * c - (b - z) * s, across = (a - x) * s + (b - z) * c
         const u = Math.abs(along) - w, v = Math.abs(across) - d
         const gap = Math.max(u, v), i = cell(a, b)

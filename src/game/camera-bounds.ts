@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp, damp } from '../core/math.ts'
 import { RAPIER, type Physics } from '../physics/physics.ts'
+import { axis } from '../world/city/extent.ts'
 import { reach, STUDIO, taper } from '../world/edge.ts'
 import { besideCar, clear, GROUPS } from './overlook.ts'
 import { room } from './shoulder.ts'
@@ -147,7 +148,10 @@ export class CameraBounds {
   onset(onFoot = false): THREE.Vector3 {
     // The outer alley can be closer to the wall than the chase camera's margin.
     const p = this.position, out = reach(p.x, p.z), most = (onFoot ? .996 : .965) * taper(p.y)
-    if (out > most) p.set((p.x / out) * most, p.y, STUDIO.z + ((p.z - STUDIO.z) / out) * most)
+    if (out > most) {
+      const x = axis(p.x)
+      p.set(x + (p.x - x) * most / out, p.y, STUDIO.z + (p.z - STUDIO.z) * most / out)
+    }
     p.y = clamp(p.y, 0.4, STUDIO.top - 4)
     return p
   }

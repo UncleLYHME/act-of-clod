@@ -40,8 +40,8 @@ export function avenues(s: Site, r: Rounds): void {
       stops: [[walk, -44.71, face, side < 0 ? 'film' : 'hail', 4.91], [walk + .18, -53.8, face, 'lookout', 3.1],
         [walk + .41, -26.1, inward, side < 0 ? 'text' : 'wave', 4.71]] })
     r.add(s, { name: 'Street sweeper', dress: { hat: 'cap', coat: 0x356e59, garment: 'hivis', prop: 'broom', build: 0 },
-      stops: [[walk, 12.91, inward, 'sweep', 6.472], [walk, 24.833, inward, 'sweep', 4.863],
-        [walk, 17.941, face, 'scratch', 2.337], [walk, 3.7, face, 'sweep', 4.92]] })
+      stops: [[walk, side > 0 ? 19.23 : 12.91, inward, 'sweep', 6.472], [walk, 24.833, inward, 'sweep', 4.863],
+        [walk, side > 0 ? 21.56 : 17.941, face, 'scratch', 2.337], [walk, side > 0 ? 27.88 : 3.7, face, 'sweep', 4.92]] })
     r.add(s, { name: 'Harbour visitor', dress: { hat: 'sun', coat: 0xc75280, garment: 'dress', prop: 'bags', build: 5 },
       stops: [[side * 74.77, -97, N, 'lookout', 2.4], [side * 74.86, -128, inward, 'gawp', 3.76],
         [side * 74.992, -108.4, inward, 'scratch', 2.98], [side * 74.44, -83.44, inward, 'present', 3.26]] })

@@ -249,7 +249,7 @@ export class Stride {
     else v.set(0, 0, 1)
     this.travel.lerp(v, 1 - Math.exp(-21 * dt))
     const heel = w.pos.y - HEIGHT
-    const floorY = w.grounded && heel < .36 ? footing(w.pos.x, w.pos.z) : -Infinity
+    const floorY = w.grounded && heel < .36 ? footing(w.pos.x, w.pos.z, w.pos.y) : -Infinity
     // At a kerb the capsule can still rest on the high side of the
     // wire when its centre is over the road, up to 16 cm lower.
     const cord = heel - floorY < .2 && heel - floorY > -.066 ? w.fuses.crossing(w.pos, w.yaw, heel) : undefined
@@ -295,7 +295,7 @@ export class Stride {
       air: this.air, rebound: mat.aloft, leftLead: this.leftLead, t, brace, squat: Math.max(this.squat, mat.bend, stress * .41, squat), limp: w.limp })
     if (adjust && w.pos.y < HEIGHT + .212 && w.underfoot?.spec.cover === 'street') {
       // Painted asphalt and kerb bevels sit a little above their collider.
-      const lift = footing(w.pos.x, w.pos.z) + HEIGHT - w.pos.y
+      const lift = footing(w.pos.x, w.pos.z, w.pos.y) + HEIGHT - w.pos.y
       if (Math.abs(lift) <= .062) motion.hips += lift * (1 - (grade?.weight ?? 0))
     }
     return motion
