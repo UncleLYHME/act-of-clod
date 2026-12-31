@@ -5,6 +5,7 @@ import { RAPIER } from '../physics/physics.ts'
 import type { Thing } from '../physics/thing.ts'
 import { shallows, TIDE } from '../world/harbour/chart.ts'
 import { onBelt } from '../world/wash/cycle.ts'
+import { burst } from '../rules/nitrous.ts'
 import { MOTORS, power, rpm, shift } from '../world/cars/motors.ts'
 import { settleKerb } from '../world/cars/kerb.ts'
 import type { FlingWorld } from './fling.ts'
@@ -20,6 +21,8 @@ export class RoadMotion {
   protected angle = 0
   protected gas = 0
   protected brake = false
+  protected boost = false
+  boosting = false
   protected grounded = false
   protected slip = 0
   protected skid = 0
@@ -41,7 +44,18 @@ export class RoadMotion {
 
   get inverted(): boolean { return !!this.car && inverted(this.car.body.rotation()) }
 
+  /** The controls and every physics step use the same interlocks. A
+   * bump can take a wheel off or carry the car into water between frames. */
+  protected supply(car: Thing, speed: number, at: { x: number; y: number; z: number }) {
+    const a = car.spec.axles
+    if (!a?.nitrous?.charge || !this.grounded || this.gas < 0 || speed < -.05 || a.tank?.empty ||
+        a.wear.engine >= .35 || a.wear.missing || a.wear.recoil || car.spec.burning?.() ||
+        onBelt(at) || at.y < TIDE + .63 && shallows(at.x, at.z)) return
+    return a.nitrous
+  }
+
   protected advance(car: Thing, h: number, leaving: boolean): void {
+    this.boosting = false
     const body = car.body
     q.copy(body.rotation() as THREE.Quaternion)
     if (this.world.town.lift.guide(car, h, this.brake, leaving)) {
@@ -71,14 +85,20 @@ export class RoadMotion {
     const grip = Math.sqrt(this.world.walker.grip), stop = this.brake || speed * this.gas < 0
     const pedal = this.brake ? 1 : Math.abs(this.gas)
     const { wear, tank } = car.spec.axles!
+    const bottle = this.boost && !leaving && !this.brake ? this.supply(car, speed, pos) : undefined
     const bite = (1 - .41 * wear.drag) * (1 - .89 * clamp(wear.recoil * 4))
     const demand = wear.missing >= 2 || this.brake ? 0 : this.gas * wear.power
     if (tank && !tank.empty) {
       const low = tank.low
-      tank.burn(h, speed, demand)
+      tank.burn(h, speed, bottle ? wear.power : demand)
       if (tank.empty || !low && tank.low) this.world.sound.play('ding', { at: pos })
     }
-    const next = power(motor, h, speed, demand, this.brake, grip * bite, belt, fording, tank?.empty)
+    // The bottle can run out partway through a physics step. Give the
+    // last drop its share of torque and coast back to the normal governor.
+    const seconds = bottle && !tank?.empty ? this.world.nitrous.feed(bottle, h) : 0
+    this.boosting = seconds > 0
+    const pushed = seconds ? power(burst(motor), seconds, Math.max(0, speed), wear.power, false, grip * bite, false, false) : speed
+    const next = seconds === h ? pushed : power(motor, h - seconds, pushed, demand, this.brake, grip * bite, belt, fording, tank?.empty)
     const yaw = next * Math.tan(this.angle + wear.pull) / base
     // Turn about the rear axle at parking speeds. The tyres can only pull the
     // velocity into line so quickly, especially on ice.
@@ -130,7 +150,8 @@ export class RoadMotion {
     const motor = this.car?.spec.motor ?? MOTORS.family
     const road = walker.vel.x * Math.sin(walker.yaw) + walker.vel.z * Math.cos(walker.yaw)
     this.ratio = shift(motor, road, this.ratio)
-    this.revs = this.car?.spec.axles?.tank?.empty ? 0 : damp(this.revs, rpm(motor, road, this.ratio, this.brake ? 0 : Math.abs(this.gas)), 13, dt)
+    const throttle = this.boosting ? 1 : this.brake ? 0 : Math.abs(this.gas)
+    this.revs = this.car?.spec.axles?.tank?.empty ? 0 : damp(this.revs, rpm(motor, road, this.ratio, throttle), 13, dt)
     const axles = this.car?.spec.axles, { tracks } = this.world.town
     const wetTyres = walker.pos.y < TIDE + .63 && shallows(walker.pos.x, walker.pos.z)
     if (!wetTyres) this.afloat = false

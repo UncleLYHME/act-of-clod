@@ -103,6 +103,12 @@ Drag to turn the car or use the arrows. On a controller, turn with the right sti
 
 **Review** lists your changes and the cash you’ll have left. Choose **Fit** to pay or **Edit** to keep looking. **Cancel** puts everything back. You can switch between parts you’ve bought for that car for free. Even the repair crew will fit the right rims.
 
+For nitrous, look for the red **Hot hatch** with a cream roof beside the taxi, or the striped **Stunt double** at the west ramp. At Clod Customs choose **Boost → Nitrous kit → Review → Fit**. The $900 kit comes with a full five-second bottle in the trunk.
+
+Hold **N** to accelerate under boost. Steer as usual. Release the button or brake to save the rest. The gauge above the speedometer shows how many seconds are left. You need petrol, four wheels and a working engine. Boost cuts out in reverse, in the air, in the harbour and on the wash belt.
+
+Return to **Boost → Refill bottle** to pay for just what you used, at $25 per second rounded up to the next dollar. A full refill costs $125. Removing and refitting the kit keeps the same bottle.
+
 ### Running on empty
 
 Each petrol car and van has its own tank. The gauge beside the speedometer warns you at 20%. The electric milk float skips the pumps.
@@ -183,6 +189,7 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Change driving view | V | Click right stick | **View** |
 | Headlights | H | Click left stick | **Lights** |
 | Tune a car at Clod Customs | Q | Tap D-pad ↑ | **Tune** |
+| Nitrous on an equipped car | Hold N | Hold D-pad ← | Hold **Boost** |
 | Recover a stranded car | T | Map → Call tow | **Call a tow** |
 | Brake | Space | A / Cross | **Brake** |
 | Pause | Esc or P | Start / Options | Pause button |
@@ -260,6 +267,8 @@ node tools/fuel-trail.mjs 60     # pour, stop, strike a spark and watch for a pa
 node tools/seats.mjs 60          # board by the handle, ride and change seats
 node tools/customs-route.mjs 60  # drive to Clod Customs, including the turn from the side road
 node tools/workshop.mjs 60       # preview, compare, cancel, pay, refit and reload
+node tools/nitrous.mjs 60        # acceleration, top speed, refills and saving a partial bottle
+node tools/nitrous-controls.mjs 60 # steering, brakes, phone layout and when boost cuts out
 node tools/custom-parts.mjs      # paint, rims, wings, repairs and motors across the fleet
 node tools/rollover.mjs          # stay seated in a roll, climb out or call a tow
 node tools/get-up.mjs            # take a punch, get up and escape a second swing

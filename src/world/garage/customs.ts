@@ -5,6 +5,7 @@ import { Bill, fitMotor, optionsFor, type Fit, type Tuning, type TypeOfCar } fro
 import type { Axles } from '../axles.ts'
 import { engine } from '../cars/bays.ts'
 import { carPart } from '../cars/views.ts'
+import { bottle } from '../cars/nitrous.ts'
 import { roadWheel } from '../cars/wheel.ts'
 import type { Town } from '../town.ts'
 
@@ -91,6 +92,7 @@ export class Vehicle {
   private readonly a: Axles
   private readonly factory: TypeOfCar
   private finish?: Finish[]
+  private bottle?: THREE.Mesh
   private showing: Fit = {}
 
   constructor(car: Thing, id: string) {
@@ -121,14 +123,23 @@ export class Vehicle {
       const part = a.covers.find(c => c.kind === 'hood')?.motor
       if (part) part.geometry = carPart('engine:' + a.truck + (fit.engine ?? ''), b => engine(b, a.truck, fit.engine)).geometry
     }
+    if (fit.boost && !this.bottle) a.chassis.add(this.bottle = bottle())
+    if (this.bottle) this.bottle.visible = !!fit.boost
     this.showing = { ...fit }
     a.root.userData.stir++
+  }
+
+  restore(orders?: Tuning): void {
+    const { fit } = this.quote(orders)
+    this.install(fit)
+    this.a.nitrous = fit.boost ? orders?.[this.id] : undefined
   }
 
   install(fit: Fit): void {
     this.show(fit)
     if (this.a.rack) this.a.rack.tune = fit.engine
     this.car.spec.motor = fitMotor(this.motor, fit)
+    this.a.trackDial = !!fit.boost || this.car.spec.motor.top * 3.6 > 100
   }
 }
 
@@ -149,6 +160,6 @@ export class Customs {
   get(car: Thing): Vehicle | undefined { return this.cars.get(car) }
 
   restore(orders?: Tuning): void {
-    for (const vehicle of this.cars.values()) vehicle.install(vehicle.quote(orders).fit)
+    for (const vehicle of this.cars.values()) vehicle.restore(orders)
   }
 }

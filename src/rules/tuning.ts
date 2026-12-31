@@ -1,13 +1,14 @@
 import { pay, type Wallet } from './shop.ts'
-import type { Motor } from '../world/cars/motors.ts'
+import { BOTTLE, refillPrice, type Supply } from './nitrous.ts'
+import { MOTORS, type Motor } from '../world/cars/motors.ts'
 
-export const DEPARTMENTS = { paint: 'Paint', rims: 'Rims', wing: 'Spoiler', engine: 'Engine' }
+export const DEPARTMENTS = { paint: 'Paint', rims: 'Rims', wing: 'Spoiler', engine: 'Engine', boost: 'Boost' }
 export type Slot = keyof typeof DEPARTMENTS
 export const SLOTS = Object.keys(DEPARTMENTS) as Slot[]
 export interface Part { slot: Slot; id: string; name: string; price: number; colour?: number }
 export interface TypeOfCar { motor: Motor; truck: boolean; laden: boolean }
 export type Fit = Partial<Record<Slot, string>>
-export interface Order { owned: string[]; fitted: Fit }
+export interface Order extends Supply { owned: string[]; fitted: Fit }
 export type Tuning = Record<string, Order>
 interface Ledger { tuning?: Tuning }
 
@@ -24,6 +25,7 @@ const PARTS: Part[] = [
   { slot: 'wing', id: 'foil', name: 'Track wing', price: 725 },
   { slot: 'engine', id: 'sport', name: 'Street tune', price: 1200 },
   { slot: 'engine', id: 'race', name: 'Race tune', price: 2600 },
+  { slot: 'boost', id: 'nitrous', name: 'Nitrous kit', price: 900 },
 ]
 
 function catalogue(ids: string[]): string[] {
@@ -31,8 +33,11 @@ function catalogue(ids: string[]): string[] {
 }
 
 export function optionsFor(car: TypeOfCar): Part[] {
-  return PARTS.filter(p => p.slot === 'wing' ? !car.truck && !car.laden :
-    p.slot !== 'engine' || !car.motor.electric)
+  return PARTS.filter(p => {
+    if (p.slot === 'wing') return !car.truck && !car.laden
+    if (p.slot === 'boost') return car.motor === MOTORS.sport || car.motor === MOTORS.stunt
+    return p.slot !== 'engine' || !car.motor.electric
+  })
 }
 
 export function fitMotor(motor: Motor, fit: Fit): Motor {
@@ -55,7 +60,12 @@ export function readOrders(raw: unknown): Tuning | undefined {
     const known = PARTS.filter(p => owned.includes(p.id))
     const fit: Fit = {}
     for (const p of known) if (fitted[p.slot] === p.id) fit[p.slot] = p.id
-    result[id] = { owned: known.map(p => p.id), fitted: fit }
+    const clean: Order = { owned: known.map(p => p.id), fitted: fit }
+    if (clean.owned.includes('nitrous')) {
+      const n = order.charge
+      clean.charge = typeof n === 'number' && n >= 0 && n <= BOTTLE ? n : 0
+    }
+    result[id] = clean
   }
   return result
 }
@@ -71,6 +81,13 @@ export function mergeOrders(mine: Tuning, was: Tuning | undefined, theirs: Tunin
       if (order.fitted[slot]) local.fitted[slot] = order.fitted[slot]
       else delete local.fitted[slot]
     }
+    // Two drives can draw from the same bottle. Merge the *change* in
+    // seconds, including any paid fill, and never invent a second bottle.
+    if (order.charge !== undefined) {
+      const before = was?.[id]?.charge ?? BOTTLE
+      const delta = (local.charge ?? before) - before
+      local.charge = Math.max(0, Math.min(BOTTLE, order.charge + delta))
+    }
     local.owned = catalogue([...order.owned, ...local.owned])
   }
 }
@@ -83,6 +100,7 @@ export class Bill {
   readonly id: string
   readonly parts: Part[]
   private original: Order
+  private topUp = false
   readonly fit: Fit = {}
 
   constructor(id: string, car: TypeOfCar, orders?: Tuning) {
@@ -95,11 +113,23 @@ export class Bill {
   get fitted(): Readonly<Fit> { return this.original.fitted }
   owns(part: Part): boolean { return this.original.owned.includes(part.id) }
   cost(part: Part): number { return this.owns(part) ? 0 : part.price }
-  get changed(): boolean { return SLOTS.some(slot => this.fit[slot] !== this.fitted[slot]) }
+  get filling(): boolean { return this.topUp }
+  get remaining(): number | undefined { return this.original.charge }
+  get refillCost(): number { return refillPrice(this.remaining ?? BOTTLE) }
+  get charge(): number { return this.topUp ? BOTTLE : this.remaining ?? BOTTLE }
+  modified(slot: Slot): boolean { return this.fit[slot] !== this.fitted[slot] || slot === 'boost' && this.topUp }
+  get changed(): boolean { return SLOTS.some(slot => this.modified(slot)) }
   private get selected(): Part[] { return this.parts.filter(p => this.fit[p.slot] === p.id) }
-  get price(): number { return this.selected.reduce((cash, p) => cash + this.cost(p), 0) }
+  get price(): number { return this.selected.reduce((cash, p) => cash + this.cost(p), this.topUp ? this.refillCost : 0) }
+
+  refill(): void {
+    if (!this.refillCost || !this.parts.some(p => p.slot === 'boost' && this.owns(p))) return
+    this.choose('boost', 'nitrous')
+    this.topUp = true
+  }
 
   choose(slot: Slot, id?: string): void {
+    if (slot === 'boost') this.topUp = false
     if (id === undefined) delete this.fit[slot]
     else if (this.parts.some(p => p.slot === slot && p.id === id)) this.fit[slot] = id
   }
@@ -107,14 +137,16 @@ export class Bill {
   confirm(save: Ledger, cash: Wallet): 'same' | 'changed' | 'short' | 'fitted' {
     if (!this.changed) return 'same'
     const current = save.tuning?.[this.id] ?? empty()
-    if (SLOTS.some(slot => current.fitted[slot] !== this.fitted[slot]) ||
+    if (current.charge !== this.remaining || SLOTS.some(slot => current.fitted[slot] !== this.fitted[slot]) ||
         this.parts.some(p => current.owned.includes(p.id) !== this.owns(p))) return 'changed'
     if (!pay(cash, this.price)) return 'short'
     const owned = catalogue([...current.owned, ...this.selected.map(p => p.id)])
-    const order = { owned, fitted: { ...this.fit } }
+    const order: Order = { owned, fitted: { ...this.fit } }
+    if (owned.includes('nitrous')) order.charge = this.charge
     const book = save.tuning ??= {}
     book[this.id] = order
     this.original = structuredClone(order)
+    this.topUp = false
     return 'fitted'
   }
 }

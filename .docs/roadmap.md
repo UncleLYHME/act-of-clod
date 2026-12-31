@@ -87,19 +87,19 @@ Check `tools/breakaway.mjs`, `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push
 
 **M → Tune** leads to the gold circle at `x = -30, z = 96`. Stop in the driver's seat and press **Q**. Preview paint, rims, spoilers and engines on the car you brought. The bill shows the current and proposed performance, prices and cash left. Confirm to buy for that car. Return to swap owned parts at no charge.
 
-Run `tools/customs-route.mjs` and `tools/workshop.mjs` at 30, 60 and 120 Hz. Check `tools/custom-parts.mjs` for independent parking spots and traffic cars, a moving hatch, rim loss, repairs and load changes.
+The Hot hatch and Stunt double can take a $900 nitrous kit. Hold **N**, D-pad left or **Boost** to use up to five seconds. An empty bottle costs $125 to refill. Test a partial refill, mid-corner steering and braking, engine damage, a wet crossing and a reload in mid-burst.
+
+Run `tools/customs-route.mjs`, `tools/workshop.mjs`, `tools/nitrous.mjs` and `tools/nitrous-controls.mjs` at 30, 60 and 120 Hz. Check `tools/custom-parts.mjs` for independent parking spots and traffic cars, a moving hatch, rim loss, repairs and load changes.
 
 ## Later vehicle ideas
 
 - **Severe frontal crashes.** In 0.6 a rollover keeps the driver seated. They can climb out of a clear door or call a tow. Explore a separate outcome for an exceptional head-on impact. Only let the driver go through the windscreen if the glass breaks and the body has a clear path. Show the whole movement from seat to landing and give the player a way to recover. Test gentle bumps, side impacts, rolls and obstructed exits to keep ordinary crashes predictable.
 
-## Stunts and a tuning shop
+## Stunts
 
 **Roll off an edge.** Give the west stunt strip an optional raised edge alongside the straight jump. A driver who clips it with the wheels on one side can launch into a barrel roll. Keep the existing straight approach and distance challenge. Begin in `src/world/runway.ts` and `src/world/stunts.ts` near the lip at `x = -104.7, z = -57`.
 
 Track rotation about the car's own forward axis between takeoff and landing. Count a full turn in one direction and pay once for a controlled wheels-down landing. Compare the same approach at 30, 60 and 120 Hz. Try a half turn onto the roof, a flat spin, a kerb and a drain. Keep Gary in the seat through every roll and the climb-out option available after a wreck settles.
-
-- Start with optional nitrous on the Hot hatch and Stunt double. Give it a finite supply, a visible burst, a refill at the shop and a gauge only while driving an equipped car. Try a straight run, a mid-corner burst and a damaged engine. Keep steering, braking and the horn available on every device.
 
 ## The construction site
 

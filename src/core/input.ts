@@ -33,6 +33,7 @@ export interface Controls {
   hook: boolean
   panel?: boolean
   tune?: boolean
+  boost?: boolean
   seat?: number
   changeView: boolean
   headlights: boolean
@@ -271,6 +272,7 @@ export class Input {
       lift: walking && hit('KeyG'),
       hook: walking && hit('KeyZ'),
       tune: driving && hit('KeyQ'),
+      boost: driving && held('KeyN', 'Boost'),
       panel: (walking || driving) && hit('KeyB'),
       seat: driving ? ['Digit1', 'Digit2', 'Digit3', 'Digit4'].findIndex(d => hit(d)) : undefined,
       changeView: driving && hit('KeyV'),
@@ -313,6 +315,7 @@ export class Input {
     const tune = tap(PAD.up)
     if (driving) {
       c.tune ||= tune
+      c.boost ||= down(PAD.left)
       const trigger = (i: number): number => this.stale.has(i) ? 0 : (pad.buttons[i]?.value ?? 0)
       const throttle = trigger(PAD.rt) - trigger(PAD.lt)
       if (Math.abs(throttle) > 0.06) c.y = throttle

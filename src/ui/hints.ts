@@ -11,7 +11,7 @@ export type Moment =
   | { kind: 'pulling' }
   | { kind: 'aim'; off: boolean }
   | { kind: 'foot'; panel?: string; ride?: Ride; usingPump?: boolean; pour?: 'Pour' | 'Stop'; light?: boolean; pushing?: boolean; tip?: string; car?: 'Push' | PumpAction | Drive['entry'] | 'Open' | 'Close' | 'Mow' | 'Let go'; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
-  | { kind: 'driving'; car: 'Exit'; passenger?: boolean; nextSeat?: string; tune?: boolean; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
+  | { kind: 'driving'; car: 'Exit'; passenger?: boolean; nextSeat?: string; tune?: boolean; boost?: boolean; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
   | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
 /** Which button does what, in the words of whatever is being held. Touch screens have the buttons themselves. */
@@ -36,9 +36,10 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       if (m.passenger) return [...seats, handle('Get out'), map]
       if (m.pedals === 'held') return [handle('Get out'), ...view, map]
       if (m.pedals === 'brake') return [...seats, brake, handle('Get out'), map]
-      if (phase === 'moving') return [brake, ...view, map]
-      if (phase === 'rest') return [...seats, handle('Get out'), map, help]
-      return [[key('W S', 'RT LT', 'R2 L2'), 'Drive / reverse', true], steer, ...seats, ...view, handle('Get out'), help]
+      const boost: Hint[] = m.boost ? [[key('Hold N', 'Hold ←'), 'Boost', true]] : []
+      if (phase === 'moving') return [brake, ...boost, ...view, map]
+      if (phase === 'rest') return [...seats, ...boost, handle('Get out'), map, help]
+      return [[key('W S', 'RT LT', 'R2 L2'), 'Drive / reverse', true], steer, ...boost, ...seats, ...view, handle('Get out'), help]
     }
     const lift = key('G', 'LT', 'L2')
     const hook = key('Z', '↑')

@@ -47,6 +47,13 @@ export class Drive extends RoadMotion {
       this.grounded && this.pedals === 'ready' && !car.spec.axles?.wear.damaged && this.canMove()
   }
 
+  get canBoost(): boolean {
+    const { car, world: { walker: { vel, yaw } } } = this
+    if (!car?.spec.axles?.nitrous || this.pedals !== 'ready' || this.overturned) return false
+    const speed = vel.x * Math.sin(yaw) + vel.z * Math.cos(yaw)
+    return !!this.supply(car, speed, car.body.translation())
+  }
+
   get next(): number | undefined {
     if (!this.canMove()) return
     const car = this.car!
@@ -121,7 +128,7 @@ export class Drive extends RoadMotion {
     const { vel, yaw } = this.world.walker
     const v = vel.x * Math.sin(yaw) + vel.z * Math.cos(yaw)
     if (this.brake || v * this.gas < -0.6) return 'Brake'
-    if (Math.abs(v) < 0.25 && !this.gas) return 'N'
+    if (Math.abs(v) < 0.25 && !this.gas && !this.boosting) return 'N'
     if (this.car?.spec.axles?.tank?.empty) return 'N'
     return v < -0.25 || this.gas < 0 ? 'R' : 'D'
   }
@@ -169,7 +176,7 @@ export class Drive extends RoadMotion {
     this.car = car
     this.steer = clamp(this.angle / (.57 * (car.spec.motor?.lock ?? 1)), -1, 1)
     this.revs = this.last = this.ratio = this.skid = this.wash = this.spray = this.slip = this.gas = this.grinding = 0
-    this.brake = this.grounded = this.afloat = false
+    this.boost = this.boosting = this.brake = this.grounded = this.afloat = false
     if (this.passenger) return
     this.world.town.takeWheel(car)
     car.spec.axles?.input(this.angle)
@@ -285,6 +292,7 @@ export class Drive extends RoadMotion {
     const held = this.pedals === 'held'
     const speed = walker.vel.length()
     const yaw = walker.yaw, forwardSpeed = walker.vel.x * Math.sin(yaw) + walker.vel.z * Math.cos(yaw)
+    this.boost = !!c.boost && this.pedals === 'ready' && !tipped
     const pedal = held || Math.abs(c.y) <= .08 ? 0 : c.y
     const empty = this.car.spec.axles?.tank?.empty
     this.gas = empty && pedal * forwardSpeed >= 0 ? 0 : pedal
@@ -301,6 +309,7 @@ export class Drive extends RoadMotion {
   }
 
   stop(): void {
+    this.boost = this.boosting = false
     this.changing = undefined
     if (this.car?.spec.axles) this.car.spec.axles.riding = false
     this.intent.clear()

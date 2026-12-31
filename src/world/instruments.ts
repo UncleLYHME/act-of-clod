@@ -10,6 +10,7 @@ const BLACK = 0x252538, INK = 0x112836, IVORY = 0xfff0c5, CHROME = 0xc5cfce, TRI
 const FACE: Look = [.52, 0, .23, 0]
 const FLAT = { rx: Math.PI / 2 }
 const SPEED = { x: -.064, y: .035, r: .075, top: 100, steps: 5 }
+const TRACK = { ...SPEED, top: 160, steps: 4 }
 const REV = { x: -.215, y: .034, r: .046, top: 8, steps: 4 }
 const cluster = (van: boolean) => van ? .174 : .079
 const angle = (reading: number) => 2.29 - 4.58 * clamp(reading)
@@ -21,7 +22,7 @@ function print(b: Batch, text: string, x: number, y: number, z: number, height: 
 
 /** Both needles run clockwise from the mark at the lower left. */
 function dial(b: Batch, { x, y, r, top, steps }: typeof SPEED): void {
-  const main = top === 100, ink = main ? INK : IVORY
+  const main = top !== REV.top, ink = main ? INK : IVORY
   b.at(x, y, .025, 0, () => {
     b.cyl(r + .012, r + .017, .04, 0, 0, 0, BLACK, LOOK.rubber, 32, FLAT)
     b.ring(r + .004, .0044, 0, 0, .021, CHROME, LOOK.metal, undefined, 36)
@@ -48,7 +49,7 @@ function vent(b: Batch, x: number): void {
   b.box(.02, .008, .012, x, .033, .033, CHROME, LOOK.metal, .002)
 }
 
-function fascia(b: Batch, van: boolean): void {
+function fascia(b: Batch, van: boolean, scale: typeof SPEED): void {
   const width = van ? 1.64 : 1.414, wheel = van ? .42 : .36
   b.box(width, .354, .115, 0, -.052, -.058, BLACK, LOOK.rubber, .029)
   b.box(width - .006, .147, .033, 0, .027, -.001, van ? 0x728684 : 0x90513b, van ? LOOK.matte : LOOK.wood, .011)
@@ -61,7 +62,7 @@ function fascia(b: Batch, van: boolean): void {
   for (const x of [-width / 2 + .076, cluster(van) + .121, width / 2 - .076]) vent(b, x)
   b.at(cluster(van), 0, 0, 0, () => {
     b.box(.35, .194, .044, -.11, .029, .014, BLACK, LOOK.rubber, .02)
-    dial(b, SPEED)
+    dial(b, scale)
     dial(b, REV)
   })
   b.box(.137, .135, .086, wheel, .055, .03, BLACK, LOOK.rubber, .032)
@@ -99,6 +100,9 @@ function pointer({ x, y, r }: typeof SPEED): THREE.Mesh {
 export class Instruments {
   readonly group = new THREE.Group()
   private readonly glovebox: Glovebox
+  private readonly van: boolean
+  private readonly board: THREE.Mesh
+  private scale = SPEED
   readonly speed = pointer(SPEED)
   readonly revs = pointer(REV)
   private readonly dipped = prototype('dipped beam telltale', b => {
@@ -118,7 +122,11 @@ export class Instruments {
       }
     })
   })
+  private fascia(): THREE.Mesh {
+    return prototype('fascia:' + this.van + ':' + this.scale.top, b => fascia(b, this.van, this.scale))
+  }
   constructor(van: boolean) {
+    this.van = van
     this.glovebox = new Glovebox(van)
     this.group.add(this.glovebox.lid)
     this.group.position.set(0, van ? .664 : .339, van ? 1.478 : .592)
@@ -131,13 +139,13 @@ export class Instruments {
       arrow.visible = false
     }
     this.group.rotation.set(-.24, Math.PI, 0, 'YXZ')
-    const board = prototype('fascia:' + van, b => fascia(b, van))
-    for (const m of [board, this.speed, this.revs, this.dipped, ...this.arrows]) {
+    this.board = this.fascia()
+    for (const m of [this.board, this.speed, this.revs, this.dipped, ...this.arrows]) {
       m.castShadow = false
       this.group.add(m)
     }
   }
-  draw(near: boolean, reading: number, rpm: number, headlights: boolean, signals: Signals, open: number): boolean {
+  draw(near: boolean, reading: number, rpm: number, headlights: boolean, signals: Signals, open: number, fast: boolean): boolean {
     let changed = this.group.visible !== near || this.dipped.visible !== headlights
     this.dipped.visible = headlights
     for (let i = 0; i < this.arrows.length; i++) {
@@ -148,7 +156,13 @@ export class Instruments {
     this.group.visible = near
     if (!near) return changed
     if (this.glovebox.draw(open)) changed = true
-    const speed = angle(reading / SPEED.top), revs = angle(rpm / REV.top)
+    const scale = fast ? TRACK : SPEED
+    if (this.scale !== scale) {
+      this.scale = scale
+      this.board.geometry = this.fascia().geometry
+      changed = true
+    }
+    const speed = angle(reading / this.scale.top), revs = angle(rpm / REV.top)
     if (speed === this.speed.rotation.z && revs === this.revs.rotation.z) return changed
     this.speed.rotation.z = speed
     this.revs.rotation.z = revs

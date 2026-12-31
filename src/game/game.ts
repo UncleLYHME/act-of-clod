@@ -53,6 +53,7 @@ import { Fling, type Start } from './fling.ts'
 import { MODES, type Mode, type ModeId } from './modes.ts'
 import { Walker } from './walker.ts'
 import { drench, weatherOnClothes } from './drench.ts'
+import { Nitrous } from './nitrous.ts'
 import type { Drive } from './drive.ts'
 import { clear } from './overlook.ts'
 
@@ -82,6 +83,7 @@ export class Game {
   readonly town: Town
   readonly guide: Guide
   readonly customs = new Customs()
+  readonly nitrous: Nitrous
   readonly climate: Climate
   readonly sling: Sling
   readonly ragdoll: Ragdoll
@@ -121,6 +123,7 @@ export class Game {
     this.menus = o.menus
     this.sound = o.sound
     this.save = o.save
+    this.nitrous = new Nitrous(o.save, o.sound)
     this.perks = perksAt(rankOf(o.save.lifetime))
     o.save.dares = topUp(this.rng, o.save.dares, rankOf(o.save.lifetime))
     this.sky = new Sky(this.scene, o.renderer)
@@ -392,6 +395,7 @@ export class Game {
 
   /** Everything back where it was, and forgiven. */
   private mend(): void {
+    this.nitrous.stop()
     // out of the way first: a few steps go by before everything lies still, and whoever was in the middle of a flight would hit it again
     this.ragdoll.release()
     this.walker.stop()
@@ -406,7 +410,7 @@ export class Game {
     this.replay.reset()
     this.blame.next(this.physics.things, this.town.havoc, start.by === 'foot')
     this.state = { kind: 'flight', fling: new Fling({
-      blame: this.blame,
+      blame: this.blame, nitrous: this.nitrous,
       physics: this.physics, doll: this.doll, ragdoll: this.ragdoll, walker: this.walker, particles: this.particles, sound: this.sound, rig: this.rig, town: this.town,
       announce: (line, at) => this.announce(line, at),
       say: text => {
@@ -608,6 +612,7 @@ export class Game {
     const driver = this.state.kind === 'claim' ? this.state.driver : fling?.foot?.drive, doorway = fling?.foot?.doorway
     if (driver?.car || driver?.transfer) driver.draw(fling && !fling.done ? dt * slow : 0, fling?.foot?.foot)
     else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot, fling.foot.reach, doorway?.tuck, doorway?.pass)
+    this.nitrous.draw(fling && !fling.done ? driver : undefined, dt * slow)
     const car = driver?.car
     if (car?.spec.axles) car.spec.axles.mph = !!this.save.settings.mph
     // Match the scale of the other occupants, about the seated pelvis.
@@ -680,6 +685,7 @@ export class Game {
 
   /** Interrupted while pulling: that is not the same as letting go. */
   letGo(): void {
+    this.nitrous.stop()
     this.refused ||= this.charging
     this.charging = false
   }

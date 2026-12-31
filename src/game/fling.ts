@@ -4,6 +4,7 @@ import { blast, type Shaken } from './blast.ts'
 import type { Doll } from '../actor/doll.ts'
 import { STUNTS } from '../actor/pose.ts'
 import type { Ragdoll } from '../actor/ragdoll.ts'
+import type { Nitrous } from './nitrous.ts'
 import type { Sound } from '../audio/sound.ts'
 import type { Controls } from '../core/input.ts'
 import { clamp, damp, steer } from '../core/math.ts'
@@ -43,6 +44,7 @@ export interface FlingWorld {
   walker: Walker
   particles: Particles
   sound: Sound
+  nitrous: Nitrous
   rig: Rig
   town: Town
   /** Tell the player about a line on the claim. */

@@ -26,7 +26,7 @@ export class TouchPad {
   private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
-  private readonly buttons: Record<'tow' | 'tune' | 'car' | 'panel' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'wave' | 'kick' | 'lift' | 'hook' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
+  private readonly buttons: Record<'tow' | 'tune' | 'boost' | 'car' | 'panel' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'wave' | 'kick' | 'lift' | 'hook' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
   private contextTip = false
   private steeringOnly = false
   private pose = 0
@@ -60,13 +60,15 @@ export class TouchPad {
       return b
     }
     const tap = (code: string) => (): void => { input.press(code); input.release(code) }, hold = (code: string): [() => void, () => void] => [() => input.press(code), () => input.release(code)]
-    this.buttons = {
-      gas: make('gas', 'Gas', () => {
+    const pedal = (code: string): HTMLButtonElement =>
+      make(code.toLowerCase(), code, () => {
         this.steeringOnly = true
         input.stick.y = 0
         this.knob.style.translate = `${input.stick.x * THROW}px 0`
-        input.press('Gas')
-      }, () => input.release('Gas')),
+        input.press(code)
+      }, () => input.release(code))
+    this.buttons = {
+      gas: pedal('Gas'), boost: pedal('Boost'),
       // one thumb does it all: hold to pull, slide to aim, let go to fling
       tune: make('tune', 'Tune', tap('KeyQ')),
       tow: make('tow', 'Call a tow', tap('KeyT')),
@@ -113,7 +115,7 @@ export class TouchPad {
       if (id === -1 || this.mapTap?.id === e.pointerId) zone.setPointerCapture(e.pointerId)
       if (id !== -1) return
       id = e.pointerId
-      this.steeringOnly = this.driving && this.buttons.gas.classList.contains('on')
+      this.steeringOnly = this.driving && (this.buttons.gas.classList.contains('on') || this.buttons.boost.classList.contains('on'))
       x0 = x
       y0 = y
       this.ring.hidden = this.mapTap?.id === id
@@ -203,6 +205,7 @@ export class TouchPad {
     const air = m?.kind === 'flight' || m?.kind === 'down' ? m : null
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
+    b.boost.hidden = m?.kind !== 'driving' || !m.boost
     b.tune.hidden = m?.kind !== 'driving' || !m.tune || tow
     b.tow.hidden = !!hook || !tow || !ground
     const key = [moment, car, panel, passenger, nextSeat, lit, pedals, view, horn, hints, pump, pour, light, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
@@ -221,6 +224,8 @@ export class TouchPad {
     // and its steering partner until release or a change of driver.
     if (!driving && this.driving) {
       this.input.release('Gas')
+      this.input.release('Boost')
+      b.boost.classList.remove('on')
       b.gas.classList.remove('on')
       this.steeringOnly = false
     }

@@ -55,7 +55,10 @@ export function power(m: Motor, h: number, speed: number, gas: number, brake: bo
   const target = brake || empty ? 0 : gas * (belt ? 3.46 : gas < 0 ? m.reverse : m.top) * (fording ? .41 : 1)
   const thrust = m.pull * (.69 + .31 * grip) * (1 - (m.electric ? .51 : .28) * clamp(Math.abs(speed) / m.top))
   const coast = fording ? 6.8 : belt ? 4.1 : m.electric ? 2.76 : 1.6
-  const rate = coast + ((stop ? 7 + (m.brake - 7) * grip : thrust) - coast) * (brake ? 1 : Math.abs(gas))
+  // A burst or a downhill run can carry the car above the governor.
+  // Cutting engine power should never slow it faster than coasting.
+  const overrun = !stop && speed > m.top && !belt && !fording
+  const rate = overrun ? coast : coast + ((stop ? 7 + (m.brake - 7) * grip : thrust) - coast) * (brake ? 1 : Math.abs(gas))
   const limit = h * (belt && Math.abs(speed) > 3.46 ? Math.max(13.5, rate) : rate)
   return speed + clamp(target - speed, -limit, limit)
 }

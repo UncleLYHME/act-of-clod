@@ -11,7 +11,8 @@ import type { Game } from './game.ts'
 export function showroom(game: Game, vehicle: Vehicle, camera: THREE.PerspectiveCamera, contact: Contact) {
   const { town, rig, doll } = game
   const a = vehicle.car.spec.axles!, hood = a.covers.find(c => c.kind === 'hood')
-  const closed = hood?.angle ?? 0
+  const boot = a.covers.find(c => c.kind === 'boot')
+  const closed = hood?.angle ?? 0, latched = boot?.angle ?? 0
   rig.driverView.restore(camera)
   const back = rig.bookmark(), lightsOff = game.sky.workshop()
   const aim = new THREE.Vector3(), eye = new THREE.Vector3()
@@ -29,14 +30,16 @@ export function showroom(game: Game, vehicle: Vehicle, camera: THREE.Perspective
   function focus(slot: Slot, close = slot !== 'paint'): void {
     part = slot
     detail = close
-    angle = slot === 'rims' ? -1.36 : slot === 'wing' ? -2.62 : slot === 'engine' ? -.16 : -.81
+    angle = slot === 'rims' ? -1.36 : slot === 'wing' ? -2.62 : slot === 'engine' ? -.16 : slot === 'boost' ? Math.PI + .06 : -.81
     hood?.pose(detail && part === 'engine' ? hood.arc : 0)
+    boot?.pose(detail && part === 'boost' ? boot.arc : 0)
     dirty = true
   }
   function turn(rad: number): void {
     if (detail) {
       detail = false
       hood?.pose(0)
+      boot?.pose(0)
     }
     angle += rad
     dirty = true
@@ -68,6 +71,12 @@ export function showroom(game: Game, vehicle: Vehicle, camera: THREE.Perspective
       range = 2.22
       across = 1.7
       high = 1.21
+    } else if (detail && part === 'boost') {
+      aim.set(0, .223, -1.476)
+      pitch = .512
+      range = 2.12
+      across = 1.47
+      high = 1.02
     } else if (detail && part === 'wing') {
       aim.set(0, .42, -1.46)
       pitch = .29
@@ -92,6 +101,7 @@ export function showroom(game: Game, vehicle: Vehicle, camera: THREE.Perspective
     close() {
       town.shopView()
       hood?.pose(closed)
+      boot?.pose(latched)
       lightsOff()
       back()
       camera.updateProjectionMatrix()

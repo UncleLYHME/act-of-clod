@@ -173,3 +173,41 @@
     .thumb.car-part { right: calc(var(--margin) + var(--key) + var(--gap)); }
   }
 }
+
+/* Add a narrow second dial only when this car has a bottle. */
+.dials .nitrous {
+  position: absolute; inset: auto 0 calc(100% - 3px); border-radius: 8px 8px 0 0;
+  display: flex; align-items: center; gap: 6px; padding: 4px 9px 3px;
+  background: var(--ink); color: #70e9ff; font: 1000 13px/1 var(--say);
+}
+.nitrous div { flex: 1; height: 7px; background: #4a506c; border-radius: 3px; overflow: hidden; }
+.nitrous em { font-style: normal; font-variant-numeric: tabular-nums; }
+.nitrous i { display: block; height: 100%; background: currentColor; transform-origin: left; }
+.nitrous.active { color: #fff; }
+.nitrous.empty { color: var(--marker); }
+[data-device='touch'] .touch.driving .thumb.boost {
+  right: var(--margin); bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--gap));
+  width: var(--gas); height: var(--key); font: 1000 14px/1 var(--say); padding: 2px 0;
+  border: 3px solid var(--ink); border-radius: 12px; background: #70e9ff;
+}
+[data-device='touch'] .touch.driving .thumb.boost.on { color: #fff; background: #155bc8; }
+[data-device='touch'] .hud:has(.dials:not([hidden]) .nitrous:not([hidden])) ~ .touch.driving .stick.rest {
+  bottom: calc(var(--pad) + 102px);
+}
+@container (width < 940px) or (height < 600px) {
+  [data-device='touch'] .hud:has(.dials:not([hidden]) .nitrous:not([hidden])) ~ .touch.driving .stick.rest {
+    bottom: calc(var(--pad) + 85px);
+  }
+  .dials .nitrous { font-size: 11px; padding: 3px 6px; gap: 4px; }
+  .nitrous div { height: 5px; }
+}
+@container (width < 700px) {
+  [data-device='touch'] .touch.driving:has(.boost:not([hidden])) {
+    .thumb.smack {
+      bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--key) + 2 * var(--gap));
+      right: calc(var(--margin) + var(--key) + var(--gap));
+    }
+    .thumb.car-part { right: calc(var(--margin) + 2 * (var(--key) + var(--gap))); }
+    .thumb.boost { font-size: 12px; }
+  }
+}

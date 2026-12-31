@@ -14,6 +14,7 @@ export const RELEASES: readonly [Release, ...Release[]] = [
     version: '0.7', date: '2026-12-30', title: 'Handle with care',
     notes: [
       { kind: 'new', text: 'Choose Tune on the map and park on the gold circle at Clod Customs. Press Q to try paint, rims, spoilers and a faster engine. Parts stay with the car.' },
+      { kind: 'new', text: 'Bring the red Hot hatch or the striped Stunt double to Clod Customs for a nitrous kit. Hold N to boost. The bottle lasts five seconds. Return to the Boost tab for a refill.' },
       { kind: 'new', text: 'Running low? Open the map with M and choose Fuel. Park between the pumps. Get out, tap E at the nozzle and tap E again at the gold cap. Walk it back to the same pump and tap E to hang it up.' },
       { kind: 'new', text: 'With the nozzle in hand, tap Q to pour a trail as you walk. Tap Q to stop, then X beside the trail to crouch and flick your lighter. Try again if it sputters out.' },
       { kind: 'new', text: 'Tap B beside a stopped car to open or close a door. Lift the hood to see the engine, check the trunk or look inside a delivery van.' },

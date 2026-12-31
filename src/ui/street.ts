@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import { isPlayStation } from '../core/input.ts'
 import { speedIn, speedText, speedUnit } from '../core/speed.ts'
+import { BOTTLE } from '../rules/nitrous.ts'
 import { CASTLE } from '../world/inflatables.ts'
 import { TRAMPOLINE } from '../world/layout.ts'
 import type { Drive } from '../game/drive.ts'
@@ -26,7 +27,11 @@ export class Street {
   private readonly unit = h('small')
   private readonly level = h('i')
   private readonly fuel = h('div', { class: 'fuel', role: 'meter', 'aria-label': 'Fuel', 'aria-valuemin': 0, 'aria-valuemax': 100 }, key('fuel'), this.level)
-  readonly speed = h('div', { class: 'dials', hidden: true }, this.gear, this.number, this.unit, this.lights, this.fuel)
+  private readonly bar = h('i')
+  private readonly seconds = h('em')
+  private readonly nitrous = h('div', { class: 'nitrous', role: 'meter', 'aria-label': 'Nitrous', 'aria-valuemin': 0,
+    'aria-valuemax': BOTTLE, hidden: true }, 'N₂O', h('div', {}, this.bar), this.seconds)
+  readonly speed = h('div', { class: 'dials', hidden: true }, this.gear, this.number, this.unit, this.lights, this.fuel, this.nitrous)
   private readonly count = h('span', { role: 'status' })
   private readonly pointer = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: 'M12 1L22 22 12 18 2 22Z' }))
   private readonly distance = h('span')
@@ -150,6 +155,19 @@ export class Street {
         this.fuel.classList.toggle('low', tank.low)
         this.fuel.classList.toggle('empty', tank.empty)
         label(this.level, tank.percent + '%')
+      }
+      const charge = axle?.nitrous?.charge
+      this.nitrous.hidden = charge === undefined || drive.passenger
+      if (charge !== undefined && !drive.passenger) {
+        const seconds = (Math.ceil(charge * 10 - 1e-8) / 10).toFixed(1)
+        if (this.nitrous.getAttribute('aria-valuenow') !== seconds) {
+          this.nitrous.setAttribute('aria-valuenow', seconds)
+          this.nitrous.setAttribute('aria-valuetext', seconds + ' seconds')
+          this.bar.style.transform = 'scaleX(' + charge / BOTTLE + ')'
+          this.nitrous.classList.toggle('empty', !charge)
+          label(this.seconds, charge ? seconds + 's' : 'Empty')
+        }
+        this.nitrous.classList.toggle('active', drive.boosting && !!charge)
       }
       this.lights.hidden = !axle?.headlights
       const broken = axle?.lamps.some(l => l.broken) ?? false

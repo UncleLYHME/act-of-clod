@@ -5,6 +5,7 @@ import { Bumper, hub } from './cars/parts.ts'
 import { Cover, cargoDoor, liftgate, serviceFlap } from './cars/covers.ts'
 import { bonnet } from './cars/bonnet.ts'
 import { Headlamp } from './cars/lenses.ts'
+import type { Supply } from '../rules/nitrous.ts'
 import type { RoofRack } from './cars/luggage.ts'
 import type { Taximeter } from './taxi/meter.ts'
 import { Wear } from './cars/wear.ts'
@@ -25,6 +26,8 @@ export class Axles {
   rack?: RoofRack
   meter?: Taximeter
   tank?: Tank
+  nitrous?: Supply
+  trackDial = false
   paint = 0
   factoryWing?: THREE.Mesh
   spoiler?: THREE.Mesh

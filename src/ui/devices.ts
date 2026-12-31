@@ -89,5 +89,5 @@ export function drawPhones(tones: Tones): HTMLElement {
     phone('At the wheel', ...navigation(), thumb('Steer', 77, 147, 36, 'Steer'), label(77, 207, 'Speed', 14),
       button('Tow', 'Call a tow', 37, 50, 78), button('Pose', 'Rear', 122, 50, 42), button('Smack', 'View', 170, 50, 44),
       button('Exit', 'Exit', 218, 181, 44), button('Lights', 'Lights', 218, 134, 44),
-      button('Rage', 'Horn', 268, 134, 44), button('Brake', 'Brake', 268, 171, 44, 41), button('Gas', 'Gas', 318, 148, 38, 64)))
+      button('Rage', 'Horn', 268, 134, 44), button('Brake', 'Brake', 268, 171, 44, 41), button('Boost', 'Boost', 315, 106, 45, 34), button('Gas', 'Gas', 318, 148, 38, 64)))
 }

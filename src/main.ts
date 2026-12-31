@@ -195,6 +195,7 @@ async function boot(): Promise<void> {
     else if (ready && !blank) post.render(0, true)
   })
   // the same game in another tab
+  addEventListener('pagehide', () => game.nitrous.stop())
   addEventListener('storage', () => { game.guide.refresh(); tune(save.settings) })
   reduced.addEventListener('change', () => tune(save.settings))
   addEventListener('pointerdown', () => sound.wake())
