@@ -72,7 +72,7 @@ export class Machine {
   readonly height: number
   readonly button: Fixture
   readonly parts: Part[] = []
-  readonly tip: string
+  tip: string
   tool?: Part
   eyeLevel: number
   /** A result away from the button, such as the patch of water where the ducks gather. */

@@ -12,6 +12,7 @@ import { farmersMarket, underCanvas } from './farmers.ts'
 import { cargoYard } from './port.ts'
 import { Shuttle } from './shuttle.ts'
 import { underShelter } from './landings.ts'
+import { frontage } from './frontages.ts'
 import { grandSquare } from './square.ts'
 import { Parks } from './parks.ts'
 import { buildCivic } from './civic.ts'
@@ -83,6 +84,7 @@ export class EastBank implements Entrances {
       }
       if (use !== 'house') lettering(s, l, i)
       stock(s, l, i)
+      frontage(s, l, i)
       if (i % 8 === 0) yield
     }
     yield

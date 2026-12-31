@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Check a garden letterbox for a neighbour’s invitation or take a seat under a café parasol. Look for picket fences, rose hedges and deliveries waiting outside the workshops.
 - Fill up at Port Excess Fuel, Burnside Motor Co. or Grant Service. Each has four pumps, a drive straight through to the next street and a sign you can spot above the roofs.
 - Take a seat on the brick steps at Grand Square or play four in a row. Walk up to a numbered button to drop a red disc. The board plays gold.
 - Walk aboard the water taxi between West Bank and East Market. Ride standing or take a seat. If the boat’s across the river, press the orange button by the ramp.

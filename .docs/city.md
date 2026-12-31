@@ -106,6 +106,12 @@ The fan of brick steps, cream columns and cast-iron signpost draw on photographs
 
 Drive in from either end of Port Excess Fuel, Burnside Motor Co. or Grant Service. The pumps, hoses, sales and spills belong to that stop. Both halves of the canopy can come down. The beacons and coloured bands draw on photographs of [Tower Station](https://www.nps.gov/places/tower-station-and-u-drop-inn-cafe.htm) and [Soulsby Service Station](https://www.nps.gov/places/soulsby-service-station.htm). Check the three sites with `node --test test/depots.test.ts` and `node tools/depots.mjs 60`. Use `node tools/refuel.mjs 60` by the hotel.
 
+### Front walks
+
+[Irvington’s front gardens](https://www.irvingtonpdx.com/home-tour), [its historic streets](https://www.irvingtonpdx.com/our-history), [Belmont](https://belmontdistrict.org/) and [Coava’s cafés](https://coavacoffee.com/locations) informed the low fences, deep walks, porches, planting and tables on the pavement. Use **E** to take a local invitation out of a letterbox and **E** again to put it back. Each house keeps its own card. The message stays in the corner while you face the open box. At a bakery or coffee shop, approach a chair from the street and sit under the parasol.
+
+Run `node --test test/frontages.test.ts` for clear paths through all the frontages, then `node tools/frontages.mjs 60` for a visit to a letterbox and a café.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

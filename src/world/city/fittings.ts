@@ -44,5 +44,5 @@ function chair(b: Batch, draft: boolean) {
 
 export function readingChair(s: Site, room: Footprint, x: number, z: number, turn: number) {
   const t = fit(s, room, x, z, turn, { name: 'Reading chair', size: [.56, .98, .55], model: chair, mass: 9, price: 65 })
-  s.fixtures.add(t, 'seat', 0, 0, .043)
+  return s.fixtures.add(t, 'seat', 0, 0, .043)
 }
