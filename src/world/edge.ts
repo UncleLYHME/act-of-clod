@@ -12,7 +12,7 @@ import { Flat, Timber } from './flats.ts'
 import { mural, paintedStreet } from './skyline.ts'
 
 import { BORDER, oval, STUDIO } from './layout.ts'
-import { axis, depth, LENGTH, reach, rim, SIDES } from './city/extent.ts'
+import { axis, depth, LENGTH, reach, rim, SIDES, wallPanels } from './city/extent.ts'
 export { reach, STUDIO }
 
 /** Share of the full width left at height `y`. */
@@ -28,9 +28,12 @@ function shell(): { shapes: Shape[]; geometry: THREE.BufferGeometry } {
     const p = rim(i, taper(y))
     return new THREE.Vector3(p.x, y, p.z).add(new THREE.Vector3(p.x - axis(p.x), y > STUDIO.wall ? (y - STUDIO.wall) * 2 : 0, p.z - STUDIO.z).normalize().multiplyScalar(out))
   }
-  const position: number[] = [], index: number[] = []
+  const position: number[] = [], index: number[] = [], uv: number[] = [], panels = wallPanels()
   RINGS.forEach((y, r) => {
-    for (let i = 0; i <= SIDES; i++) position.push(...at(i, y, 0).toArray())
+    for (let i = 0; i <= SIDES; i++) {
+      position.push(...at(i, y, 0).toArray())
+      uv.push(panels[i]!, (y - CENTRE.y) / 7)
+    }
     if (r === 0) return
     for (let i = 0; i < SIDES; i++) {
       const a = (r - 1) * (SIDES + 1) + i, b = a + SIDES + 1
@@ -44,6 +47,7 @@ function shell(): { shapes: Shape[]; geometry: THREE.BufferGeometry } {
   shapes.push({ kind: 'box', half: [LENGTH / 2 + 9, 2, 12], at: [LENGTH / 2, STUDIO.top + 1.4, STUDIO.z] })
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geometry.setIndex(index)
   return { shapes, geometry }
 }

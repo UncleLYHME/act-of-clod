@@ -10,7 +10,7 @@ import type { Site } from '../src/world/context.ts'
 import { AVENUE, BRIDGES, GARDEN, RIVER, STREETS, crown, grade, kerb, offset } from '../src/world/city/avenues.ts'
 import { district } from '../src/world/city/areas.ts'
 import { eastBank } from '../src/world/city/bridges.ts'
-import { axis, DEPTH, LENGTH, reach, rim, SIDES } from '../src/world/city/extent.ts'
+import { axis, DEPTH, LENGTH, reach, rim, SIDES, wallPanels } from '../src/world/city/extent.ts'
 import { asphalt, footing } from '../src/world/ground.ts'
 import { STUDIO } from '../src/world/layout.ts'
 import { TIDE, shallows } from '../src/world/harbour/chart.ts'
@@ -25,6 +25,18 @@ test('the last panel closes at the start, with no chord through the heart of the
       assert.ok(reach((a.x + b.x) / 2, (a.z + b.z) / 2) > k - .003)
       assert.ok(axis(a.x) >= 0 && axis(a.x) <= LENGTH)
     }
+  }
+})
+
+test('the sky wraps in whole 16 m panels even around the shoulders of the set', () => {
+  const panels = wallPanels()
+  assert.equal(panels.length, SIDES + 1)
+  assert.equal(panels[0], 0)
+  assert.ok(Number.isInteger(panels[SIDES]))
+  for (let i = 0; i < SIDES; i++) {
+    const a = rim(i, 1), b = rim(i + 1, 1)
+    const spacing = Math.hypot(b.x - a.x, b.z - a.z) / (panels[i + 1]! - panels[i]!)
+    assert.ok(Math.abs(spacing - 16) < .05, 'panel width ' + spacing + ' at ' + i)
   }
 })
 

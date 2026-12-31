@@ -31,7 +31,8 @@ const shot = (id, aims, first = '') => ({
 })
 
 export default [
-  shot('sky', [{ yaw: 2.6, pitch: 0.6 }, { yaw: 1.7, pitch: 0.7 }]),
+  // The same shots to the east now land in the city or the river.
+  shot('sky', [{ yaw: -2.6, pitch: 0.6 }, { yaw: -1.7, pitch: 0.7 }]),
   // the lamp is too high for a beginner: this takes a career and a rocket
   shot('sun', [-1.43, -1.35, -1.5, -1.28, -1.58].flatMap((yaw) => [0.86, 0.8].map((pitch) => ({ yaw, pitch }))), "clod.save.lifetime = 6e5; bot.seat('dusty', { back: 'rocket' });"),
   thing('cloud', 'Cloud, on a string'),

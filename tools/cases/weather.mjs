@@ -1,5 +1,91 @@
 // The weather has to do what it says on the button, and stop when asked.
+import { DEPTH, rim } from '../../src/world/city/extent.ts'
+import { STUDIO } from '../../src/world/layout.ts'
+
 export default [
+  {
+    name: 'weather-ridge',
+    js: `(() => {
+      // Look at the same patch of western paint through two depths of
+      // fog and from the summit. Leave out the intervening buildings.
+      const { game, renderer, THREE: T } = clod
+      game.sky.set('day', 'clear')
+      const dome = game.scene.getObjectByName('Painted sky')
+      const sky = dome.clone(), camera = clod.camera.clone(), scene = new T.Scene()
+      sky.onBeforeRender = dome.onBeforeRender
+      scene.add(sky)
+      scene.fog = game.scene.fog.clone()
+      const gl = renderer.getContext(), rgb = new Uint8Array(4)
+      camera.clearViewOffset()
+      camera.fov = 14
+      camera.far = 2200
+      camera.updateProjectionMatrix()
+      const sample = (at, near, far, lamp = false) => {
+        scene.fog.near = near
+        scene.fog.far = far
+        camera.position.set(...at)
+        camera.lookAt(lamp ? camera.position.clone().add(sky.material.uniforms.sun.value) : new T.Vector3(-128, 18, -20))
+        renderer.render(scene, camera)
+        gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgb)
+        return rgb[0] + rgb[1] + rgb[2]
+      }
+      const field = [-42, 18, -20], peak = [1228, 57, -88]
+      const clear = sample(field, 95, 520), fog = sample(field, 5, 64), far = sample(peak, 230, 1002)
+      const high = sample(peak, 230, 1002, true), home = sample([0, 4, -20], 95, 520, true)
+      const again = sample(field, 95, 520)
+      const out = { clear, fog, far, high, home, again }
+      if (clear < 80 || fog < clear + 100 || far < clear + 100 || high < 740 || home < 740 || Math.abs(clear - again) > 3)
+        throw Error('lost the ridge or sun ' + JSON.stringify(out))
+      const width = gl.drawingBufferWidth, row = new Uint8Array(width * 4)
+      const strip = () => {
+        renderer.render(scene, camera)
+        gl.readPixels(0, gl.drawingBufferHeight >> 1, width, 1, gl.RGBA, gl.UNSIGNED_BYTE, row)
+        return Array.from({ length: width }, (_, i) => row[i*4] + row[i*4+1] + row[i*4+2])
+      }
+      // Look up from the summit towards the last wedges of the ceiling.
+      // Brush strokes should only be visible if we fly right up to it.
+      camera.position.set(...peak)
+      camera.lookAt(new T.Vector3(1212, 79, -84))
+      const above = strip()
+      camera.position.y = 12
+      const below = strip()
+      camera.position.y = 74
+      const close = strip()
+      const change = samples => Math.max(...samples.map((n, i) => Math.abs(n - below[i])))
+      out.ceiling = [change(above), change(close)]
+      if (out.ceiling[0] > 4 || out.ceiling[1] < 10) throw Error('ceiling above lookout ' + out.ceiling)
+      // Scan a 40 m strip of the north wall from 17 m away. Moving
+      // sideways should leave each narrow joint at the same world X.
+      camera.fov = Math.atan(10 / 17) * 360 / Math.PI
+      camera.aspect = 2
+      camera.updateProjectionMatrix()
+      const joints = (x, z = ${STUDIO.z - DEPTH}, nx = 0, nz = -1) => {
+        camera.position.set(x - 17 * nx, 22, z - 17 * nz)
+        camera.lookAt(new T.Vector3(x, 22, z))
+        const light = strip()
+        const cutoff = .89 * Math.max(...light), found = []
+        for (let i = 0; i < width; i++) if (light[i] < cutoff) {
+          const start = i
+          while (i < width && light[i] < cutoff) ++i
+          if (40 * (i - start) / width > .55) throw Error('stretched panel at ' + x)
+          found.push(20 * (i + start) / width - 20)
+        }
+        return found
+      }
+      const left = joints(904), right = joints(907)
+      const shared = left.filter(x => x > -16.5 && x < 19.5)
+      if (left.length < 2 || right.length < 2 || Math.abs(left[1] - left[0] - 16) > .5 || !shared.length ||
+        shared.some(x => !right.some(y => Math.abs(x - y - 3) <= .25))) throw Error('lost or sliding seams ' + [left, right])
+      // Face the curved eastern shoulder squarely. An angular projection
+      // here would leave as much as 80 m between neighbouring joints.
+      const [a, b] = ${JSON.stringify([rim(60, 1), rim(61, 1)])}
+      const span = Math.hypot(b.x - a.x, b.z - a.z)
+      const bend = joints((a.x + b.x) / 2, (a.z + b.z) / 2, (a.z - b.z) / span, (b.x - a.x) / span)
+      if (bend.length < 2 || Math.abs(bend[1] - bend[0] - 16) > 1) throw Error('stretched corner ' + bend)
+      out.joints = { left, right, bend }
+      return out
+    })()`,
+  },
   {
     name: 'weather-slide',
     js: `(() => {

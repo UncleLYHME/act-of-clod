@@ -38,3 +38,18 @@ export function rim(i: number, k: number) {
     z: STUDIO.z + Math.cos(t) * (first ? DEPTH : -STUDIO.rz) * k,
   }
 }
+
+/** Measure along the actual wall, including the flared sides and elliptical
+ * ends. Spread the rounding error so a whole number of panels closes the loop. */
+export function wallPanels(): number[] {
+  const distances = [0]
+  let length = 0, prev = rim(0, 1)
+  for (let i = 1; i <= SIDES; i++) {
+    const p = rim(i, 1)
+    length += Math.hypot(p.x - prev.x, p.z - prev.z)
+    distances.push(length)
+    prev = p
+  }
+  const panels = Math.round(length / 16)
+  return distances.map(d => d / length * panels)
+}

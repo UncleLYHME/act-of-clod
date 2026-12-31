@@ -27,16 +27,26 @@ const AIR: Record<WeatherId, Air> = {
 }
 
 const DOME = /* glsl */ `
-uniform vec3 top, mid, horizon, warm, sun; varying vec3 dir;
+uniform vec3 top, mid, horizon, warm, sun, studio; varying vec3 dir; varying vec2 panel;
+uniform float fogNear, fogFar;
 vec3 sky(vec3 d) {
   float h = max(d.y, 0.); vec3 c = mix(horizon, mid, smoothstep(0., .26, h)); c = mix(c, top, smoothstep(.16, .8, h));
   float s = max(dot(d, sun), 0.); return c + warm * (pow(s, 6.) * .16 + pow(s, 60.) * .3);
+}
+float paintDetail(vec2 p) {
+  vec2 seam = abs(fract(p) - .5);
+  float joint = 1. - min(smoothstep(.004, .012, seam.x), smoothstep(.008, .02, seam.y));
+  return (1. - .16 * joint) * (1. + .05 * sin(p.y * 63. + sin(p.x * 18.84956) * 2.));
 }`
 
-/** Sky colours by direction from `centre`: the paint is on the wall, so it stays where it is when you get close. */
+/** The light can follow the camera. The painted plaster stays on the wall. */
 const paint = (extra: string, centre = new THREE.Vector3()): THREE.ShaderMaterial => new THREE.ShaderMaterial({
-  side: THREE.DoubleSide, fog: false, uniforms: { top: { value: TOP }, mid: { value: MID }, horizon: { value: HORIZON }, warm: { value: WARM }, sun: { value: SUN }, centre: { value: centre } },
-  vertexShader: 'uniform vec3 centre; varying vec3 dir; void main(){ dir = position - centre; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  side: THREE.DoubleSide, fog: true, uniforms: {
+    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    top: { value: TOP }, mid: { value: MID }, horizon: { value: HORIZON }, warm: { value: WARM },
+    sun: { value: SUN }, centre: { value: centre }, studio: { value: centre.clone() },
+  },
+  vertexShader: 'uniform vec3 centre; varying vec3 dir; varying vec2 panel; void main(){ dir = position - centre; panel = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: `${DOME} uniform vec3 centre; void main(){ vec3 d = normalize(dir); vec3 c = sky(d); ${extra} gl_FragColor = vec4(c, 1.); }`,
 })
 
@@ -47,10 +57,11 @@ export function skyDome(geometry: THREE.BufferGeometry, centre: THREE.Vector3): 
     // Distant foothills on the part of the western wall above the
     // wooden terraces. World coordinates keep the paint fixed when
     // the eye pans around a chimney or the ferry comes into view.
-    vec3 wall = dir + centre;
+    vec3 wall = dir + centre, plaster = wall - studio;
+    float distanceToWall = distance(wall, cameraPosition);
     if (wall.x < 122. && wall.y < 53.) {
-      float arc = wall.x < 0. ? atan(wall.z + 20., -wall.x) * 148. :
-        sign(wall.z + 20.) * (232.478 + wall.x);
+      float arc = wall.x < 0. ? atan(plaster.z, -wall.x) * 148. :
+        sign(plaster.z) * (232.478 + wall.x);
       float fall = 28. * smoothstep(36.,122.,wall.x);
       float crag = 1. - abs(fract((arc + 31.) * .0081) * 2. - 1.);
       float rock = 23. + 23. * crag + sin(arc*.17) * 2.8 + sin(arc*.39) * 1.26
@@ -61,17 +72,29 @@ export function skyDome(geometry: THREE.BufferGeometry, centre: THREE.Vector3): 
       vec3 ridge = mix(blue * (.86 + .12*step(0.,fold)), horizon * 1.18, step(frost,wall.y));
       if (wall.y < 24. + 4.9 * sin(.09*arc) + 1.4 * cos(.54*arc) - fall)
         ridge = blue * vec3(.58,.68,.65);
-      c = mix(c, ridge, 1. - smoothstep(rock-.12,rock+.12,wall.y));
+      // Fade only the painted ridge. Fog over the whole dome would
+      // reveal the much lower ceiling directly above the mountain.
+      float visible = 1. - smoothstep(fogNear, fogFar, distanceToWall);
+      c = mix(c, ridge, visible * (1. - smoothstep(rock-.12,rock+.12,wall.y)));
     }
     c += warm * smoothstep(.994, .996, dot(d, sun)) * 3.;
-    float a = atan(d.x, d.z) * 9., near = 1. - smoothstep(18., 46., length(dir - (cameraPosition - centre)));
-    vec2 seam = vec2(abs(fract(a) - .5), abs(fract(dir.y / 7.) - .5)); c *= 1. - .16 * near * max(smoothstep(.012, .004, seam.x), smoothstep(.02, .008, seam.y));
-    c *= 1. + .05 * near * sin(dir.y * 9. + sin(a * 20.) * 2.);`, origin))
-  // Keep the studio lamp above the new districts too, without shifting
-  // the painted sun target when the camera is in the original town.
+    if (distanceToWall < 46.) {
+      // Lay the last sheets flat before the roof wedges meet. Only a
+      // high fling should reveal the paint overhead from Clod Peak.
+      float roof = smoothstep(63., 79., wall.y);
+      float sides = (1. - roof) * (1. - smoothstep(18., 46., distanceToWall));
+      float lid = roof * (1. - smoothstep(9., 18., distanceToWall));
+      if (sides > 0.) c *= mix(1., paintDetail(panel), sides);
+      if (lid > 0.) c *= mix(1., paintDetail(plaster.xz / vec2(16., 7.)), lid);
+    }`, origin))
+  m.name = 'Painted sky'
+  // Retain the original sun target for the sling. Across the river,
+  // centre the sky on the eye so the sun stays round high on the trail.
   m.onBeforeRender = (_r, _s, camera) => {
     origin.x = Math.max(0, camera.position.x - 96)
+    origin.y = centre.y
     origin.z = centre.z + Math.sign(camera.position.z) * Math.max(0, Math.abs(camera.position.z) - 180)
+    origin.lerp(camera.position, THREE.MathUtils.smoothstep(camera.position.x, 96, 340))
   }
   m.frustumCulled = false
   return m

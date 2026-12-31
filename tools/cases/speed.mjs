@@ -1,5 +1,6 @@
 import { crown } from '../../src/world/city/avenues.ts'
 import { terrain } from '../../src/world/city/terrain.ts'
+import { morrison, stationAt } from '../../src/world/transit/lines.ts'
 
 // What a frame is allowed to cost on Low, which is what phones play on. Counts, not times: no test machine is a phone.
 const COUNT = `
@@ -21,6 +22,14 @@ const streets = [
   ['approach', 368, 12, -1.57, -.06],
   ['crossing', 517, 12, -1.57, -.06],
 ].map(([k, x, z, yaw, tilt]) => [k, x, z, yaw, tilt, k === 'bridge' ? crown(x) : terrain(x, z)])
+
+// These westbound views see over the first row of trees all the way
+// to the opposite bank. Start just inside the safety gate.
+for (const name of ['Grand Square', 'East Woods']) {
+  const stop = morrison.stops.find(s => s.name === name)
+  const { x, z } = stationAt(morrison, stop, 3.25)
+  streets.push([name, x, z, -1.57, -.03, morrison.floor, name + ' platform'])
+}
 
 export default [
   {
@@ -59,13 +68,14 @@ export default [
       try {
         game.setting({ mode: 'roam', time: 'day', weather: 'clear' })
         game.play('roam')
-        for (const [k, x, z, yaw, tilt, y] of ${JSON.stringify(streets)}) {
+        for (const [k, x, z, yaw, tilt, y, platform] of ${JSON.stringify(streets)}) {
           const start = new THREE.Vector3(x, y + .18, z)
           game.stroll(start.clone(), yaw, false, () => {})
           clod.step(22, 1 / 60, false)
           input.look(0, tilt / (.0022 * input.sensitivity))
           clod.step(28, 1 / 60, false)
           out[k] = frames(6)
+          if (platform && game.walker.underfoot?.name !== platform) throw Error('missed ' + platform)
           if (!game.walker.on || camera.position.distanceTo(start) > 10 || out[k].triangles < 1e5)
             throw Error('lost the view at ' + k)
         }
