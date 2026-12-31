@@ -96,6 +96,12 @@ Follow the path east from the loop at z = −67 or head north from the market pi
 
 The canopy and open boarding edge draw on [Frog Ferry](https://www.frogferry.com/). The slim rails, trees and cycle parking follow Portland’s [Eastbank Esplanade](https://www.portland.gov/parks/eastbank-esplanade). Run `node --test test/{shuttle,crossing}.test.ts` and `node tools/shuttle.mjs 60` to check the calls, seats and both ramps.
 
+### Grand Square
+
+Between Grand and 6th, on the south side of Alder, follow the painted bridge to a public four-in-a-row board. Face the numbered rail from the brick steps. Press **E** in front of a button to play a column. Red goes first. Gold looks for a win or a block before building a line. After a win or draw, any button clears the board for the next game.
+
+The fan of brick steps, cream columns and cast-iron signpost draw on photographs of [Pioneer Courthouse Square](https://www.portland.gov/parks/pioneer-courthouse-square) and [its public events](https://www.thesquarepdx.org/). Use `node --test test/{four,square}.test.ts` for the rules and all 48 seat approaches, then `node tools/square.mjs 60` to walk the stairs, play and clear the board.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

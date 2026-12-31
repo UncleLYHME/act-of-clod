@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Take a seat on the brick steps at Grand Square or play four in a row. Walk up to a numbered button to drop a red disc. The board plays gold.
 - Walk aboard the water taxi between West Bank and East Market. Ride standing or take a seat. If the boat’s across the river, press the orange button by the ramp.
 - Work the crane at Port Excess. Lift a container off the river barge, stop it in mid-air, or clear the landing and send it back.
 - Shop under the six striped canopies at Alder Street Market. Follow a coffee with a bun, weigh fruit, grow a flower, play a record or borrow a paperback.

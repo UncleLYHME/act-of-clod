@@ -12,6 +12,7 @@ import { farmersMarket, underCanvas } from './farmers.ts'
 import { cargoYard } from './port.ts'
 import { Shuttle } from './shuttle.ts'
 import { underShelter } from './landings.ts'
+import { grandSquare } from './square.ts'
 import { Parks } from './parks.ts'
 import { buildCivic } from './civic.ts'
 import { hangGallery } from './gallery.ts'
@@ -100,6 +101,7 @@ export class EastBank implements Entrances {
     }
     yield
     farmersMarket(s)
+    grandSquare(s)
     cargoYard(s)
     this.shuttle = new Shuttle(s, water)
   }
