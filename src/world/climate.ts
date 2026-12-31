@@ -88,7 +88,7 @@ export class Climate {
   private readonly exhaust: Exhaust
   private cold = 0
   private readonly cars: readonly Thing[]
-  private readonly pools: THREE.InstancedMesh
+  private pools?: THREE.InstancedMesh
   private weather: Weather = WEATHER.clear
   private night = false
   private dim = false
@@ -109,15 +109,21 @@ export class Climate {
       m.frustumCulled = false
       m.visible = false
     }
+    site.scene.add(this.rain, this.snow, ...this.bolts)
+  }
+
+  // The town installs all its lamps after the climate is constructed.
+  // Size the batch on the first night frame, once every district is built.
+  private lightPools() {
     const pool = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       vertexShader: 'varying vec2 at; void main(){ at = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
       fragmentShader: 'varying vec2 at; void main(){ float k = max(0., 1. - length(at) * 2.); gl_FragColor = vec4(vec3(1., .66, .3) * k * k * .29, 1.); }',
     })
-    this.pools = new THREE.InstancedMesh(new THREE.CircleGeometry(6.2, 28).rotateX(-Math.PI / 2), pool, 64)
-    this.pools.frustumCulled = false
-    this.pools.visible = false
-    site.scene.add(this.rain, this.snow, this.pools, ...this.bolts)
+    const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(6.2, 28).rotateX(-Math.PI / 2), pool, this.site.lamps.length)
+    pools.frustumCulled = false
+    this.site.scene.add(pools)
+    return pools
   }
 
   set(time: TimeId, weather: WeatherId): void {
@@ -128,7 +134,7 @@ export class Climate {
     this.cold = weather === 'snow' ? 1 : weather === 'fog' && (time === 'morning' || this.night) ? .52 : 0
     this.rain.visible = weather === 'rain' || weather === 'storm'
     this.snow.visible = weather === 'snow'
-    this.pools.visible = this.night
+    if (this.pools) this.pools.visible = this.night
     this.reset()
   }
   reset(): void {
@@ -211,11 +217,11 @@ export class Climate {
     this.glints.draw(eye, this.site.lamps, this.cars, this.night, this.rain.visible, this.dim)
     this.exhaust.draw()
     if (!this.night) return
+    const pools = this.pools ??= this.lightPools()
     this.site.lamps.forEach((l, i) => {
       const p = l.home.p
-      this.pools.setMatrixAt(i, l.state === 'home' ? M.makeTranslation(p.x, p.y - 2.36, p.z) : GONE)
+      pools.setMatrixAt(i, l.state === 'home' ? M.makeTranslation(p.x, p.y - 2.36, p.z) : GONE)
     })
-    this.pools.count = this.site.lamps.length
-    this.pools.instanceMatrix.needsUpdate = true
+    pools.instanceMatrix.needsUpdate = true
   }
 }

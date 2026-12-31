@@ -10,6 +10,8 @@ export interface Fixture {
   thing: Thing
   at: Vector3
   yaw: number
+  /** Picnic benches are reached from behind, facing into the table. */
+  entryYaw?: number
   kind: 'seat' | 'shelf' | 'pickup' | 'switch'
   machine?: Machine
   remote?: { receiver: Machine; press(): void }

@@ -7,8 +7,8 @@ import type { FlingWorld } from './fling.ts'
 export function tread({ town, sound, walker }: FlingWorld, at: Vector3, k: number, left?: boolean): number {
   walker.underfoot?.spec.onTread?.(at, k)
   const step = walker.onStairs ? TREAD.stairs : town.indoors(walker.pos) ? TREAD.indoor
-    : town.spout.wade(at, .39 + k * 1.19) || town.harbour.water.wade(at, .39 + k * 1.19) ? TREAD.pool
-    : town.wash.splash(at, k) || town.railway.sprinkler.splash(at, k) || town.districts.works.splash(at, k) ? TREAD.wet
+    : town.spout.wade(at, .39 + k * 1.19) || town.harbour.water.wade(at, .39 + k * 1.19) || town.east.parks.wade(at, .39 + k * 1.19) ? TREAD.pool
+    : town.wash.splash(at, k) || town.railway.sprinkler.splash(at, k) || town.districts.works.splash(at, k) || town.east.parks.water.spray(at, k) ? TREAD.wet
     : walker.grip < .2 ? TREAD.snow : walker.grip < .8 ? TREAD.wet : TREAD.pavement
   town.footprints.strike(at, walker.yaw, step, left, walker.soles)
   let cue = treadOf(step, walker.soles?.kind)

@@ -75,6 +75,8 @@ export class Machine {
   readonly tip: string
   tool?: Part
   eyeLevel: number
+  /** A result away from the button, such as the patch of water where the ducks gather. */
+  watch?: Vector3
   verb: string | undefined
   private readonly original: string
   private motion?: (seconds: number, h: number) => void

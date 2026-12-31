@@ -39,8 +39,11 @@ export class Visit {
       this.watching = undefined
       return
     }
-    return { pitch: Math.max(-.91, Math.atan2(item.machine.eyeLevel - pos.y - .66, d + .035)),
-      yaw: Math.atan2(x, -z) }
+    const target = !this.operator && item.machine.watch
+    const dx = target ? target.x - pos.x : x, dz = target ? target.z - pos.z : z
+    const level = target ? target.y : item.machine.eyeLevel
+    return { pitch: Math.max(-.91, Math.atan2(level - pos.y - .66, Math.hypot(dx, dz) + .035)),
+      yaw: Math.atan2(dx, -dz) }
   }
   get remote() {
     const remote = this.seat?.seat.remote

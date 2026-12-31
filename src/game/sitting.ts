@@ -58,7 +58,8 @@ export function closestFixture(w: FlingWorld, heading: number, holding?: Volume)
   for (const item of candidates) {
     if (item.kind === 'switch' && (holding || !item.machine?.verb)) continue
     if (item.kind === 'shelf' && (holding ? item.book !== holding : item.book?.location !== 'shelf')) continue
-    const { at, yaw, thing } = item
+    const { at, thing } = item
+    const yaw = item.entryYaw ?? item.yaw
     const dx = at.x - pos.x, dz = at.z - pos.z
     if (Math.abs(at.y - pos.y) > .74 || thing.displaced) continue
     const distance = Math.hypot(dx, dz)
@@ -108,7 +109,8 @@ export class Sitting {
   }
 
   private landing() {
-    const { at, yaw } = this.seat
+    const { at } = this.seat
+    const yaw = this.seat.entryYaw ?? this.seat.yaw
     const { walker } = this.w
     for (const side of [0, -1, 1, 2]) {
       const p = !side ? this.feet : new Vector3(side === 2 ? 0 : side * .72, 0, .94)

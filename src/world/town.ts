@@ -333,7 +333,7 @@ export class Town {
     this.station.step(h)
     this.herd.step(h, this.site.events.pedestrian()?.pos ?? this.site.events.claimant())
     this.site.tick(h)
-    this.east.clock?.()
+    this.east.step(h)
     this.site.rubble.step(h)
     this.fuses.step(h)
     this.grudges.step(h)
@@ -398,7 +398,7 @@ export class Town {
   }
 
   sheltered(p: THREE.Vector3): boolean {
-    return !!this.east.inside(p) || this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
+    return !!this.east.inside(p) || this.east.parks.covered(p) || this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
       this.harbour.market.underRoof(p) || this.gardens.inside(p) || this.glassworks.inside(p) || inLight(p)
   }
 

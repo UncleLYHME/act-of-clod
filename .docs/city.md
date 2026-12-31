@@ -68,6 +68,16 @@ The public photographs below informed proportions, colours and layout. Every fit
 
 Run `node --test test/{blocks,business,civic,reading,sitting}.test.ts` after rearranging furniture. These check every parcel for overlaps and trace a clear route to each fixture in each distinct layout. Use `node tools/business.mjs 60` and `node tools/civic.mjs 60` with the local dev server for the actual hand and camera. Pass 30 or 120 to check other input rates.
 
+### Pine Park and Rose Circle
+
+Walk south from the football pitch, through both doors at Pine Park School and across Stark. The west path leads to the pond and bandstand. The east path leads to the splash pad. Approach a picnic bench from the lawn. The side you use to get in is also the way out. At Rose Circle, the valve on the south side controls the fountain. A broken valve cuts off its own jets.
+
+- [Laurelhurst Park](https://www.portland.gov/parks/laurelhurst-park) inspired the pond, green water and mixed tree canopy. The animal feeder scatters oats to the flock’s gathering point. Disturbing one bird leaves the others to swim.
+- The frog arch and flower showers borrow their proportions from [Peninsula Park](https://www.portland.gov/parks/peninsula-park). The radial beds, formal paths and spray draw on photographs of the [rose garden](https://www.portland.gov/parks/peninsula-park-rose-garden).
+- The park bandstand has open sides, a ribbed metal roof and lamps. The canopy shape takes a cue from the [Brighton Bandstand](https://www.brightonbandstand.co.uk/) masthead. The stage uses the town’s existing instruments and sound effects.
+
+Run `node --test test/parks.test.ts` for collider clearances and interruption, then `node tools/parks.mjs 60` to walk through the school and try the seats, instruments, feeder and valves.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

@@ -7,6 +7,7 @@ import { ceiling, opening, structure } from './buildings.ts'
 import { meetingRoom } from './interiors.ts'
 import { shopWalls } from './shopwalls.ts'
 import { buildLibrary } from './library.ts'
+import { Parks } from './parks.ts'
 import { buildCivic } from './civic.ts'
 import { hangGallery } from './gallery.ts'
 import { classrooms } from './school.ts'
@@ -41,7 +42,13 @@ export class EastBank implements Entrances {
   readonly glazed: Thing[] = []
   readonly timber: Thing[] = []
   readonly doors = new Map<Lot, Thing>()
-  clock?: () => void;
+  parks!: Parks
+  private clock?: () => void
+
+  step(h: number) {
+    this.clock?.()
+    this.parks.step(h)
+  }
 
   *build(s: Site) {
     for (const [i, l] of lots.entries()) {
@@ -70,6 +77,9 @@ export class EastBank implements Entrances {
       stock(s, l, i)
       if (i % 8 === 0) yield
     }
+    yield
+    this.parks = new Parks(s)
+    yield
     buildLibrary(s, this)
     for (const v of [school, police, council, gallery]) {
       yield

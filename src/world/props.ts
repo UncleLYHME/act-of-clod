@@ -25,7 +25,7 @@ export function bin(s: Site, [x, z, ry = 0]: Spot): Thing {
 }
 
 export function bench(s: Site, [x, z, ry = 0]: Spot): Thing {
-  return s.add({
+  const seat = s.add({
     name: 'Memorial bench', footprint: [3.08, 1.42], cover: 'street', value: 220, nature: 'bolted', at: [x, base(x, z) + 0.45, z], ry, mass: 34, grip: 70,
     shapes: [{ kind: 'box', half: [0.95, 0.08, 0.3] }, { kind: 'box', half: [0.95, 0.28, 0.06], at: [0, 0.35, -0.28] }], debris: { bit: 'crumb', color: [0xb87a44], n: 8 },
     object: prototype('bench', (b) => {
@@ -38,6 +38,8 @@ export function bench(s: Site, [x, z, ry = 0]: Spot): Thing {
       b.box(0.3, 0.1, 0.01, 0, 0.5, -0.3, 0xd9b04a, LOOK.metal, 0.01, { rx: -0.12 })
     }),
   })
+  for (const side of [-1, 1]) s.fixtures.add(seat, 'seat', .425 * side, .055, .043)
+  return seat
 }
 
 export function postbox(s: Site, [x, z, ry = 0]: Spot): Thing {
