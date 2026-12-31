@@ -29,6 +29,7 @@ import { Stage } from './happenings/stage.ts'
 import { Residents } from './residents.ts'
 import { Streets } from './streets.ts'
 import { Switchboard } from './switchboard.ts'
+import type { Lights } from '../world/city/lights.ts'
 import { Traffic } from './traffic.ts'
 
 /** Everybody in town, and whatever they are up to. Dealt again on every reset, so it is never the same place twice. */
@@ -58,7 +59,10 @@ export class Life {
   private time: TimeId = 'day'
   private weather: WeatherId = 'clear'
 
-  constructor(site: Site) {
+  private readonly signals: Lights
+
+  constructor(site: Site, signals: Lights) {
+    this.signals = signals
     this.site = site
     this.indoors = new Crowd(site.scene, 620, { shadow: false, far: 75, reflectClothes: true })
   }
@@ -66,9 +70,9 @@ export class Life {
   *moveIn(buildings: readonly Building[], tram: Thing, vehicle: (spec: ThingSpec) => Thing, shop: Glassworks, doors: Doors): Generator<void> {
     const { site } = this, suites = buildings.flatMap((b) => [...b.shell.rooms.values()])
     this.streets = new Streets(site, 46, buildings, shop)
-    this.traffic = new Traffic(site, tram, vehicle)
+    this.traffic = new Traffic(site, tram, vehicle, this.signals)
     this.east = new Neighbourhood(site, a => this.visitors.delete(a))
-    this.east.safe = at => !this.traffic.coming(at.x, at.z)
+    this.east.safe = at => this.traffic.regional.lights.permission(at) && !this.traffic.coming(at.x, at.z)
     this.east.fallen = a => { if (!this.visitors.has(a)) this.visitors.set(a, { rest: 2.6 }) }
     this.streets.coming = (x, z) => this.traffic.coming(x, z)
     yield
@@ -223,7 +227,7 @@ export class Life {
     yield
     this.streets.cast(r, { rain: this.weather === 'rain' || this.weather === 'storm', cold: this.weather === 'snow' }, day)
     yield
-    this.traffic.cast(r, day.cars, this.weather !== 'clear')
+    this.traffic.cast(r, day.cars, this.weather !== 'clear', this.wild)
     this.hoist.cast(this.wild)
     this.glaziers.cast(r, this.wild)
     this.regulars.cast(r, day)

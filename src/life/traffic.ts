@@ -9,6 +9,8 @@ import type { Site } from '../world/context.ts'
 import { CAR_COLORS, carSpec, vanSpec } from '../world/vehicles.ts'
 import { Car } from './car.ts'
 import { Fleet } from './fleet.ts'
+import type { Lights } from '../world/city/lights.ts'
+import { Regional } from './regional.ts'
 import { beacons } from '../world/streets/beacons.ts'
 import { approach, waitingAt } from '../world/streets/plan.ts'
 import { Crossing } from '../world/crossings.ts'
@@ -17,8 +19,9 @@ import { ROAD_IDS, ROADS, type Pose, type Road } from './roads.ts'
 
 /** One trip over the crossing: where along the road it starts and stops, and where it goes in between. */
 interface Visit { from: number; to: number; path: Pose[]; tramLine: number | null }
-interface Driver {
+export interface Driver {
   car: Car
+  east: boolean
   /** Metres a second they think is reasonable. */
   pace: number
   /** Seconds of waiting before they lean on the horn, and then before they stop caring. */
@@ -45,6 +48,8 @@ const AT = new THREE.Vector3()
 export class Traffic {
   readonly drivers: Driver[] = []
   readonly fleet = new Fleet()
+  readonly regional: Regional
+  private readonly west: number
   /** Whoever has the crossing. */
   private readonly on = new Map<Driver, Visit>()
   private readonly site: Site
@@ -53,7 +58,7 @@ export class Traffic {
   private readonly tram: Thing
   private rng: Rng
 
-  constructor(site: Site, tram: Thing, vehicle: (spec: ThingSpec) => Thing) {
+  constructor(site: Site, tram: Thing, vehicle: (spec: ThingSpec) => Thing, signals: Lights) {
     this.site = site
     this.tram = tram
     this.flash = beacons(site)
@@ -65,11 +70,21 @@ export class Traffic {
       carSpec([0, 0, 0], 0, 0xe8b23c, true), carSpec([0, 0, 0], 0, 0xe8b23c, true), carSpec([0, 0, 0], 0, 0xf0ead8),
       vanSpec([0, 0, 0], 0, { name: 'Bakery van', color: 0xf0d9b5, band: 0xb8713a, value: 1600 }), vanSpec([0, 0, 0], 0, { name: 'Ice cream van', color: 0xf7e3ea, band: 0x5fc0d0, value: 1900 }), vanSpec([0, 0, 0], 0, { name: 'Removals, careful', color: 0x5f7f3f, band: 0xf0e2c0, value: 1700 }),
     ]
+    this.west = specs.length
+    // One fleet, with a fixed number of spaces for the east bank.
+    // Keep the original driver order, traffic density and tram duties.
+    for (const color of [...CAR_COLORS, ...CAR_COLORS, ...CAR_COLORS]) specs.push(carSpec([0, 0, 0], 0, color))
+    specs.push(
+      vanSpec([0, 0, 0], 0, { name: 'Florist', color: 0x386651, band: 0xffc45a, value: 1650 }),
+      vanSpec([0, 0, 0], 0, { name: 'Book delivery', color: 0xe9dfcf, band: 0xa73825, value: 1510 }),
+      vanSpec([0, 0, 0], 0, { name: 'Port Excess Electric', color: 0xf8d059, band: 0x384559, value: 1690 }),
+    )
     for (const spec of specs) {
       const thing = vehicle({ ...spec, nature: 'moved', offstage: true, at: [0, spec.at[1], -30], onKnock: (t) => site.sound.play('horn', { at: t.body.translation() }) })
       if (!spec.axles?.truck && spec.motor !== MOTORS.taxi) thing.name = NAMES[this.drivers.length % NAMES.length] ?? NAMES[0]
-      this.drivers.push({ car: new Car(site, this.fleet, thing, (spec.mass ?? 0) > 400), pace: 8, patience: 5, waited: 0, due: 0, back: 0, pause: 0, hold: 0, ready: null })
+      this.drivers.push({ east: this.drivers.length >= this.west, car: new Car(site, this.fleet, thing, (spec.mass ?? 0) > 400), pace: 8, patience: 5, waited: 0, due: 0, back: 0, pause: 0, hold: 0, ready: null })
     }
+    this.regional = new Regional(site, this.drivers.slice(this.west), this.fleet, signals)
   }
 
   private leaving?: Figure
@@ -111,6 +126,7 @@ export class Traffic {
     const a = t.spec.axles
     if (!d || !a || !this.stopped(d)) return null
     this.on.delete(d)
+    this.regional.forget(d)
     d.ready = d.car.road = null
     d.pause = d.hold = d.waited = d.back = 0
     t.spec.nature = 'loose'
@@ -147,15 +163,16 @@ export class Traffic {
   }
 
   /** `share` of the drivers in town have somewhere to be. */
-  cast(r: Rng, share: number, wet: boolean): void {
+  cast(r: Rng, share: number, wet: boolean, wild = false): void {
     this.rng = r
-    this.most = Math.max(2, Math.round(this.drivers.length * share))
+    this.most = Math.max(2, Math.round(this.west * share))
     this.on.clear()
     for (const signal of this.crossings) signal.reset()
     for (const c of [...this.drivers.map((d) => d.car), ...this.guests]) if (!c.thing.spec.axles?.parked) c.leave()
     this.guests.length = this.pulled = 0
+    this.regional.reset(share, wet, wild)
     for (const d of this.drivers) {
-      if (d.car.thing.spec.axles?.parked) continue
+      if (d.east || d.car.thing.spec.axles?.parked) continue
       Object.assign(d, { pace: r.range(6.5, 11.5) * (wet ? 0.8 : 1), patience: r.range(3, 8), waited: 0, back: 0, hold: 0, pause: 0, ready: null, due: r.range(1, 14) } satisfies Partial<Driver>)
       if (this.driving >= this.most || r.chance(0.35)) continue
       const road = r.pick(ROUTES), s = r.range(8, ROADS[road].length - 12), at = ROADS[road].at(s)
@@ -191,6 +208,7 @@ export class Traffic {
   step(h: number): void {
     this.pulled -= h
     this.flash()
+    this.regional.step(h, this.most > 0)
     const walker = this.site.events.pedestrian()
     const mark = walker && waitingAt(walker.pos, walker.vel)
     for (let i = this.guests.length - 1; i >= 0; i--) {
@@ -205,7 +223,7 @@ export class Traffic {
       const { car } = d
       if (car.thing.spec.axles?.parked) continue
       if (!car.driving) {
-        if (car.thing.state === 'gone' && (d.due -= h) < 0) this.arrive(d)
+        if (!d.east && car.thing.state === 'gone' && (d.due -= h) < 0) this.arrive(d)
         continue
       }
       if (car.over) {
@@ -214,7 +232,9 @@ export class Traffic {
         continue
       }
       if (car.v > 0 || d.back > 0) d.pause = 0
-      else if (!d.pause && walker && Math.hypot(walker.pos.x - car.spot.x, walker.pos.z - car.spot.z) < 5.2 &&
+      // A pedestrian on the stripes already has priority. Reserving a
+      // whole boarding window as they pass the bonnet traps the far lane.
+      else if (!d.pause && !mark && walker && Math.hypot(walker.pos.x - car.spot.x, walker.pos.z - car.spot.z) < 5.2 &&
         Math.abs(walker.pos.y - car.at.y) < 1 && this.stopped(d)) d.pause = 2.7
       if (d.pause > 0) {
         d.pause = d.pause > h ? d.pause - h : -1
@@ -223,6 +243,7 @@ export class Traffic {
         continue
       }
       let want = this.pulled > 0 ? 2.5 : d.pace
+      if (d.east && this.regional.drive(d, h, want)) continue
       const limit = mark ? approach(mark, car.spot, car.long) : Infinity
       if (this.held(d, h)) want = 0
       else want = Math.min(want, limit)
@@ -352,7 +373,7 @@ export class Traffic {
   /** How many may be out at once. */
   private most = 99
   private get driving(): number {
-    return this.drivers.filter((d) => d.car.driving).length
+    return this.drivers.filter((d) => !d.east && d.car.driving).length
   }
   private arrive(d: Driver): void {
     if (this.driving >= this.most) {

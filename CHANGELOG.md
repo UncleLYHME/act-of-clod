@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Wait for a green light on Burnside, follow a driver across the East Bank or press **E** at either school crossing. Drivers stop while you walk across.
+
 - Take fares across the river, sell ice cream at Splash Park and collect the mail all the way to Flanders. Each job has three paid rounds. The first still earns your stamp.
 
 ## 2026-12-30

@@ -54,6 +54,7 @@ import { Districts } from './streets/districts.ts'
 import { parkway } from './parkway.ts'
 import { banner, condemned, crane, doughnutShop, fountain, office } from './landmarks.ts'
 import type { Actor } from '../life/actor.ts'
+import { Lights } from './city/lights.ts'
 import { Life } from '../life/life.ts'
 import { Movers } from './movers.ts'
 import { bench, bin, cone, postbox, sodaMachine, tree } from './props.ts'
@@ -198,6 +199,7 @@ export class Town {
     motorPool(s, t => this.park(t))
     this.stations = [station, ...depots.map(d => new Station(s, d, station.pocket))]
     this.schoolPitch = new Pitch(s, SCHOOL_FIELD)
+    const signals = new Lights(s)
     const gates = this.playground.gates.map(g => g.leaf)
     const glazed = [...this.gardens.glazed, ...this.glassworks.bays.map(bay => bay.door), ...this.east.glazed]
     this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds, ...gates, ...this.east.timber], glazed)
@@ -214,7 +216,7 @@ export class Town {
     s.physics.world.step()
     await report(0.968, 'Moving everybody in')
     this.blinds = new Blinds(s.goods, this.buildings.flatMap((b) => [...b.shell.rooms.values()]))
-    this.life = new Life(s)
+    this.life = new Life(s, signals)
     await gradually(this.life.moveIn(this.buildings, this.movers.tram, spec => this.vehicle(spec), this.glassworks, this.doors))
     this.pitch.supporters()
     this.stunts.stand.fill(s)

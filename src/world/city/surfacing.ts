@@ -46,7 +46,7 @@ export function zebra(b: Batch, x: number, z: number, alongX: boolean, half = AV
     const n = Math.floor(half / .8)
     for (let i = -n; i <= n; ++i) b.put(sheet, line, LOOK.matte, 0, .042, i * .8, { s: [2.09, 1, .446] })
     for (const e of [-1, 1]) {
-      b.put(sheet, line, LOOK.matte, e * 1.74, .042, -e * half / 2, { s: [.18, 1, half - .25] })
+      b.put(sheet, line, LOOK.matte, e * 1.74, .042, e * half / 2, { s: [.18, 1, half - .25] })
       b.put(sheet, 0xe18e52, LOOK.paving, 0, .03, e * (half + .64), { s: [2.24, 1, .8] })
     }
   })

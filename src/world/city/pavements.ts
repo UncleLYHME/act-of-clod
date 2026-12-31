@@ -1,5 +1,6 @@
 import { BRIDGES, kerb, RIVER, streetRuns, type Way } from './avenues.ts'
-import type { Point } from './blocks.ts'
+import { gap, type Point } from './blocks.ts'
+import { ranks, pitches } from './calls.ts'
 import { longWalk } from './paths.ts'
 
 /** Two pavement edges per road. Corners with the same coordinates
@@ -15,6 +16,11 @@ export interface Link {
 export const schoolZebras = [{ x: 904, z: -80 }, { x: 904, z: -48 }] as const
 
 const inset = 1.41
+const bays = [...ranks, ...pitches]
+const lead = 6.81
+// A parking box replaces part of the kerb. Cross at the next corner
+// instead of stepping down into the side of a stopped cab.
+const inBox = (p: Point) => bays.some(b => gap(b.apron, p.x, p.z) < .34 && Math.abs((p.x - b.x) * b.apron.cos - (p.z - b.z) * b.apron.sin) < 1.1)
 export function pavements() {
   const nodes = new Map<string, Corner>()
   const stretches: Link[] = []
@@ -36,6 +42,7 @@ export function pavements() {
   // A diagonal can cut through a block partway along its pavement.
   // Stop on dry ground either side, never on the centre line.
   function alongRoad(a: Corner, b: Corner) {
+    if (inBox(a) || inBox(b)) return
     if (kerb(a.x, a.z) < .48 || kerb(b.x, b.z) < .48) return
     const dx = b.x - a.x, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dz))
     let first = n, last = 0
@@ -76,12 +83,25 @@ export function pavements() {
     if (!along.length || along[0]! > start + 7) along.unshift(start + 1)
     if (along.at(-1)! < end - 7) along.push(end - 1)
     for (const e of [-1, 1]) {
-      let a = corner(along[0]!, e)
-      for (const t of along.slice(1)) {
-        const b = corner(t, e)
-        alongRoad(a, b)
-        a = b
+      // Turn in behind the people waiting at the stop. The mouth
+      // of a side road may be on the opposite side of the street.
+      const edge = track + e * (half + inset)
+      const line = along.map(t => ({ t, p: corner(t, e) })).filter(q => !inBox(q.p))
+      for (const b of bays) {
+        if (Math.abs((across ? b.z : b.x) - edge - e * (1.97 - inset)) > .01) continue
+        const centre = across ? b.x : b.z
+        if (centre < start || centre > end) continue
+        const turn = (t: number, distance: number) => {
+          const v = edge + e * distance
+          line.push({ t, p: across ? knot(t, v) : knot(v, t) })
+        }
+        for (const side of [-1, 1]) {
+          turn(centre + side * lead, 0)
+          turn(centre + side * 4.77, 6.32)
+        }
       }
+      line.sort((a, b) => a.t - b.t)
+      for (let i = 1; i < line.length; ++i) alongRoad(line[i - 1]!.p, line[i]!.p)
     }
   }
 

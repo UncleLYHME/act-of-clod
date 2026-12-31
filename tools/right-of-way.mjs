@@ -66,7 +66,9 @@ try {
       input.press('KeyW')
       wait(81)
       check(drivers.every(({ car }, i) => Math.abs(car.s - stopped[i]) < .08), 'Pulled away early')
-      wait(25)
+      // Stop on the far pavement. Walking into the spring gate at
+      // Duck & Cover bounces us towards the street for a second crossing.
+      for (let n = 0; n < 25 && (across ? z - p.z : x - p.x) * side < 6.15; n++) wait()
       input.release('KeyW')
       wait(62)
       check(g.walker.on && (across ? z - p.z : x - p.x) * side > 5.93, 'Stranded in traffic')

@@ -10,6 +10,13 @@ import { beside, type Road } from './roads.ts'
 const Q = new THREE.Quaternion(), P = new THREE.Vector3(), FROM = new THREE.Vector3(), DIR = new THREE.Vector3()
 const OPEN = 99
 
+/** Scripted traffic, people and occupied vehicles have priority. */
+export function movable(t: Thing) {
+  const a = t.spec.axles
+  return t.state !== 'gone' && t.cover !== 'people' && t.body.isDynamic() &&
+    !a?.occupied && !a?.boarding && !a?.riding
+}
+
 /** One vehicle that somebody is driving. */
 export class Car implements Vehicle {
   readonly thing: Thing
@@ -93,14 +100,19 @@ export class Car implements Vehicle {
     }
   }
 
-  /** `want` is how fast they would like to go. `careful` drivers stop for things. */
-  drive(want: number, h: number, careful = true): void {
+  /** Keep looking while pushing. A person stepping in front of an
+   * abandoned car or opening its door still brings traffic to a stop. */
+  drive(want: number, h: number, careful: boolean | 'nudge' = true): void {
     const { road, thing } = this
     if (!road || !this.driving) return
     thing.spec.axles?.signals.approach(road.signal(this.s))
     if (careful && (this.look -= h) < 0) {
       this.look = 0.09
       this.peer(4 + this.v * this.v / 12 + this.v * 0.4)
+    }
+    if (careful === 'nudge' && this.gap < 1.7 && this.ahead && movable(this.ahead)) {
+      want = Math.min(want, 1.9)
+      careful = false
     }
     // slow enough to stop in what is left
     const room = careful ? Math.sqrt(Math.max(0, 2 * 9 * (this.gap - 1.4))) : 99, bend = Math.abs(turnOf(road, this.s + 1, this.s + 4)), aim = Math.min(want, room, careful ? 12 / (1 + bend * 2.6) : want / (1 + bend * 0.5))

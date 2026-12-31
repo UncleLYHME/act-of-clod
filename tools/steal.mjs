@@ -28,7 +28,7 @@ try {
     const both = () => { tap(); tap() }
     const need = (check, message) => { if (!check) throw Error(message) }
     const buttons = () => [...document.querySelectorAll('.thumb')].filter(b => b.checkVisibility()).map(b => b.textContent)
-    const start = ({ index = 0, speed = 0, side = -1.86, device = 'keys', street = false, west = false, night = false } = {}) => {
+    const start = ({ index = 0, taxi = false, speed = 0, side = -1.86, device = 'keys', street = false, west = false, night = false } = {}) => {
       bot.clean()
       input.flush()
       input.use(device)
@@ -48,8 +48,11 @@ try {
       traffic.rng = rng
       for (const d of traffic.drivers) { d.car.leave(); d.due = 1e6 }
       traffic.most = 0
-      const d = traffic.drivers.at(index), { car } = d, t = car.thing, a = t.spec.axles
-      const s = road.length / 2 + (street ? 25 : west ? -22 : 22)
+      const d = taxi ? traffic.drivers.find(d => d.car.thing.spec.axles?.meter) : traffic.drivers.at(index)
+      const { car } = d, t = car.thing, a = t.spec.axles
+      // Leave a clear passenger pavement after the drive. At 30 Hz
+      // the longer run put the walker on the crate outside the hotel.
+      const s = road.length / 2 + (street ? 25 : west ? -22 : taxi ? 17 : 22)
       car.enter(road, s - (street ? 12 : 0), speed)
       d.pace = speed
       wait(.04)
@@ -135,7 +138,7 @@ try {
 
   await page.evaluate(() => {
     const { g, start, need, wait, traffic, town, tap, both, until } = trip, { THREE: T, input } = clod
-    const { t, a, car, cabin, drive, f, drivers, who } = start({ index: -6, night: true })
+    const { t, a, car, cabin, drive, f, drivers, who } = start({ taxi: true, night: true })
     const passengers = cabin.riders.slice(1)
     // Cab occupancy varies by seed. Put someone in front if needed.
     if (!passengers[0].who) {
@@ -182,10 +185,15 @@ try {
     both()
     until(() => !drive.car && drive.entry, 5, 'missed second exit')
     f.finish()
-    const otherSide = new T.Vector3(1.7, 0, -.16).applyQuaternion(body.rotation()).add(body.translation()).setY(.35)
+    const otherSide = new T.Vector3(1.7, 0, a.doors[1].outer.z).applyQuaternion(body.rotation()).add(body.translation()).setY(.35)
     g.stroll(otherSide, Math.PI, false, () => {})
     wait(.2)
-    need(g.walker.pos.distanceTo(otherSide) < 1 && !g.state.fling.foot.drive.entry, 'offered a full passenger seat')
+    need(g.walker.grounded && g.walker.pos.distanceTo(otherSide) < 1, 'passenger door obstructed')
+    const beside = g.state.fling.foot.drive
+    need(cabin.riders[1].who === riders[0] && !beside.entry, 'offered a full passenger seat')
+    town.site.cabins.passenger(t, null)
+    wait(.14)
+    need(beside.nearby === t && beside.nearSeat === 1 && beside.entry === 'Get in', 'empty passenger seat unavailable')
     bot.clean()
     g.play('roam')
     wait(.2)

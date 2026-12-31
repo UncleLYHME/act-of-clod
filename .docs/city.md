@@ -159,6 +159,14 @@ Use the map to find a taxi, the red Air Mail van or the mint ice cream van. When
 
 Check the clearances with `node --test test/city-work.test.ts test/taxi-boarding.test.ts`. Run `node tools/shifts.mjs 60` to try both East Bank cabs, serve at Splash Park and collect box 10. `node tools/taxi.mjs`, `node tools/ices.mjs` and `node tools/post.mjs` check every stop. To drive the routes, run `node tools/taxi-shift.mjs --drive`, `node tools/ices.mjs --drive` and `node tools/post.mjs --drive`. The long tests top up fuel between rounds.
 
+### Traffic and school crossings
+
+East Bank drivers choose a new turn at each junction. Follow one car to keep it in view. Cars outside the player's neighbourhood can leave the simulation when they are clear of the mirrors. A busy driver’s door or a vehicle the player has taken keeps its place. Time of day changes the number of drivers and rain slows them down.
+
+The 23 signal junctions use the same cycle for lamps and traffic. A car waits for room on the far side and yields if the lights come down. Beside Pine Park School the two crossings on Pine and Stark each have a button on both kerbs. Use **E** to request a crossing, wait for the walking figure and walk between the stripes. Pedestrians can make their own requests. The red light holds for a player still in the road.
+
+Use `node --test test/regional.test.ts test/streets.test.ts` to check turning space and lamp phases. Run `node tools/regional.mjs 60` for traffic, school calls and a stopped car changing hands. Check the old town with `node tools/right-of-way.mjs` and `node tools/steal.mjs 60`.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.
