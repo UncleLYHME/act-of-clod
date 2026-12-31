@@ -1,3 +1,4 @@
+import { Fixtures } from './fixtures.ts'
 import { Mats } from './mats.ts'
 import type { Dressing } from './displays.ts'
 import * as THREE from 'three'
@@ -80,6 +81,7 @@ export class Site {
   readonly lighting = new RoomLights()
   /** What people keep indoors. */
   readonly goods = new Kit(false)
+  readonly fixtures = new Fixtures()
   readonly glass: GlassField
   readonly distance = new Distance()
   readonly mats = new Mats()

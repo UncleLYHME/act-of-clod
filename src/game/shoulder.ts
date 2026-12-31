@@ -29,6 +29,7 @@ export interface FootView {
   lookout?: Lookout
   valve?: number
   sidestep?: number
+  seated?: boolean
   nozzle?: boolean
   detail?: number
   inspectPitch?: number

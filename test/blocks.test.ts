@@ -70,7 +70,7 @@ test('near and distant models share wall openings, pitched roofs and real floors
 
 test('the aisle from each entrance is open and contents remain within their own walls', () => {
   const contents: ThingSpec[] = []
-  const site = { goods: { of: () => 0 }, add: (spec: ThingSpec) => contents.push(spec) } as unknown as Site
+  const site = { fixtures: { furniture() {} }, goods: { of: () => 0 }, add: (spec: ThingSpec) => contents.push(spec) } as unknown as Site
   for (const [i, l] of lots.entries()) {
     contents.length = 0
     stock(site, l, i)

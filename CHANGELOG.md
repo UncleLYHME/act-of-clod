@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Walk up to a sofa or armchair and press **E** to sit. Look around, then move or press **E** again to get up.
+
 - Walk into the houses around Ladd’s Gardens, nose through the bookshops and office lobbies on Grand or back a van into the open loading bays at Port Excess. Front doors swing, panes break and the furniture comes loose.
 - Head east from the loop. Cross the river on the teal truss by the harbour, the blue suspension bridge past the parkway or the red arch by the fair. There’s a footway on both sides of each bridge.
 - Open **M → Tune** and park on the gold circle at Clod Customs. Press **Q** to try paint, rims, spoilers and engine upgrades. Check the bill before fitting them. The Custard respray is on the house.

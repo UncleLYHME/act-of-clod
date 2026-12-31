@@ -17,6 +17,10 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   }
   if (foot.drive.car) return
   const { pos } = walker, { yaw } = rig, { doorway } = foot
+  if (foot.sitting) {
+    target.copy(pos).y += .49
+    return { at: pos, slope: null, seated: true, detail: .78, sidestep: .32, inspectPitch: -.228 }
+  }
   const counter = town.districts.watch(pos, yaw)
   const boat = town.districts.boatyard.view(pos, yaw)
   const ice = rig.calm || !walker.grounded ? undefined : town.districts.ices.glance(pos, yaw, target)

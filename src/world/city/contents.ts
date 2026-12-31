@@ -42,11 +42,13 @@ export function furnishing(s: Site, key: ItemKey, at: readonly [number, number, 
   const p: At = [at[0], at[1] + h, at[2]]
   const id = s.goods.of('east-' + key + (item.build.length > 1 ? tint[0] : ''), b => item.build(b, tint), p, ry,
     b => b.box(w * 1.95, h * 1.96, d * 1.92, 0, 0, 0, tint[0], undefined, 0))
-  return s.add({ name: item.name, cover: item.cover ?? 'contents', value: item.value, groups: CONTENTS,
+  const thing = s.add({ name: item.name, cover: item.cover ?? 'contents', value: item.value, groups: CONTENTS,
     nature: 'bolted', mass: item.mass, grip: Math.max(9, item.mass * .66), spring: item.spring, bounce: item.bounce ?? .2,
     at: p, ry, shapes: item.shapes ?? [{ kind: 'box', half: item.half }],
     debris: item.debris, skin: skin(s, id), onKnock: item.sound && (t => s.sound.play(item.sound!, { at: t.body.translation() })),
   })
+  s.fixtures.furniture(thing, key)
+  return thing
 }
 
 export function furnish(s: Site, l: Footprint, tone: number) {

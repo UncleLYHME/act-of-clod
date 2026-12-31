@@ -387,7 +387,7 @@ export class Rig {
     // Keep an eye-level shot in a narrow alley. The gap that opens
     // beside the visitor's shoulder lasts only as long as the reach.
     // The pump view deliberately finds room to pull back along the lane.
-    if (framing && !walk.nozzle && !this.reveal && this.dist < .5) free = 0
+    if (framing && !walk.nozzle && !walk.seated && !this.reveal && this.dist < .5) free = 0
     const rate = free >= this.dist ? 3 : free > 0 ? 18 : 7
     const distance = damp(this.dist, free, rate, dt)
     this.dist = across ? free : walk ? Math.max(distance, this.dist - 15 * dt) : distance

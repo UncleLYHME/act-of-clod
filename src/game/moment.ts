@@ -24,6 +24,7 @@ export function playMoment(game: Game, f: Fling): Moment {
       }
     }
     if ((doorway.busy && !drive.action) || (mowing.busy && !mowing.action)) return { kind: 'boarding' }
+    if (foot.sitting) return foot.sitting.settled ? { kind: 'foot', car: 'Stand', seated: true } : { kind: 'boarding' }
     if (foot.pushCar.busy) return foot.pushCar.action
       ? { kind: 'foot', car: foot.pushCar.action, pushing: true, tip: 'Pushing · Engine off' } : { kind: 'boarding' }
     if (foot.fuel.busy) return { kind: 'foot', car: foot.fuel.action, usingPump: true, pour: foot.fuel.pour, light: foot.fuel.tricks.canLight, tip: foot.fuel.hint }
@@ -32,7 +33,7 @@ export function playMoment(game: Game, f: Fling): Moment {
     if (foot.canFlip) return { kind: 'foot', flip: 'ready', canHook: foot.canHook }
     // Between the last turn and touchdown the feet still can't push off.
     if (game.walker.flips.attempted) return { kind: 'foot', flip: 'turning' }
-    const car = foot.fuel.action ?? foot.pushCar.action ?? drive.entry ?? doorway.action ?? mowing.action
+    const car = foot.fuel.action ?? foot.pushCar.action ?? drive.entry ?? doorway.action ?? mowing.action ?? (foot.fixture ? 'Sit' : undefined)
     return { kind: 'foot', car, panel: foot.panels.action, tip: foot.panels.tip ?? foot.fuel.hint, light: foot.fuel.tricks.canLight, ...foot.company, canHook: foot.canHook, inside: !!guide.inside, highDive: foot.highDive, ride: car ? undefined : rideCue(game) }
   }
   const down = foot || f.settled > (f.strolling ? .2 : .5)

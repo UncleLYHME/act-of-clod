@@ -6,6 +6,8 @@ import { shallows, TIDE } from '../world/harbour/chart.ts'
 import { TREAD, treadOf } from '../audio/tread.ts'
 import { bounce } from '../physics/rebound.ts'
 import { ExitWalk } from './exit-walk.ts'
+import { closestFixture, Sitting } from './sitting.ts'
+import type { Fixture } from '../world/fixtures.ts'
 import { Doorway } from './doorway.ts'
 import { atFoot } from './kick.ts'
 import { Smack, type Contact } from './smack.ts'
@@ -60,6 +62,8 @@ export class OnFoot implements Encounters {
   readonly fuel: Refuel
   readonly pushCar: PushCar
   readonly doorway: Doorway
+  fixture?: Fixture
+  sitting?: Sitting
   private readonly exitWalk: ExitWalk
   private looking = false
   stairHeading?: number
@@ -93,9 +97,10 @@ export class OnFoot implements Encounters {
       !this.doorway.busy && !this.doorway.reach && !this.doorway.pass.moving
   }
 
-  get servicing(): boolean { return this.fuel.busy || this.pushCar.busy || this.panels.busy }
+  get servicing(): boolean { return !!this.sitting || this.fuel.busy || this.pushCar.busy || this.panels.busy }
 
   stopGestures(): void {
+    this.sitting = this.fixture = undefined
     this.panels.stop()
     this.pushCar.stop()
     this.fuel.stop()
@@ -160,7 +165,11 @@ export class OnFoot implements Encounters {
   }
 
   control(c: Controls, heading: number, dt: number): void {
-    this.stairHeading = undefined
+    this.stairHeading = this.fixture = undefined
+    if (this.sitting) {
+      this.sitting.control(c)
+      return
+    }
     const run = c.grab ? 1 : c.device === 'touch' ? c.sprint : 0
     if (this.hook.active || c.hook && this.canHook) {
       if (!this.hook.active) {
@@ -242,6 +251,20 @@ export class OnFoot implements Encounters {
       return
     }
     this.mowing.control(c, free && !this.drive.nearby && !this.doorway.action && !this.doorway.busy && !this.doorway.pass.moving, this.walk)
+    if (available && !this.drive.nearby && !this.doorway.action && !this.mowing.action && !this.mowing.busy &&
+        !this.fuel.action && !this.walk.jump && !this.carry && !c.tantrum && !c.smack) {
+      this.fixture = closestFixture(this.w, heading)
+      if (this.fixture && c.use) {
+        const target = this.fixture
+        this.stopGestures()
+        this.exitWalk.stop()
+        this.doorway.stop()
+        this.drive.intent.clear()
+        this.sitting = new Sitting(this.w, target)
+        this.w.doll.head.mood = 'smug'
+        return
+      }
+    }
     if (this.mowing.busy) {
       this.doorway.stop()
       this.stopGestures()
@@ -279,6 +302,11 @@ export class OnFoot implements Encounters {
     }
   }
   step(h: number): void {
+    if (this.sitting) {
+      if (this.sitting.seat.thing.displaced) this.then.topple(new THREE.Vector3(0, .4, 0), false)
+      else if (this.sitting.step(h)) this.sitting = undefined
+      return
+    }
     if (this.drive.car || this.drive.transfer) {
       const exit = this.drive.transfer
       this.drive.step(h, this)

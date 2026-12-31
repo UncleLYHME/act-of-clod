@@ -386,7 +386,7 @@ export class Shell {
     at[1] += hy
     const id = s.goods.of(it.build.length > 1 ? `${key}|${tint.join()}` : key, (b) => it.build(b, tint), at, ry, true), cash = it.cash ?? 0, lift = it.lift ?? ((it.bounce ?? 0) > 1 ? 7 : 0)
     const parts = it.parts?.map((part, i) => s.goods.of(`${key}.${i}${part.length > 1 ? '|' + tint.join() : ''}`, b => part(b, tint), at, ry, true))
-    return { piece: id, parts, thing: s.add({
+    const thing = s.add({
       groups: CONTENTS, name: it.name, cover: it.cover ?? 'contents', value: it.value, nature: 'loose', at, ry, mass: it.mass, friction: 0.5, spring: it.spring, bounce: Math.min(LIVELY, it.bounce ?? 0.2), shapes: it.shapes ?? [{ kind: 'box', half: [hx, hy, hz] }],
       ...(it.debris ? { debris: it.debris } : {}), ...(it.mark ? { mark: it.mark } : {}),
       skin: { place: (p, q) => s.goods.place(id, p, q), show: (on) => s.goods.show(id, on) },
@@ -409,7 +409,9 @@ export class Shell {
         if (it.bang && near < GUEST) s.events.explode(p, it.bang)
         if (lift && !it.spring) s.events.updraught(p, 3, lift)
       },
-    }) }
+    })
+    s.fixtures.furniture(thing, key)
+    return { piece: id, parts, thing }
   }
 
   private fascia(): void {

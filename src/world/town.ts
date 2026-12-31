@@ -100,6 +100,7 @@ export class Town {
   life!: Life
   private blinds!: Blinds
   skittles: readonly Thing[] = []
+  get fixtures() { return this.site.fixtures }
   private readonly site: Site
   private sky: () => void = () => {}
   /** Side of the building that somebody indoors is being watched from. Null while they are not. */

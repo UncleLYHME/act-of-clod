@@ -1,0 +1,42 @@
+import { Vector3 } from 'three'
+import type { Thing } from '../physics/thing.ts'
+import type { ItemKey } from './rooms/items.ts'
+
+/** A point on the front of an object. A seat's point is on the cushion,
+ * directly below the hips. It goes out of service when the object moves. */
+export interface Fixture {
+  thing: Thing
+  at: Vector3
+  yaw: number
+  kind: 'seat'
+}
+
+const cell = (x: number, z: number) => Math.floor(x / 4) * 4096 + Math.floor(z / 4)
+
+export class Fixtures {
+  readonly all: Fixture[] = []
+  private readonly cells = new Map<number, Fixture[]>()
+
+  add(thing: Thing, kind: Fixture['kind'], x: number, y: number, z: number): Fixture {
+    const at = new Vector3(x, y, z).applyQuaternion(thing.home.q).add(thing.home.p)
+    const fixture = { thing, at, yaw: thing.spec.ry ?? 0, kind }
+    this.all.push(fixture)
+    // Duplicate only at tile edges. No scanning the whole town for a
+    // button prompt as we walk. Keep the actual reach below two metres.
+    const sx = Math.floor((at.x - 2) / 4), sz = Math.floor((at.z - 2) / 4)
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+      const key = (sx + i) * 4096 + sz + j
+      const list = this.cells.get(key)
+      if (list) list.push(fixture)
+      else this.cells.set(key, [fixture])
+    }
+    return fixture
+  }
+
+  near(p: { x: number; z: number }) { return this.cells.get(cell(p.x, p.z)) }
+
+  furniture(thing: Thing, key: ItemKey) {
+    if (key === 'sofa') this.add(thing, 'seat', 0, .02, .109)
+    if (key === 'armchair') this.add(thing, 'seat', 0, .07, .101)
+  }
+}

@@ -10,7 +10,7 @@ export type Moment =
   | { kind: 'boarding' }
   | { kind: 'pulling' }
   | { kind: 'aim'; off: boolean }
-  | { kind: 'foot'; panel?: string; ride?: Ride; usingPump?: boolean; pour?: 'Pour' | 'Stop'; light?: boolean; pushing?: boolean; tip?: string; car?: 'Push' | PumpAction | Drive['entry'] | 'Open' | 'Close' | 'Mow' | 'Let go'; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
+  | { kind: 'foot'; seated?: boolean; panel?: string; ride?: Ride; usingPump?: boolean; pour?: 'Pour' | 'Stop'; light?: boolean; pushing?: boolean; tip?: string; car?: 'Sit' | 'Stand' | 'Push' | PumpAction | Drive['entry'] | 'Open' | 'Close' | 'Mow' | 'Let go'; inside?: boolean; highDive?: boolean; flip?: 'ready' | 'turning'; wave?: boolean; kick?: boolean; pickup?: boolean; carrying?: boolean; hook?: HookCue; canHook?: boolean }
   | { kind: 'driving'; car: 'Exit'; passenger?: boolean; nextSeat?: string; tune?: boolean; boost?: boolean; headlights: boolean; pedals: Drive['pedals']; view: boolean; horn: boolean }
   | { kind: 'flight' | 'down'; tantrum: boolean; again: string; strolling?: boolean; recover?: boolean; flop: boolean; grab: boolean; pose: boolean }
 
@@ -52,6 +52,7 @@ export function hints(device: Device, m: Moment, phase: 'first' | 'moving' | 're
       if (count) actions.push([key('X', 'Click RS', 'R3'), 'Cut last', true])
       return [...actions, [hook, 'Stow', true]]
     }
+    if (m.seated) return [act('Stand up'), [key('Mouse', 'Right stick'), 'Look around', true]]
     if (m.carrying) return [[smack[0], 'Throw', true], [lift, 'Set down', true]]
     if (m.flip === 'turning') return []
     if (m.flip === 'ready') return [[key('Space', 'A', '✕'), 'Flip', true], [key('S + Space', '↓ + A', '↓ + ✕'), 'Backflip', true]]

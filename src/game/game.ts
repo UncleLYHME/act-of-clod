@@ -611,7 +611,8 @@ export class Game {
     // before the camera looks for them
     const driver = this.state.kind === 'claim' ? this.state.driver : fling?.foot?.drive, doorway = fling?.foot?.doorway
     if (driver?.car || driver?.transfer) driver.draw(fling && !fling.done ? dt * slow : 0, fling?.foot?.foot)
-    else if (fling?.foot) this.walker.draw(dt * slow, fling.foot.foot, fling.foot.reach, doorway?.tuck, doorway?.pass)
+    else if (fling?.foot?.sitting) fling.foot.sitting.draw()
+    else if (fling?.foot && !fling.done) this.walker.draw(dt * slow, fling.foot.foot, fling.foot.reach, doorway?.tuck, doorway?.pass)
     this.nitrous.draw(fling && !fling.done ? driver : undefined, dt * slow)
     const car = driver?.car
     if (car?.spec.axles) car.spec.axles.mph = !!this.save.settings.mph
@@ -621,7 +622,7 @@ export class Game {
     // A dive can cut the handoff short. The case stays on that wrist
     // through the tumble, until impact or the next handoff.
     const left = boarding?.left ?? doorway?.pass.left ?? (!!fling && this.doll.carryingLeft)
-    this.doll.stow(driver?.stowed ?? fling?.foot?.carry?.slot ?? fling?.foot?.pushCar.slot ?? fling?.foot?.fuel.tricks.slot, left, boarding?.caseTurn ?? doorway?.caseTurn)
+    this.doll.stow(driver?.stowed ?? fling?.foot?.sitting?.slot ?? fling?.foot?.carry?.slot ?? fling?.foot?.pushCar.slot ?? fling?.foot?.fuel.tricks.slot, left, boarding?.caseTurn ?? doorway?.caseTurn)
     this.doll.steer(driver?.wheel, driver?.honk.reach, driver?.release)
     this.doll.root.scale.setScalar(scale)
     if (scale !== 1) this.doll.root.position.copy(this.ragdoll.limbs.pelvis.body.translation() as THREE.Vector3).multiplyScalar(1 - scale)
