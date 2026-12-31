@@ -6,8 +6,10 @@ import { wrap } from '../core/math.ts'
 import { RAPIER, WALKABLE } from '../physics/physics.ts'
 import type { Pump } from '../world/fuel/pump.ts'
 import type { Patch } from '../world/fuel/spill.ts'
+import type { FuelTrail } from '../world/fuel/trail.ts'
 import type { FlingWorld } from './fling.ts'
 import { pocketView } from './gesture-view.ts'
+import { forecourt } from './fuel-stop.ts'
 import { JOG } from './stride.ts'
 import type { Wish } from './walker.ts'
 
@@ -23,6 +25,7 @@ export class FuelTricks {
   private readonly landing = new THREE.Vector3()
   private readonly stow = new CaseSlot()
   private spot?: Patch
+  private trail?: FuelTrail
   lighter?: Lighter
   private retry = false
   private yaw = 0
@@ -56,30 +59,31 @@ export class FuelTricks {
   }
 
   stop(): void {
-    if (this.streaming) this.w.town.station.trail.jet()
+    if (this.streaming) this.trail?.jet()
     this.streaming = this.pouring = this.retry = false
     this.putAway()
     this.tilt = 0
   }
 
   private putAway(): void {
-    if (this.lighter) this.w.town.station.trail.fuel.target = undefined
+    if (this.lighter && this.trail) this.trail.fuel.target = undefined
     this.lighter = this.spot = undefined
   }
 
   aim(available: boolean, holding: boolean, heading: number): void {
     if (this.lighter) return
     const { town, walker } = this.w
-    this.spot = available && !this.pouring && walker.grounded ? town.station.trail.near(walker.pos) : undefined
+    if (!this.pouring) this.trail = available && walker.grounded ? forecourt(this.w)?.trail : undefined
+    this.spot = this.pouring ? undefined : this.trail?.near(walker.pos)
     if (this.spot && !holding && town.life.company(walker.pos, Math.PI - heading).kick) this.spot = undefined
     if (!this.spot) this.retry = false
   }
 
   strike(nozzle?: Reach, leash?: { from: THREE.Vector3; length: number }, roll = Math.random()): void {
-    if (!this.spot) return
+    if (!this.spot || !this.trail) return
     const { pos, yaw } = this.w.walker
     const x = this.spot.at.x - pos.x, z = this.spot.at.z - pos.z
-    this.w.town.station.trail.fuel.target = this.spot
+    this.trail.fuel.target = this.spot
     const l = this.lighter = new Lighter(roll, this.retry)
     l.hand.side = (nozzle ? nozzle.side === 'L' : this.w.doll.carryingLeft) ? 'R' : 'L'
     l.hand.other = nozzle
@@ -106,7 +110,7 @@ export class FuelTricks {
   swing(h: number): Wish | undefined {
     const l = this.lighter, patch = this.spot
     if (!l || !patch) return
-    const { walker, town, sound, particles } = this.w
+    const { walker, sound, particles } = this.w
     if (!walker.grounded || walker.recovering) { this.stop(); return }
     const still = { x: 0, z: 0, facing: this.yaw, jump: false, run: 0, pose: null }
     if (!l.time) {
@@ -133,7 +137,7 @@ export class FuelTricks {
       sound.play('tick', { at: l.tip, k: .91 })
       particles.burst('star', l.tip, { n: 5, speed: .9, size: .036, life: .14, color: [0xffe181, 0xff9427] })
     } else if (cue === 'touch') {
-      town.station.trail.light(patch, walker.pos)
+      this.trail?.light(patch, walker.pos)
     }
     if (l.done) {
       this.retry = !l.catches
@@ -156,9 +160,10 @@ export class FuelTricks {
   pour(p: Pump, hand: THREE.Vector3, frame: THREE.Quaternion, h: number): boolean {
     this.streaming = false
     if (!this.pouring || this.tilt < .79) return true
-    const { walker, town } = this.w
+    const { walker } = this.w
+    this.trail = p.trail
     end.set(0, .143, -.49).applyQuaternion(frame).add(hand)
-    if (!walker.grounded || !town.station.trail.pour(walker.pos, end, h)) {
+    if (!walker.grounded || !p.trail.pour(walker.pos, end, h)) {
       this.pouring = false
       return false
     }
@@ -169,7 +174,7 @@ export class FuelTricks {
   }
 
   draw(p: Pump): void {
-    const { trail } = this.w.town.station
+    const { trail } = p
     if (!this.streaming || !this.pouring) { trail.jet(); return }
     spout.set(0, .143, -.356).applyQuaternion(p.nozzle.quaternion).add(p.nozzle.position)
     trail.jet(spout, this.landing)

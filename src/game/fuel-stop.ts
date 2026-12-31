@@ -4,7 +4,6 @@ import type { Thing } from '../physics/thing.ts'
 import { filler } from '../world/cars/filler.ts'
 import { LENGTH } from '../world/fuel/hose.ts'
 import type { Pump } from '../world/fuel/pump.ts'
-import { PETROL } from '../world/layout.ts'
 import { carHandle } from './car-handle.ts'
 import { handleCost } from './doorway.ts'
 import type { FlingWorld } from './fling.ts'
@@ -38,10 +37,16 @@ export function atRack(w: FlingWorld, p: Pump): boolean {
     at.distanceToSquared(p.rack) <= 1.36 ** 2 && withinReach(w, at, p.rack)
 }
 
+export function forecourt(w: FlingWorld) {
+  const { x, z } = w.walker.pos
+  return w.town.stations.find(({ place }) => Math.abs(x - place.x) <= 11 && Math.abs(z - place.z) <= 10)
+}
+
 export function besidePump(w: FlingWorld, heading: number): Pump | undefined {
   const at = w.walker.pos
-  if (Math.abs(at.x - PETROL.x) > 5 || Math.abs(at.z - PETROL.z) > 4.2) return
-  for (const p of w.town.station.pumps) {
+  const station = forecourt(w)
+  if (!station || Math.abs(at.x - station.place.x) > 5 || Math.abs(at.z - station.place.z) > 4.2) return
+  for (const p of station.pumps) {
     if (!p.ready || !atRack(w, p)) continue
     // In a tight bay a nearby door and nozzle share a key. Let the
     // player choose by looking at one or stepping closer to it.
@@ -70,11 +75,12 @@ function hoseReaches(w: FlingWorld, p: Pump): boolean {
 
 export function pumpFor(w: FlingWorld, car: Thing): number | undefined {
   const at = w.walker.pos, tank = car.spec.axles?.tank
-  if (!tank?.canTopUp || car.state !== 'home' || Math.abs(at.x - PETROL.x) > 6 ||
-    Math.abs(at.z - PETROL.z) > 8 || at.y > 2 || car.spec.burning?.() || !stopped(car) || !upright(car)) return
+  const station = forecourt(w)
+  if (!station || !tank?.canTopUp || car.state !== 'home' || Math.abs(at.x - station.place.x) > 6 ||
+    Math.abs(at.z - station.place.z) > 8 || at.y > 2 || car.spec.burning?.() || !stopped(car) || !upright(car)) return
   inlet(car, cap, out)
   let best = Infinity, number: number | undefined
-  for (const p of w.town.station.pumps) {
+  for (const p of station.pumps) {
     const d = p.rack.distanceToSquared(cap)
     if (p.ready && d < best && hoseReaches(w, p)) {
       best = d

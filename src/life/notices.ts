@@ -1,6 +1,7 @@
 import type { Rng } from '../core/math.ts'
 import type { TimeId, WeatherId } from '../rules/conditions.ts'
 import type { Site } from '../world/context.ts'
+import { depots, original } from '../world/fuel/locations.ts'
 
 type Lines = readonly string[]
 interface Scene { time: TimeId; weather: WeatherId; flings: number; r: Rng }
@@ -9,6 +10,11 @@ type Say = (o: Scene) => Lines
 const pick = <T>(r: Rng, list: readonly [T, ...T[]]): T => r.pick(list)
 const WET = ['rain', 'storm'] as const satisfies readonly WeatherId[]
 const isWet = (w: WeatherId): boolean => WET.some((x) => x === w)
+
+const prices = (name: string): Say => ({ r, weather }) => [name.toUpperCase(), pick(r, [
+  'NO SMOKING, NO FALLING', `UNLEADED ${r.int(140, 990)}.9`, 'YESTERDAY WAS CHEAPER',
+  weather === 'snow' ? 'ANTIFREEZE, HALF FROZEN' : 'AIR: NOT FREE',
+])]
 
 /** What each board has to say for itself. The key is the name the board was put up with. */
 const SAY: Record<string, Say> = {
@@ -22,7 +28,8 @@ const SAY: Record<string, Say> = {
   'Hotel sign': ({ r, time, weather }) => ['PRECARIOUS', pick(r, ['VACANCIES: ALL', 'VACANCIES: SOME OF THE FLOOR', `VACANCIES: ${r.int(3, 40)}`, weather === 'clear' ? 'SEA VIEW (ASK)' : 'MOSTLY DRY INSIDE', time === 'night' ? 'SORRY, FULL OF BURGLARS' : 'BREAKFAST UNTIL IT RUNS OUT'])],
   'Flatpack Court sign': ({ r }) => ['FLATPACK COURT', pick(r, ['SOME PARTS LEFT OVER', 'DO NOT LEAN', 'STEP 4 WAS MISSING', 'LUXURY LIVING, ROUGHLY'])],
   'Doughnut sign': ({ r, time }) => [pick(r, ['GLAZED & CONFUSED', 'GLAZED & CONFUSED', time === 'morning' ? 'HOT AND NEARLY READY' : 'HOLES SOLD SEPARATELY', 'BUY 2, PAY FOR 3'])],
-  'Petrol prices': ({ r, weather }) => ['PUMP & CIRCUMSTANCE', pick(r, ['NO SMOKING, NO FALLING', `UNLEADED ${r.int(140, 990)}.9`, 'YESTERDAY WAS CHEAPER', weather === 'snow' ? 'ANTIFREEZE, HALF FROZEN' : 'AIR: NOT FREE'])],
+  'Petrol prices': prices(original.name),
+  ...Object.fromEntries(depots.map(d => [d.name, prices(d.name)])),
   'Caravan park sign': ({ r, weather }) => ['DUNROAMIN', pick(r, ['CARAVAN PARK', weather === 'storm' ? 'HAS BLOWN AWAY BEFORE' : 'NO BALL GAMES', 'WHEELS BY REQUEST'])],
   'Strike notice': ({ r, weather, time }) => [weather === 'snow' ? 'TOO COLD TO STRIKE' : 'ON STRIKE', pick(r, ['WE WANT BETTER ODDS', 'WE FORGET WHY', time === 'night' ? 'NIGHT SHIFT' : 'BACK AFTER LUNCH', 'HONK IF YOU ARE A GOOSE'])],
   'Demolition notice': ({ r }) => [pick(r, ['CONDEMNED', 'CONDEMNED', 'COMING DOWN']), pick(r, ['MIND YOUR HEAD', 'ANY MINUTE NOW', 'BY YOU, PROBABLY'])],

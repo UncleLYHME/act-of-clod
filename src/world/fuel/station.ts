@@ -2,10 +2,11 @@ import * as THREE from 'three'
 import { prototype } from '../../gfx/batch.ts'
 import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
+import type { Shape, Thing } from '../../physics/thing.ts'
 import { barrel } from '../bangs.ts'
+import { beacon } from '../city/beacon.ts'
 import type { Site } from '../context.ts'
-import { KERB } from '../ground.ts'
-import { PETROL } from '../layout.ts'
+import { original, type Forecourt } from './locations.ts'
 import { board } from '../signage.ts'
 import { Hoses } from './hose.ts'
 import { Pocket } from './pocket.ts'
@@ -15,8 +16,18 @@ import { FuelTrail } from './trail.ts'
 const RED = 0xcf3a2f, CREAM = 0xffefce, YELLOW = 0xffc83e
 
 /** Each half of the canopy can come down independently. */
-function roof(s: Site, x: number, z: number): void {
-  const slab = prototype('canopy', b => {
+function roof(s: Site, x: number, z: number, place: Forecourt): Thing {
+  const { tower } = place
+  const shapes: Shape[] = [
+    { kind: 'box', half: [3.55, .3, 4] }, { kind: 'post', r: .18, h: 4.6, at: [0, -2.5, 0] },
+  ]
+  if (tower !== undefined) {
+    const rise = [4.8, 2.6, 1.55] as const
+    const half = rise[tower] / 2
+    shapes.push({ kind: 'box', half: [.79, half, .78], at: [0, .26 + half, 0] })
+  }
+  const slab = prototype('canopy-' + (tower ?? 'west'), b => {
+    if (tower !== undefined) b.at(0, .26, 0, 0, () => beacon(b, tower))
     b.box(7.1, .52, 8, 0, 0, 0, CREAM, LOOK.paint, .081)
       .box(7.19, .383, 8.1, 0, .046, 0, RED, LOOK.paint, .072)
       .box(7.18, .07, 8.08, 0, -.131, 0, YELLOW, LOOK.paint, .02)
@@ -34,9 +45,9 @@ function roof(s: Site, x: number, z: number): void {
     if (e < 0) fascia.rotation.y = Math.PI
     slab.add(fascia)
   }
-  s.add({
-    name: 'Forecourt roof', cover: 'building', value: 900, nature: 'bolted', at: [x, 5, z], mass: 130, grip: 420,
-    bounce: .3, shapes: [{ kind: 'box', half: [3.55, .3, 4] }, { kind: 'post', r: .18, h: 4.6, at: [0, -2.5, 0] }],
+  return s.add({
+    name: 'Forecourt roof', cover: 'building', value: 900, nature: 'bolted', at: [x, 4.86 + place.floor, z], mass: 130, grip: 420,
+    bounce: .3, shapes,
     debris: { bit: 'crumb', color: [RED, CREAM], n: 24 }, object: slab,
   })
 }
@@ -49,10 +60,20 @@ export class Station {
   readonly pocket: Pocket
   private readonly hoses = new Hoses()
 
-  constructor(s: Site) {
-    this.trail = new FuelTrail(s)
-    this.pocket = new Pocket(s.scene)
-    const { x, z } = PETROL, b = s.scenery, y = KERB + .017
+  readonly place: Forecourt
+  private readonly roofs: Thing[] = []
+
+  constructor(s: Site, place = original, pocket = new Pocket(s.scene)) {
+    this.place = place
+    this.trail = new FuelTrail(s, place)
+    this.pocket = pocket
+    const { x, z, floor } = place, b = s.scenery, y = floor + .017
+    if (place !== original) {
+      b.box(19.07, .04, 19.38, x, -.015, z, 0x938e90, LOOK.asphalt, 0)
+      // The widest block leaves 11.7 m to the back of the sidewalk.
+      // Let the driveway run under it so there's no strip of grass.
+      for (const e of [-1, 1]) b.box(5.31, .012, 5.8, x, .001, z + e * 9.1, 0x908a8c, LOOK.asphalt, 0)
+    }
     b.box(17, .09, 13, x, y - .05, z, 0x88828a, LOOK.asphalt, 0)
     for (const e of [-1, 1]) {
       const island = x + e * 3.6
@@ -64,24 +85,29 @@ export class Station {
           .box(1.73, .008, .068, island, y, z + k * 3.46, YELLOW, LOOK.paint, 0)
           .box(.136, .008, 1.02, x + e * .396, y, z + k * 5.57, CREAM, LOOK.paint, 0, { ry: e * k * .91 })
       }
-      roof(s, island, z)
+      this.roofs.push(roof(s, island, z, place))
       for (const k of [-1, 1]) {
         const number = (k > 0 ? 1 : 3) + (e > 0 ? 1 : 0)
-        this.pumps.push(new Pump(s, number, island, z + k * 2.2, -e))
+        this.pumps.push(new Pump(s, number, island, z + k * 2.2, -e, this.trail))
       }
     }
-    board(s, { name: 'Petrol prices', lines: ['PUMP & CIRCUMSTANCE', 'NO SMOKING, NO FALLING'],
-      w: 5.4, h: 1.7, bg: '#cf3a2f', ink: '#fff2d0', at: [x - 6, 3.2, z + 6.4], legs: 2.2 })
-    for (const [dx, dz] of [[-6.6, -4.4], [-5.8, -4.9], [6.8, 4]] as const) barrel(s, [x + dx, z + dz])
+    board(s, { name: place === original ? 'Petrol prices' : place.name, lines: [place.name.toUpperCase(), 'NO SMOKING, NO FALLING'],
+      w: 5.4, h: 1.7, bg: '#cf3a2f', ink: '#fff2d0', at: [x - 6, 3.06 + floor, z + 6.4], legs: 2.2 })
+    for (const [dx, dz] of [[-6.6, -4.4], [-5.8, -4.9], [6.8, 4]] as const) barrel(s, [x + dx, z + dz], floor)
     this.hoses.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, 1, z), 12)
     this.hoses.count = 0
     s.scene.add(this.hoses)
   }
 
+  underCover(p: THREE.Vector3) {
+    if (p.y > this.place.floor + 4.56 || Math.abs(p.z - this.place.z) > 4) return false
+    return this.roofs.some(o => o.state === 'home' && Math.abs(p.x - o.home.p.x) <= 3.61)
+  }
+
   get open(): boolean { return this.pumps.some(p => p.intact && !p.leak.active) }
 
   step(h: number): void {
-    for (const p of this.pumps) p.step(h, this.trail)
+    for (const p of this.pumps) p.step(h)
     this.trail.step(h)
   }
 
@@ -93,7 +119,7 @@ export class Station {
       pump.dirty = false
       if (!pump.intact) continue
       pump.draw(dt)
-      this.hoses.span(pump.outlet, pump.nozzle, pump.side, pump.leak.active ? pump.leak.end : undefined)
+      this.hoses.span(pump.outlet, pump.nozzle, pump.side, this.trail.paving, pump.leak.active ? pump.leak.end : undefined)
     }
     this.hoses.instanceMatrix.needsUpdate = true
   }

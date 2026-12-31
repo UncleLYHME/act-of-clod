@@ -78,8 +78,8 @@ export class TrailView {
   private readonly stream = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 7),
     new THREE.MeshBasicMaterial({ transparent: true, opacity: .85, depthWrite: false }), RUN)
 
-  constructor(scene: THREE.Scene, y: number) {
-    this.paint = new TrailPaint(y)
+  constructor(scene: THREE.Scene, y: number, centre: { x: number; z: number }) {
+    this.paint = new TrailPaint(y, centre)
     const halo = fuseGlow()
     this.glow = new THREE.InstancedMesh(halo.geometry, halo.material, MAX_PATCHES)
     this.glow.renderOrder = 1

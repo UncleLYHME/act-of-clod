@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Fill up at Port Excess Fuel, Burnside Motor Co. or Grant Service. Each has four pumps, a drive straight through to the next street and a sign you can spot above the roofs.
 - Take a seat on the brick steps at Grand Square or play four in a row. Walk up to a numbered button to drop a red disc. The board plays gold.
 - Walk aboard the water taxi between West Bank and East Market. Ride standing or take a seat. If the boat’s across the river, press the orange button by the ramp.
 - Work the crane at Port Excess. Lift a container off the river barge, stop it in mid-air, or clear the landing and send it back.

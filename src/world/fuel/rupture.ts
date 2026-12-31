@@ -5,7 +5,7 @@ import { prototype } from '../../gfx/batch.ts'
 import type { Site } from '../context.ts'
 import { beads } from '../rail/drops.ts'
 import { FreeEnd } from './breakaway.ts'
-import { type FuelTrail, PAVING } from './trail.ts'
+import type { FuelTrail } from './trail.ts'
 
 const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
 const origin = new THREE.Vector3(), delta = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
@@ -62,13 +62,13 @@ export class Rupture {
     for (const drop of this.drops) drop.alive = false
   }
 
-  private fall(h: number): void {
+  private fall(h: number, paving: number): void {
     const { handle, hurl } = this
     hurl.y -= GRAVITY * h
     origin.copy(handle.position)
     delta.copy(hurl).multiplyScalar(h)
     const hit = this.site.physics.world.castRay(ray, 1, false, flags, WALKABLE)
-    if (hit && delta.y > PAVING + .1 - origin.y) {
+    if (hit && delta.y > paving + .1 - origin.y) {
       hurl.x *= -.18
       hurl.z *= -.18
       delta.x = delta.z = 0
@@ -76,8 +76,8 @@ export class Rupture {
     handle.position.add(delta)
     handle.rotateX(h * 6.2)
     handle.rotateY(h * 4.2)
-    if (handle.position.y <= PAVING + .044) {
-      handle.position.y = PAVING + .044
+    if (handle.position.y <= paving + .044) {
+      handle.position.y = paving + .044
       handle.rotation.set(0, Math.atan2(hurl.x, hurl.z), Math.PI / 2, 'YXZ')
       this.grounded = true
       this.site.sound.play('tick', { at: handle.position, k: .86 })
@@ -85,7 +85,8 @@ export class Rupture {
   }
 
   step(h: number, trail: FuelTrail): void {
-    if (!this.grounded) this.fall(h)
+    const { paving } = trail
+    if (!this.grounded) this.fall(h, paving)
     const { end, site } = this
     end.step(h)
     // The reel can't flick the end through a parked car or a post.
@@ -109,7 +110,7 @@ export class Rupture {
       origin.copy(d.p)
       delta.copy(d.v).multiplyScalar(h)
       const hit = site.physics.world.castRay(ray, 1, true, flags, WALKABLE)
-      const ground = delta.y < 0 ? (PAVING - origin.y) / delta.y : Infinity
+      const ground = delta.y < 0 ? (paving - origin.y) / delta.y : Infinity
       const t = Math.min(ground, hit?.timeOfImpact ?? Infinity)
       if (t > 1) { d.p.add(delta); continue }
       d.p.addScaledVector(delta, Math.max(0, t))
@@ -124,9 +125,9 @@ export class Rupture {
       if (t < ground) {
         origin.addScaledVector(delta.normalize(), -.059)
         delta.set(0, -1, 0)
-        if (origin.y <= PAVING || site.physics.world.castRay(ray, origin.y - PAVING, true, flags, WALKABLE)) continue
+        if (origin.y <= paving || site.physics.world.castRay(ray, origin.y - paving, true, flags, WALKABLE)) continue
       }
-      origin.y = PAVING
+      origin.y = paving
       trail.fuel.pour(origin, .25, true)
     }
     this.delay -= h

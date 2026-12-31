@@ -62,6 +62,11 @@ await forecourt(hz, async (page, shot) => {
     bay.move('KeyS', .27)
     tap()
     bot.transfer(true)
+    // The filler is behind the driver's door. Getting in here puts us
+    // in the back, with no engine running until we take the wheel.
+    need(foot.drive.car === car && foot.drive.seatIndex === 3 && foot.drive.passenger && tank.full, 'missed rear door by the filler')
+    tap('Digit1')
+    bay.until(() => !foot.drive.busy && foot.drive.seatIndex === 0, 1.6, 'could not reach the wheel')
     need(foot.drive.car === car && tank.litres > tank.capacity - .1 && foot.drive.engine !== undefined, 'did not restart')
     wait(.72)
     need(!tank.full && document.querySelector('.dials [role=meter]').getAttribute('aria-valuenow') === '100',

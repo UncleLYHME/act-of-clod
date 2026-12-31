@@ -35,10 +35,11 @@ export class Hoses extends THREE.InstancedMesh {
     this.castShadow = this.receiveShadow = true
   }
 
-  span(start: THREE.Vector3, handle: THREE.Mesh, side: number, loose?: FreeEnd): void {
+  span(start: THREE.Vector3, handle: THREE.Mesh, side: number, paving: number, loose?: FreeEnd): void {
     if (loose) end.copy(loose.tip)
     else end.set(0, -.17, .064).applyQuaternion(handle.quaternion).add(handle.position)
     const distance = start.distanceTo(end)
+    const low = paving + .023
     const droop = Math.min(1, Math.sqrt(Math.max(0, LENGTH - distance)) * .56)
     const bow = side * (.11 + .21 * (1 - THREE.MathUtils.smoothstep(distance, .4, 2)))
     a.copy(start)
@@ -52,9 +53,9 @@ export class Hoses extends THREE.InstancedMesh {
         b.x += side * inwards * 3
         b.y -= inwards * 4.26
         b.addScaledVector(loose.velocity, outwards * .39)
-        b.y = Math.max(.19, b.y)
+        b.y = Math.max(low, b.y)
       } else {
-        b.y = Math.max(.19, b.y - droop * loop)
+        b.y = Math.max(low, b.y - droop * loop)
         b.x += bow * loop * droop
         b.z += .12 * Math.sin(t * 2 * Math.PI) * droop
       }

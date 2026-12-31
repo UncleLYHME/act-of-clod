@@ -2,8 +2,7 @@ import * as THREE from 'three'
 import { RAPIER, WALKABLE } from '../../physics/physics.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
-import { KERB } from '../ground.ts'
-import { PETROL } from '../layout.ts'
+import type { Forecourt } from './locations.ts'
 import { Spill, type Patch } from './spill.ts'
 import { TrailView } from './trail-view.ts'
 
@@ -12,8 +11,6 @@ const origin = new THREE.Vector3(), delta = new THREE.Vector3(), high = new THRE
 const target = new THREE.Vector3()
 const ray = new RAPIER.Ray(origin, delta)
 const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
-// The forecourt, the painted islands and the paving beyond share a slab.
-export const PAVING = KERB + .027
 
 /** Fuel stays with the forecourt even if the player changes tools,
  * falls over or loses the pump that supplied it. */
@@ -29,9 +26,14 @@ export class FuelTrail {
   readonly fuel: Spill
   onFlare?: (at: THREE.Vector3) => void
 
-  constructor(site: Site) {
+  readonly paving: number
+  readonly centre: Forecourt
+
+  constructor(site: Site, centre: Forecourt) {
+    this.centre = centre
+    this.paving = centre.floor + .027
     this.site = site
-    this.view = new TrailView(site.scene, PAVING)
+    this.view = new TrailView(site.scene, this.paving, centre)
     this.fuel = new Spill((a, b) => this.clear(a, b))
   }
 
@@ -42,16 +44,16 @@ export class FuelTrail {
   }
 
   near(pos: THREE.Vector3): Patch | undefined {
-    if (!this.fuel.patches.length || Math.abs(pos.x - PETROL.x) > 11 || Math.abs(pos.z - PETROL.z) > 10 ||
-      Math.abs(pos.y - PAVING - .86) > .18) return
+    if (!this.fuel.patches.length || Math.abs(pos.x - this.centre.x) > 11 || Math.abs(pos.z - this.centre.z) > 10 ||
+      Math.abs(pos.y - this.paving - .86) > .18) return
     const toe = high.copy(pos)
     toe.y -= .75
     return this.fuel.nearest(toe, 1.16)
   }
 
   pour(pos: THREE.Vector3, spot: THREE.Vector3, h: number): boolean {
-    spot.y = PAVING
-    if (Math.abs(pos.y - PAVING - .86) > .18 || !this.clear(pos, spot) || !this.fuel.pour(spot, h)) return false
+    spot.y = this.paving
+    if (Math.abs(pos.y - this.paving - .86) > .18 || !this.clear(pos, spot) || !this.fuel.pour(spot, h)) return false
     if (this.trickle <= this.fuel.time) {
       this.site.sound.play('trickle', { at: spot, k: .78 })
       this.trickle = this.fuel.time + .46
@@ -83,7 +85,7 @@ export class FuelTrail {
     if (!this.fuel.patches.length) return
     // A prone tantrum originates below the paving. Start the line of
     // sight on the surface without moving the actual blast.
-    const spark = high.copy(at).setY(Math.max(PAVING + .05, at.y))
+    const spark = high.copy(at).setY(Math.max(this.paving + .05, at.y))
     const p = this.fuel.nearest(spark, 1.25 + power * 1.5)
     if (p) this.fuel.light(p, !this.site.events.attribute())
   }

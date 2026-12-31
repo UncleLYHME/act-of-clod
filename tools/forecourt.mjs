@@ -43,7 +43,7 @@ export async function forecourt(hz, run) {
         car.sync()
         wait(.16)
       }
-      const start = ({ pump = 2, model = 'Family hatchback', device = 'keys', gap = .57, z, fuel = 0, yaw } = {}) => {
+      const start = ({ depot = 0, pump = 2, model = 'Family hatchback', device = 'keys', gap = .57, z, fuel = 0, yaw } = {}) => {
         bot.clean()
         input.flush()
         input.use(device)
@@ -54,14 +54,15 @@ export async function forecourt(hz, run) {
         streets.tick = Infinity
         for (const c of streets.people) c.actor.leave()
         wait(.22)
-        const p = town.station.pumps.find(p => p.number === pump)
+        const station = town.stations[depot]
+        const p = station.pumps.find(p => p.number === pump)
         const car = town.parked.find(c => c.name === model)
         const tank = car.spec.axles.tank
         if (tank) tank.litres = fuel
         const heading = -p.side * Math.PI / 2
-        park(car, 55, z ?? p.rack.z + p.side * 1.24, yaw ?? (p.side < 0 ? Math.PI : 0))
+        park(car, station.place.x, z ?? p.rack.z + p.side * 1.24, yaw ?? (p.side < 0 ? Math.PI : 0))
         const foot = stand(p.rack.x + p.side * gap, p.rack.z, heading)
-        return { p, car, tank, foot, f: foot.fuel }
+        return { station, p, car, tank, foot, f: foot.fuel }
       }
       window.bay = { g, input, T, town, pad, hz, wait, need, until, tap, pressB, move, buttons, stand, park, start }
     }, hz)

@@ -1,10 +1,8 @@
 import * as THREE from 'three'
 import { surfaceUniforms } from '../../gfx/surface.ts'
-import { PETROL } from '../layout.ts'
 import type { Patch } from './spill.ts'
 
 const GRID = 320, WIDTH = 20, PPM = GRID / WIDTH
-const x0 = PETROL.x - WIDTH / 2, z0 = PETROL.z - WIDTH / 2
 
 /** Combine all the drops before drawing. A bend, junction or puddle
  * has one reflective edge and never a stack of dark circles. */
@@ -13,11 +11,16 @@ export class TrailPaint {
   private readonly field = new THREE.DataTexture(this.pixels, GRID, GRID, THREE.RGFormat)
   readonly mesh: THREE.Mesh
 
-  constructor(y: number) {
+  private readonly x0: number
+  private readonly z0: number
+
+  constructor(y: number, centre: { x: number; z: number }) {
+    this.x0 = centre.x - WIDTH / 2
+    this.z0 = centre.z - WIDTH / 2
     this.field.minFilter = this.field.magFilter = THREE.LinearFilter
     const { uLit, uGrain } = surfaceUniforms
     const material = new THREE.ShaderMaterial({
-      uniforms: { field: { value: this.field }, base: { value: new THREE.Vector2(x0, z0) }, uLit, uGrain },
+      uniforms: { field: { value: this.field }, base: { value: new THREE.Vector2(this.x0, this.z0) }, uLit, uGrain },
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetUnits: -1,
       vertexShader: /* glsl */ `
         varying vec3 spot;
@@ -63,6 +66,7 @@ export class TrailPaint {
   update(patches: readonly Patch[]): void {
     this.mesh.visible = !!patches.length
     if (!patches.length) return
+    const { x0, z0 } = this
     this.pixels.fill(0)
     let left = GRID, top = GRID, right = 0, bottom = 0
     for (const p of patches) {

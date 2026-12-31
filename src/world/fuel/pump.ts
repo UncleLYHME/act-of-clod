@@ -24,6 +24,7 @@ export class Pump {
   readonly outlet: THREE.Vector3
   readonly nozzle = nozzle()
   readonly leak: Rupture
+  readonly trail: FuelTrail
   private readonly meter = notice(['0.0 L'], .734, .304, { bg: '#213836', ink: '#eeffce', font: 'form', res: 174, backlit: true })
   private readonly from = new THREE.Vector3()
   private readonly turn = new THREE.Quaternion()
@@ -35,12 +36,14 @@ export class Pump {
   sold = 0
   dirty = true
 
-  constructor(s: Site, n: number, x: number, z: number, inward: number) {
+  constructor(s: Site, n: number, x: number, z: number, inward: number, trail: FuelTrail) {
+    this.trail = trail
+    const { floor } = trail.centre
     this.side = inward
     this.number = n
-    this.rack = new THREE.Vector3(x + inward * .625, 1.26, z - .115)
+    this.rack = new THREE.Vector3(x + inward * .625, floor + 1.12, z - .115)
     this.frame = new THREE.Quaternion().setFromAxisAngle(up, inward * Math.PI / 2).multiply(tilt)
-    this.outlet = new THREE.Vector3(x + inward * .52, 1.65, z + .235)
+    this.outlet = new THREE.Vector3(x + inward * .52, floor + 1.51, z + .235)
     const body = prototype('petrol ' + inward, b => {
       b.box(1.12, .162, .924, 0, -.87, 0, 0x98919a, LOOK.metal, .045)
         .box(.94, .133, .79, 0, -.744, 0, INK, LOOK.rubber, .044)
@@ -71,7 +74,7 @@ export class Pump {
       body.add(digit, readout, grade)
     }
     this.thing = s.add({
-      name: 'Petrol pump', cover: 'hazard', value: 850, nature: 'bolted', at: [x, 1.1, z], mass: 50,
+      name: 'Petrol pump', cover: 'hazard', value: 850, nature: 'bolted', at: [x, floor + .96, z], mass: 50,
       grip: 60, touchy: 7, shapes: [{ kind: 'box', half: [.45, .9, .35] }], object: body,
       debris: { bit: 'puff', color: [0xe8792a, 0x4a4450], n: 14 },
       onReset: () => this.reset(),
@@ -139,7 +142,7 @@ export class Pump {
     this.reel = this.duration = .2 + this.from.distanceTo(this.rack) * .125
   }
 
-  step(h: number, trail: FuelTrail): void {
+  step(h: number): void {
     if (!this.intact) {
       if (this.nozzle.visible) this.hide()
       return
@@ -147,7 +150,7 @@ export class Pump {
     if (this.leak.active) {
       this.dirty = true
       this.sold += h * 3.6
-      this.leak.step(h, trail)
+      this.leak.step(h, this.trail)
       return
     }
     if (!this.reel) return

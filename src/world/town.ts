@@ -41,7 +41,8 @@ import { Park } from './park/park.ts'
 import { SCHOOL_FIELD } from './football.ts'
 import { Pitch } from './pitch.ts'
 import type { Gardens } from './gardens.ts'
-import type { Station } from './fuel/station.ts'
+import { depots } from './fuel/locations.ts'
+import { Station } from './fuel/station.ts'
 import { Glassworks } from './glassworks.ts'
 import { Herd } from './dairy/herd.ts'
 import { outskirts } from './outskirts.ts'
@@ -84,6 +85,7 @@ export class Town {
   readonly herd = new Herd()
   gardens!: Gardens
   station!: Station
+  stations!: Station[]
   glassworks!: Glassworks
   pitch!: Pitch
   schoolPitch!: Pitch
@@ -191,6 +193,7 @@ export class Town {
     this.glassworks = new Glassworks(s)
     await report(.58, 'Opening up the east bank')
     await gradually(this.east.build(s, this.harbour.water))
+    this.stations = [station, ...depots.map(d => new Station(s, d, station.pocket))]
     this.schoolPitch = new Pitch(s, SCHOOL_FIELD)
     const gates = this.playground.gates.map(g => g.leaf)
     const glazed = [...this.gardens.glazed, ...this.glassworks.bays.map(bay => bay.door), ...this.east.glazed]
@@ -223,7 +226,7 @@ export class Town {
       if (t.spec.footprint) this.furniture.push(t)
     }
     this.movers.ahead = (x, way) => this.life.traffic.inTheWay(x, way)
-    this.station.trail.onFlare = at => this.life.streets.scare(at, 3.5)
+    for (const depot of this.stations) depot.trail.onFlare = at => this.life.streets.scare(at, 3.5)
     await report(0.976, 'Winding everybody up')
     await gradually(this.restore())
     await s.physics.settle((done) => report(0.985 + done * 0.015, 'Putting the furniture down'))
@@ -330,7 +333,7 @@ export class Town {
     for (const bay of this.glassworks.bays) bay.step(h)
     this.movers.step(h)
     this.gardens.step(h, this.meadow)
-    this.station.step(h)
+    for (const depot of this.stations) depot.step(h)
     this.herd.step(h, this.site.events.pedestrian()?.pos ?? this.site.events.claimant())
     this.site.tick(h)
     this.east.step(h)
@@ -380,7 +383,7 @@ export class Town {
   }
   /** Worth waiting for, even if the player has stopped moving. */
   get busy(): boolean {
-    return this.site.pending || this.fuses.burning || this.station.trail.fuel.burning || this.grudges.coming || this.falling !== undefined
+    return this.site.pending || this.fuses.burning || this.stations.some(d => d.trail.fuel.burning) || this.grudges.coming || this.falling !== undefined
   }
   /** Something is still coming down that the claimant had nothing to do with. */
   get havoc(): boolean {
@@ -398,7 +401,7 @@ export class Town {
   }
 
   sheltered(p: THREE.Vector3): boolean {
-    return this.east.covered(p) || this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
+    return this.stations.some(d => d.underCover(p)) || this.east.covered(p) || this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
       this.harbour.market.underRoof(p) || this.gardens.inside(p) || this.glassworks.inside(p) || inLight(p)
   }
 
@@ -421,7 +424,7 @@ export class Town {
     return null
   }
   blast(at: THREE.Vector3, radius: number, power: number): void {
-    this.station.trail.flash(at, power)
+    for (const depot of this.stations) depot.trail.flash(at, power)
     for (const b of this.buildings) b.blast(at, radius, power)
     this.life.scare(at, radius * 1.7)
   }
@@ -436,7 +439,7 @@ export class Town {
     this.footprints.age(dt)
     this.pitch.lights()
     this.gardens.draw(this.life.wipers)
-    this.station.draw(dt)
+    for (const depot of this.stations) depot.draw(dt)
     this.harbour.draw(dt, camera.position)
     this.wheel.draw(dt)
     this.striker.draw()
@@ -484,7 +487,7 @@ export class Town {
     this.spout.reset()
     this.doors.reset()
     this.fuses.reset()
-    this.station.trail.reset()
+    for (const depot of this.stations) depot.trail.reset()
     this.grudges.reset()
     for (const t of this.site.physics.things) t.reset()
     this.life.traffic.restore(this.parked)

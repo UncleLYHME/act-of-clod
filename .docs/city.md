@@ -102,6 +102,10 @@ Between Grand and 6th, on the south side of Alder, follow the painted bridge to 
 
 The fan of brick steps, cream columns and cast-iron signpost draw on photographs of [Pioneer Courthouse Square](https://www.portland.gov/parks/pioneer-courthouse-square) and [its public events](https://www.thesquarepdx.org/). Use `node --test test/{four,square}.test.ts` for the rules and all 48 seat approaches, then `node tools/square.mjs 60` to walk the stairs, play and clear the board.
 
+### Petrol stations
+
+Drive in from either end of Port Excess Fuel, Burnside Motor Co. or Grant Service. The pumps, hoses, sales and spills belong to that stop. Both halves of the canopy can come down. The beacons and coloured bands draw on photographs of [Tower Station](https://www.nps.gov/places/tower-station-and-u-drop-inn-cafe.htm) and [Soulsby Service Station](https://www.nps.gov/places/soulsby-service-station.htm). Check the three sites with `node --test test/depots.test.ts` and `node tools/depots.mjs 60`. Use `node tools/refuel.mjs 60` by the hotel.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.
