@@ -29,16 +29,22 @@ await visitCustoms(hz, async ({ page, shot, tick, tap, size }) => {
   }
   await tap('.work-order .main')
   assert.equal(await page.evaluate(() => bay.funds().cash), 7275)
-  for (const [w,h] of [[320,480],[320,568],[375,667],[390,844],[480,320],[568,320],[640,360],
+  for (const [w,h] of [[320,480],[320,400],[360,432],[390,445],[320,454],[440,450],[456,458],[455,468],
+    [320,568],[375,667],[390,844],[480,320],[568,320],[640,360],
     [667,375],[700,920],[740,360],[844,390],[960,700],[1024,768],[1180,820]]) {
     await size(w,h)
+    if (w <= h && h <= 480) await page.evaluate(() => {
+      Object.assign(bay.g.state.fling.claim, { chain: 4, chainLeft: 1.2 })
+      bay.wait(.08)
+      bay.need(document.querySelector('.chain.on'), 'missing chain on a boosted car')
+    })
     if ([320,568,700].includes(w)) await shot('boost-controls-' + w)
     await page.evaluate(() => {
       const { need, buttons } = bay
       for (const name of ['Boost', 'Seat', 'Rear', 'View', 'Gas', 'Brake', 'Horn', 'Exit', 'Tune']) {
         need(buttons().includes(name), name + ' missing at ' + innerWidth)
       }
-      const elements = [...document.querySelectorAll('.touch .thumb, .dials, .nitrous, .street canvas, .stick.rest span')]
+      const elements = [...document.querySelectorAll('.touch .thumb, .dials, .nitrous, .street canvas, .stick.rest span, .chain.on')]
         .filter(e => e.checkVisibility({ visibilityProperty: true }))
       for (const [i, e] of elements.entries()) {
         const a = e.getBoundingClientRect()

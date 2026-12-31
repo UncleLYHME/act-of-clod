@@ -1,6 +1,6 @@
 // Open the existing map with a thumb. A drag over the same pixels still steers.
 import assert from 'node:assert/strict'
-import { launch, ready } from './browser.mjs'
+import { launch, painted, ready } from './browser.mjs'
 
 const browser = await launch()
 try {
@@ -98,7 +98,7 @@ try {
     assert.equal(await visible('.stick.rest'), 1, 'driving needs its own steering lesson')
     await p.locator('.thumb.smack').tap()
     await step(15)
-    const clearance = await p.evaluate(() => {
+    const clearance = () => p.evaluate(() => {
       const { game: g, camera, THREE, step } = clod
       if (!g.rig.driverView.active) throw Error('no view of the wheel')
       step(1)
@@ -126,10 +126,17 @@ try {
         }))
       }))
     })
-    assert.ok(clearance > 24, 'a thumb button covers the wheel or speedometer')
+    const sizes = width === 320 ? [[320, 480], [360, 640], [375, 667], [390, 844], [width, height]] : [[width, height]]
+    for (const [w, h] of sizes) {
+      if (width === 320) { await p.setViewportSize({ width: w, height: h }); await painted(p) }
+      const gap = await clearance()
+      assert.ok(gap > 24, 'only ' + gap.toFixed(1) + 'px to the wheel or speedometer at ' + w + '×' + h)
+    }
     // A second finger can open the map without releasing the wheel first.
     const steering = { id: 1, x: width * .21, y: height * .74 }
     await send('touchStart', steering)
+    await p.waitForFunction(() => !document.querySelector('.stick:not(.rest)').hidden)
+    assert.equal(await visible('.stick.rest'), 0, 'steering lesson stayed under a moving thumb')
     steering.x += 45
     await send('touchMove', steering)
     await p.waitForFunction(() => clod.input.stick.x > .8)

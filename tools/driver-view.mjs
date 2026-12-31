@@ -41,7 +41,7 @@ async function board(van, rain = false) {
 try {
   const prompts = () => page.locator('.hud .keys kbd').allTextContents()
   await board(false)
-  assert.deepEqual(await prompts(), ['W S', 'A D', 'V', 'Hold E', '?'])
+  assert.deepEqual(await prompts(), ['W S', 'A D', 'B', 'V', 'Hold E', '?'])
   await page.keyboard.down('w')
   await step(95)
   await page.keyboard.up('w')
@@ -49,11 +49,11 @@ try {
   await page.keyboard.down('Space')
   await step(200)
   await page.keyboard.up('Space')
-  assert.deepEqual(await prompts(), ['Hold E', 'M', '?'], 'no driving lesson at a red light')
+  assert.deepEqual(await prompts(), ['B', 'Hold E', 'M', '?'], 'no driving lesson at a red light')
 
   for (const van of [false, true]) for (const hz of [30, 60, 120]) {
     await board(van, hz === 60)
-    assert.deepEqual(await prompts(), ['Hold E', 'M', '?'], 'no driving lesson on a second trip')
+    assert.deepEqual(await prompts(), ['B', 'Hold E', 'M', '?'], 'no driving lesson on a second trip')
     const measured = await page.evaluate(hz => {
       const { game: g, camera, step, input, THREE: T } = clod
       const { drive } = g.state.fling.foot, { car } = drive

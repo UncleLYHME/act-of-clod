@@ -162,18 +162,6 @@
     .thumb.cancel { width: 60px; height: 60px; right: 115px; bottom: 22px; font-size: 12px; }
   }
 }
-@container (width < 700px) {
-  /* Stack the camera and seat controls above the pedals on narrow phones. */
-  [data-device='touch'] .touch.driving {
-    .thumb.smack, .thumb.pose, .thumb.car-part {
-      top: auto; bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--gap));
-      right: var(--margin);
-    }
-    .thumb.pose, .thumb.car-part { bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--key) + 2 * var(--gap)); }
-    .thumb.car-part { right: calc(var(--margin) + var(--key) + var(--gap)); }
-  }
-}
-
 /* Add a narrow second dial only when this car has a bottle. */
 .dials .nitrous {
   position: absolute; inset: auto 0 calc(100% - 3px); border-radius: 8px 8px 0 0;
@@ -201,13 +189,73 @@
   .dials .nitrous { font-size: 11px; padding: 3px 6px; gap: 4px; }
   .nitrous div { height: 5px; }
 }
+
 @container (width < 700px) {
-  [data-device='touch'] .touch.driving:has(.boost:not([hidden])) {
-    .thumb.smack {
-      bottom: calc(var(--foot) + 1.5 * var(--gas) + var(--key) + 2 * var(--gap));
-      right: calc(var(--margin) + var(--key) + var(--gap));
-    }
-    .thumb.car-part { right: calc(var(--margin) + 2 * (var(--key) + var(--gap))); }
+  [data-device='touch'] .touch.driving {
+    --row: calc(var(--key) + var(--gap));
+    --above: calc(var(--foot) + 1.5 * var(--gas) + var(--gap));
+    .thumb:is(.smack, .pose, .car-part) { top: auto; bottom: var(--above); right: var(--margin); }
+    .thumb.pose, .thumb.car-part { bottom: calc(var(--above) + var(--row)); }
+    .thumb.car-part { right: calc(var(--margin) + var(--row)); }
     .thumb.boost { font-size: 12px; }
+    &:where(:has(.boost:not([hidden]))) {
+      .thumb.smack { bottom: calc(var(--above) + var(--row)); right: calc(var(--margin) + var(--row)); }
+      .thumb.car-part { right: calc(var(--margin) + 2 * var(--row)); }
+    }
+  }
+}
+
+/* Portrait puts the horn just left of the accelerator. Keep the camera
+   keys against the edge. Very tall screens have room below the wheel. */
+@container (width < 700px) and (orientation: portrait) and (aspect-ratio >= 4 / 9) {
+  [data-device='touch'] .touch.driving {
+    --camera: var(--above);
+    &:has(.boost:not([hidden])) { --camera: calc(var(--above) + var(--row)); }
+    .thumb:is(.smack, .pose, .car-part, .boost) { right: 5px; width: var(--key); }
+    .thumb.smack { bottom: var(--camera); }
+    .thumb.pose { bottom: calc(var(--camera) + var(--row)); }
+    .thumb.car-part { bottom: calc(var(--camera) + 2 * var(--row)); }
+
+    @container (height < 550px) {
+      --foot: 6px;
+      .thumb.lights { right: calc(5px + var(--row)); bottom: max(41cqh, var(--above) + 2 * var(--row)); }
+    }
+    @container (width < 355px) and (height >= 640px) {
+      .thumb.car-part { right: calc(var(--pedals) - var(--key)); bottom: calc(var(--foot) + var(--gas) + var(--row) + var(--gap)); }
+    }
+  }
+}
+@container (width < 355px) and (orientation: portrait) {
+  [data-device='touch'] .touch.driving { --foot: 6px; }
+}
+
+/* A rollover can show the exit confirmation, chain and both columns of
+   controls together. Leave the right edge for Lights and the seat key. */
+@container (orientation: portrait) and (height < 550px) {
+  [data-device='touch'] .hud.roaming {
+    .car-handle { left: var(--pad); translate: none; max-width: calc(100cqw - var(--pad) - 110px); }
+    .chain { right: calc(var(--pad) + 52px); }
+    @container (height < 468px) {
+      .chain { right: calc(var(--pad) + 104px); }
+    }
+  }
+}
+
+/* A full-size steering lesson covers the van's speedometer here. */
+@container (orientation: portrait) and (height < 610px) {
+  [data-device='touch'] .touch.driving {
+    .stick[hidden] + .stick.rest {
+      display: flex; align-items: center; justify-content: center;
+      bottom: calc(var(--pad) + 43px); width: 110px; height: 22px;
+      border: none; border-radius: 8px; background: var(--ink);
+    }
+    .stick.rest i, .stick.rest span {
+      position: static; translate: none; padding: 3px;
+      color: var(--paper); background: none; border: none; border-radius: 0;
+    }
+    .stick.rest svg { display: none; }
+  }
+  [data-device='touch'] .hud:has(.dials:not([hidden]) .nitrous:not([hidden])) ~ .touch.driving .stick.rest {
+    bottom: calc(var(--pad) + 65px);
   }
 }

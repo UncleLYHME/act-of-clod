@@ -198,7 +198,7 @@ try {
   // While rolling, the driver can reach for the handle before a tow
   // becomes available. Leave the whole confirmation clear of the chain.
   await page.evaluate(() => rig.seat(60))
-  for (const [width, height] of [[320, 480], [360, 640], [390, 844]]) {
+  for (const [width, height] of [[320, 480], [320, 454], [360, 640], [390, 844]]) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => {
       const { input, game } = clod, { claim, foot } = game.state.fling
@@ -214,9 +214,14 @@ try {
       const r = handle.getBoundingClientRect()
       rig.need(!game.guide.canTow && r.width && handle.textContent.includes('Climb out'), 'missing climb out prompt')
       const chain = document.querySelector('.chain.on').getBoundingClientRect()
-      const rear = document.querySelector('.thumb.pose').getBoundingClientRect()
-      rig.need(rear.width && r.top >= chain.bottom && r.bottom <= rear.top, 'climb out prompt obscured at ' + innerWidth)
-      const actions = [...document.querySelectorAll('.thumb')].filter(el => el.checkVisibility()).map(el => el.textContent)
+      rig.need(r.top >= chain.bottom, 'chain covers climb out prompt at ' + innerWidth)
+      const buttons = [...document.querySelectorAll('.thumb')].filter(el => el.checkVisibility())
+      for (const b of buttons) {
+        const box = b.getBoundingClientRect()
+        rig.need(r.top >= box.bottom || r.bottom <= box.top || r.left >= box.right || r.right <= box.left,
+          b.textContent + ' covers climb out prompt at ' + [innerWidth, innerHeight])
+      }
+      const actions = buttons.map(el => el.textContent)
       rig.need(!actions.some(a => ['Gas', 'Brake', 'View', 'Horn'].includes(a)), 'unavailable rollover controls ' + actions)
       rig.need(['Lights', 'Exit', 'Rear'].every(a => actions.includes(a)), 'lost working rollover controls ' + actions)
       foot.drive.intent.clear()

@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 
+- On portrait phones, the seat and camera controls leave the steering wheel and speedometer in view.
 - Open **M → City** for both banks. Search 674 new addresses by street or business, tap a roof to pin its door, or choose **Trains**, **Services** or **Jobs**. Zoom in for street names and house numbers.
 - Choose **Fuel** or **Repairs** for a nearby stop on your bank. On a shift, open **Jobs** to see the next pickup, order or collection.
 - Wait for a green light on Burnside, follow a driver across the East Bank or press **E** at either school crossing. Drivers stop while you walk across.
