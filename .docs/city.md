@@ -78,6 +78,12 @@ Walk south from the football pitch, through both doors at Pine Park School and a
 
 Run `node --test test/parks.test.ts` for collider clearances and interruption, then `node tools/parks.mjs 60` to walk through the school and try the seats, instruments, feeder and valves.
 
+### Alder Street Market
+
+Walk from 2nd to 3rd between Alder and Stark. The rows of white pop-up canopies, narrow aisles and overflowing displays draw on the [PSU Farmers Market](https://www.portlandfarmersmarket.org/psu/). Each tent keeps out rain. Use the counters, read either of the Book Cart’s books at a picnic table or play the B-Side record. The indoor shops and market have separate stock.
+
+Run `node tools/farmers.mjs 60` to cross the market and try all six stalls. `node tools/market.mjs` checks the original fish market across town.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

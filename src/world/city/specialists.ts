@@ -69,8 +69,8 @@ function daisy(b: Batch, color: number) {
 
 /** Hide the growth below the soil until it clears the rim. The whole
  * plant stays with the worktop when it is carried away. */
-export function florist(s: Site, room: Footprint, put: Stock, index: number) {
-  const bench = fit(s, room, -2.686, -.884, 0, { name: 'Potting bench', model: pottingBench, size: [2.92, 1.68, 1.08], mass: 63 })
+export function potting(s: Site, room: Footprint, x: number, z: number, index: number) {
+  const bench = fit(s, room, x, z, 0, { name: 'Potting bench', model: pottingBench, size: [2.92, 1.68, 1.08], mass: 63 })
   const m = new Machine(s, bench, 'Potting bench', 'Water', [-.42, .94, .498])
   m.eyeLevel = 1.317
   const drops = m.part('sprinkle', b => {
@@ -112,6 +112,11 @@ export function florist(s: Site, room: Footprint, put: Stock, index: number) {
       }
     })
   }
+  return m
+}
+
+export function florist(s: Site, room: Footprint, put: Stock, index: number) {
+  const m = potting(s, room, -2.686, -.884, index)
   for (const e of [-1, 1]) {
     for (const z of [-3.346, -.771, 1.804]) {
       fit(s, room, e * 5.08, z, -e * turn, { name: 'Fern stand', model: fernStand, size: [2.27, 2.1, 1.05] })

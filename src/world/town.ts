@@ -398,7 +398,7 @@ export class Town {
   }
 
   sheltered(p: THREE.Vector3): boolean {
-    return !!this.east.inside(p) || this.east.parks.covered(p) || this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
+    return this.east.covered(p) || this.districts.underRoof(p) || this.wheel.inside(p) || this.tins.underRoof(p) || this.stunts.stand.underRoof(p) ||
       this.harbour.market.underRoof(p) || this.gardens.inside(p) || this.glassworks.inside(p) || inLight(p)
   }
 

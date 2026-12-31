@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Shop under the six striped canopies at Alder Street Market. Follow a coffee with a bun, weigh fruit, grow a flower, play a record or borrow a paperback.
 - Stroll through Pine Park. Feed the ducks, try the drum kit and upright piano, turn the water on and off at the splash pad or sit at a picnic table. Visit Rose Circle for a dip in the fountain. You can sit on memorial benches on either bank too.
 - Walk out the back of Pine Park School and cross the road for five-a-side. The school and the original pitch keep separate scores.
 - Ring the recess bell at Pine Park School, draw on the blackboard or spin the planets. On Alder Street you can turn the gallery sculptures, speak at City Hall or try for a badge at the 15th Precinct.

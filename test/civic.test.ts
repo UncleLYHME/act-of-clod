@@ -16,16 +16,11 @@ import { woodcut } from '../src/world/city/prints.ts'
 import { classrooms } from '../src/world/city/school.ts'
 import { classArt, lockers, pupilDesk } from '../src/world/city/schoolkit.ts'
 import { council, gallery, police, school } from '../src/world/city/venues.ts'
-import { room } from './city-site.ts'
+import { room, signs } from './city-site.ts'
 
 await RAPIER.init()
 
-// Lettering is exercised in the game. Only blank sign geometry is
-// needed in the physics harness below.
-const blank = () => {}
-const ctx = { fillRect: blank, fillText: blank, save: blank, restore: blank, translate: blank, measureText: () => ({ width: 10 }),
-  getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8Array(w * h * 4) }) }
-Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => ctx }) } })
+signs()
 
 test('front walks and all civic walls clear the streets, near and far meshes share the same openings', () => {
   for (const venue of [council, gallery, police, school]) {
