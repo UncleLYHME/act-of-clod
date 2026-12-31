@@ -10,6 +10,7 @@ import { shopWalls } from './shopwalls.ts'
 import { buildLibrary } from './library.ts'
 import { farmersMarket, underCanvas } from './farmers.ts'
 import { cargoYard } from './port.ts'
+import { Transit } from '../transit/network.ts'
 import { Shuttle } from './shuttle.ts'
 import { underShelter } from './landings.ts'
 import { mountains } from './range.ts'
@@ -54,12 +55,14 @@ export class EastBank implements Entrances {
   readonly doors = new Map<Lot, Thing>()
   parks!: Parks
   shuttle!: Shuttle
+  transit!: Transit
   private clock?: () => void
 
   step(h: number) {
     this.clock?.()
     this.parks.step(h)
     this.shuttle.step(h)
+    this.transit.step(h)
   }
 
   *build(s: Site, water: Water) {
@@ -109,6 +112,9 @@ export class EastBank implements Entrances {
     grandSquare(s)
     cargoYard(s)
     this.shuttle = new Shuttle(s, water)
+    yield
+    this.transit = new Transit(s)
+    yield
     riverWall(s)
     mountains(s)
     yield
@@ -116,7 +122,7 @@ export class EastBank implements Entrances {
   }
 
   covered(p: Vector3) {
-    return this.parks.covered(p) || underCanvas(p) || underShelter(p) || this.shuttle.aboard(p) || !!this.inside(p)
+    return this.parks.covered(p) || underCanvas(p) || underShelter(p) || this.shuttle.aboard(p) || this.transit.trains.some(t => t.aboard(p)) || !!this.inside(p)
   }
 
   inside(p: { x: number; y: number; z: number }): Lot | Venue | undefined {

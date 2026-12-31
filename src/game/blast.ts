@@ -64,7 +64,7 @@ export function blast(f: Shaken, at: THREE.Vector3, power: number, wreck = power
     if (power > 0.8) f.linger(0.7)
   }
   for (const t of physics.things) {
-    if (t.state === 'gone' || t.spec.nature === 'fixed') continue
+    if (t.state === 'gone' || t.spec.nature === 'fixed' || t.spec.blastProof) continue
     const pos = W.copy(t.body.translation() as THREE.Vector3), d = pos.distanceTo(at)
     // what is indoors is mostly behind a wall
     if (d > (t.cover === 'contents' || t.spec.indoors ? radius * 0.4 : radius) || d < 0.01) continue

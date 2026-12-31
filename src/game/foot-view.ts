@@ -20,6 +20,12 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   if (foot.drive.car) return
   const { pos } = walker, { yaw } = rig, { doorway } = foot
   if (foot.sitting) {
+    const { seat } = foot.sitting
+    if (town.east.transit.trains.some(t => t.body === seat.thing)) {
+      // Face the opposite window from inside the carriage. A shoulder
+      // camera here would be outside the train or behind a door post.
+      return { at: pos, slope: 0, seated: true, turnTo: Math.PI - seat.yaw, counterPitch: -.055 }
+    }
     if (Math.abs(pos.x - summit.x) < 4 && Math.abs(pos.z - summit.z) < 4) {
       target.copy(pos).y += .73
       return { at: pos, slope: null, seated: true, turnTo: Math.PI - foot.sitting.seat.yaw, railPitch: -.29 }

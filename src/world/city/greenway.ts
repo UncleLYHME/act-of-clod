@@ -4,6 +4,7 @@ import { workshops } from '../garage/locations.ts'
 import { BRIDGES, kerb, WALK } from './avenues.ts'
 import { gap, lots, sites, yard, type Footprint, type Point } from './blocks.ts'
 import { trail } from './paths.ts'
+import { shafts } from '../transit/lines.ts'
 import { laybys } from './boulevards.ts'
 import { cityLimit, reach } from './extent.ts'
 import { fromPath, highlands, terrain } from './terrain.ts'
@@ -69,7 +70,7 @@ export function plantings() {
     const angle = r.range(0, Math.PI * 2)
     // Still claim the space in the original plan so the mountain
     // forest cannot reshuffle the plants next to a shop.
-    if (fromPath(x, z) >= 4.3) plans.push({ x, z, size, kind, angle })
+    if (fromPath(x, z) >= 4.3 && !shafts.some(a => gap(a, x, z) < ring)) plans.push({ x, z, size, kind, angle })
     reserve({ x, z, w: 4.3, d: 4.3, cos: 1, sin: 0 }, 3.22)
   }
   for (let x = 207; x < 1153; x += 7.28) {

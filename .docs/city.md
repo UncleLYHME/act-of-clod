@@ -2,6 +2,7 @@
 summary: East bank street data, bridge tests and future journeys for Lower Premium
 read_when:
   - planning a bigger city, schools, suburbs, a police station or a jail
+  - moving a train stop, lift, transfer or line
   - changing city traffic, pedestrian crossings, residents or duck routes
   - evaluating an imported street plan
   - adjusting mountain collision, woodland planting or sight lines from Clod Peak
@@ -136,6 +137,16 @@ Street walkers choose turns at the next kerb. Their network connects the three b
 `Neighbourhood` reserves a consistent appearance per job during the outing. It reuses up to 26 bodies for staff and visitors and 40 for passers-by, independent of the older town. Preserve a player’s grip and check the floor before restarting anyone’s route after a fall. Long-distance commutes remain future work.
 
 Run `node --test test/neighbourhood.test.ts test/pedestrians.test.ts` for the pavement links and `node tools/locals.mjs 60` for standing clearances, shift changes, a returned wave and carrying a member of staff.
+
+### The elevated lines
+
+Walk into a signed lift. Step off at the top and walk into the middle carriage. A train with no player aboard will answer a call from either landing. The direction posts on either side of the gate let you choose a terminus with Use. Walk across the yellow line to board, or sit on any free blue cushion. Stand with Use or a movement key. The doors stay open while you’re in the way.
+
+Morrison crosses the river at Old Town and runs to East Woods. Take the stairs at Grand Square for the Grand line to North Quay or Division. At Pine Park, Twentieth runs between Flanders Heights and Grant Street. The garden railway and its whistle stay in the old town.
+
+The [TriMet MAX boarding guide](https://trimet.org/howtoride/max.htm) and [light rail photos](https://trimet.org/max/) informed the platform edge, canopy, destination boards and poles inside the train. All models are original. The stop names and service are fictional.
+
+Run `node --test test/urban-rail.test.ts` for both directions and demand calls. Run `node tools/platforms.mjs 60` for all 20 lifts and the clearances along the track. `node tools/interurban.mjs 60` covers a seated river trip and a change at Grand Square. `node tools/twentieth.mjs 60` covers both directions of the Pine Park stairs, moving inside the train and the turnaround at Grant Street.
 
 ## Future journeys
 

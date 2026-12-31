@@ -273,7 +273,7 @@ export class Street {
     if (counter) return counter
     const park = !drive.car && g.town.playground.hint(g.at)
     if (park) return park
-    const train = !drive.car && g.town.railway.hint(g.at)
+    const train = !drive.car && (g.town.east.transit.hint(g.at) ?? g.town.railway.hint(g.at))
     if (train) return train
     const horn = !drive.car && g.town.stunts.stand.hint(g.at)
     if (horn) return horn

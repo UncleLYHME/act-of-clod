@@ -327,7 +327,8 @@ export class OnFoot implements Encounters {
       boot || facing !== undefined ? { ...wish, facing, boot, x: plant ? 0 : wish.x, z: plant ? 0 : wish.z } : wish)
     this.walk.jump = false
     const deck = this.deck
-    const aisle = this.w.town.east.shuttle.aisle.floor(this.me.pos, this.me.underfoot)
+    const aisle = this.w.town.east.transit.carrier(this.me.pos)
+      ?? this.w.town.east.shuttle.aisle.floor(this.me.pos, this.me.underfoot)
       ?? this.w.town.harbour.ferry.aisle.floor(this.me.pos, this.me.underfoot)
       ?? this.w.town.districts.boatyard.aisle.floor(this.me.pos, this.me.underfoot)
     this.me.step(h, this, carrier ?? wheel.carrier(this.me.pos) ?? whirl.carrier(this.me.pos) ?? aisle, this.hop)
@@ -383,7 +384,7 @@ export class OnFoot implements Encounters {
       return this.then.topple(this.w.town.tower.board.throw(this.me.pos), false)
     }
     const launch = new THREE.Vector3(Math.sin(yaw) * k + vel.x * THROW.run, Math.max(0, vel.y) + THROW.up * this.gear.spring, Math.cos(yaw) * k + vel.z * THROW.run)
-    const train = this.w.town.railway.carrier(this.me.pos)
+    const train = this.w.town.railway.carrier(this.me.pos) ?? this.w.town.east.transit.carrier(this.me.pos)
     if (train) launch.add(train.body.before)
     const deck = this.deck
     if (deck) launch.add(deck.before)

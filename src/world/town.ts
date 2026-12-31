@@ -452,6 +452,7 @@ export class Town {
     this.wash.draw()
     this.lift.draw()
     this.railway.draw(dt)
+    for (const train of this.east.transit.trains) train.draw(dt)
     this.meadow.draw(this.site, this.driven, this.life.wipers, this.life.lights.calm, this.herd.graze(this.meadow, dt))
     this.stunts.stand.draw(this.site, this.driven)
     for (const { spec: { object } } of this.site.lamps) if (object instanceof Streetlight) object.view(camera.position)

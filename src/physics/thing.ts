@@ -79,6 +79,8 @@ export interface ThingSpec {
   mass?: number
   /** Momentum (kg m/s) that rips it off its bolts. */
   grip?: number
+  /** A captive moving platform stays on its guide rails even in a blast. */
+  blastProof?: true
   /** Never more than it got: a trampoline that did once demolished the town by itself. */
   bounce?: number
   /** Throws people back up at this share of the speed they came down with. */
