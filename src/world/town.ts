@@ -38,6 +38,7 @@ import { eastBank } from './city/bridges.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
 import { Park } from './park/park.ts'
+import { SCHOOL_FIELD } from './football.ts'
 import { Pitch } from './pitch.ts'
 import type { Gardens } from './gardens.ts'
 import type { Station } from './fuel/station.ts'
@@ -85,6 +86,7 @@ export class Town {
   station!: Station
   glassworks!: Glassworks
   pitch!: Pitch
+  schoolPitch!: Pitch
   districts!: Districts
   playground!: Park
   stunts!: Stunts
@@ -189,6 +191,7 @@ export class Town {
     this.glassworks = new Glassworks(s)
     await report(.58, 'Opening up the east bank')
     await gradually(this.east.build(s))
+    this.schoolPitch = new Pitch(s, SCHOOL_FIELD)
     const gates = this.playground.gates.map(g => g.leaf)
     const glazed = [...this.gardens.glazed, ...this.glassworks.bays.map(bay => bay.door), ...this.east.glazed]
     this.doors.fit(doors, [this.tower.door, this.harbour.light.door, ...this.gardens.sheds, ...gates, ...this.east.timber], glazed)
@@ -357,6 +360,7 @@ export class Town {
       })
     }
     this.pitch.step(h)
+    this.schoolPitch.step(h)
     if (this.driven) this.stunts.step(this.driven, h)
     this.harbour.step(this.site.time, h, !!this.driven)
     this.bunting.step()
@@ -490,6 +494,7 @@ export class Town {
     this.sky()
     this.movers.cast(this.life.wild)
     this.pitch.reset()
+    this.schoolPitch.reset()
     this.stunts.reset()
     this.harbour.reset()
     this.bunting.reset()

@@ -1,3 +1,4 @@
+import { pitchAt } from '../world/football.ts'
 import { Vector3 } from 'three'
 import { isPlayStation } from '../core/input.ts'
 import { speedIn, speedText, speedUnit } from '../core/speed.ts'
@@ -275,7 +276,7 @@ export class Street {
     if (train) return train
     const horn = !drive.car && g.town.stunts.stand.hint(g.at)
     if (horn) return horn
-    const match = !drive.car && g.town.pitch.hint(g.at)
+    const match = !drive.car && pitchAt(g.town, g.at).hint(g.at)
     if (match) return match
     const beacon = !drive.car && g.town.harbour.light.hint(g.at)
     if (beacon) return beacon

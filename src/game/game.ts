@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { aimPitch } from '../world/football.ts'
 import { playMoment } from './moment.ts'
 import { ignite } from './blast.ts'
 import { followFlight } from './foot-view.ts'
@@ -650,7 +651,7 @@ export class Game {
     const watch = driver?.transfer || fling?.foot && (!car || this.rig.leavingDoor)
     const swing = !!driver?.transfer || this.rig.leavingDoor || !!doorway?.busy
     this.town.draw(dt * slow, this.camera, watch ? this.walker.pos : undefined, swing)
-    this.town.pitch.aim(fling?.foot?.aim(this.rig.heading))
+    aimPitch(this.town, this.walker.pos, fling?.foot?.aim(this.rig.heading))
     this.seals?.draw(fling?.strolling && fling.foot && !car ? this.guide : null)
     const floor = this.contact.draw(this.physics, this.town, this.walker, this.ragdoll, !!car, this.camera.position)
     this.guide.heading = this.rig.heading

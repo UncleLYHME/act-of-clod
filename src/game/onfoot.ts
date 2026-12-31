@@ -1,3 +1,4 @@
+import { pitchAt } from '../world/football.ts'
 import * as THREE from 'three'
 import { PULL } from '../world/peal.ts'
 import { tread } from './footfalls.ts'
@@ -394,10 +395,11 @@ export class OnFoot implements Encounters {
   bump(t: Thing, into: number): number | null {
     const { nature, tally, spring } = t.spec, door = tally?.what === 'doors'
     if (t.state === 'gone') return 1
-    if (t === this.w.town.pitch.ball) {
+    const match = pitchAt(this.w.town, this.me.pos)
+    if (t === match.ball) {
       if (!this.smack.boot && into > .35 && this.me.grounded) {
         this.then.push(t)
-        this.w.town.pitch.nudge(this.me.vel)
+        match.nudge(this.me.vel)
       }
       return 1
     }

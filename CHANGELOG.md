@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Walk out the back of Pine Park School and cross the road for five-a-side. The school and the original pitch keep separate scores.
 - Ring the recess bell at Pine Park School, draw on the blackboard or spin the planets. On Alder Street you can turn the gallery sculptures, speak at City Hall or try for a badge at the 15th Precinct.
 - Try **E** at a shop counter. Brew espresso, bake bread, weigh apples, grow a flower, paint a picture, play a record or check your injuries. Load the freight belt at the port, unjam the office copier or change the channel with **Q** from the sofa.
 - Borrow a book from Alder Street Library, the bookshops or a living room. Press **E** at a shelf, **Q** to read and turn pages, then **E** to close it. Sit with it, put it back or press **G** to throw it. You can find the same book where it lands.

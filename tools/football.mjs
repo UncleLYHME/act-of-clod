@@ -2,17 +2,18 @@
 // bounds, knock down a frame and have the town score without the player.
 import assert from 'node:assert/strict'
 import { open } from './browser.mjs'
-import { FIELD } from '../src/world/football.ts'
+import { FIELD, SCHOOL_FIELD } from '../src/world/football.ts'
 
 const { browser, page, errors } = await open('?manual&q=low&blank', { width: 960, height: 540 })
 try {
-  const report = await page.evaluate(({ z, length }) => {
-    const { game: g, input, step, THREE: T } = clod, w = g.walker, pitch = g.town.pitch, ball = pitch.ball
+  const field = process.argv.includes('school') ? { ...FIELD, ...SCHOOL_FIELD } : { ...FIELD, x: 0 }
+  const report = await page.evaluate(({ z, length, x: centre }) => {
+    const { game: g, input, step, THREE: T } = clod, w = g.walker, pitch = centre ? g.town.schoolPitch : g.town.pitch, ball = pitch.ball
     const advance = (n = 1) => step(n, 1 / 60, false)
     const tap = code => { input.press(code); input.release(code) }
     const need = (ok, text) => { if (!ok) throw Error(text + ' ' + JSON.stringify({ at: w.pos, ball: ball.body.translation(), score: pitch.score })) }
     const start = (x, side, bias = 0, at = z) => {
-      g.stroll(new T.Vector3(x, .03, at), side * Math.PI / 2 + bias, false, () => {})
+      g.stroll(new T.Vector3(centre + x, .03, at), side * Math.PI / 2 + bias, false, () => {})
       advance(42)
       return g.state.fling
     }
@@ -40,7 +41,8 @@ try {
     need(ball.body.linvel().x > 16 && Math.abs(ball.body.linvel().z) < .32, 'bad shot')
     advance(68)
     need(score() === '1–0' && left.marks.has('goal'), 'no score')
-    need(pitch.fans.some(f => f.act === 'cheer') && pitch.fans.some(f => f.act === 'slump'), 'nobody noticed')
+    if (centre) need(g.town.pitch.score.every(n => !n) && !g.town.pitch.guide.visible, 'played on both pitches')
+    else need(pitch.fans.some(f => f.act === 'cheer') && pitch.fans.some(f => f.act === 'slump'), 'nobody noticed')
     need(sounds.includes('kick') && sounds.includes('whistle') && sounds.includes('roar'), 'quiet goal')
     need(left.claim.total >= 2500 && !left.claim.hurt.size, 'wrong claim')
     results.push([score(), left.claim.total])
@@ -65,7 +67,7 @@ try {
     need(score() === '2–1' && pitch.inPlay && where().distanceTo(here) < .04 && !miss.marks.has('goal'), 'miss not cleared')
     const bystander = start(0, 1, 0, z + 4)
     const send = (x, dx) => {
-      ball.appear(new T.Vector3(x, .74, z))
+      ball.appear(new T.Vector3(centre + x, .74, z))
       ball.body.setLinvel({ x: dx, y: .5, z: 0 }, true)
     }
     send(length - 2, 16)
@@ -86,8 +88,8 @@ try {
     advance(63)
     input.release('KeyW')
     advance(3)
-    need(where().x > 1.2 && dribble.foot && !dribble.claim.hurt.size, 'unable to dribble')
-    const distance = +where().x.toFixed(2)
+    need(where().x - centre > 1.2 && dribble.foot && !dribble.claim.hurt.size, 'unable to dribble')
+    const distance = +(where().x - centre).toFixed(2)
     g.town.reset()
     advance(4)
     const sprint = start(-3.5, 1)
@@ -116,24 +118,25 @@ try {
       need(g.rig.reveal === 1 && clod.camera.position.distanceTo(w.pos) > 4, 'camera stuck in goal')
     }
     return { results, cheers: sounds.filter(s => s === 'roar').length, dribble: distance, sprint: +speed.toFixed(2) }
-  }, FIELD)
+  }, field)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.evaluate(({ length, z, post }) => {
+  await page.evaluate(({ length, z, post, x }) => {
     const { camera, game: g, step, THREE: T } = clod
     g.town.reset()
-    g.stroll(new T.Vector3(-.76, .03, z), Math.PI / 2, false, () => {})
+    g.stroll(new T.Vector3(x - .76, .03, z), Math.PI / 2, false, () => {})
     step(74, 1 / 60, true)
     camera.updateMatrixWorld()
-    const ball = new T.Vector3().copy(g.town.pitch.ball.body.translation()).project(camera)
+    const ball = new T.Vector3().copy((x ? g.town.schoolPitch : g.town.pitch).ball.body.translation()).project(camera)
     const player = g.walker.pos.clone().project(camera)
     if (camera.aspect > .5 || Math.abs(player.x - ball.x) < .148 || Math.abs(player.x) > .81) {
       throw Error('portrait hides the ball ' + JSON.stringify([camera.aspect, player, ball]))
     }
     for (const e of [-1, 1]) {
-      const p = new T.Vector3(length, 0, z + e * post).project(camera)
+      const p = new T.Vector3(x + length, 0, z + e * post).project(camera)
       if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) throw Error('post outside portrait ' + JSON.stringify(p))
     }
-  }, FIELD)
+  }, field)
+  if (process.env.OUT) await page.screenshot({ path: process.env.OUT + '/' + (field.x ? 'school' : 'west') + '-goal.png' })
   assert.deepEqual(errors, [])
   console.log('PASS', report)
 } finally { await browser.close() }

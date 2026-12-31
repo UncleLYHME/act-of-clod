@@ -11,9 +11,9 @@ import type { Site } from './context.ts'
 import { crossed, FIELD, football, goal } from './football.ts'
 import { BENCH, CLUBS, scoreboard, terraces, turf } from './terrace.ts'
 
-const { z, length, width, radius } = FIELD
+const { length, width, radius } = FIELD
 const RED = 0, BLUE = 1
-const CENTRE = new THREE.Vector3(0, radius + .006, z)
+const CENTRE = new THREE.Vector3(0, radius + .006, FIELD.z)
 
 /** The scoreboard is public. Only a shot the claimant caused is worth money. */
 export class Pitch {
@@ -23,6 +23,7 @@ export class Pitch {
   private readonly write: ReturnType<typeof scoreboard>
   private readonly site: Site
   private readonly fans: Actor[] = []
+  private readonly centre = CENTRE.clone()
   private readonly prev = CENTRE.clone()
   private readonly p = new THREE.Vector3()
   private restart = 0
@@ -34,14 +35,16 @@ export class Pitch {
   private readonly guide: THREE.Mesh
   readonly lights: () => void
 
-  constructor(s: Site) {
+  constructor(s: Site, school?: { x: number; z: number }) {
     this.site = s
-    turf(s)
-    this.lights = floodlights(s)
-    terraces(s)
-    this.write = scoreboard(s)
-    this.goals = [goal(s, -1), goal(s, 1)]
-    this.ball = football(s)
+    if (school) this.centre.set(school.x, CENTRE.y, school.z)
+    this.prev.copy(this.centre)
+    turf(s, this.centre)
+    this.lights = school ? () => {} : floodlights(s)
+    if (!school) terraces(s)
+    this.write = scoreboard(s, school)
+    this.goals = [goal(s, -1, this.centre), goal(s, 1, this.centre)]
+    this.ball = football(s, this.centre)
     const guide = new Batch()
     for (let i = 0; i < 5; i++) {
       const k = .07 - .007 * i
@@ -65,7 +68,7 @@ export class Pitch {
   reset(): void {
     if (this.score[RED] || this.score[BLUE]) this.write(0, 0)
     this.score[RED] = this.score[BLUE] = this.end = this.restart = this.outs = this.lastY = this.roll = 0
-    this.prev.copy(CENTRE)
+    this.prev.copy(this.centre)
     for (const { net } of this.goals) net.clear()
     const r = makeRng(899)
     this.fans.forEach((fan, i) => {
@@ -106,7 +109,7 @@ export class Pitch {
       if (f.up) f.do(i % 2 === club ? 'cheer' : 'slump', .04 * i)
     }
     for (const e of [-1, 1]) {
-      s.particles.burst('paper', new THREE.Vector3(side * length, 2.37, z + e * 2.5), {
+      s.particles.burst('paper', new THREE.Vector3(this.centre.x + side * length, 2.37, this.centre.z + e * 2.5), {
         n: 38, speed: 5, size: .095, life: 2.4, color: [CLUBS[club], 0xffd756, 0xfff8eb],
         spread: 1, push: { x: -side * 2, y: 3.2, z: -e },
       })
@@ -126,7 +129,7 @@ export class Pitch {
     let free = false
     for (let i = 0; i <= 24; i++) {
       const gap = Math.ceil(i / 8) * .84, a = i * Math.PI / 4
-      spot.set(gap * Math.cos(a), radius + .033, z + gap * Math.sin(a))
+      spot.set(this.centre.x + gap * Math.cos(a), radius + .033, this.centre.z + gap * Math.sin(a))
       if (claimant && Math.hypot(claimant.x - spot.x, claimant.z - spot.z) < .66) continue
       if (s.physics.world.intersectionWithShape(spot, flat, space, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, ball.body)) continue
       free = true
@@ -144,17 +147,17 @@ export class Pitch {
   }
 
   step(h: number): void {
-    const { ball: t, goals, p, prev, site } = this
+    const { ball: t, goals, p, prev, site, centre } = this
     if (this.restart > 0) {
       this.restart -= h
       if (this.end) {
         const pocket = goals[this.end < 0 ? 0 : 1]
         const elapsed = Math.max(0, 2.25 - this.restart)
         // Local coordinates in the net, with the posts anchored.
-        pocket.net.ripple(this.end * (p.z - z), p.y - FIELD.bar / 2, elapsed)
+        pocket.net.ripple(this.end * (p.z - centre.z), p.y - FIELD.bar / 2, elapsed)
         if (t.state !== 'gone') {
           const at = t.body.translation(), v = t.body.linvel()
-          if (this.end * at.x > length + 1.26 && v.x * this.end > 2.5) {
+          if (this.end * (at.x - centre.x) > length + 1.26 && v.x * this.end > 2.5) {
             t.body.setLinvel({ x: v.x * .14, y: v.y * .35, z: v.z * .25 }, true)
             t.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
             site.sound.play('swish', { at })
@@ -172,7 +175,7 @@ export class Pitch {
     p.copy(t.body.translation())
     // A fresh appearance behind a goal never travelled through its mouth.
     const continuous = p.distanceToSquared(prev) <= (.32 + t.before.length() * h * 1.9) ** 2
-    const side = continuous ? crossed(prev, p) : 0
+    const side = continuous ? crossed(prev, p, centre) : 0
     if (side && goals[side < 0 ? 0 : 1].frame.state === 'home') this.result(side)
     const y = t.body.linvel().y
     if (this.lastY < -2 && y > .7) site.sound.play('kick', { at: p, k: Math.min(.55, .058 * -this.lastY) })
@@ -186,9 +189,9 @@ export class Pitch {
       }
     }
     if (this.restart) return
-    const outside = Math.abs(p.x) > length + radius || Math.abs(p.z - z) > width + radius
+    const outside = Math.abs(p.x - centre.x) > length + radius || Math.abs(p.z - centre.z) > width + radius
     this.outs = outside ? this.outs + h : 0
-    if (this.outs > 1.42 || p.distanceToSquared(CENTRE) > 26 ** 2) {
+    if (this.outs > 1.42 || p.distanceToSquared(centre) > 26 ** 2) {
       this.restart = 1.05
       site.sound.play('whistle', { at: p, k: .48 })
     }
@@ -196,7 +199,7 @@ export class Pitch {
 
   /** Standing out on the grass. Ease back to street height in the run-off. */
   view(at: THREE.Vector3): number {
-    return 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(at.x) - length, Math.abs(at.z - z) - width, at.y - 3), -.7, 2.8)
+    return 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(at.x - this.centre.x) - length, Math.abs(at.z - this.centre.z) - width, at.y - 3), -.7, 2.8)
   }
 
   aim(yaw: number | undefined): void {
@@ -207,7 +210,7 @@ export class Pitch {
   }
 
   hint(at: THREE.Vector3): string {
-    if (at.y > 4 || Math.abs(at.z - z) > width + 3.2 || Math.abs(at.x) > length + 3.6) return ''
+    if (at.y > 4 || Math.abs(at.z - this.centre.z) > width + 3.2 || Math.abs(at.x - this.centre.x) > length + 3.6) return ''
     if (this.restart) return this.end ? 'Goal!   ' + this.score.join(' – ') : 'Out · Back to centre'
     const b = this.ball.body.translation()
     if (this.guide.visible) return 'Aim at goal · Smack to kick'

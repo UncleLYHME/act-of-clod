@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import * as THREE from 'three'
 import { gait, STRIKE } from '../src/actor/gait.ts'
 import { lowest, stance } from '../src/actor/stance.ts'
-import { crossed, FIELD } from '../src/world/football.ts'
+import { crossed, FIELD, pitchAt, aimPitch, SCHOOL_FIELD } from '../src/world/football.ts'
+import { turf } from '../src/world/terrace.ts'
+import type { Site } from '../src/world/context.ts'
 import { Physics, RAPIER, STEP } from '../src/physics/physics.ts'
 import { Thing } from '../src/physics/thing.ts'
 import type { FlingWorld } from '../src/game/fling.ts'
@@ -12,6 +14,19 @@ import { Smack } from '../src/game/smack.ts'
 import { PERSON_IDS } from '../src/rules/people.ts'
 
 await RAPIER.init()
+
+test('the pitch is drawn at full detail when the camera is on the grass', () => {
+  for (const centre of [{ x: 0, z: FIELD.z }, SCHOOL_FIELD]) {
+    const scene = new THREE.Scene()
+    turf({ scene } as Site, centre)
+    const turfMesh = scene.children[0] as THREE.Mesh
+    const box = new THREE.Box3().setFromObject(turfMesh)
+    // Pool measures camera distance from the mesh origin. A world-space
+    // ring at x=904 would lose its markings to the smallest silhouette.
+    assert.ok(turfMesh.position.distanceTo(box.getCenter(new THREE.Vector3())) < .1)
+    assert.ok(box.containsPoint(new THREE.Vector3(centre.x, 0, centre.z)))
+  }
+})
 
 test('whole ball through either mouth, interpolated at the line', () => {
   const { length, z, post, tube, radius, bar } = FIELD
@@ -91,4 +106,24 @@ test('a window, a high or retreating ball, and leaving the ground all cancel a s
       assert.equal(ball.body.linvel().z, 0, change)
     }
   } finally { physics.world.free() }
+})
+
+test('Pine Park has separate goal lines and switching sides of the river clears the old aim guide', () => {
+  const { x, z } = SCHOOL_FIELD
+  for (const e of [-1, 1]) {
+    const a = new THREE.Vector3(x + e * (FIELD.length - .1), 1, z)
+    const b = a.clone().add(new THREE.Vector3(e * .8, 0, 0))
+    assert.equal(crossed(a, b, SCHOOL_FIELD), e)
+    assert.equal(crossed(b, a, SCHOOL_FIELD), 0)
+    assert.equal(crossed(a, b), 0)
+  }
+  const guide = () => ({ angle: undefined as number | undefined, aim(yaw?: number) { this.angle = yaw } })
+  const pitch = guide(), schoolPitch = guide(), town = { pitch, schoolPitch }
+  assert.equal(pitchAt(town, SCHOOL_FIELD), schoolPitch)
+  aimPitch(town, { x: 0 }, .16)
+  assert.deepEqual([pitch.angle, schoolPitch.angle], [.16, undefined])
+  aimPitch(town, SCHOOL_FIELD, -.3)
+  assert.deepEqual([pitch.angle, schoolPitch.angle], [undefined, -.3])
+  aimPitch(town, SCHOOL_FIELD)
+  assert.deepEqual([pitch.angle, schoolPitch.angle], [undefined, undefined])
 })

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Batch } from '../gfx/batch.ts'
+import { Batch, prototype } from '../gfx/batch.ts'
 import { LOOK } from '../gfx/surface.ts'
 import { notice, sign as enamel } from '../gfx/signs.ts'
 import type { Shape } from '../physics/thing.ts'
@@ -11,10 +11,9 @@ export const CLUBS = [0xd33730, 0x3565a4] as const
 export const BENCH = FIELD.z - FIELD.width - 2
 
 /** Short mown strips, fresh lime, two penalty spots and a centre circle. */
-export function turf(s: Site): void {
-  const { length: l, width: w, z } = FIELD
-  const b = new Batch()
-  b.at(0, 0, z, 0, () => {
+export function turf(s: Site, centre = { x: 0, z: FIELD.z }): void {
+  const { length: l, width: w } = FIELD
+  const pitch = prototype('Five-a-side pitch', b => {
     for (let i = -10; i < 10; i++) {
       b.box(2, .04, 2 * w + 2.2, 2 * i + 1, -.019, 0, i % 2 ? 0x59934e : 0x679f52, LOOK.grass, 0)
     }
@@ -37,7 +36,9 @@ export function turf(s: Site): void {
       }
     }
   })
-  s.scene.add(b.mesh(false))
+  pitch.position.set(centre.x, 0, centre.z)
+  pitch.castShadow = false
+  s.scene.add(pitch)
 }
 
 /** Covered benches flank the board on the north touchline. */
@@ -73,7 +74,7 @@ export function terraces(s: Site): void {
 }
 
 /** Insulated from the advertising rotation. The score survives the next advert. */
-export function scoreboard(s: Site): (home: number, away: number) => void {
+export function scoreboard(s: Site, school?: { x: number; z: number }): (home: number, away: number) => void {
   const b = new Batch(), object = new THREE.Group(), shapes: Shape[] = []
   b.box(6.95, 2.97, .45, 0, 0, 0, FRAME, LOOK.gloss, .12)
   b.box(6.68, 2.77, .07, 0, 0, .227, 0x161f2e, LOOK.paint, .045)
@@ -98,9 +99,9 @@ export function scoreboard(s: Site): (home: number, away: number) => void {
   }
   const sea = '#104457'
   b.box(6.76, 2.83, .04, 0, 0, -.227, 0xd79943, LOOK.metal, .012)
-  reverse('LOWER PREMIUM', 0, .48, 6.56, 1.67, sea)
-  reverse('CAR WASH', 1.38, -.879, 1.99, .765, '#226da3')
-  reverse('STUNT STRIP', -1.38, -.879, 1.99, .765, '#a22c37')
+  reverse(school ? 'PINE PARK SCHOOL' : 'LOWER PREMIUM', 0, .48, 6.56, 1.67, sea)
+  reverse(school ? 'HEIGHTS' : 'CAR WASH', 1.38, -.879, 1.99, .765, '#226da3')
+  reverse(school ? 'CITY HALL' : 'STUNT STRIP', -1.38, -.879, 1.99, .765, '#a22c37')
   for (const e of [-1, 1]) {
     b.box(.923, .765, .02, e * 2.82, -.879, -.254, e > 0 ? 0x226da3 : 0xa22c37, LOOK.paint, 0)
     b.box(.619, .109, .018, e * 2.789, -.879, -.271, WHITE, LOOK.glow, 0)
@@ -109,7 +110,7 @@ export function scoreboard(s: Site): (home: number, away: number) => void {
   }
   object.add(b.mesh(), face)
   shapes.push({ kind: 'box', half: [3.46, 1.485, .249] })
-  s.add({ name: 'Final score', nature: 'bolted', cover: 'street', value: 850, at: [0, 3.24, BENCH - .4],
+  s.add({ name: 'Final score', nature: 'bolted', cover: 'street', value: 850, at: [school?.x ?? 0, 3.24, school ? school.z - FIELD.width - 1.921 : BENCH - .4],
     mass: 125, grip: 210, shapes, object, onKnock: t => s.sound.play('fizz', { at: t.home.p }) })
   return (red, blue) => sign.write(['HOME     AWAY', red + '   –   ' + blue])
 }

@@ -7,15 +7,28 @@ import type { Site } from './context.ts'
 
 /** The five-a-side pitch fits between the back of Town Hall and the north road. */
 export const FIELD = { z: -129, length: 16, width: 9, post: 2.6, bar: 2.4, radius: .17, tube: .07 }
-const { radius, length, z: centre, post, bar, tube } = FIELD
+const { radius, length, post, bar, tube } = FIELD
+export const SCHOOL_FIELD = { x: 904, z: -97 }
+const HOME = { x: 0, z: FIELD.z }
+
+/** The balls only stay in play within 26 m of their own centre. */
+export function pitchAt<T>(town: { pitch: T; schoolPitch?: T }, p: { x: number }): T {
+  return p.x > SCHOOL_FIELD.x / 2 && town.schoolPitch ? town.schoolPitch : town.pitch
+}
+
+export function aimPitch<T extends { aim(yaw?: number): void }>(town: { pitch: T; schoolPitch?: T }, p: { x: number }, yaw?: number) {
+  const match = pitchAt(town, p)
+  town.pitch.aim(match === town.pitch ? yaw : undefined)
+  town.schoolPitch?.aim(match === town.schoolPitch ? yaw : undefined)
+}
 
 /** A goal only when the whole ball has gone through the mouth, from the
  * field side. Interpolate at the line even on a very hard shot. */
-export function crossed(a: THREE.Vector3, b: THREE.Vector3): -1 | 0 | 1 {
-  const side = b.x > 0 ? 1 : -1, line = side * (length + radius)
+export function crossed(a: THREE.Vector3, b: THREE.Vector3, centre = HOME): -1 | 0 | 1 {
+  const side = b.x > centre.x ? 1 : -1, line = centre.x + side * (length + radius)
   if ((b.x - line) * side < 0 || (a.x - line) * side >= 0) return 0
   const t = (line - a.x) / (b.x - a.x)
-  const y = a.y + t * (b.y - a.y), z = a.z + t * (b.z - a.z) - centre
+  const y = a.y + t * (b.y - a.y), z = a.z + t * (b.z - a.z) - centre.z
   return Math.abs(z) + radius < post - tube && y >= 0 && y + radius < bar - tube ? side : 0
 }
 
@@ -56,9 +69,9 @@ function leather(b: Batch): void {
   b.put(top, ink, LOOK.rubber)
 }
 
-export function football(s: Site): Thing {
+export function football(s: Site, centre = HOME): Thing {
   const ball = s.add({ name: 'Match ball', cover: 'street', value: 260, nature: 'loose', wilful: true,
-    at: [0, radius + .004, centre], mass: .56, friction: .5, bounce: .66, damping: .79,
+    at: [centre.x, radius + .004, centre.z], mass: .56, friction: .5, bounce: .66, damping: .79,
     footprint: { patches: [{ at: [0, 0, 0], rest: radius, diameter: 4 * radius }] },
     shapes: [{ kind: 'ball', r: radius }], object: prototype('match-ball', leather) })
   ball.body.enableCcd(true)
@@ -68,7 +81,7 @@ export function football(s: Site): Thing {
 const WHITE = 0xfff9e4
 
 /** Real posts, crossbar and a pocket deep enough to catch a shot. */
-export function goal(s: Site, side: number): { frame: Thing; net: Net } {
+export function goal(s: Site, side: number, centre = HOME): { frame: Thing; net: Net } {
   const goal = new THREE.Group(), h = bar / 2, depth = 1.68
   const net = new Net(post * 2, bar, depth)
   const metal = new Batch().cyl(tube, tube, post * 2 + .14, 0, h, 0, WHITE, LOOK.gloss, 12, { rz: Math.PI / 2 })
@@ -80,7 +93,7 @@ export function goal(s: Site, side: number): { frame: Thing; net: Net } {
     metal.box(.064, .064, depth, x, h, -depth / 2, WHITE, LOOK.paint, 0)
   }
   goal.add(metal.mesh(), net.mesh)
-  const frame = s.add({ name: 'Goalposts', cover: 'street', value: 420, nature: 'bolted', at: [side * length, h, centre],
+  const frame = s.add({ name: 'Goalposts', cover: 'street', value: 420, nature: 'bolted', at: [centre.x + side * length, h, centre.z],
     ry: -side * Math.PI / 2, mass: 32, grip: 85, object: goal, onKnock: t => s.sound.play('twang', { at: t.home.p }),
     shapes: [
       { kind: 'post', r: tube, h: bar, at: [-post, 0, 0] }, { kind: 'post', r: tube, h: bar, at: [post, 0, 0] },

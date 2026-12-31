@@ -1,3 +1,4 @@
+import { pitchAt } from '../world/football.ts'
 import { MathUtils, type PerspectiveCamera, type Vector3 } from 'three'
 import { incline } from '../world/harbour/spiral.ts'
 import type { Controls } from '../core/input.ts'
@@ -44,7 +45,7 @@ function footView({ walker, town, guide, rig }: Game, { foot, strolling }: Fling
   const lighter = foot.fuel.tricks.lighter
   const gesture = foot.carry ? foot.carry.side : boot?.kind === 'kick' ? (boot.left ? 1.02 : -1.02) : foot.wave.side
   return {
-    at: pos, orbit, field: Math.max(orbit?.weight ?? 0, pushing && !rig.calm ? .26 : 0, town.pitch.view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
+    at: pos, orbit, field: Math.max(orbit?.weight ?? 0, pushing && !rig.calm ? .26 : 0, pitchAt(town, pos).view(pos), rig.calm ? 0 : town.railway.clock.view(pos)),
     striker: town.striker.view(pos, yaw) || (rig.calm ? 0 : town.playground.view(pos, yaw)),
     valve: town.railway.valve(pos, yaw),
     gesture: walker.grounded ? gesture : undefined, detail: lighter?.hand.weight,

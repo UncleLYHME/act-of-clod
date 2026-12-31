@@ -1,3 +1,4 @@
+import { pitchAt } from '../world/football.ts'
 import * as THREE from 'three'
 import { clamp } from '../core/math.ts'
 import { FEET, RAPIER } from '../physics/physics.ts'
@@ -51,7 +52,7 @@ export function extend(w: FlingWorld, boot: FrontKick, time: number, running: nu
 /** Use the foot on the ball's side. Test again when the toe arrives so
  * a ball already moving away can beat the player to it. */
 export function atFoot(w: FlingWorld, yaw: number): Instep | undefined {
-  const { physics, walker: me, town: { pitch } } = w
+  const { physics, walker: me } = w, pitch = pitchAt(w.town, me.pos)
   if (!me.grounded || !pitch.inPlay) return
   const ball = pitch.ball, p = ball.body.translation()
   const x = p.x - me.pos.x, z = p.z - me.pos.z, height = p.y - me.pos.y + .88
@@ -77,7 +78,7 @@ export function plant(vel: THREE.Vector3, boot: Boot): void {
 /** An instep drive. Aim in the direction of travel given by the camera.
  * Looking up chips it. Keep spin independent of the weight of the prop. */
 export function strike(w: FlingWorld, yaw: number, running: number): void {
-  const { ball } = w.town.pitch, p = ball.body.translation()
+  const { ball } = pitchAt(w.town, w.walker.pos), p = ball.body.translation()
   const u = Math.sin(yaw), v = Math.cos(yaw)
   const power = 18.8 + clamp(running, 0, 8.8) * .48
   const loft = clamp(5.75 + (w.rig.pitch + .125) * 7.2, 1.15, 10.25)
