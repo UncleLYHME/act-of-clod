@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import { BOARD_UP } from '../../actor/car-doorway.ts'
-import { wrap } from '../../core/math.ts'
+import { makeRng, wrap } from '../../core/math.ts'
 import type { Walker } from '../../game/walker.ts'
 import { FEET } from '../../life/actor.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
+import { progress } from '../shifts.ts'
+import { bookings, nearest } from './dispatch.ts'
 import { TaxiDoor } from './boarding.ts'
 import { Fare } from './fare.ts'
-import { RANKS, type Rank } from './ranks.ts'
+import { PICKUPS, type Rank } from './ranks.ts'
 import { Rider } from './rider.ts'
 
 interface Trip {
@@ -34,12 +36,14 @@ function disabled(car: Thing): boolean {
   return !!car.spec.axles!.wear.missing || 1 - 2 * (q.x ** 2 + q.z ** 2) < BOARD_UP
 }
 
-/** One fare from each rank to the next clockwise. Join at any stop.
+/** One passenger per rank. Join at any stop.
  * A passenger who is already seated waits while the driver steps out. */
 export class Taxi {
   private readonly s: Site
   private readonly riders = new Map<Rank, Rider>()
   private readonly paid = new Set<Rank>()
+  private readonly rng = makeRng(Date.now())
+  private destinations = bookings(this.rng)
   private readonly door = new THREE.Vector3()
   private cars: Thing[] = []
   private trip?: Trip
@@ -53,12 +57,12 @@ export class Taxi {
 
   fill(parked: readonly Thing[]): void {
     this.cars = parked.filter(c => c.spec.axles?.meter)
-    RANKS.forEach((rank, i) => this.riders.set(rank, new Rider(this.s, rank, i)))
+    PICKUPS.forEach((rank, i) => this.riders.set(rank, new Rider(this.s, rank, i)))
   }
 
-  get progress(): string { return this.paid.size + '/' + RANKS.length }
+  get progress(): string { return progress(this.paid.size, 4) }
   get current(): Rank | undefined {
-    return this.trip?.door?.rank ?? this.trip?.fare.to ?? RANKS[this.next]
+    return this.trip?.door?.rank ?? this.trip?.fare.to ?? PICKUPS[this.next]
   }
   get hired(): Thing | undefined { return this.trip?.car }
   get available(): boolean { return this.cars.some(working) }
@@ -71,7 +75,7 @@ export class Taxi {
 
   private rank(car: Thing): Rank | undefined {
     const a = yaw(car), p = car.body.translation()
-    return RANKS.find(r => r.window(p, a))
+    return PICKUPS.find(r => r.window(p, a))
   }
 
   get serviceBay(): Rank | undefined {
@@ -137,7 +141,7 @@ export class Taxi {
       car.spec.axles!.meter!.show(this.trip.fare.total)
       door.begin(this.s)
     } else {
-      const to = RANKS[(RANKS.indexOf(rank) + 1) % RANKS.length]!
+      const to = this.destinations.get(rank)!
       this.trip = { car, rider, fare: new Fare(rank, to, door.centre), door, approaching: true, elapsed: 0 }
       car.spec.axles!.meter!.show(0)
     }
@@ -181,7 +185,7 @@ export class Taxi {
     car.spec.axles!.meter!.show(working(car) ? null : 0)
     rider.retry(aside)
     this.trip = undefined
-    this.next = RANKS.indexOf(rider.origin)
+    this.next = PICKUPS.indexOf(rider.origin)
     this.hold = aside ? 1.23 : 0
     this.say('Fare cancelled · ' + rider.origin.name)
   }
@@ -196,13 +200,12 @@ export class Taxi {
     rider.delivered(fare.to)
     this.paid.add(rider.origin)
     const { events, sound } = this.s
-    const done = this.paid.size === RANKS.length
-    this.next = done ? RANKS.length : RANKS.indexOf(fare.to)
-    while (this.current && this.paid.has(this.current)) this.next = (this.next + 1) % RANKS.length
+    const done = this.paid.size % 4 === 0
+    this.next = nearest(fare.to, this.paid)
     sound.play('coin', { at: car.body.translation(), k: .89 })
     events.reward(fare.tipped ? 'Taxi fare + $75 tip' : 'Taxi fare', fare.total)
     this.say((done ? 'Shift complete' : this.progress + ' fares') + ' · $' + fare.total)
-    if (done) {
+    if (this.paid.size === 4) {
       events.mark('shift')
       events.news('TAXI REACHES DESTINATION FOUR TIMES IN ONE DAY')
     }
@@ -246,6 +249,11 @@ export class Taxi {
 
   step(h: number, driven: Thing | null): void {
     if (this.trip && driven && driven !== this.trip.car) this.cancel(this.trip)
+    if (!this.trip && driven && driven !== this.driver && this.serves(driven)) {
+      const at = driven.body.translation()
+      if (at.x > 185 || this.paid.size) this.next = nearest(at, this.paid)
+      else this.next = 0
+    }
     this.driver = this.serves(driven) ? driven : null
     this.hold = Math.max(0, this.hold - h)
     this.view = THREE.MathUtils.clamp(this.view + (this.busy ? h : -h), 0, .76)
@@ -268,6 +276,7 @@ export class Taxi {
     this.driver = null
     this.hold = this.next = this.view = 0
     this.paid.clear()
+    this.destinations = bookings(this.rng)
     for (const rider of this.riders.values()) rider.reset()
   }
 }

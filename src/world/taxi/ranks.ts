@@ -5,7 +5,9 @@ import { LOOK } from '../../gfx/surface.ts'
 import { FEET } from '../../life/actor.ts'
 import type { Site } from '../context.ts'
 import { DECK, QUAY, SOUTH } from '../harbour/chart.ts'
+import { ranks as stops } from '../city/calls.ts'
 import { Bay } from '../ices/bays.ts'
+import { journey } from './journey.ts'
 import { CROSS, LOOP } from '../layout.ts'
 import { letter } from '../plates.ts'
 import type { Yards } from '../streets/yards.ts'
@@ -17,7 +19,7 @@ const MERGE = 12.1, TURN_IN = 4.8
 
 /** Face with the traffic. The pavement is on the passenger side. */
 export class Rank extends Bay {
-  readonly quay = this.z < LOOP.north
+  readonly quay = !this.street && this.z < LOOP.north
   // On the quay cover the old yellow line and the .041 m drain grate.
   readonly asphalt = this.quay ? .047 : .023
   readonly queue = this.pavement(-1.7)
@@ -80,6 +82,12 @@ export class Rank extends Bay {
   override approach(at: { x: number; z: number }): Vector3[] {
     const near = (x: number, z: number) => Math.hypot(at.x - x, at.z - z) < 7.2
     if (near(this.x, this.z)) return []
+    const origin = PICKUPS.find(r => near(r.x, r.z))
+    if (origin && (this.street || origin.street)) {
+      const route = journey(origin, this)
+      if (route) return [new Vector3(at.x, .88, at.z), ...route]
+    }
+    if (this.street) return this.enter(at, true)
     const turnIn = this.point(-.72, -TURN_IN)
     // Overtaking can trigger a new route even on the final diagonal.
     // Skip each marker as the bonnet passes it in either traffic lane.
@@ -122,6 +130,8 @@ export const RANKS = [
   new Rank('Skywheel', 10.82, LOOP.south + EDGE, -turn),
 ]
 
+export const PICKUPS = [...RANKS, ...stops.map(r => new Rank(r.name, r.x, r.z, r.yaw, r.half))]
+
 function post(s: Site, rank: Rank): void {
   const p = rank.point(rank.quay ? 4.85 : 3.97, 3.71)
   const box = new Group()
@@ -160,7 +170,7 @@ function post(s: Site, rank: Rank): void {
  * and directional arrows are part of the same batch as the asphalt. */
 export function ranks(s: Site, yards: Yards): void {
   const b = s.scenery
-  for (const rank of RANKS) {
+  for (const rank of PICKUPS) {
     const across = Math.abs(Math.sin(rank.yaw)) > .5
     const path = rank.point(3.519, 0)
     yards.flags(rank.x, rank.z, across ? 10.16 : 4, across ? 4 : 10.16, 0x68616a, LOOK.asphalt, rank.asphalt)

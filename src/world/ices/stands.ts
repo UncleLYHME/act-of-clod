@@ -6,7 +6,7 @@ import type { Site } from '../context.ts'
 import { flag } from '../flag.ts'
 import { LOOP } from '../layout.ts'
 import type { Yards } from '../streets/yards.ts'
-import { BAYS, type Bay } from './bays.ts'
+import { STANDS, type Bay } from './bays.ts'
 import { CREAM, MINT, NAVY, ROSE, cornet } from './cornet.ts'
 
 /** A roadside roundel, with the name of the stop on the kerb side.
@@ -49,9 +49,9 @@ function roundel(s: Site, bay: Bay): void {
 /** Mark the lay-by from both approaches and continue the pavement
  * behind it, leaving a through path between the queue and the trees. */
 export function stands(s: Site, y: Yards): void {
-  for (const bay of BAYS) {
+  for (const bay of STANDS) {
     const across = Math.abs(Math.sin(bay.yaw)) > .5
-    const apron = across ? Math.max(LOOP.north - bay.z, bay.z - LOOP.south) - LOOP.half : Math.abs(bay.x) - LOOP.x - LOOP.half
+    const apron = bay.street ? 1.97 : across ? Math.max(LOOP.north - bay.z, bay.z - LOOP.south) - LOOP.half : Math.abs(bay.x) - LOOP.x - LOOP.half
     const centre = bay.point((1.866 - apron) / 2, 0)
     const width = apron + 1.866
     y.flags(centre.x, centre.z, across ? 10.44 : width, across ? width : 10.44, 0x776971, LOOK.asphalt, .021)

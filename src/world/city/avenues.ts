@@ -99,3 +99,27 @@ export function kerb(x: number, z: number, except?: Street): number {
   if (roads) for (const s of roads) if (s !== except) near = Math.min(near, offset(s, x, z))
   return near
 }
+
+export type Way = Pick<Street, 'half'> & { track: number; start: number; end: number }
+
+/** Join adjacent OSM segments before picking the corners. */
+export function streetRuns(across: boolean) {
+  const out: Way[] = []
+  for (const s of STREETS) {
+    if (across ? s.z !== s.v : s.x !== s.u) continue
+    const track = across ? s.z : s.x
+    const low = across ? Math.min(s.x, s.u) : Math.min(s.z, s.v)
+    const high = across ? Math.max(s.x, s.u) : Math.max(s.z, s.v)
+    if (high - low < 17 || (!across && track < 202)) continue
+    out.push({ track, start: across ? Math.max(110, low) : low, end: high, half: s.half })
+  }
+  out.sort((a, b) => a.track - b.track || a.start - b.start)
+  const ways: Way[] = []
+  for (const s of out) {
+    const last = ways.at(-1)
+    if (last && last.track === s.track && last.half === s.half && s.start <= last.end)
+      last.end = Math.max(s.end, last.end)
+    else ways.push(s)
+  }
+  return ways
+}

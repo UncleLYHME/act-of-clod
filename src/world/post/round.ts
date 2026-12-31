@@ -3,12 +3,14 @@ import { prototype } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
+import { collections } from '../city/calls.ts'
+import { progress } from '../shifts.ts'
 import { Pillar } from './pillar.ts'
 import { GOLD, MAIL_SLOT, NAVY, PAPER, POST } from './van.ts'
 
 /** The first collection is just beyond the nose, leaving room to
- * frame the driver from the handle to the rear wing. The remaining
- * four are made without leaving the outer lane of the boulevard. */
+ * frame the driver from the handle to the rear wing. The first
+ * shift ends at East Park. The other two take in the East Bank. */
 const stops = [
   ['Post yard', 92.59, -94.76, -Math.PI / 2, 2.63],
   ['Quayside', 46.72, -153.39, 0, 3.25],
@@ -16,6 +18,7 @@ const stops = [
   ['Fairground', -48.71, 113.39, Math.PI, 3.25],
   // Leave the full turn into the ice cream lay-by clear of the iron pillar.
   ['East park', 86.39, 21.68, -Math.PI / 2, 3.25],
+  ...collections,
 ] as const
 
 function packet() {
@@ -63,7 +66,7 @@ export class AirMail {
 
   get current(): Pillar | undefined { return this.boxes[this.index] }
   get firing(): boolean { return this.age >= 0 }
-  get progress(): string { return this.index + '/' + this.boxes.length }
+  get progress(): string { return progress(this.index, 5) }
 
   /** Walking: follow the van, including after it was towed. Driving:
    * point into the traffic lane beside the postbox, never at the ironwork. */
@@ -141,11 +144,12 @@ export class AirMail {
     box.collected()
     this.index++
     sound.play('stamp', { at: this.destination, k: .79 })
-    this.notice = { box, until, text: this.current ? 'Collected · ' + this.progress : 'Air Mail · Round complete' }
-    if (!this.current && !events.marked('airmail')) {
+    const done = this.index % 5 === 0
+    this.notice = { box, until, text: done ? 'Air Mail · Round complete' : 'Collected · ' + this.progress }
+    if (this.index === 5 && !events.marked('airmail')) {
       events.mark('airmail')
       events.reward('First class service', 2500)
-    }
+    } else if (done && this.index > 5) events.reward('Extra mail round', 2500)
   }
 
   step(h: number): void {

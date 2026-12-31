@@ -14,8 +14,13 @@ try {
     const here = () => [w.pos.x, w.pos.z, w.yaw, w.vel.length()].map(x => +x.toFixed(2))
     const need = (ok, why) => { if (!ok) throw Error(why + ' · ' + ices.progress + ' at ' + here()) }
     const key = guide.places.find(a => a.symbol === 'ices')
+    const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
     const sounds = [], play = g.sound.play.bind(g.sound)
-    g.sound.play = (k, o) => { sounds.push(k); play(k, o) }
+    g.sound.play = (k, o) => {
+      // Count both strokes of the van's bell, even near a station.
+      if (k !== 'ding' || !o?.at || gap(o.at, body.translation()) < 1.2) sounds.push(k)
+      play(k, o)
+    }
     const fresh = () => {
       bot.clean()
       g.setting({ mode: 'roam', time: 'day', weather: 'clear' })
@@ -49,7 +54,6 @@ try {
       wait(22)
     }
     const shut = () => !ices.serving && !ices.scoop.visible && !ices.cradle.visible && shop.shutters.every(p => !p.rotation.x)
-    const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
     const serve = (bay, ring, side) => {
       const a = buyers.get(bay), count = ices.progress
       const before = a.at.clone(), angle = [], active = new Set()
@@ -150,7 +154,7 @@ try {
     fresh()
     const drive = board()
     need(guide.driveUp && guide.target === key, 'no route')
-    need(pillars.length === 5, 'postboxes missing')
+    need(pillars.length === 15 && bays.length === 12, 'postboxes or serving bays missing')
     guide.pin(null)
     wait(8)
     need(!guide.target, 'cannot clear pin')
@@ -165,7 +169,9 @@ try {
       need(gap(first.stand, a.thing.body.translation()) > 7, 'did not throw the customer clear · ' + JSON.stringify(a.thing.body.translation()))
       tap('KeyF')
       need(!ices.serving, 'served a falling customer')
-      wait(254)
+      // A replacement may start at either end of the queue. Wait for
+      // the actual walk back to finish, including the post-fall delay.
+      for (let n = 0; n < 390 && (!a.up || gap(first.stand, a.at) >= .17); n++) wait()
       need(a.up && gap(first.stand, a.at) < .17, 'queue never recovered · ' + JSON.stringify(a.at))
     }
     for (const [i, bay] of bays.entries()) {
@@ -176,6 +182,8 @@ try {
         gap(trail.legs.at(-1), bay.aim) < 2, 'no route to ' + bay.name + ' · ' + JSON.stringify(trail))
       let frames = 0, side = 1
       if (long) {
+        // Isolate the driving directions from refuelling stops between rounds.
+        if (i % 4 === 0) van.spec.axles.tank.fill(Infinity)
         let closest = Infinity, stale = 0
         while (gap(w.pos, bay.aim) > 2.08) {
           const { aim, metres } = guide.trail
@@ -192,7 +200,7 @@ try {
             }
           }
           ++frames
-          if (++stale > 180 || frames > 1800 || drive.car !== van)
+          if (++stale > 180 || frames > 3600 || drive.car !== van)
             throw Error('stuck ' + JSON.stringify({ i, frames, here: here(), metres, aim, route: guide.trail?.legs.slice(0, 5) }))
         }
         input.stick.x = input.stick.y = 0
@@ -204,9 +212,13 @@ try {
       wait(24)
       need(tally().includes('horn'), 'no prompt · ' + tally() + ' ' + JSON.stringify(trail?.legs.slice(-5)))
       need(guide.trail?.metres === 0 && document.querySelector('.street .pin').hidden, 'directions disagree with the serving prompt')
+      if (long) side = Math.cos(w.yaw - bay.yaw) < 0 ? -1 : 1
       serve(bay, 'KeyF', side)
       if (ices.current) need(guide.trail.metres > 20 && !document.querySelector('.street .pin').hidden, 'lost the next bay')
       input.release('Space')
+      const extras = g.state.fling.claim.lines.filter(l => l.text === 'Extra ice cream round' && l.amount === 2500)
+      need(extras.length === Math.max(0, Math.floor((i + 1) / 4) - 1), 'wrong number of extra payments')
+      need(guide.stamped(key) === (i >= 3), 'wrong first stamp')
       trip.push({ stop: bay.name, frames, metres: trail?.metres, side, where: here() })
     }
     tap('KeyF')

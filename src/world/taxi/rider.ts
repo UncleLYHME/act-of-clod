@@ -11,6 +11,14 @@ const people = [
   { hat: 'none', garment: 'tie', coat: 0x388ea6, build: 0 },
   { hat: 'cap', garment: 'dungarees', coat: 0xe1a32a, build: 5 },
   { hat: 'headphones', garment: 'none', coat: 0x935aa8, build: 0 },
+  { hat: 'bobble', garment: 'scarf', coat: 0x3a9a8e, build: 5 },
+  { hat: 'bowler', garment: 'tie', coat: 0x816244, build: 0 },
+  { hat: 'glasses', garment: 'coat', coat: 0x387ad0, build: 5 },
+  { hat: 'sun', garment: 'dress', coat: 0xc74886, build: 0 },
+  { hat: 'none', garment: 'rucksack', coat: 0xeab548, build: 0 },
+  { hat: 'cap', garment: 'none', coat: 0x478668, build: 5 },
+  { hat: 'glasses', garment: 'apron', coat: 0x8a529d, build: 5 },
+  { hat: 'hard', garment: 'hivis', coat: 0x344972, build: 0 },
 ] as const
 const space = new RAPIER.Capsule(.43, .28), upright = new THREE.Quaternion()
 

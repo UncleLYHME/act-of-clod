@@ -32,6 +32,7 @@ export class Directions {
   private last?: Point
   private trail: Trail | null = null
   private cursor = 0
+  private sideStreet = false
 
   constructor(survey: Survey, shops: readonly Passage[] = []) {
     this.survey = survey
@@ -58,7 +59,7 @@ export class Directions {
   }
 
   follow(at: Point, to: Point, mode: Mode, ferry: boolean, turnIn = 3.5,
-    bay?: { approach(start: Point): Point[] }): Trail | null {
+    bay?: { approach(start: Point, joins?: (via: Point, next: Point) => boolean): Point[] }): Trail | null {
     const changed = this.mode !== mode || this.ferry !== ferry || !this.goal || gap(this.goal, to) > .85 ||
       this.route.some(leg => leg.hall && !leg.hall.shop.open())
     if (!changed && this.last && !gap(this.last, at)) return this.trail
@@ -80,8 +81,36 @@ export class Directions {
       this.goal = copy(to)
       this.mode = mode
       this.ferry = ferry
-      const [lane, ...entry] = bay?.approach(at) ?? []
-      this.route = bay && !lane ? [{ ...copy(at), by: 'drive' }] : this.planner.find(at, lane ?? to, mode, ferry)
+      // A longer run-up helps a van coming straight down the street.
+      // Reject it when a side road would require doubling back to the bay.
+      this.sideStreet = false
+      let runUp: Leg[] | undefined
+      let [lane, ...entry] = bay?.approach(at, (via, next) => {
+        const path = this.planner.find(at, via, mode, ferry)
+        const a = path.at(-2), b = path.at(-1)
+        if (!a || !b || (b.x - a.x) * (next.x - via.x) + (b.z - a.z) * (next.z - via.z) <= 0) {
+          this.sideStreet = true
+          return false
+        }
+        runUp = path
+        return true
+      }) ?? []
+      // A signed route right from the kerb already includes its merge.
+      // Snapping to the closest grid cell first would point sideways.
+      this.route = bay && (!lane || gap(lane, at) < .01) ? [{ ...copy(at), by: 'drive' }]
+        : runUp ?? this.planner.find(at, lane ?? to, mode, ferry)
+      // Starting just west of a bay can still bring us to the junction
+      // on its east. Use the window on the way in, without driving past it.
+      if (bay && lane && this.sideStreet) {
+        const corner = this.route.findLast(p => gap(p, to) > 12)
+        if (corner && gap(corner, to) < 22 && gap(corner, lane) > 12) {
+          const [near, ...turn] = bay.approach(corner)
+          if (near && gap(near, corner) < 12) {
+            this.route = this.planner.find(at, near, mode, ferry)
+            entry = turn
+          }
+        }
+      }
       if (bay && this.route.length) {
         for (const p of [...entry, to]) this.route.push({ ...copy(p), by: 'drive' })
       }
@@ -122,6 +151,11 @@ export class Directions {
         if (gap(p, at) > .04) legs.unshift({ x, z, by: first.by })
       }
     }
+    // Look through the last junction early enough to straighten a van
+    // before it reaches the box. Keep tracking the road into the turn
+    // until we cross it, even when the grid puts a bevel on that corner.
+    const lane = this.sideStreet && next + 3 < this.route.length && this.route.at(-3)
+    if (lane && gap(at, first) < 7.8 && gap(first, end) < 22 && gap(first, lane) < 12) aim = lane
     // The centre of the walker has to pass the sill before the floor
     // plan takes over. Keep pointing into the lobby during that stride.
     if (first.hall && gap(at, aim) < 1.05) {

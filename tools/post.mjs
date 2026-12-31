@@ -162,6 +162,8 @@ try {
         gap(trail.legs.at(-1), box.aim) < 4, 'no route to ' + box.name)
       let frames = 0
       if (long) {
+        // Isolate the driving directions from refuelling stops between rounds.
+        if (i % 5 === 0) van.spec.axles.tank.fill(Infinity)
         let closest = Infinity, stale = 0
         while (gap(w.pos, box.aim) > 3.5) {
           const { aim, metres } = guide.trail
@@ -172,7 +174,7 @@ try {
           input.stick.y = w.vel.length() < (Math.abs(turn) > .41 || metres < 12 ? 6.2 : 10.6) ? 1 : 0
           wait()
           ++frames
-          if (++stale > 180 || frames > 2400 || drive.car !== van)
+          if (++stale > 180 || frames > 3900 || drive.car !== van)
             throw Error('stuck ' + JSON.stringify({ i, frames, here: here(), metres, aim, route: guide.trail?.legs.slice(0, 5) }))
         }
         input.stick.x = input.stick.y = 0
@@ -200,6 +202,9 @@ try {
       need(active === 3 && height > 2.9 && sounds.includes('horn') && sounds.includes('stamp'), 'failed to launch')
       need(!post.firing && box.tick.visible && post.current === boxes[i + 1], 'did not collect')
       if (post.current) need(guide.trail.metres > 20 && !document.querySelector('.street .pin').hidden, 'lost the next box')
+      const extras = g.state.fling.claim.lines.filter(l => l.text === 'Extra mail round' && l.amount === 2500)
+      need(extras.length === Math.max(0, Math.floor((i + 1) / 5) - 1), 'wrong number of extra payments')
+      need(guide.stamped(key) === (i >= 4), 'wrong first stamp')
       trip.push({ box: box.name, metres: trail?.metres ?? 0, frames, height: +height.toFixed(2) })
     }
     const delivered = () => g.state.fling.claim.lines.filter(l => l.text === 'First class service' && l.amount === 2500).length

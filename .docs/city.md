@@ -3,6 +3,7 @@ summary: East bank street data, bridge tests and future journeys for Lower Premi
 read_when:
   - planning a bigger city, schools, suburbs, a police station or a jail
   - moving a train stop, lift, transfer or line
+  - changing taxi ranks, ice cream bays or Air Mail collection routes
   - changing city traffic, pedestrian crossings, residents or duck routes
   - evaluating an imported street plan
   - adjusting mountain collision, woodland planting or sight lines from Clod Peak
@@ -120,7 +121,7 @@ Run `node --test test/frontages.test.ts` for clear paths through all the frontag
 
 The river walk runs between the two ends of a 2.5 km woodland trail. Six shorter paths lead back to the grid, including Taylor at 28th. Leave open routes for both walkers and the workshop vans. The lamp and bin plans check the through path, crossings, forecourts and door approaches. Turn on night and rain to see bulbs, pools and reflections. The mural behind the old tunnel conceals both offstage lanes from the river.
 
-A parked vehicle’s coordinates in millimetres form its saved tuning key. The easternmost bay needs seven digits. Leave these positions fixed when changing roads. The new taxis use the four existing ranks. Run `node --test test/verges.test.ts test/tuning.test.ts`, then `node tools/verges.mjs 60`, `node tools/parks.mjs 60` and `node tools/taxi.mjs` to check the real doors, the walk, lamps and fares.
+A parked vehicle’s coordinates in millimetres form its saved tuning key. The easternmost bay needs seven digits. Leave these positions fixed when changing roads. A driver getting into an East Bank cab starts at the nearest waiting fare. Run `node --test test/verges.test.ts test/tuning.test.ts`, then `node tools/verges.mjs 60`, `node tools/parks.mjs 60` and `node tools/taxi.mjs` to check the real doors, the walk, lamps and fares.
 
 ### Clod Peak and the Cascade Range
 
@@ -147,6 +148,16 @@ Morrison crosses the river at Old Town and runs to East Woods. Take the stairs a
 The [TriMet MAX boarding guide](https://trimet.org/howtoride/max.htm) and [light rail photos](https://trimet.org/max/) informed the platform edge, canopy, destination boards and poles inside the train. All models are original. The stop names and service are fictional.
 
 Run `node --test test/urban-rail.test.ts` for both directions and demand calls. Run `node tools/platforms.mjs 60` for all 20 lifts and the clearances along the track. `node tools/interurban.mjs 60` covers a seated river trip and a change at Grand Square. `node tools/twentieth.mjs 60` covers both directions of the Pine Park stairs, moving inside the train and the turnaround at Grant Street.
+
+### Jobs on both banks
+
+Use the map to find a taxi, the red Air Mail van or the mint ice cream van. When you get in, the map shifts to the next stop. A pin you set elsewhere takes priority. Stop in range and press the horn. Each outing has three rounds per job, and the first round earns the original stamp.
+
+- The four taxis share 12 ranks. Face the white arrows to put the passenger door by the pavement. The meter pays after each drop-off, with a $75 tip for a smooth ride. A new outing shuffles which passenger is heading where.
+- The ice cream van has 12 pink bays and a serving hatch on each side. Work in any order. Four different customers earn $2,500.
+- Follow the brass plates on 15 postboxes in order. Brake until the last letter lands. Five collections earn $2,500.
+
+Check the clearances with `node --test test/city-work.test.ts test/taxi-boarding.test.ts`. Run `node tools/shifts.mjs 60` to try both East Bank cabs, serve at Splash Park and collect box 10. `node tools/taxi.mjs`, `node tools/ices.mjs` and `node tools/post.mjs` check every stop. To drive the routes, run `node tools/taxi-shift.mjs --drive`, `node tools/ices.mjs --drive` and `node tools/post.mjs --drive`. The long tests top up fuel between rounds.
 
 ## Future journeys
 

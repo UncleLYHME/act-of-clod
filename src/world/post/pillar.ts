@@ -76,7 +76,9 @@ export class Pillar {
         if (done) {
           b.box(.153, .057, .016, -.09, -.055, .053, PAPER, LOOK.lamp, .008, { rz: -.786 })
             .box(.288, .057, .016, .049, .003, .053, PAPER, LOOK.lamp, .008, { rz: .877 })
-        } else b.put(letter(String(number)), INK, LOOK.matte, 0, 0, .056, { s: .023 })
+        } else if (number < 10) b.put(letter(String(number)), INK, LOOK.matte, 0, 0, .056, { s: .023 })
+        else Array.from(String(number)).forEach((digit, i) =>
+          b.put(letter(digit), INK, LOOK.matte, (i - .5) * .209, 0, .056, { s: [.019, .023, .023] }))
       })
       return b.mesh()
     }

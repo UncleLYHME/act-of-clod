@@ -1,9 +1,10 @@
 import { Vector3, type Vector3Like } from 'three'
+import { journey } from './journey.ts'
 import type { Rank } from './ranks.ts'
 
 /** The meter starts at flag fall and ticks every four metres. The
- * quoted maximum is based on the length of the two streets, so going
- * in circles cannot earn more than driving the passenger straight there. */
+ * maximum covers the signed trip, including the bridge and the block
+ * needed to approach a one-way rank. Circling cannot run the fare up. */
 export class Fare {
   readonly to: Rank
   readonly limit: number
@@ -14,7 +15,13 @@ export class Fare {
 
   constructor(from: Rank, to: Rank, at: Vector3Like) {
     this.to = to
-    this.limit = Math.abs(from.x - to.x) + Math.abs(from.z - to.z)
+    const route = journey(from, to)
+    let limit = 0, last = from.aim
+    if (route) for (const p of [...route, to.aim]) {
+      limit += Math.hypot(last.x - p.x, last.z - p.z)
+      last = p
+    }
+    this.limit = limit || Math.abs(from.x - to.x) + Math.abs(from.z - to.z)
     this.last.copy(at)
   }
 

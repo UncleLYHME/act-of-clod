@@ -4,6 +4,7 @@ import { workshops } from '../garage/locations.ts'
 import { AVENUE, kerb, STREETS, WALK, type Street } from './avenues.ts'
 import { gap, lots, type Footprint, type Point } from './blocks.ts'
 import { shafts } from '../transit/lines.ts'
+import { pullIns } from './calls.ts'
 import { trail } from './paths.ts'
 
 // Stable points on street centre lines. Save files identify a parked
@@ -42,6 +43,7 @@ export function streetLights() {
   const available = (x: number, z: number, s: Street) => {
     if (x < 231 || kerb(x, z, s) < 4.08 || Math.abs(x - 904) < 2.18 && z > -86 && z < -39) return false
     if (drives.some(p => Math.abs(x - p.x) < 4.53 && Math.abs(z - p.z) < (p.drive ?? 18) + 1)) return false
+    if (pullIns.some(p => gap(p, x, z) < .6)) return false
     if (shafts.some(p => gap(p, x, z) < 2.72)) return false
     if (laybys.some(p => gap(p, x, z) < 2.84)) return false
     if (trail.some(p => gap(p, x, z) < .52)) return false

@@ -1,4 +1,4 @@
-import { BRIDGES, kerb, RIVER, STREETS, type Street } from './avenues.ts'
+import { BRIDGES, kerb, RIVER, streetRuns, type Way } from './avenues.ts'
 import type { Point } from './blocks.ts'
 import { longWalk } from './paths.ts'
 
@@ -15,30 +15,6 @@ export interface Link {
 export const schoolZebras = [{ x: 904, z: -80 }, { x: 904, z: -48 }] as const
 
 const inset = 1.41
-type Way = Pick<Street, 'half'> & { track: number; start: number; end: number }
-
-/** Join adjacent OSM segments before picking the corners. */
-function lines(across: boolean) {
-  const out: Way[] = []
-  for (const s of STREETS) {
-    if (across ? s.z !== s.v : s.x !== s.u) continue
-    const track = across ? s.z : s.x
-    const low = across ? Math.min(s.x, s.u) : Math.min(s.z, s.v)
-    const high = across ? Math.max(s.x, s.u) : Math.max(s.z, s.v)
-    if (high - low < 17 || (!across && track < 202)) continue
-    out.push({ track, start: across ? Math.max(110, low) : low, end: high, half: s.half })
-  }
-  out.sort((a, b) => a.track - b.track || a.start - b.start)
-  const ways: Way[] = []
-  for (const s of out) {
-    const last = ways.at(-1)
-    if (last && last.track === s.track && last.half === s.half && s.start <= last.end)
-      last.end = Math.max(s.end, last.end)
-    else ways.push(s)
-  }
-  return ways
-}
-
 export function pavements() {
   const nodes = new Map<string, Corner>()
   const stretches: Link[] = []
@@ -109,7 +85,7 @@ export function pavements() {
     }
   }
 
-  const avenue = lines(true), numbered = lines(false)
+  const avenue = streetRuns(true), numbered = streetRuns(false)
   for (const s of avenue) pavement(s, numbered, true)
   for (const s of numbered) pavement(s, avenue, false)
 

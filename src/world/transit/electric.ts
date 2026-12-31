@@ -162,7 +162,9 @@ export class Electric implements Carrier {
     for (const a of this.platforms) a.lift.step(h, p)
     const cue = run.step(h, waiting, aboard, blocked)
     this.doors()
-    if (cue) this.s.sound.play(cue === 'arrive' ? 'ding' : cue === 'bell' ? 'toll' : 'latch', { at, k: .57 })
+    // A train across town mustn't consume the sound channel (and
+    // minimum repeat interval) for the service bell right beside us.
+    if (cue && this.s.eye.distanceToSquared(at) < 40 ** 2) this.s.sound.play(cue === 'arrive' ? 'ding' : cue === 'bell' ? 'toll' : 'latch', { at, k: .57 })
     if (run.position === this.along(at)) {
       body.before.setScalar(0)
       return

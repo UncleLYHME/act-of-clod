@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31
+
+- Take fares across the river, sell ice cream at Splash Park and collect the mail all the way to Flanders. Each job has three paid rounds. The first still earns your stamp.
+
 ## 2026-12-30
 
 - Ride three elevated lines to 18 stops. Take a lift, pick a direction and find a blue seat by the window. Change at Grand Square or Pine Park to head north or south.

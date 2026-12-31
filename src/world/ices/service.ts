@@ -8,7 +8,8 @@ import { RAPIER } from '../../physics/physics.ts'
 import type { Thing } from '../../physics/thing.ts'
 import type { Site } from '../context.ts'
 import type { Rounds } from '../streets/rounds.ts'
-import { BAYS, type Bay } from './bays.ts'
+import { progress } from '../shifts.ts'
+import { STANDS, type Bay } from './bays.ts'
 import { HATCH, type IcesVan } from './van.ts'
 
 const ease = THREE.MathUtils.smoothstep
@@ -19,6 +20,14 @@ const customers = [
   { hat: 'headphones', coat: 0x4591cd, shorts: true, garment: 'bib', build: 1 },
   { hat: 'party', coat: 0xffa92e, garment: 'rucksack', build: 4 },
   { hat: 'glasses', coat: 0x1b897b, garment: 'tie', build: 3 },
+  { hat: 'hard', coat: 0x3b5c93, garment: 'hivis', build: 3 },
+  { hat: 'chef', coat: 0xf8eed8, garment: 'apron', build: 5 },
+  { hat: 'sun', coat: 0x985692, garment: 'dungarees', build: 4 },
+  { hat: 'cap', coat: 0x7a83b3, garment: 'none', shorts: true, build: 1 },
+  { hat: 'bobble', coat: 0xd58c35, garment: 'rucksack', build: 3 },
+  { hat: 'glasses', coat: 0x219682, garment: 'none', shorts: true, build: 5 },
+  { hat: 'cap', coat: 0x956840, garment: 'coat', build: 4 },
+  { hat: 'none', coat: 0xb84734, garment: 'scarf', build: 1 },
 ] as const
 
 interface Order {
@@ -32,7 +41,7 @@ interface Order {
 }
 
 /** Serve in either direction and in any order. The next unserved
- * customer clockwise is a suggestion, not a condition for a sale. */
+ * customer is the suggested stop on the map. */
 export class Ices {
   readonly van: Thing
   readonly shop: IcesVan
@@ -69,7 +78,7 @@ export class Ices {
   }
 
   staff(crew: Rounds): void {
-    BAYS.forEach((bay, i) => {
+    STANDS.forEach((bay, i) => {
       const { x, z } = bay.stand
       const buyer = crew.add(this.s, {
         name: 'Ice cream regular', dress: customers[i]!, speed: 1.73,
@@ -96,9 +105,9 @@ export class Ices {
     }
   }
 
-  get progress(): string { return this.served.size + '/' + BAYS.length }
+  get progress(): string { return progress(this.served.size, 4) }
   get serving(): boolean { return !!this.order }
-  get current(): Bay | undefined { return this.order?.bay ?? BAYS[this.next] }
+  get current(): Bay | undefined { return this.order?.bay ?? STANDS[this.next] }
 
   /** Parking by a different customer takes priority until we leave or serve them. */
   get serviceBay(): Bay | undefined {
@@ -164,7 +173,7 @@ export class Ices {
     const { body } = this.van
     const yaw = this.ypr.setFromQuaternion(this.q.copy(body.rotation())).y
     const at = body.translation()
-    return BAYS.find(b => b.window(at, yaw))
+    return STANDS.find(b => b.window(at, yaw))
   }
 
   horn(car: Thing): boolean {
@@ -207,18 +216,20 @@ export class Ices {
     this.collected = order
     this.served.add(bay)
     this.s.sound.play('coin', { at, k: .58 })
-    this.next = BAYS.indexOf(bay)
-    if (this.served.size < BAYS.length) {
-      do this.next = (this.next + 1) % BAYS.length
-      while (this.served.has(BAYS[this.next]!))
+    const count = this.served.size
+    const { events } = this.s
+    if (count === 4 && !events.marked('served')) {
+      events.mark('served')
+      events.reward('Outstanding soft service', 2500)
+    } else if (count > 4 && count % 4 === 0) events.reward('Extra ice cream round', 2500)
+    this.next = STANDS.indexOf(bay)
+    if (this.served.size < STANDS.length) {
+      do this.next = (this.next + 1) % STANDS.length
+      while (this.served.has(STANDS[this.next]!))
       return this.say(bay.name + ' served · ' + this.progress)
     }
-    this.next = BAYS.length
+    this.next = STANDS.length
     this.say('Split Second Ices · Sold out')
-    if (!this.s.events.marked('served')) {
-      this.s.events.mark('served')
-      this.s.events.reward('Outstanding soft service', 2500)
-    }
   }
 
   private serve(o: Order, h: number): void {

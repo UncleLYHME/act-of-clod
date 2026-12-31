@@ -7,7 +7,7 @@ import { Physics, RAPIER } from '../src/physics/physics.ts'
 import { Thing, type ThingSpec } from '../src/physics/thing.ts'
 import type { Site } from '../src/world/context.ts'
 import { TaxiDoor } from '../src/world/taxi/boarding.ts'
-import { RANKS } from '../src/world/taxi/ranks.ts'
+import { PICKUPS } from '../src/world/taxi/ranks.ts'
 import { Rider } from '../src/world/taxi/rider.ts'
 import { carSpec } from '../src/world/vehicles.ts'
 
@@ -38,7 +38,7 @@ function measure(fig: Figure) {
   return { hand, floor: Math.min(sole(1, l.legL, l.kneeL), sole(-1, l.legR, l.kneeR)) }
 }
 
-for (const [i, rank] of RANKS.entries()) {
+for (const [i, rank] of PICKUPS.entries()) {
   test('feet, grip and seat agree for the passenger from ' + rank.name, () => {
     const physics = new Physics()
     const s = { physics, eye: rank.aim, add: (spec: ThingSpec) => new Thing(physics, spec),

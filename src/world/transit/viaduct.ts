@@ -4,6 +4,7 @@ import type { Site } from '../context.ts'
 import { AVENUE, crown, kerb } from '../city/avenues.ts'
 import { gap, lots } from '../city/blocks.ts'
 import { laybys, streetLights } from '../city/boulevards.ts'
+import { pullIns } from '../city/calls.ts'
 import { depots } from '../fuel/locations.ts'
 import { workshops } from '../garage/locations.ts'
 import { lines, shafts, yaw, type Line } from './lines.ts'
@@ -29,7 +30,7 @@ function supports() {
       // for the same bends in the pavement as pedestrians take.
       for (const delta of [-2, 0, 2])
         if (kerb(x + (line.across ? delta : 0), z + (line.across ? 0 : delta)) < .35) return false
-      if (shafts.some(p => gap(p, x, z) < 3.12) || laybys.some(p => gap(p, x, z) < 3.54) ||
+      if (pullIns.some(p => gap(p, x, z) < 1.2) || shafts.some(p => gap(p, x, z) < 3.12) || laybys.some(p => gap(p, x, z) < 3.54) ||
         drives.some(p => Math.abs(x - p.x) < 4 && Math.abs(z - p.z) < (p.drive ?? 18) + 1) ||
         doors.some(p => Math.abs(x - p.x) < p.half && Math.abs(z - p.z) < p.half) ||
         lights.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < 1.56 ** 2)) return false

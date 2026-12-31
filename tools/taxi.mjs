@@ -1,4 +1,4 @@
-// Four fares, both seats and all ways to interrupt a trip.
+// Three shifts, both seats and all ways to interrupt a trip.
 import assert from 'node:assert/strict'
 import { open } from './browser.mjs'
 
@@ -170,7 +170,8 @@ try {
 
     // Ask for the next passenger on the first free frame, with the
     // departing passenger crossing the same path behind the door.
-    park(ranks[1])
+    const toGarden = ranks.find(r => taxi.destinations.get(r) === ranks[2])
+    park(toGarden)
     call()
     wait(135)
     park(ranks[2], 1.16, -2.68, .255)
@@ -183,11 +184,16 @@ try {
     need(seat.who === actor(ranks[2]).who, 'second passenger could not board')
     fresh()
 
-    // Join the shift halfway around. Check a rough ride, the horn/latch
+    // Start at Garden Halt and visit each rank in the order people request. Check a rough ride, the horn/latch
     // timing, the same clothes all the way through and the exact payout.
     const trip = []
+    const pickups = new Set()
     for (let j = 0; j < ranks.length; j++) {
-      const i = (j + 2) % ranks.length, origin = ranks[i], to = ranks[(i + 1) % ranks.length]
+      const origin = j ? taxi.current : ranks[2], i = ranks.indexOf(origin)
+      need(origin && !pickups.has(origin), 'repeated pickup')
+      pickups.add(origin)
+      const to = taxi.destinations.get(origin)
+      need(to && to !== origin && ranks.includes(to), 'bad dispatch')
       const a = actor(origin)
       park(origin, .61, -2.24, i % 2 ? -.23 : .182)
       sounds.length = 0
@@ -218,11 +224,13 @@ try {
       }
       need(inside && a.up && a.at.distanceTo(to.exit) < .1 && shut() && meter.fare === null && !seat.who, 'did not walk to the pavement')
       need(sounds.includes('coin') && sounds.includes('latch') && sounds.includes('carShut'), 'silent drop-off')
-      need(fares().length === j + 1 && fares()[j].amount === total && taxi.progress === (j + 1) + '/4', 'incorrect payment')
+      const expected = (j >= 4 ? 'Round ' + (Math.floor(j / 4) + 1) + ' · ' : '') + (j % 4 + 1) + '/4'
+      need(fares().length === j + 1 && fares()[j].amount === total && taxi.progress === expected, 'incorrect payment')
+      need(g.state.fling.marks.has('shift') === (j >= 3), 'wrong first shift milestone')
       trip.push([origin.name, to.name, total])
     }
     call()
-    need(!taxi.current && !taxi.hired && fares().length === 4 && g.state.fling.marks.has('shift'), 'duplicate fare or missing finish')
+    need(!taxi.current && !taxi.hired && fares().length === 12 && g.state.fling.marks.has('shift'), 'duplicate fare or missing finish')
     return trip
   })
   assert.deepEqual(errors, [])
