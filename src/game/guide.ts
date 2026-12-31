@@ -12,6 +12,7 @@ import { attractions, type Landmark } from './places.ts'
 import { Directions, type Trail } from './directions.ts'
 import { Survey } from './survey.ts'
 import { Recovery } from './recovery.ts'
+import { onPad } from '../world/layout.ts'
 import { pumpFor } from './fuel-stop.ts'
 import type { Thing } from '../physics/thing.ts'
 import type { Ascent } from '../world/tower.ts'
@@ -82,6 +83,7 @@ export class Guide {
   readonly places = this.sights.places
   readonly garage = this.sights.garage
   readonly fuel = this.sights.fuel
+  readonly customs = this.sights.customs
   readonly recovery = new Recovery()
   canTow = false
   pump?: number
@@ -94,7 +96,7 @@ export class Guide {
     this.recovery.call(car)
     return true
   }
-  private readonly walkingStops = [...this.places, this.fuel]
+  private readonly walkingStops = [...this.places, this.fuel, this.customs]
   private readonly roadStops = [...this.walkingStops, this.garage]
   get showGarage(): boolean { return !!this.gear && !this.trial || this.target === this.garage }
   get stops(): readonly Landmark[] { return this.showGarage ? this.roadStops : this.walkingStops }
@@ -249,7 +251,7 @@ export class Guide {
   }
 
   private byCar(a: Destination | null): boolean {
-    return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a === this.garage || a === this.fuel ||
+    return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a === this.garage || a === this.fuel || a === this.customs ||
       a === this.sights.post && this.vehicle === this.town.districts.post.van ||
       a === this.sights.ices && this.vehicle === this.town.districts.ices.van ||
       a === this.sights.taxi && this.town.districts.taxi.serves(this.vehicle))
@@ -280,14 +282,14 @@ export class Guide {
     // Leave enough road to turn a car through a right angle and be
     // facing straight ahead by the time the bonnet reaches the posts.
     const radius = this.vehicle?.spec.axles?.truck ? 4.24 : 3.51
-    const turnIn = a === this.garage || a === this.fuel ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
+    const turnIn = a === this.garage || a === this.fuel || a === this.customs ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
     const bay = mode !== 'drive' ? undefined : a === this.sights.ices ? this.town.districts.ices.current
       : a === this.sights.taxi ? this.town.districts.taxi.current : undefined
     return nav.follow(this.at, this.door(a), mode, this.town.harbour.ferry.boat.state === 'home', turnIn, bay)
   }
 
   get completed(): number { return this.save.outings?.length ?? 0 }
-  stamped(a: Landmark): boolean { return a.symbol !== 'repairs' && a.symbol !== 'fuel' && !!this.save.outings?.includes(a.symbol) }
+  stamped(a: Landmark): boolean { return a.symbol !== 'repairs' && a.symbol !== 'fuel' && a.symbol !== 'customs' && !!this.save.outings?.includes(a.symbol) }
 
   /** A shot at goal can land after the shooter has taken a tumble.
    * Check the whole walk, including frames without a standing walker. */
@@ -440,7 +442,9 @@ export class Guide {
     if (drive?.car) {
       if (drive.passenger) return null
       // Allow a lane beside the parked car, which may still be at its mark.
-      if (this.target === this.garage) {
+      if (this.target === this.customs) {
+        if (onPad(drive.car.body.translation())) this.arrive(fling)
+      } else if (this.target === this.garage) {
         const p = this.garage.front
         if (Math.abs(this.at.x - p.x) < 1.26 && Math.abs(this.at.z - p.z) < 2.4 && this.at.y < 2) this.arrive(fling)
       } else if (this.driveUp && this.target && this.at.distanceTo(this.door(this.target)) < 4.25) this.arrive(fling)

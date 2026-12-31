@@ -89,11 +89,11 @@ export class Navigator {
       }
     }
     this.way = way
-    this.root.querySelectorAll('.shop-list, .sheet').forEach((e) => { e.scrollTop += (Math.abs(pad.axes[3] ?? 0) > 0.2 ? (pad.axes[3] ?? 0) : 0) * 900 * dt })
+    this.root.querySelectorAll('.shop-list, .sheet, .parts-list').forEach((e) => { e.scrollTop += (Math.abs(pad.axes[3] ?? 0) > 0.2 ? (pad.axes[3] ?? 0) : 0) * 900 * dt })
     for (const b of taps) {
       if (b === PAD.a) this.press()
       else if (b === PAD.b) this.back()
-      else if (b === PAD.start) this.root.querySelector<HTMLElement>('.btn.main:not(:disabled, .shop-page *)')?.click()
+      else if (b === PAD.start) this.root.querySelector<HTMLElement>('.btn.main:not(:disabled, .shop-page *, .work-order *)')?.click()
       else if (b === PAD.lb || b === PAD.rb) this.tab(b === PAD.rb ? 1 : -1)
       if (this.root.firstElementChild !== page) return
     }

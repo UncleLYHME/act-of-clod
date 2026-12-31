@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Open **M → Tune** and park on the gold circle at Clod Customs. Press **Q** to try paint, rims, spoilers and engine upgrades. Check the bill before fitting them. The Custard respray is on the house.
 - Pick your door to pick your seat. At a stop, **B** moves Gary to the next empty seat. Press **1** to slide behind the wheel. Passengers leave the fuel and pedals alone.
 - Tap **B** on foot at the handle of a stopped car. Open each door, lift the hood to see the engine or check the trunk. Delivery vans have a pair of cargo doors out back.
 - Keep pulling on a taut hose and the nozzle breaks off. The loose end lashes around and keeps spraying fuel you can light.

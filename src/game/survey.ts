@@ -1,6 +1,6 @@
 import type { Shape, Thing } from '../physics/thing.ts'
 import { DECK, EAST, LIGHT, NORTH, SOUTH, WHARF, shallows } from '../world/harbour/chart.ts'
-import { BORDER, CROSS, LOOP, PETROL, REPAIRS, SPURS, STUDIO, YARD, fromLoop, newRoad } from '../world/layout.ts'
+import { BORDER, CROSS, CUSTOMS, LOOP, PETROL, REPAIRS, SPURS, STUDIO, YARD, fromLoop, newRoad } from '../world/layout.ts'
 import { PLANS } from '../world/plans.ts'
 
 /** A one-metre town plan. Leave a band of impassable cells on every
@@ -50,6 +50,7 @@ export class Survey {
   readonly foot = new Uint8Array(AREA)
   readonly road = new Uint8Array(AREA)
   private readonly corner = new Uint8Array(AREA)
+  private workshop?: Uint8Array
   private forecourt?: Uint8Array
   private pumps?: Uint8Array
 
@@ -102,6 +103,14 @@ export class Survey {
         if (lane[i] === 45) lane[i] = 10
       }
       return this.pumps = lane
+    }
+    if (to.x === CUSTOMS.x && to.z === CUSTOMS.z) {
+      if (this.workshop) return this.workshop
+      const lane = this.road.slice(), back = Math.round(REPAIRS.z + REPAIRS.turn)
+      const paint = (i: number) => { if (lane[i] === 45) lane[i] = 10 }
+      for (let z = back; z < LOOP.south; z++) paint(cell(CUSTOMS.x, z))
+      for (let x = -SPURS.south; x < CUSTOMS.x; x++) paint(cell(x, back))
+      return this.workshop = lane
     }
     if (to.x !== REPAIRS.x || to.z !== REPAIRS.z) return this.road
     if (this.forecourt) return this.forecourt

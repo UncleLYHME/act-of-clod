@@ -127,8 +127,6 @@ function hatch(b: Batch, color: number, taxi: boolean): void {
     }
   }
   if (color === 0xd9583f && !taxi) {
-    // A short roof spoiler and dark sill extensions.
-    b.box(1.582, .064, .273, 0, 1.041, -1.161, TRIM, LOOK.gloss, .028, { rx: .124 })
     for (const e of [-1, 1]) {
       b.box(.067, .057, .934, e * .862, -.294, .028, TRIM, LOOK.rubber, .018)
     }
@@ -210,6 +208,11 @@ export function carSpec(at: readonly [number, number, number], ry: number, color
   if (taxi) car.axles!.meter = new Taximeter(car.axles!)
   else if (color === MOVING) car.axles!.rack = new RoofRack(car.axles!)
   else if (motor === MOTORS.touring) car.axles!.roof = 1.172
+  else if (motor === MOTORS.sport) {
+    const a = car.axles!
+    a.factoryWing = carPart('sport:wing', b => b.box(1.582, .064, .273, 0, 1.041, -1.161, TRIM, LOOK.gloss, .028, { rx: .124 }))
+    a.chassis.add(a.factoryWing)
+  }
   return {
     name: taxi ? 'Taxi' : name, motor: taxi ? MOTORS.taxi : motor, cover: 'motor', value: taxi ? 1500 : 1200, nature: 'loose', at: [at[0], at[1] + 0.68, at[2]], ry, mass: 340, bounce: 0.3, friction: 0.5,
     shapes: [{ kind: 'box', half: [0.87, 0.42, 1.75], at: [0, -0.1, 0] }, { kind: 'box', half: [0.76, 0.4, 0.92], at: [0, 0.68, -0.33] },

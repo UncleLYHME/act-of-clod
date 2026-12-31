@@ -22,6 +22,8 @@ import { RELEASES, unread } from '../rules/releases.ts'
 import { screening } from './screening.ts'
 import { settingsPage } from './settings.ts'
 import { setupPage } from './setup.ts'
+import type { Showroom } from '../game/showroom.ts'
+import { workshopPage } from './workshop.ts'
 import { shopPage, type Tab } from './shop.ts'
 
 export interface MenuActions {
@@ -193,6 +195,12 @@ export class Menus {
       this.live = player
     }, { class: 'watch' }) : undefined
     this.open('claim', claimForm(d, [this.focused(button(o.next, o.onNext, { class: 'main', key: 'R' })), ...(o.onWalk ? [button('Walk it off', o.onWalk)] : []), ...(o.onSetup ? [button('Change game', o.onSetup)] : []), button('Menu', o.onMenu, { class: 'quiet' })], () => this.act.sound('pick'), watch))
+  }
+
+  workshop(save: Save, view: Showroom, resume: () => void): void {
+    const page = workshopPage(save, view, k => this.act.sound(k), resume)
+    this.open('workshop', page.node)
+    this.live = page
   }
 
   map(guide: Guide, resume: () => void, back = resume): void {

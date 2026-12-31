@@ -16,6 +16,7 @@ export function playMoment(game: Game, f: Fling): Moment {
       const inverted = drive.inverted, next = drive.next
       return {
         kind: 'driving', car: 'Exit', headlights: !!drive.car.spec.axles?.headlights,
+        tune: !guide.trial && drive.canTune && !!game.customs.get(drive.car),
         passenger: drive.passenger, nextSeat: next === undefined ? undefined : seatName(next),
         view: !!game.rig.driverView.cabin(drive), horn: !inverted && !drive.passenger,
         pedals: inverted || guide.recovery.offer && drive.overturned ? 'held' : drive.pedals,

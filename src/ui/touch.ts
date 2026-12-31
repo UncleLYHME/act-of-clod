@@ -26,7 +26,7 @@ export class TouchPad {
   private readonly rest = h('div', { class: 'stick rest', hidden: true, 'aria-hidden': 'true' },
     svg('svg', { viewBox: '0 0 100 100' }, svg('path', { d: 'M50 4l8 10H42ZM50 96l8-10H42ZM4 50l10 8V42ZM96 50l-10 8V42Z' })), this.action, this.tip)
   private readonly learned = new Set<'drive' | 'walk'>()
-  private readonly buttons: Record<'tow' | 'car' | 'panel' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'wave' | 'kick' | 'lift' | 'hook' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
+  private readonly buttons: Record<'tow' | 'tune' | 'car' | 'panel' | 'pull' | 'cancel' | 'flop' | 'grab' | 'smack' | 'wave' | 'kick' | 'lift' | 'hook' | 'pose' | 'rage' | 'done' | 'pause' | 'lights' | 'gas', HTMLButtonElement>
   private contextTip = false
   private steeringOnly = false
   private pose = 0
@@ -68,6 +68,7 @@ export class TouchPad {
         input.press('Gas')
       }, () => input.release('Gas')),
       // one thumb does it all: hold to pull, slide to aim, let go to fling
+      tune: make('tune', 'Tune', tap('KeyQ')),
       tow: make('tow', 'Call a tow', tap('KeyT')),
       car: make('board', 'Get in', ...hold('TouchUse')),
       lights: make('lights', 'Lights', tap('KeyH')),
@@ -86,6 +87,7 @@ export class TouchPad {
       }, () => input.release(this.posing ? `Digit${this.pose + 1}` : 'Grab')),
     }
     this.buttons.pause.setAttribute('aria-label', 'Pause')
+    this.buttons.tune.prepend(key('customs'))
     this.buttons.tow.prepend(key('repairs'))
     this.buttons.lights.prepend(icon('headlights'))
     this.buttons.lights.setAttribute('aria-label', 'Headlights')
@@ -201,6 +203,7 @@ export class TouchPad {
     const air = m?.kind === 'flight' || m?.kind === 'down' ? m : null
     const off = m?.kind === 'aim' && m.off
     const b = this.buttons
+    b.tune.hidden = m?.kind !== 'driving' || !m.tune || tow
     b.tow.hidden = !!hook || !tow || !ground
     const key = [moment, car, panel, passenger, nextSeat, lit, pedals, view, horn, hints, pump, pour, light, pushing, off, flip, wave, kick, lift, carrying, mode, canHook, hook?.count, !!ride, ride?.cabin, ride?.exit, ride?.action,
       air?.strolling, air?.recover, air?.tantrum, air?.flop, air?.grab, air?.pose].join('|')

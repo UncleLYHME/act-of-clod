@@ -83,6 +83,12 @@ Pulling outwards against a taut hose snaps the nozzle off. The loose hose sprays
 
 Check `tools/breakaway.mjs`, `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push-car.mjs`, `tools/refuel.mjs` and `tools/fuel-trail.mjs` at 30, 60 and 120 Hz. Try hills, broken pumps, a taut hose, a car moving mid-fill and another crossing a burning trail.
 
+## Clod Customs in 0.7
+
+**M → Tune** leads to the gold circle at `x = -30, z = 96`. Stop in the driver's seat and press **Q**. Preview paint, rims, spoilers and engines on the car you brought. The bill shows the current and proposed performance, prices and cash left. Confirm to buy for that car. Return to swap owned parts at no charge.
+
+Run `tools/customs-route.mjs` and `tools/workshop.mjs` at 30, 60 and 120 Hz. Check `tools/custom-parts.mjs` for independent parking spots and traffic cars, a moving hatch, rim loss, repairs and load changes.
+
 ## Later vehicle ideas
 
 - **Severe frontal crashes.** In 0.6 a rollover keeps the driver seated. They can climb out of a clear door or call a tow. Explore a separate outcome for an exceptional head-on impact. Only let the driver go through the windscreen if the glass breaks and the body has a clear path. Show the whole movement from seat to landing and give the player a way to recover. Test gentle bumps, side impacts, rolls and obstructed exits to keep ordinary crashes predictable.
@@ -93,10 +99,6 @@ Check `tools/breakaway.mjs`, `tools/fuel.mjs`, `tools/fuel-map.mjs`, `tools/push
 
 Track rotation about the car's own forward axis between takeoff and landing. Count a full turn in one direction and pay once for a controlled wheels-down landing. Compare the same approach at 30, 60 and 120 Hz. Try a half turn onto the roof, a flat spin, a kerb and a drain. Keep Gary in the seat through every roll and the climb-out option available after a wreck settles.
 
-**Build a car.** Try a separate tuning bay beside Rear End Repairs at `x = -30, z = 78.25`. Keep the blue service lift free for repairs and the tow truck. Roll into the tuning bay, park and choose to open the shop. Show the actual car, let the player turn the view and preview paint, rims, spoilers and engines. Compare acceleration, top speed and price with the fitted parts. Show the player's speed units and money left. Cancel restores the car. Confirm charges once.
-
-- Save purchases and fitted parts against a stable car identity. Two identical hatchbacks can have different engines. Leave the shared `MOTORS` definitions alone.
-- Check full door travel, wheel steering, detached rims, spoiler damage, repairs and save reload. A repair should restore the parts the player bought.
 - Start with optional nitrous on the Hot hatch and Stunt double. Give it a finite supply, a visible burst, a refill at the shop and a gauge only while driving an equipped car. Try a straight run, a mid-corner burst and a damaged engine. Keep steering, braking and the horn available on every device.
 
 ## The construction site

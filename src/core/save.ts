@@ -9,6 +9,7 @@ import { isPerson, PERSON_IDS, type PersonId } from '../rules/people.ts'
 import { isOuting, type Outing } from '../rules/outings.ts'
 import { ROUTES, type Times } from '../rules/routes.ts'
 import { emptyWallet, EXTRAS, UPGRADES, type Wallet } from '../rules/shop.ts'
+import { mergeOrders, readOrders, type Tuning } from '../rules/tuning.ts'
 import type { Wear } from '../rules/wear.ts'
 
 export interface Settings {
@@ -57,6 +58,8 @@ export interface Save {
   inspections?: string[]
   /** A career exported before routes were introduced has no clock. */
   times?: Times
+  /** Fitted and spare parts stay with their own car. */
+  tuning?: Tuning
   dares: Dare[]
   daresDone: number
   /** The last version whose release notes were opened. */
@@ -114,6 +117,8 @@ export function parseSave(raw: string | null): Save {
   if (Array.isArray(v.outings)) s.outings = [...new Set(v.outings.filter(isOuting))]
   if (Array.isArray(v.inspections)) s.inspections = [...new Set(v.inspections.filter((key): key is string =>
     typeof key === 'string' && /^[^#]{1,80}#[1-9]\d{0,2}$/.test(key)))]
+  const orders = readOrders(v.tuning)
+  if (orders) s.tuning = orders
   if (isRecord(v.times) && !Array.isArray(v.times)) {
     s.times = {}
     for (const { id } of ROUTES) {
@@ -167,6 +172,7 @@ export function mergeSave(s: Save, was: Save, theirs: Save): void {
   s.clauses = both(theirs.clauses, s.clauses)
   s.secrets = both(theirs.secrets, s.secrets)
   s.visits = both(theirs.visits, s.visits)
+  if (theirs.tuning) mergeOrders(s.tuning ??= {}, was.tuning, theirs.tuning)
   if (theirs.outings) s.outings = both(theirs.outings, s.outings ?? [])
   if (theirs.inspections) s.inspections = both(theirs.inspections, s.inspections ?? [])
   for (const { id } of ROUTES) {

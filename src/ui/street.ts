@@ -36,6 +36,7 @@ export class Street {
   readonly marker = h('div', { class: 'door-pin', hidden: true })
   private readonly wrench = key('repairs')
   private readonly pump = key('fuel')
+  private readonly customs = key('customs')
   private readonly destination = new Vector3()
   private near = false
   private driving = false
@@ -163,7 +164,7 @@ export class Street {
       this.destination.copy(via?.entry ?? g.door(g.target))
       this.near = via ? this.destination.distanceTo(g.at) < 12 : distance < 23 && remaining < distance + 4
       this.destination.y += 1.4
-      const service = g.target === g.garage ? this.wrench : g.target === g.fuel ? this.pump : null
+      const service = g.target === g.garage ? this.wrench : g.target === g.fuel ? this.pump : g.target === g.customs ? this.customs : null
       if (!via && service) {
         if (this.marker.firstChild !== service) this.marker.replaceChildren(service)
       } else label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
@@ -189,6 +190,12 @@ export class Street {
       if (axle?.tank?.empty) return axle.wear.missing ? 'Out of fuel · Call a tow' : 'Empty · Push from behind or tow'
       const lost = g.recovery.offer.spec.axles?.wear.missing ?? 0
       return lost > 1 ? 'Axle down · Car disabled' : lost ? 'Wheel lost · Reduced speed' : 'Car stranded'
+    }
+    if (!g.trial && g.at.distanceToSquared(g.customs.front) < 23) {
+      if (!drive.car) return 'Clod Customs · Bring a car'
+      if (drive.car.spec.axles?.wear.damaged) return 'Repair at the blue lift first'
+      if (drive.canTune) return 'Clod Customs'
+      return 'Stop on the gold circle'
     }
     if (drive.car && g.target === g.garage && g.speed > 24 && g.metres(g.garage) < 22) return 'Slow down for the repair bay'
     const repair = g.town.lift.hint(g.at, !!drive.car)

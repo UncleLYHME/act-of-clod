@@ -54,7 +54,7 @@ export class Feeder {
       ram.position.set(side * SLOT, BOTTOM, z * direction)
       ram.visible = wheel.visible = true
       fork.position.x = 0
-      wheel.scale.set(1, a.radius / .34, a.radius / .34)
+      wheel.geometry = original.geometry
       wheel.rotation.set(original.rotation.x, direction > 0 ? 0 : Math.PI, 0, 'YXZ')
       wheel.position.y = a.radius
       this.frame.userData.stir++

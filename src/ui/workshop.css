@@ -1,0 +1,152 @@
+/* The job sheet stays still while the driver compares parts. The remaining
+   space is the actual camera frame, measured after safe-area padding. */
+.sheet.workshop { overflow: hidden; }
+.customs {
+  height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) clamp(325px, 34cqw, 412px);
+  padding: clamp(10px, 2.7cqh, 30px) clamp(12px, 2.7cqw, 40px); gap: 12px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.inspection { display: grid; grid-template-rows: minmax(0, 1fr) auto; position: relative; }
+.turntable { touch-action: none; cursor: grab; }
+.turntable:active { cursor: grabbing; }
+.angles { display: flex; justify-content: center; align-items: center; gap: 9px; padding: 4px 0 7px; }
+.angles .btn { min-width: 48px; min-height: 44px; padding: 5px 10px; }
+.angles svg { width: 27px; height: 24px; display: block; }
+.work-order {
+  --inset: 16px;
+  display: grid; align-self: center; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  max-height: 100%; min-width: 0; overflow: hidden; grid-template-columns: minmax(0, 1fr);
+  background: var(--paper); border: 4px solid var(--ink); border-radius: 14px;
+  box-shadow: 0 8px 0 rgb(28 36 68 / .48); font-variant-numeric: tabular-nums;
+}
+.work-order header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 13px var(--inset) 19px; background: var(--ok); color: var(--paper); position: relative;
+}
+.work-order header::after {
+  position: absolute; content: ''; inset: auto 0 0; height: 10px;
+  background: repeating-conic-gradient(var(--ink) 0 25%, var(--paper) 0 50%) 0 0 / 20px 20px;
+}
+.work-order header div { min-width: 0; }
+.work-order h2 { font: 23px/1.2 var(--shout); margin: 0; }
+.work-order header strong { min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-order output { font: 700 20px/1 var(--type); color: var(--marker); }
+.work-order .shop-tabs { gap: 5px; flex-wrap: nowrap; padding: 14px var(--inset) 10px; border: none; }
+.customs .work-order .shop-tabs button {
+  flex: 1; padding: 6px 4px; min-width: 0; min-height: 39px; font-size: 14px;
+}
+.work-order .shop-tabs .changed::after {
+  content: ''; position: absolute; right: 0; top: -5px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--marker); border: 2px solid var(--ink);
+}
+.parts-list {
+  display: grid; list-style: none; margin: 0; min-height: 0; overflow: auto; align-content: start;
+  gap: 6px; padding: 6px var(--inset) 14px; grid-row: 3; overscroll-behavior: contain;
+}
+.parts-list button {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 46px;
+  background: #fff6df; border: 2px solid #c8bda1; border-radius: 8px; padding: 7px 12px; font-weight: 900;
+}
+.parts-list i { width: 25px; height: 25px; border-radius: 50%; border: 2px solid var(--ink); box-shadow: inset 0 -4px 0 #0002; }
+.parts-list strong { margin-right: auto; }
+.parts-list button span { font: bold 16px/1 var(--type); }
+.parts-list button:hover { border-color: var(--ink); }
+.parts-list button[aria-pressed='true'] { background: var(--marker); border-color: var(--ink); }
+.work-order button:focus-visible, [data-device='pad'] .work-order button:focus {
+  outline-color: var(--stamp); outline-offset: 1px; outline-width: 3px;
+}
+.parts-list.invoice { padding-block: 16px; gap: 0; }
+.invoice li { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--ink); align-items: baseline; }
+.invoice li span { min-width: 26%; font-weight: 700; }
+.invoice b { font: 700 17px/1 var(--type); }
+.work-order .figures {
+  margin: 0 var(--inset); padding: 12px 0; border-block: 2px dashed #1c244458;
+  display: grid; gap: 4px; font-weight: 800;
+}
+.figures div { display: flex; gap: 9px; align-items: baseline; }
+.figures span { margin-right: auto; }
+.figures s { font-size: .88em; opacity: .75; }
+.figures b { font-weight: 1000; color: var(--ok); }
+.work-order .balance { text-align: right; margin: 8px var(--inset); font-weight: 900; }
+.balance.short { color: var(--stamp); }
+.work-order footer { padding: 0 var(--inset) 17px; flex-wrap: nowrap; gap: 9px; }
+.customs .work-order .btn { white-space: nowrap; padding-inline: 12px; }
+.work-order .btn.main { flex: 1; }
+@container (width < 1000px) or (height < 675px) {
+  .work-order { --inset: 10px; font-size: 15px; }
+  .work-order h2 { font-size: 18px; }
+  .work-order header { padding-block: 8px 15px; }
+  .work-order .shop-tabs { padding-block: 9px 4px; }
+  .customs .work-order .shop-tabs button { padding-inline: 2px; font-size: 13px; }
+  .parts-list:not(.invoice) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .parts-list { gap: 5px; padding-block: 5px 9px; }
+  .parts-list button { min-height: 48px; font-size: 14px; padding: 4px 8px; gap: 6px; }
+  .parts-list i { height: 19px; width: 19px; flex: none; }
+  .parts-list button span { font-size: 13px; }
+  .work-order .figures { padding-block: 6px; gap: 0; }
+  .work-order .balance { margin-block: 5px; }
+  .work-order footer { padding-bottom: 12px; }
+  .customs .work-order .btn { padding: 6px 10px; min-height: 44px; }
+  .parts-list button { display: grid; grid-template-columns: auto 1fr; gap: 0 6px; align-content: center; line-height: 1.1; }
+  .parts-list button i { grid-row: span 2; }
+  .parts-list button :is(strong, span) { grid-column: 2; text-align: left; margin: 0; }
+}
+@container (width < 710px) and (orientation: landscape) {
+  .customs { grid-template-columns: minmax(0, 1fr) clamp(268px, 48cqw, 302px); }
+}
+@container (orientation: portrait) and (width < 900px) {
+  .customs {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+    padding: 6px 9px 13px; gap: 6px;
+  }
+  .work-order { width: min(100%, 500px); max-height: min(55cqh, 450px); justify-self: center; }
+}
+@container (width < 870px) or (height < 462px) {
+  .work-order { --inset: 8px; font-size: 13px; border-width: 3px; }
+  .work-order h2 { font-size: 15px; }
+  .work-order output { font-size: 16px; }
+  .work-order header { padding-block: 4px 8px; }
+  .work-order header::after { height: 5px; background-size: 10px 10px; }
+  .work-order .shop-tabs { gap: 3px; padding-block: 7px 0; }
+  .customs .work-order .shop-tabs button { padding: 3px 0; min-height: 36px; font-size: 12px; }
+  .parts-list { gap: 4px; padding-block: 6px; }
+  .parts-list button { min-height: 44px; font-size: 13px; padding: 2px 6px; }
+  .parts-list button span { font: 800 12px/1.1 var(--say); }
+  .invoice li { padding: 5px 0; gap: 5px; }
+  .invoice b { font-size: 14px; }
+  .work-order .figures { padding-block: 3px; border-width: 1px; }
+  .work-order .balance { margin-block: 3px; font-size: 12px; }
+  .work-order footer { gap: 6px; padding-bottom: 9px; }
+  .customs .work-order .btn { font-size: 14px; padding: 4px 6px; }
+  .angles { gap: 5px; padding: 0 0 5px; }
+  .angles .btn { min-width: 44px; font-size: 13px; padding-inline: 6px; }
+}
+@container (height < 400px) or (width < 480px) {
+  .customs { padding: 4px 6px 10px; gap: 5px; }
+  .work-order { max-height: 100%; }
+  .work-order header { padding-block: 5px 9px; }
+  .work-order header div { display: contents; }
+  .work-order header strong { font-size: 12px; }
+  .work-order h2 { font-size: 13px; white-space: nowrap; }
+  .work-order .figures { line-height: 1.16; }
+  .work-order .balance { margin-block: 2px; }
+}
+@container (orientation: portrait) and (width < 480px) {
+  .work-order { max-height: min(62cqh, 350px); }
+}
+@container (height < 350px) and (orientation: landscape) {
+  .work-order { --inset: 6px; }
+  .customs .work-order .shop-tabs button { min-height: 33px; }
+  .work-order .figures { display: grid; }
+  .parts-list { gap: 3px; }
+  .parts-list.invoice { padding-block: 3px; }
+  .invoice li { padding: 3px 0; }
+  .customs .work-order .btn { min-height: 40px; }
+}
+/* All six finishes fit in two rows on a phone held sideways. */
+@container (height < 370px) and (orientation: landscape), (height < 535px) and (orientation: portrait) {
+  .parts-list:has([data-part='custard']) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .parts-list button:has(i) { position: relative; grid-template-columns: 1fr; gap: 0; font-size: 12px; padding: 5px 0 0; overflow: hidden; }
+  .parts-list button i { position: absolute; width: 100%; height: 6px; top: 0; border-radius: 0; border: 0; box-shadow: none; }
+  .parts-list button:has(i) :is(strong, span) { grid-column: 1; text-align: center; }
+}

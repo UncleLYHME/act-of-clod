@@ -12,6 +12,7 @@ import { Railway } from './rail/train.ts'
 import { Carts } from './franks.ts'
 import { milkFloat } from './dairy/float.ts'
 import { Wash, courtesyCar } from './wash/wash.ts'
+import { speedShop } from './garage/speed-shop.ts'
 import { Lift } from './garage/lift.ts'
 import { stuntCar, Stunts } from './stunts.ts'
 import { Footprints } from './footprints.ts'
@@ -89,6 +90,7 @@ export class Town {
   readonly carts = new Carts()
   wash!: Wash
   lift!: Lift
+  shopView!: ReturnType<typeof speedShop>
   spout!: Spout
   tower!: Tower
   /** Everybody who lives here. */
@@ -166,6 +168,7 @@ export class Town {
     parkway(s)
     this.districts = new Districts(s, spec => this.park(spec), this.harbour.water)
     this.lift = new Lift(s, this.districts.yards)
+    this.shopView = speedShop(s, this.districts.yards)
     await breathe()
     this.meadow = new Meadow(s.scene, s.trees.roots(), this.districts.yards)
     this.gardens.onLawn()

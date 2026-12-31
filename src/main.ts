@@ -9,6 +9,7 @@ import './ui/settings.css'
 import './ui/fit.css'
 import './ui/street.css'
 import './ui/driving.css'
+import './ui/workshop.css'
 import * as THREE from 'three'
 import { hurry } from './core/breathe.ts'
 import { clamp } from './core/math.ts'
@@ -248,7 +249,7 @@ async function boot(): Promise<void> {
     input.wantLock = true
     input.lock()
   }
-  const pause = (page?: 'map' | 'controls' | 'restart' | 'sling'): void => {
+  const pause = (page?: 'map' | 'controls' | 'restart' | 'sling' | 'workshop'): void => {
     if (paused || !game.wantsMouse) return
     if (game.state.kind === 'flight' && game.state.fling.done) return
     paused = true
@@ -258,6 +259,7 @@ async function boot(): Promise<void> {
     input.flush()
     input.unlock()
     const limbo = hold.start(!!page), guide = game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active ? game.guide : undefined
+    if (page === 'workshop') return game.workshop(resume)
     if (page === 'controls') return menus.controls(resume)
     if (page === 'map' && guide) return menus.map(guide, resume)
     const restart = (): void => { resume(); game.retry() }
@@ -304,7 +306,8 @@ async function boot(): Promise<void> {
     // action, and LB must not turn into the airborne tantrum (a dive).
     const c = input.read(dt, !!foot?.drive.car, !!foot && !foot.drive.car, elapsed)
     if (game.replay.screen) return
-    if (c.help && !paused) pause('controls')
+    if (c.tune && before && foot?.drive.canTune && !game.guide.trial && !game.guide.recovery.active) pause('workshop')
+    else if (c.help && !paused) pause('controls')
     else if (c.map && game.state.kind === 'flight' && game.state.fling.foot && !game.guide.recovery.active) {
       if (!paused) pause('map')
       else if (menus.root.querySelector('.map')) resume()

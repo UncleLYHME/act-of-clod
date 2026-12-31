@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CaseSlot } from '../actor/boarding.ts'
+import { onPad } from '../world/layout.ts'
 import { BOARD_UP } from '../actor/car-doorway.ts'
 import type { Handover } from '../actor/reach.ts'
 import { driving, riding, DRIVER_SIZE, SEAT_DROP } from '../actor/steering.ts'
@@ -37,6 +38,13 @@ export class Drive extends RoadMotion {
         onBelt(car.body.translation()) || car.spec.axles?.meter && town.districts.taxi.busy) return false
     const v = car.body.linvel(), w = car.body.angvel()
     return Math.hypot(v.x, v.y, v.z) < .38 && Math.hypot(w.x, w.y, w.z) < .32
+  }
+
+  /** The same stopped and upright requirement as crossing the cabin. */
+  get canTune(): boolean {
+    const { car } = this
+    return !!car && !this.passenger && !this.intent.pending && onPad(car.body.translation()) &&
+      this.grounded && this.pedals === 'ready' && !car.spec.axles?.wear.damaged && this.canMove()
   }
 
   get next(): number | undefined {

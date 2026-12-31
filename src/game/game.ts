@@ -3,6 +3,8 @@ import { playMoment } from './moment.ts'
 import { ignite } from './blast.ts'
 import { followFlight } from './foot-view.ts'
 import { Replay } from './replay.ts'
+import { showroom } from './showroom.ts'
+import { Customs } from '../world/garage/customs.ts'
 import { Guide } from './guide.ts'
 import { Doll } from '../actor/doll.ts'
 import { outfitOf } from '../actor/outfits.ts'
@@ -79,6 +81,7 @@ export class Game {
   readonly sky: Sky
   readonly town: Town
   readonly guide: Guide
+  readonly customs = new Customs()
   readonly climate: Climate
   readonly sling: Sling
   readonly ragdoll: Ragdoll
@@ -192,6 +195,8 @@ export class Game {
     // Keep their clothes and body out of the town's merged batches.
     this.doll.root.removeFromParent()
     await this.pool.collect(new Set(this.physics.things.flatMap(({ spec: { object: o, nature } }) => (o && nature !== 'moved' ? [o] : []))), (done) => report(0.95 + done * 0.05, 'Rounding down your chances'))
+    this.customs.index(this.town)
+    this.customs.restore(this.save.tuning)
     const rear = new Rear(this.scene, this.pool, this.town.crowd, this.contact.patches)
     this.scene.add(this.doll.root, this.rig.driverView.fit(rear))
     this.seals = new Seals(this.scene, this.guide)
@@ -392,6 +397,7 @@ export class Game {
     this.walker.stop()
     this.seat(1)
     this.town.reset()
+    this.customs.restore(this.save.tuning)
     this.doll.damp.clear()
     this.dust = 0
     this.blame.clear()
@@ -663,6 +669,13 @@ export class Game {
       return V.z < 1 ? { x: (V.x * 0.5 + 0.5) * innerWidth, y: (0.5 - V.y * 0.5) * innerHeight } : null
     })
     if (fling?.done) this.settle(fling)
+  }
+
+  workshop(resume: () => void): void {
+    const drive = this.state.kind === 'flight' && this.state.fling.foot?.drive
+    const vehicle = drive && drive.car && this.customs.get(drive.car)
+    if (!vehicle || !drive.canTune || this.guide.trial) return resume()
+    this.menus.workshop(this.save, showroom(this, vehicle, this.camera, this.contact), resume)
   }
 
   /** Interrupted while pulling: that is not the same as letting go. */

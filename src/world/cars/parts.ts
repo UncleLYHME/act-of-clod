@@ -57,7 +57,7 @@ export class Bumper {
   readonly half: readonly [number, number, number]
   readonly front: boolean
   readonly exposed: THREE.Mesh
-  private readonly original: THREE.BufferGeometry
+  private original: THREE.BufferGeometry
   private bent = 0
   private spring = 0
   private age = 0
@@ -98,6 +98,11 @@ export class Bumper {
     this.mesh.name = front ? 'Front bumper' : 'Rear bumper'
     this.original = this.mesh.geometry
     this.mesh.position.copy(this.mount)
+  }
+
+  /** The next impact and repair start with the fitted finish. */
+  respray(surface: THREE.BufferGeometry): void {
+    this.mesh.geometry = this.original = surface
   }
 
   /** Transfer the bent moulding to the debris pool. The garage gets

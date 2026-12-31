@@ -21,12 +21,14 @@ export function stuntCar() {
     for (const e of [-1, 1]) {
       const color = e < 0 ? cream : 0xffac31
       b.box(.208, .01, 1.404, e * .141, 1.091, -.33, color, LOOK.gloss, 0)
-      b.box(.039, .104, .24, .521 * e, 1.13, -1.01, ink, LOOK.metal, .012, { rx: .32 })
     }
+  })
+  axles.factoryWing = prototype('rally-wing', b => {
+    for (const e of [-1, 1]) b.box(.039, .104, .24, .521 * e, 1.13, -1.01, ink, LOOK.metal, .012, { rx: .32 })
     b.box(1.46, .057, .236, 0, 1.198, -1.068, ink, LOOK.gloss, .029, { rx: .14 })
     b.box(1.35, .021, .023, 0, 1.207, -1.183, cream, LOOK.paint, .005)
   })
-  axles.chassis.add(axles.stripes)
+  axles.chassis.add(axles.stripes, axles.factoryWing)
   for (const { side, leaf } of axles.doors.slice(0, 2)) {
     const badge = prototype('rally-badge' + side, b => {
       b.box(.883, .118, .01, side * .041, -.061, 0, 0xf5a52c, LOOK.paint, 0)

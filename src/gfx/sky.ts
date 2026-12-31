@@ -171,6 +171,16 @@ export class Sky {
     this.renderer.shadowMap.needsUpdate = true
   }
 
+  /** The work lights give a readable paint sample even at midnight.
+   * Reuse the fill so entering the shop needs no new shader variants. */
+  workshop(): () => void {
+    const { fill } = this
+    const colour = fill.color.clone(), intensity = fill.intensity
+    fill.color.lerp(new THREE.Color(0xfff2df), .62)
+    fill.intensity = Math.max(intensity, 1.56)
+    return () => { fill.color.copy(colour); fill.intensity = intensity }
+  }
+
   /** Keep the shadow map centred on the action, snapped so edges do not crawl. */
   update(focus: THREE.Vector3): void {
     const snap = 2

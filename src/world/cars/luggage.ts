@@ -4,6 +4,7 @@ import { LOOK } from '../../gfx/surface.ts'
 import type { Shape, Thing } from '../../physics/thing.ts'
 import type { Axles } from '../axles.ts'
 import type { Site } from '../context.ts'
+import { fitMotor } from '../../rules/tuning.ts'
 import { MOTORS } from './motors.ts'
 import { carPart, distance } from './views.ts'
 
@@ -80,6 +81,8 @@ export class RoofRack {
     ...this.contacts,
   ]
   readonly load = new THREE.Group()
+  tune?: string
+  get motor() { return this.load.visible ? MOTORS.laden : EMPTY }
   private readonly parcels = PACK.map(({ name, draw, y }) => {
     const mesh = carPart(name, draw)
     mesh.position.set(0, y, CENTRE)
@@ -142,7 +145,7 @@ export class RoofRack {
     for (const end of this.ends) end.visible = !packed
     for (const shape of this.contacts) t.colliders[t.spec.shapes.indexOf(shape)]!.setEnabled(packed)
     t.spec.axles!.roof = packed ? 1.751 : 1.165
-    t.spec.motor = packed ? MOTORS.laden : EMPTY
+    t.spec.motor = fitMotor(this.motor, { engine: this.tune })
     t.spec.axles!.root.userData.stir++
   }
 

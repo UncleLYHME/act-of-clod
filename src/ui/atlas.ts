@@ -1,4 +1,4 @@
-import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, GLASSWORKS, TRAMPOLINE, PETROL, REPAIRS } from '../world/layout.ts'
+import { LOOP, STUDIO, STUNT, WASH, SPURS, YARD, BORDER, APPLES, GLASSHOUSE, GLASSWORKS, TRAMPOLINE, PETROL, REPAIRS, CUSTOMS } from '../world/layout.ts'
 import { NORTH, SOUTH, EAST, LIGHT, WHARF } from '../world/harbour/chart.ts'
 import { RAIL, WEST } from '../world/rail/line.ts'
 import { COURT } from '../world/park/balance.ts'
@@ -22,7 +22,7 @@ const bounds = ({ building: { spec } }: Address): [number, number] =>
 // short leader back to the approach used by the pin and the pocket map.
 const keyPoints: Record<Symbol, [number, number]> = {
   ramp: [STUNT.x, STUNT.start], wash: [WASH.x, WASH.start], fuel: [PETROL.x, PETROL.z],
-  spin: [-90, 91], duck: [-33, 91], mower: [-65, 60], repairs: [REPAIRS.x, 61],
+  spin: [-90, 91], duck: [-33, 91], mower: [-65, 60], repairs: [REPAIRS.x, 61], customs: [-62, 103],
   train: [33, RAIL.stop + 9], wheel: [0, 159], hammer: [-31, 132], tins: [31, 132],
   clock: [-11, -91], castle: [22, -82], ball: [0, FIELD.z],
   apple: [-59, -63], garden: [45, 34], trampoline: [-42, 34], light: [-26, -188],
@@ -251,6 +251,8 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
   const driveway = `M${REPAIRS.x} ${YARD + 4} V${REPAIRS.z + REPAIRS.turn - 2.31} q0 2.31 -2.28 2.31 H${4 - SPURS.south}`
   path(driveway, '', '#b59d81', 4.85)
   path(driveway, '', '#e1ceb2', 4.05)
+  path(`M${CUSTOMS.x} ${REPAIRS.z + REPAIRS.turn}V${LOOP.south - LOOP.half}`, '', '#e1ceb2', 4.05)
+  dot(CUSTOMS.x, CUSTOMS.z, 3.14, INK, GOLD, .6)
   for (const side of [-1, 1]) {
     const edge = 94.57 * side
     path(`M${edge} -128V-13M${edge} -3V93`, '', '#d1b782', 2.9)

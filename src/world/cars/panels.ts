@@ -115,6 +115,7 @@ export class Panels {
     if (a.stripes) this.press(a, a.stripes)
     if (a.wear.rear.crease) {
       for (const panel of a.covers) if (panel.kind !== 'hood') this.press(a, panel.leaf)
+      if (a.spoiler?.visible) this.press(a, a.spoiler)
       this.press(a, a.stop, true)
       this.press(a, a.reverse, true)
       this.press(a, a.tail, true)
@@ -151,7 +152,8 @@ export class Panels {
     const moved = mesh.geometry.getAttribute('position'), rubbed = mesh.geometry.getAttribute('color')
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + dx, y = p.getY(i) + dy, z = p.getZ(i) + dz
-      const k = dent(v, a.wear, a.truck, x, mesh === a.lid ? .19 : y, z)
+      const k = dent(v, a.wear, a.truck, x, mesh === a.lid ? .19 : mesh === a.spoiler ? .27 : y, z)
+      if (mesh === a.spoiler) v.y += y - .27
       if (mesh === a.lid) {
         v.y += y - .19
         liftLid(v, a.wear.front, x, z)

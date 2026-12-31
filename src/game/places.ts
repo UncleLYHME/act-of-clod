@@ -4,7 +4,7 @@ import { TOWER_X, TOWER_Z, WIDE } from '../world/belfry.ts'
 import { WHEEL } from '../world/fair/revolution.ts'
 import { STRIKER } from '../world/fair/striker.ts'
 import { ALLEY } from '../world/fair/tinwork.ts'
-import { CLIPPINGS, GLASSHOUSE, LAWNS, PETROL, REPAIRS, STUNT, TRAMPOLINE, WASH } from '../world/layout.ts'
+import { CLIPPINGS, CUSTOMS, GLASSHOUSE, LAWNS, PETROL, REPAIRS, STUNT, TRAMPOLINE, WASH } from '../world/layout.ts'
 import { FIELD } from '../world/football.ts'
 import { DECK, LIGHT, NORTH, SOUTH } from '../world/harbour/chart.ts'
 import { BERTH } from '../world/harbour/winch.ts'
@@ -17,7 +17,7 @@ import { PRESS } from '../world/market/press.ts'
 import { DEPOT } from '../world/post/van.ts'
 import { QUAYSIDE } from '../world/ices/bays.ts'
 
-export type Symbol = Outing | 'repairs' | 'fuel'
+export type Symbol = Outing | 'repairs' | 'fuel' | 'customs'
 
 export interface Landmark {
   symbol: Symbol
@@ -69,5 +69,6 @@ export function attractions() {
   // Services have their own pins, separate from the outing stamp book.
   const garage = stop('repairs', 'Repair bay', 'Hold the brake between the blue posts', REPAIRS.x, REPAIRS.z)
   const fuel = stop('fuel', 'Petrol station', 'Park between the pumps and take a nozzle', PETROL.x, PETROL.z, .14)
-  return { clock, places, garage, fuel, post, ices, taxi }
+  const customs = stop('customs', 'Clod Customs', 'Stop on the gold circle behind the repair bay', CUSTOMS.x, CUSTOMS.z)
+  return { clock, places, garage, fuel, customs, post, ices, taxi }
 }

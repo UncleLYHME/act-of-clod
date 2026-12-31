@@ -27,6 +27,10 @@ export const STUNT = { x: -104.7, start: -18, end: -104, lip: -57, run: 10, heig
 export const ZEBRA = 10.2
 export const YARD = 67.4
 export const REPAIRS = { x: -30, z: 78.25, span: 2.14, turn: 9.51 } as const
+export const CUSTOMS = { x: REPAIRS.x, z: 96, halfWidth: 1.55, halfLength: 2 } as const
+export function onPad(at: { x: number; y: number; z: number }): boolean {
+  return Math.abs(at.x - CUSTOMS.x) <= CUSTOMS.halfWidth && Math.abs(at.z - CUSTOMS.z) <= CUSTOMS.halfLength && at.y < 2
+}
 export const SPURS = { south: 41, north: 29, top: -114.4 }
 
 /** Point on the oval at angle `t`, `k` of the way out, and the way it faces (inwards). */

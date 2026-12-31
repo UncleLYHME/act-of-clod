@@ -95,6 +95,14 @@ Hit a wall hard enough and you can lose a wheel. Hold **Space** between the blue
 
 If you roll the car, you stay in your seat. Hold **E** to climb out through a clear door once the car settles. Both doors blocked? Press **T** when the tow is offered.
 
+### Clod Customs
+
+In Free Roam, open **M → Tune**. Follow the route to the gold circle behind Rear End Repairs. Stop there in the driver’s seat of a roadworthy car and press **Q**. Get a damaged car fixed at the blue lift first.
+
+Drag to turn the car or use the arrows. On a controller, turn with the right stick and change departments with the shoulder buttons. Try a paint colour, pick new rims, inspect a spoiler or lift the hood to compare engines. The Custard respray is free. Vans and cars with a roof rack skip the spoilers. The milk float keeps its electric motor.
+
+**Review** lists your changes and the cash you’ll have left. Choose **Fit** to pay or **Edit** to keep looking. **Cancel** puts everything back. You can switch between parts you’ve bought for that car for free. Even the repair crew will fit the right rims.
+
 ### Running on empty
 
 Each petrol car and van has its own tank. The gauge beside the speedometer warns you at 20%. The electric milk float skips the pumps.
@@ -174,6 +182,7 @@ Routine keyboard and controller tips clear after a few seconds. Turn off **Contr
 | Sound the horn | F | RB / R1 | **Horn** |
 | Change driving view | V | Click right stick | **View** |
 | Headlights | H | Click left stick | **Lights** |
+| Tune a car at Clod Customs | Q | Tap D-pad ↑ | **Tune** |
 | Recover a stranded car | T | Map → Call tow | **Call a tow** |
 | Brake | Space | A / Cross | **Brake** |
 | Pause | Esc or P | Start / Options | Pause button |
@@ -190,7 +199,7 @@ Under **Settings → More**, turn on **Calm camera** for steady room lights, les
 
 ## People
 
-Gary comes with the building. The other three are hired with his money, or with whoever's is handy. Each has a strength and a weakness, and their own wallet, gift shop, upgrades and injuries. Nothing is shared except rank, dares, clauses and secrets.
+Gary comes with the building. The other three are hired with his money, or with whoever's is handy. Each has a strength and a weakness, and their own wallet, gift shop, upgrades and injuries. They share rank, dares, clauses and secrets. Parts stay with the car whoever drives it.
 
 | | Fee | Good at | Bad at |
 |---|---|---|---|
@@ -248,6 +257,10 @@ node tools/push-car.mjs 60       # push over the kerb, fill up and drive away
 node tools/refuel.mjs 60         # check all four pumps, the hose, partial fills and damage
 node tools/breakaway.mjs 60      # tug, snap, spray and ignite a leak
 node tools/fuel-trail.mjs 60     # pour, stop, strike a spark and watch for a passing car
+node tools/seats.mjs 60          # board by the handle, ride and change seats
+node tools/customs-route.mjs 60  # drive to Clod Customs, including the turn from the side road
+node tools/workshop.mjs 60       # preview, compare, cancel, pay, refit and reload
+node tools/custom-parts.mjs      # paint, rims, wings, repairs and motors across the fleet
 node tools/rollover.mjs          # stay seated in a roll, climb out or call a tow
 node tools/get-up.mjs            # take a punch, get up and escape a second swing
 node tools/belfry.mjs            # climb, ring the bell, return, dive and reset

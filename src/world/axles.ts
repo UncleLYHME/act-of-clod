@@ -25,6 +25,9 @@ export class Axles {
   rack?: RoofRack
   meter?: Taximeter
   tank?: Tank
+  paint = 0
+  factoryWing?: THREE.Mesh
+  spoiler?: THREE.Mesh
   readonly chassis: THREE.Object3D
   readonly contacts: Shape[] = []
   readonly doors: CarDoor[] = []
@@ -37,6 +40,7 @@ export class Axles {
   /** A seated player without the ignition still occupies the traffic lane. */
   riding = false
   fit(paint: number, cap = paint, taxi = false, tag = 'L8', round = false, cargo = false): this {
+    this.paint = paint
     for (const s of [-1, 1]) this.doors.push(new CarDoor(this.chassis, this.root, s, this.truck, paint, cap, taxi))
     if (!this.truck) {
       for (const s of [1, -1]) this.doors.push(new CarDoor(this.chassis, this.root, s, false, paint, cap, taxi, true))
