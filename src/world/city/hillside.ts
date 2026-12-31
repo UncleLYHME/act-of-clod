@@ -2,7 +2,7 @@ import { makeRng } from '../../core/math.ts'
 import type { Batch } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import type { Site } from '../context.ts'
-import { alpine } from './alpine.ts'
+import { alpine, mountainCrown } from './alpine.ts'
 import { kerb, STREETS } from './avenues.ts'
 import { lots, point } from './blocks.ts'
 import { bracken } from './bracken.ts'
@@ -29,8 +29,7 @@ export function conifer(s: Site, p: Plant) {
     mass: 64 * mid, grip: 418 * size, skin: skin(s, id),
     shapes: [
       { kind: 'post', r: .292 * size, h: mid + .45, at: [0, (mid - .45) / 2, 0] },
-      { kind: 'ball', r: 1.38 * size, at: [0, 4.15 * size, 0] },
-      { kind: 'post', r: .69 * size, h: mid * .85, at: [style === 2 ? .43 : 0, mid * 1.16, 0] },
+      { kind: 'hull', points: mountainCrown(style, size) },
     ],
     debris: { bit: 'crumb', n: 21, color: [0x684533, 0x245240, 0x477951] },
   })

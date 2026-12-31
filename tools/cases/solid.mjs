@@ -1,7 +1,7 @@
 // What you see is what you hit, nobody leaves the set, and the camera stays out of the walls.
 import { STUDIO } from '../../src/world/layout.ts'
 import { DEPTH, LENGTH, rim, SIDES } from '../../src/world/city/extent.ts'
-import { terrain } from '../../src/world/city/terrain.ts'
+import { summit, terrain } from '../../src/world/city/terrain.ts'
 
 const diagonal = Math.hypot(LENGTH + 2 * STUDIO.rx, 2 * DEPTH, STUDIO.top)
 // The original west half-ellipse and its much wider eastern end are
@@ -19,15 +19,22 @@ const boundary = `
   }
 `
 
-const ghosts = (k, east = false) => ({
-  name: `solid-${east ? 'east-' : ''}${k}`,
+// Sample above the actual mountain rather than below the terrain or
+// through the top of the set. Use an independent deterministic set of
+// origins so changing a direction cannot bias which slopes get tested.
+const heights = Array.from({ length: 500 }, (_, i) => {
+  const x = 1060 + (i * 137.3) % 208, z = (i * 238.7) % 576 - 306
+  return [x, terrain(x, z), z]
+})
+const ghosts = (k, district = '') => ({
+  name: `solid-${district ? district + '-' : ''}${k}`,
   // compares the picture with the physics along rays fired from all over town
   js: `(() => {
     // things that have just been put somewhere are only there after a step, and what the pool draws only after a picture
-    ${east ? `
+    ${district ? `
       clod.game.setting({ mode: 'roam', time: 'day', weather: 'clear' })
       clod.game.play('roam')
-      clod.game.stroll(new clod.THREE.Vector3(517, .18, 14), 1.57, false, () => {})
+      clod.game.stroll(new clod.THREE.Vector3(${district === 'ridge' ? [summit.x, summit.top + .18, summit.z] : [517, .18, 14]}), ${district === 'ridge' ? -1.74 : 1.57}, false, () => {})
       clod.step(25, 1 / 60, false)
     ` : ''}
     clod.step(3, 1 / 60, true)
@@ -59,11 +66,13 @@ const ghosts = (k, east = false) => ({
       const from = { x: c.x, y: c.y - 5, z: c.z }, hit = world.castRay({ origin: from, dir: { x: 0, y: 1, z: 0 }, pointAt: () => from }, 5, true)
       if (hit?.collider.parent()?.handle !== sky[i].body.handle) throw new Error('nothing holds up the cloud at ' + [c.x, c.y, c.z].map(Math.round))
     }
-    let n = 0, wrong = 0, i = ${east ? 7500 + k * 5000 : k * 1000}
+    ${district === 'ridge' ? `const heights = ${JSON.stringify(heights)}` : ''}
+    let n = 0, wrong = 0, i = ${district === 'ridge' ? 18000 : district ? 7500 + k * 5000 : k * 1000}
     const R = (a) => { const s = Math.sin((i += 1) * 12.9898) * 43758.5453; return (s - Math.floor(s)) * a }
     const end = performance.now() + 14000
     while (performance.now() < end && n < 500) {
-      ${east ? `
+      ${district === 'ridge' ? `
+      const [x, y, z] = heights[n], o = new THREE.Vector3(x, y + 2 + R(Math.min(32, 59 - y)), z)` : district ? `
       const o = new THREE.Vector3(R(830) + 206, 1.5 + R(36), R(540) - 290)
       if (game.town.east.inside(o)) continue` : `
       const o = new THREE.Vector3(R(226) - 113, 1.5 + R(40), R(378) - 209)
@@ -235,4 +244,4 @@ const limits = {
     return results
   })()`,
 }
-export default [limits, ...[0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)]), ghosts(0, true), ghosts(1, true), sides, alley]
+export default [limits, ...[0, 1, 2, 3].flatMap((k) => [ghosts(k), contained(k)]), ghosts(0, 'east'), ghosts(1, 'east'), ghosts(0, 'ridge'), sides, alley]

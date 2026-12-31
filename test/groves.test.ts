@@ -5,6 +5,8 @@ import { HEIGHT, TALL } from '../src/game/stride.ts'
 import { Batch } from '../src/gfx/batch.ts'
 import { RAPIER, WALKABLE } from '../src/physics/physics.ts'
 import { streetTree } from '../src/world/city/groves.ts'
+import { conifer } from '../src/world/city/hillside.ts'
+import { terrain } from '../src/world/city/terrain.ts'
 import { tree } from '../src/world/city/outside.ts'
 import { room } from './city-site.ts'
 
@@ -70,5 +72,26 @@ test('broadleaf crowns meet their trunks and take hits at both viewing distances
         assert.ok(across.intersectObject(picture).length, 'gap above trunk of ' + [kind, draft, y])
       }
     }
+  }
+})
+
+test('the lower branches and tip of a mountain conifer both take hits', t => {
+  const { s, world } = room(t)
+  const samples = [
+    { x: 1000, angle: 0, plant: 1, size: 1, tip: 11.96, lean: 0, edge: -1.46 },
+    { x: 1020, angle: 4, plant: .91, size: .83, tip: 14.99, lean: 0, edge: -1.46 },
+    { x: 1228, angle: 0, plant: 1.55, size: 1.13, tip: 7.24, lean: .71, edge: 1.18 },
+  ]
+  for (const { x, angle, plant, size, tip, lean, edge } of samples) {
+    const z = -88, y = terrain(x, z)
+    conifer(s, { x, z, angle, kind: 'fir', size: plant })
+    world.step()
+    const ray = (u: number, h: number) => new RAPIER.Ray({
+      x: x + u * size * Math.cos(angle) - 4 * Math.sin(angle),
+      y: y + h * size, z: z - u * size * Math.sin(angle) - 4 * Math.cos(angle),
+    }, new Vector3(Math.sin(angle), 0, Math.cos(angle)))
+    assert.ok(world.castRay(ray(edge, 3.1), 6, true), 'lower crown at ' + x)
+    assert.ok(world.castRay(ray(lean, tip - .68), 6, true), 'tip at ' + x)
+    assert.equal(world.castRay(ray(edge, 1.86 / size), 6, true), null, 'headroom at ' + x)
   }
 })

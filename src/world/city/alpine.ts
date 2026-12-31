@@ -1,5 +1,5 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
-import type { Batch } from '../../gfx/batch.ts'
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
+import { Batch } from '../../gfx/batch.ts'
 import { LOOK } from '../../gfx/surface.ts'
 
 type V3 = readonly [number, number, number]
@@ -137,6 +137,27 @@ function crown(b: Batch, style: number) {
       2.87 + .18 * h * i, .041 * Math.cos(i),
       { s: [width, (.39 - i * .025) * h, width * (pine ? .78 : .96)], ry: i * 1.692 })
   }
+}
+
+/** All three trees keep the same five overlapping skirts near and far.
+ * Use those corners for one convex canopy, including the leaning pine.
+ * Only nine combinations of species and height grow on the mountain. */
+const crowns = new Map<string, Vector3[]>()
+export function mountainCrown(style: number, size: number) {
+  const key = style + '/' + size
+  const saved = crowns.get(key)
+  if (saved) return saved
+  const b = new Batch(), points: Vector3[] = []
+  crown(b, style)
+  const shape = b.bake(), vertices = shape.getAttribute('position')
+  for (let i = 0; i < vertices.count; i++) {
+    const p = new Vector3().fromBufferAttribute(vertices, i).multiplyScalar(size)
+    p.y = Math.max(2.1, p.y)
+    if (!points.some(q => p.equals(q))) points.push(p)
+  }
+  shape.dispose()
+  crowns.set(key, points)
+  return points
 }
 
 /** Douglas fir: 12 m, broad drooping lower boughs, uneven tiers, clear to 2.4 m.
