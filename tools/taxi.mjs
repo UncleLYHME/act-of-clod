@@ -31,7 +31,12 @@ try {
       town.life.traffic.most = 0
       for (const d of town.life.traffic.drivers) d.car.leave()
       wait(10)
-      need(cabs.length === 2 && !seat.who && !taxi.hired && taxi.progress === '0/4' && meter.fare === null && shut(), 'dirty restart')
+      need(cabs.filter(c => c.home.p.x < 200).length === 2 && cabs.length === 4, 'two cabs on each bank')
+      for (const cab of cabs) {
+        const pin = taxi.destinationFor(null, cab.home.p)
+        need(pin && pin.distanceTo(cab.home.p) < 2, 'wrong taxi at ' + cab.home.p.x)
+      }
+      need(!seat.who && !taxi.hired && taxi.progress === '0/4' && meter.fare === null && shut(), 'dirty restart')
       need(ranks.every(r => actor(r).up && actor(r).at.distanceTo(r.queue) < .02), 'missing passenger')
       const p = taxi.destinationFor(null, car.home.p).clone()
       const dir = new T.Vector3(1, 0, 0).applyQuaternion(body.rotation())

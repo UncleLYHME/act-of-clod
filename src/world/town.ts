@@ -34,6 +34,7 @@ import { barrel, crate, Fuses, gasMain, where } from './bangs.ts'
 import { Grudges } from './grudges.ts'
 import { gnomes, loo, phones } from './hidden.ts'
 import { EastBank } from './city/development.ts'
+import { motorPool } from './city/motorpool.ts'
 import { eastBank } from './city/bridges.ts'
 import { backdrop, flies, studio, tunnels } from './edge.ts'
 import { ground, KERB } from './ground.ts'
@@ -193,6 +194,7 @@ export class Town {
     this.glassworks = new Glassworks(s)
     await report(.58, 'Opening up the east bank')
     await gradually(this.east.build(s, this.harbour.water))
+    motorPool(s, t => this.park(t))
     this.stations = [station, ...depots.map(d => new Station(s, d, station.pocket))]
     this.schoolPitch = new Pitch(s, SCHOOL_FIELD)
     const gates = this.playground.gates.map(g => g.leaf)

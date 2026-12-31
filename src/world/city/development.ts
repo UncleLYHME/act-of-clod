@@ -12,6 +12,8 @@ import { farmersMarket, underCanvas } from './farmers.ts'
 import { cargoYard } from './port.ts'
 import { Shuttle } from './shuttle.ts'
 import { underShelter } from './landings.ts'
+import { riverWall } from './riverwall.ts'
+import { verges } from './verges.ts'
 import { frontage } from './frontages.ts'
 import { grandSquare } from './square.ts'
 import { Parks } from './parks.ts'
@@ -106,6 +108,8 @@ export class EastBank implements Entrances {
     grandSquare(s)
     cargoYard(s)
     this.shuttle = new Shuttle(s, water)
+    riverWall(s)
+    yield* verges(s)
   }
 
   covered(p: Vector3) {

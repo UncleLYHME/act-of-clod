@@ -112,6 +112,12 @@ Drive in from either end of Port Excess Fuel, Burnside Motor Co. or Grant Servic
 
 Run `node --test test/frontages.test.ts` for clear paths through all the frontages, then `node tools/frontages.mjs 60` for a visit to a letterbox and a café.
 
+### Street lamps, the long walk and parking
+
+The river walk runs between the two ends of a 2.5 km woodland trail. Six shorter paths lead back to the grid, including Taylor at 28th. Leave open routes for both walkers and the workshop vans. The lamp and bin plans check the through path, crossings, forecourts and door approaches. Turn on night and rain to see bulbs, pools and reflections. The mural behind the old tunnel conceals both offstage lanes from the river.
+
+A parked vehicle’s coordinates in millimetres form its saved tuning key. The easternmost bay needs seven digits. Leave these positions fixed when changing roads. The new taxis use the four existing ranks. Run `node --test test/verges.test.ts test/tuning.test.ts`, then `node tools/verges.mjs 60`, `node tools/parks.mjs 60` and `node tools/taxi.mjs` to check the real doors, the walk, lamps and fares.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

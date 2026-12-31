@@ -28,7 +28,9 @@ interface Window {
 interface Rider { seat: Seat; fig: Figure; who: Character | null; act: Act; t: number; /** Seconds until they come out from under their arms. */ fright: number; turn: number }
 interface Rig { thing: Thing; cabin: Cabin; windows: Window[]; riders: Rider[]; dashboard?: Dashboard; p: THREE.Vector3; axle: THREE.Quaternion; q: THREE.Quaternion; stale: boolean; shown: boolean }
 
-const MOST = 260
+// Reserve panes for the parked cars on both banks as well as every
+// offstage driver. Their slots never change on leaving a route.
+const MOST = 512
 /** Metres from which nobody can see who is in, and from which the windows might as well not be there. */
 const FACES = 62, GLASS = 150
 /** Driving, and parked: driver, passenger, then the back seat. */

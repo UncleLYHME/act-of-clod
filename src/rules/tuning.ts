@@ -54,7 +54,7 @@ export function readOrders(raw: unknown): Tuning | undefined {
   if (!plain(raw)) return
   const result: Tuning = {}
   for (const [id, order] of Object.entries(raw)) {
-    if (!/^(?:lot\.-?\d{1,6}\.-?\d{1,6}|road\.\d{1,3})$/.test(id) ||
+    if (!/^(?:lot\.-?\d{1,7}\.-?\d{1,6}|road\.\d{1,3})$/.test(id) ||
         !plain(order) || !Array.isArray(order.owned) || !plain(order.fitted)) continue
     const { owned, fitted } = order
     const known = PARTS.filter(p => owned.includes(p.id))
