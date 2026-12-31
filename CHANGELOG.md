@@ -2,8 +2,9 @@
 
 ## 2026-12-31
 
+- Open **M → City** for both banks. Search 674 new addresses by street or business, tap a roof to pin its door, or choose **Trains**, **Services** or **Jobs**. Zoom in for street names and house numbers.
+- Choose **Fuel** or **Repairs** for a nearby stop on your bank. On a shift, open **Jobs** to see the next pickup, order or collection.
 - Wait for a green light on Burnside, follow a driver across the East Bank or press **E** at either school crossing. Drivers stop while you walk across.
-
 - Take fares across the river, sell ice cream at Splash Park and collect the mail all the way to Flanders. Each job has three paid rounds. The first still earns your stamp.
 
 ## 2026-12-30

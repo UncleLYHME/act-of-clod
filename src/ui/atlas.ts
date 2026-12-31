@@ -7,6 +7,9 @@ import { FIELD } from '../world/football.ts'
 import type { Address, Destination, Guide } from '../game/guide.ts'
 import type { Trail } from '../game/directions.ts'
 import type { Landmark, Symbol } from '../game/places.ts'
+import { cityBase, localStops } from './city-base.ts'
+import { outEast } from '../game/city-stops.ts'
+import { railInk } from './route-ink.ts'
 import { ink, mark } from './pictograms.ts'
 
 const INK = '#1c2444', PAPER = '#fff4d7', STAMP = '#ce382c', GOLD = '#ffd447', GREEN = '#177359'
@@ -46,6 +49,7 @@ function symbols(g: Guide): Record<Symbol, [number, number]> {
     const a = g.stops.find(place => place.symbol === id)
     if (!a) continue
     const { x, z } = g.door(a)
+    if (outEast({ x, z })) { points[id] = [x, z]; continue }
     near: for (const r of [0, 31, 51, 76]) for (let i = 0; i < (r ? 12 : 1); i++) {
       const u = Math.max(-127, Math.min(127, x + r * Math.cos(i * Math.PI / 6)))
       const v = Math.max(-230, Math.min(190, z + r * Math.sin(i * Math.PI / 6)))
@@ -95,7 +99,7 @@ export function hit(canvas: HTMLCanvasElement, e: MouseEvent, g: Guide, area: Ar
 
 /** The ink outline keeps a yellow route visible on both asphalt and paper.
  * Draw each leg in one stroke so the dots stay spaced around corners. */
-function directions(c: CanvasRenderingContext2D, g: Guide, pen: number, trail: Trail | null): void {
+export function directions(c: CanvasRenderingContext2D, g: Guide, pen: number, trail: Trail | null): void {
   if (!trail) return
   c.save()
   c.lineCap = c.lineJoin = 'round'
@@ -120,24 +124,7 @@ function directions(c: CanvasRenderingContext2D, g: Guide, pen: number, trail: T
   c.restore()
 }
 
-/** One survey drawing. The small copy turns with the camera, the fold-out keeps north at the top. */
-export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local', lit?: Destination, trail = g.trail): void {
-  // Keep alpha even though the paper is opaque. With an opaque overlay some
-  // Chromium compositors also punch out a map-sized rectangle above the game.
-  const c = canvas.getContext('2d')
-  if (!c) return
-  const { width: w, height: h } = canvas, { x, z } = g.at
-  const local = area === 'local', wide = area === 'places'
-  const { width, height, centre } = projection[wide ? 'places' : 'street']
-  const scale = local ? w / (g.gear ? 70 : 54) : w / width
-  c.setTransform(1, 0, 0, 1, 0, 0)
-  c.lineJoin = c.lineCap = 'round'
-  c.fillStyle = '#c0d5a2'
-  c.fillRect(0, 0, w, h)
-  c.translate(w / 2, h / 2)
-  c.scale(scale, scale)
-  if (local) c.rotate(-g.heading)
-  c.translate(local ? -x : 0, local ? -z : -centre)
+function pens(c: CanvasRenderingContext2D) {
   const path = (d: string, fill: string, line: string, width: number): void => {
     const p = new Path2D(d)
     if (fill) { c.fillStyle = fill; c.fill(p) }
@@ -158,8 +145,17 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     c.fillText(s, a, b)
   }
 
+  return { path, dot, label }
+}
+
+/** The original west bank keeps its live ferries, demolished roofs and
+ * inspection colours on both sheets. Only the pocket map rotates. */
+export function townInk(c: CanvasRenderingContext2D, g: Guide, area: Area | 'local' | 'city') {
+  const { x, z } = g.at
+  const local = area === 'local', wide = area === 'places'
+  const { path, dot, label } = pens(c)
   c.fillStyle = '#ede0bd'
-  c.fillRect(-300, -480, 600, 960)
+  if (area !== 'city') c.fillRect(-300, -480, 600, 960)
   if (wide) {
     c.fillStyle = '#ddcda4'
     for (let i = -140; i < 150; i += 14) for (let j = -244; j < 210; j += 14) c.fillRect(i, j, 1.5, 1.5)
@@ -297,7 +293,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     label('N', 111, -213, 12)
     path('M111 -205l-7 21 7 -5 7 5Z', INK, '', 0)
     path('M111 -205v16l7 5Z', STAMP, '', 0)
-  } else if (!local) {
+  } else if (area === 'street') {
     label('PREMIUM PLAZA', 0, -76.5, 3.97)
     label('N', 58, -110, 5.8)
     path('M58 -106l-3.3 8.7 3.3 -2.3 3.3 2.3Z', INK, '', 0)
@@ -335,6 +331,32 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     c.strokeRect(x - w, z - d, w * 2, d * 2)
     c.fillStyle = GOLD
     for (const side of [-1, 1]) c.fillRect(x + side * aisle - door, z + d - .44, door * 2, .88)
+  }
+}
+
+/** One survey drawing. The small copy turns with the camera, the fold-out keeps north at the top. */
+export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local', lit?: Destination, trail = g.trail): void {
+  // Keep alpha even though the paper is opaque. With an opaque overlay some
+  // Chromium compositors also punch out a map-sized rectangle above the game.
+  const c = canvas.getContext('2d')
+  if (!c) return
+  const { width: w, height: h } = canvas, { x, z } = g.at
+  const local = area === 'local', wide = area === 'places'
+  const { width, height, centre } = projection[wide ? 'places' : 'street']
+  const scale = local ? w / (g.gear ? 70 : 54) : w / width
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.lineJoin = c.lineCap = 'round'
+  c.fillStyle = '#c0d5a2'
+  c.fillRect(0, 0, w, h)
+  c.translate(w / 2, h / 2)
+  c.scale(scale, scale)
+  if (local) c.rotate(-g.heading)
+  c.translate(local ? -x : 0, local ? -z : -centre)
+  const { path, dot, label } = pens(c)
+  if (!local || x < 165) townInk(c, g, area)
+  if (local && x > 32) {
+    cityBase(c)
+    railInk(c, scale * .58, true)
   }
   directions(c, g, wide ? 2.4 : local ? g.gear ? 1.2 : 1 : 1.39, trail)
   const clock = g.lookout.front
@@ -379,6 +401,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
     if (wide) {
       for (const a of g.stops) {
         const p = g.door(a), [u, v] = spot(a)
+        if (outEast(p)) continue
         path(`M${p.x} ${p.z}L${u} ${v}`, '', INK, .95)
         dot(p.x, p.z, 2.1, PAPER, INK, 1)
       }
@@ -404,6 +427,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
       }
     }
   }
+  if (local && x > 32) localStops(c, g)
   const stop = lit ?? g.target
   if (stop && (local || stop.building || !wide && stop === g.lookout)) {
     const p = g.door(stop), k = local ? Math.min(1, (w / scale * 0.41) / Math.max(1, g.metres(stop))) : 1
@@ -413,7 +437,7 @@ export function drawMap(canvas: HTMLCanvasElement, g: Guide, area: Area | 'local
       dot(a, b, wide ? 2 : 1, INK)
     }
   }
-  const edge = !local && !wide && !downtown(x, z)
+  const edge = !local && (wide ? outEast(g.at) : !downtown(x, z))
   if (edge) {
     const k = Math.min((width / 2 - 6) / Math.abs(x), (height / 2 - 6) / Math.abs(z - centre))
     c.translate(x * k, centre + (z - centre) * k)

@@ -10,6 +10,7 @@ import { boardroomAbove, FLIGHT, HALL_END, levelOf } from '../world/interiors.ts
 import { RUN, WELL } from '../world/belfry.ts'
 import { attractions, type Landmark } from './places.ts'
 import { Directions, type Trail } from './directions.ts'
+import type { CityStop } from './city-stops.ts'
 import { Survey } from './survey.ts'
 import { Recovery } from './recovery.ts'
 import { onPad } from '../world/layout.ts'
@@ -30,7 +31,7 @@ export interface Address {
   visited: boolean
   floors: Storey[]
 }
-export type Destination = Address | Landmark
+export type Destination = Address | Landmark | CityStop
 export interface Storey { building: Building; level: number; y: number; rooms: Suite[] }
 export type Inside = NonNullable<ReturnType<Building['locate']>> & { building: Building }
 export const floorName = (n: number): string => n ? `Floor ${n}` : 'Ground'
@@ -253,7 +254,7 @@ export class Guide {
   }
 
   private byCar(a: Destination | null): boolean {
-    return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a === this.garage || a === this.fuel || a === this.customs ||
+    return !!a && !a.building && (a.symbol === 'wash' || a.symbol === 'ramp' || a.symbol === 'repairs' || a.symbol === 'fuel' || a === this.customs ||
       a === this.sights.post && this.vehicle === this.town.districts.post.van ||
       a === this.sights.ices && this.vehicle === this.town.districts.ices.van ||
       a === this.sights.taxi && this.town.districts.taxi.serves(this.vehicle))
@@ -272,6 +273,9 @@ export class Guide {
   routeTo(a: Destination): Trail | null {
     if (!this.directions || !this.gear && (this.inside || this.tower)) return null
     const mode = !this.gear ? 'walk' : this.byCar(a) ? 'drive' : 'park'
+    // Keep the pin, but don't solve a new walk every few metres from
+    // an elevated train. The street search resumes after disembarking.
+    if (mode === 'walk' && this.town.east.transit.trains.some(t => t.aboard(this.at))) return null
     // A driver already in service range needn't drive out to the road
     // grid and back. Keep the pin until the last order is complete.
     if (mode === 'drive') {
@@ -284,7 +288,7 @@ export class Guide {
     // Leave enough road to turn a car through a right angle and be
     // facing straight ahead by the time the bonnet reaches the posts.
     const radius = this.vehicle?.spec.axles?.truck ? 4.24 : 3.51
-    const turnIn = a === this.garage || a === this.fuel || a === this.customs ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
+    const turnIn = !a.building && (a.symbol === 'repairs' || a.symbol === 'fuel' || a === this.customs) ? clamp(radius + .073 * this.speed, 4, 6.6) : undefined
     const bay = mode !== 'drive' ? undefined : a === this.sights.ices ? this.town.districts.ices.current
       : a === this.sights.taxi ? this.town.districts.taxi.current : undefined
     return nav.follow(this.at, this.door(a), mode, this.town.harbour.ferry.boat.state === 'home', turnIn, bay)
@@ -316,7 +320,8 @@ export class Guide {
   available(a: Destination): boolean {
     if (a.building) return !!a.building.structure.standing
     if (a === this.lookout) return this.town.tower.standing
-    if (a === this.fuel) return this.town.station.open
+    if (a.symbol === 'fuel') return 'pumpIndex' in a && a.pumpIndex !== undefined
+      ? !!this.town.stations[a.pumpIndex]?.open : this.town.station.open
     if (a === this.sights.post) return this.town.districts.post.van.state === 'home'
     if (a === this.sights.ices) return this.town.districts.ices.van.state === 'home'
     if (a === this.sights.taxi) return this.town.districts.taxi.available
@@ -446,8 +451,8 @@ export class Guide {
       // Allow a lane beside the parked car, which may still be at its mark.
       if (this.target === this.customs) {
         if (onPad(drive.car.body.translation())) this.arrive(fling)
-      } else if (this.target === this.garage) {
-        const p = this.garage.front
+      } else if (this.target && !this.target.building && this.target.symbol === 'repairs') {
+        const p = this.target.front
         if (Math.abs(this.at.x - p.x) < 1.26 && Math.abs(this.at.z - p.z) < 2.4 && this.at.y < 2) this.arrive(fling)
       } else if (this.driveUp && this.target && this.at.distanceTo(this.door(this.target)) < 4.25) this.arrive(fling)
       return null

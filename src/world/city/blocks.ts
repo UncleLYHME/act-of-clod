@@ -26,6 +26,23 @@ export function address(lot: Lot): string {
   return (use === 'office' ? offices : use === 'shed' ? trades : shops)[variant]!
 }
 
+const signNames = [
+  ['Rye & Error', 'Late Risers', 'Daily Bread'],
+  ['Second Opinion', 'Lozenge & Co', 'Pine Pharmacy'],
+  ['Dust Jacket Books', 'Well Read', 'Shelf Life'],
+  ['Scuff Records', 'Vinyl Verdict', 'B-Side'],
+  ['Spill the Beans', 'Grounds for Appeal', 'Double Shot'],
+  ['Stems & Conditions', 'Wild Bunch', 'Late Bloomers'],
+  ['Wet Paint', 'Mixed Media', 'Brush Off'],
+  ['Small Change', 'Odds & Ends', 'Good Produce'],
+] as const
+
+export function tradeName(l: Lot) {
+  if (l.use !== 'shop') return address(l)
+  const names = signNames[l.variant]!
+  return names[Math.abs(Math.round(l.x * 2 + l.z)) % names.length]!
+}
+
 export const point = (r: Footprint, right: number, front: number): Point =>
   ({ x: r.x + right * r.cos + front * r.sin, z: r.z - right * r.sin + front * r.cos })
 

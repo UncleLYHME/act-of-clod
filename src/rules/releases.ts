@@ -11,8 +11,14 @@ export interface Release {
 /** What players are told about each version, newest first. The newest has to be the one in package.json; test/releases.test.ts checks. */
 export const RELEASES: readonly [Release, ...Release[]] = [
   {
-    version: '0.7', date: '2026-12-30', title: 'Handle with care',
+    version: '0.7', date: '2026-12-31', title: 'Handle with care',
     notes: [
+      { kind: 'new', text: 'Cross one of three bridges to the East Bank. Press M and choose City to search 674 new addresses, from a loading bay at Port Excess to the houses in Ladd’s Gardens.' },
+      { kind: 'new', text: 'Borrow a book at 632 Alder, ring the school bell, try the badge quiz at the precinct or play four in a row at Grand Square. Try E when you’re close enough to reach.' },
+      { kind: 'new', text: 'Ride the Morrison line over the river. Change at Grand Square or Pine Park to head north or south. Look for a lift and choose a direction at the gate.' },
+      { kind: 'new', text: 'Take a taxi fare across town, sell ice cream at the park or collect the mail. Jobs have three rounds each. The first still earns your stamp.' },
+      { kind: 'new', text: 'Ride the water taxi to the market, load the barge with the quay crane or follow the orange trail up Clod Peak.' },
+      { kind: 'better', text: 'Find fuel at 12 stations and repairs at 11 garages. The map shortcuts look on your side of the river. Watch for traffic lights and press the button at school crossings.' },
       { kind: 'new', text: 'Choose Tune on the map and park on the gold circle at Clod Customs. Press Q to try paint, rims, spoilers and a faster engine. Parts stay with the car.' },
       { kind: 'new', text: 'Bring the red Hot hatch or the striped Stunt double to Clod Customs for a nitrous kit. Hold N to boost. The bottle lasts five seconds. Return to the Boost tab for a refill.' },
       { kind: 'new', text: 'Running low? Open the map with M and choose Fuel. Park between the pumps. Get out, tap E at the nozzle and tap E again at the gold cap. Walk it back to the same pump and tap E to hang it up.' },

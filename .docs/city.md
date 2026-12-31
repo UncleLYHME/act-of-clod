@@ -5,7 +5,7 @@ read_when:
   - moving a train stop, lift, transfer or line
   - changing taxi ranks, ice cream bays or Air Mail collection routes
   - changing city traffic, pedestrian crossings, residents or duck routes
-  - evaluating an imported street plan
+  - evaluating an imported street plan or changing city maps, search or directions
   - adjusting mountain collision, woodland planting or sight lines from Clod Peak
   - giving a resident a goal, a daily routine or a choice of routes
 ---
@@ -167,6 +167,16 @@ The 23 signal junctions use the same cycle for lamps and traffic. A car waits fo
 
 Use `node --test test/regional.test.ts test/streets.test.ts` to check turning space and lamp phases. Run `node tools/regional.mjs 60` for traffic, school calls and a stopped car changing hands. Check the old town with `node tools/right-of-way.mjs` and `node tools/steal.mjs 60`.
 
+### Finding a destination
+
+Open **M → City**, or tap the pocket map. Use **Here** to find the player and **Fit** for an overview. Drag, pinch, use the wheel or tap an empty street to zoom in. Search across both banks by shop name, type of work, street or district. Try `books`, `632 Alder` or `1 Backlash Lane`. Select a roof or its door at street scale. On a controller the bumpers switch sheets, the direction pad moves between buttons and A chooses a destination.
+
+The 674 new addresses are separate from the original 24 inspections and 924 rooms. Search returns the original inspection record for an Old Town shop. Fit the same nameplate and address to the building and the map using `src/world/city/listings.ts`. Ground floors in the new district are furnished and playable. The upper windows are façades.
+
+The map uses the real service lanes, lift entrances, taxi ranks, serving bays and postboxes. A dotted path is a walk. A solid line is a drive. The list estimates distances until a preview or pin requests a street route. A broken group of pumps closes just that station. The **Data** link saves the street extract and its licence, even in the offline game.
+
+Check lookup and route selection with `node --test test/city-map.test.ts test/itinerary.test.ts`. Run `node tools/city-map.mjs 60` for the loaded street survey, touch, keyboard, controller, station closures and small displays. Run `node tools/service-lanes.mjs 60` for the 42 approaches. Pass stop indices after the frame rate for selected sites. Fuel stations come first, then garages.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.
@@ -177,7 +187,7 @@ Start with one trip. Follow the baker from a house across the river to Crumbs at
 
 The 0.7 glaziers already keep an errand after a fall. In `src/life/exit.ts`, a worker inside a ground-floor room can find the handle, go round furniture and use the hall to reach the pavement. In `src/life/collection.ts`, a blocked door can change the plan. Keep those behaviours when adding stairs and a return journey. The current route covers the ground floor only.
 
-Try one resident in the current town before building the bridge. Give them a home upstairs, a bed, a workplace, a particular car and a reason to leave. Keep their identity, possessions, commitments and memories when the camera turns away. Let the player recognise the same neighbour by their face, clothes and habits.
+Follow one resident between the two banks before extending the simulation to everyone. Give them a home upstairs, a bed, a workplace, a particular car and a reason to leave. Keep their identity, possessions, commitments and memories when the camera turns away. Let the player recognise the same neighbour by their face, clothes and habits.
 
 1. **Choose what matters now.** Sleep, work, errands, curiosity and trouble compete for time. A rested neighbour with time to spare might explore, visit a stall or stop to watch a piano fall. A late one takes the shortest safe route. Remember the distraction so the same crowd doesn't gather again every few seconds.
 2. **Plan a journey.** Look for passable paths between rooms, stairs, both sides of a doorway, pavement, parking bays and roads. Share doors, seats and supplies. Two people wanting one car must settle who gets it. Check the next step against the actual street, including a player standing in the way.
@@ -221,7 +231,7 @@ Keep the sling at HQ and the existing downtown blocks. The current loop runs alo
 | Civic block | Town Hall, a police station and a courthouse share a square. The public entrance, vehicle yard and cell block have separate doors. | Take a quiz at the front desk, follow a patrol or play through booking, a cell, a timed release and a walk back to the street. |
 | Workshop road | Repairs, a fuel station and a tuning shop have distinct entrances. Tow trucks need room to load and turn. | Push an empty car to a pump, try a spoiler or take a tuned car to the west stunt strip. |
 
-For a first build, choose the baker's house, school crossing, bridge and bakery. Walk both pavements and drive the route both ways before expanding the grid. Every new block should have a destination, a reason for someone to travel there and a consequence the player can interrupt.
+For the first commute, choose the baker’s house, school crossing, bridge and bakery. Walk both pavements and drive the route both ways before expanding the grid. Every new block should have a destination, a reason for someone to travel there and a consequence the player can interrupt.
 
 ## Follow the baker
 
@@ -235,7 +245,7 @@ The player can interrupt any leg. Preserve the destination, possessions and dama
 
 ## Build on the existing town
 
-- **Street geometry.** Use `src/world/layout.ts` and `src/world/streets/plan.ts`. Keep lane widths, kerbs, trees, signage and the town's hand-painted look. If testing map data, try a small licensed sample of centre lines and blocks first. Keep the input licence and attribution with it. See the [map and camera references](roadmap.md#a-bigger-city-later).
-- **Traffic.** Connect `src/life/roads.ts`, `traffic.ts` and `fleet.ts` to the same stop lines and phases that draw the lamps in `src/world/crossings.ts`. Keep the existing pedestrian buttons and tram checks. Move the route in `src/life/happenings/ducks.ts` to the park when there is a pond to reach.
+- **Street geometry.** Use `src/world/layout.ts` and `src/world/streets/plan.ts`. Keep lane widths, kerbs, trees, signage and the town's hand-painted look. The new street segments live in `src/world/city/avenues.ts`. Keep the licence and attribution with the input data. See the [map and camera references](roadmap.md#the-east-bank-in-07).
+- **Traffic.** Keep the west-side tram checks in `src/life/traffic.ts`. East Bank drivers use `src/life/regional.ts` and the same signal phases as the lamps in `src/world/city/lights.ts`. Move the route in `src/life/happenings/ducks.ts` to the park when there is a pond to reach.
 - **Buildings.** Extend `src/world/plans.ts` and `src/world/rooms/deal.ts` with a purpose for each floor. Give each tenant an entrance, a route and rooms that fit the job. Preserve the 24 addresses and 924 inspectable rooms from 0.6. Old inspection records use the building name and room number joined by `#`. Map old keys explicitly if either changes.
 - **Scale.** Start by measuring the current phone frame time, memory and load time. Test the busiest crossing, a damaged building and the long view from the bridge. Keep distant activity cheap while preserving where people and vehicles are going. Check the small map, route pins, low graphics and the offline build before extending the next street.

@@ -4,6 +4,8 @@ import { BORDER, CROSS, CUSTOMS, LOOP, PETROL, REPAIRS, SPURS, STUDIO, YARD, fro
 import { DEPTH, LENGTH, reach } from '../world/city/extent.ts'
 import { fromPath, highlands, terrain } from '../world/city/terrain.ts'
 import { BRIDGES, crossing, deckAt, inRiver, kerb, RIVER } from '../world/city/avenues.ts'
+import { depots } from '../world/fuel/locations.ts'
+import { workshops } from '../world/garage/locations.ts'
 import { PLANS } from '../world/plans.ts'
 
 /** A one-metre town plan. Leave a band of impassable cells on every
@@ -17,6 +19,7 @@ export const STEPS = [-STRIDE, 1, STRIDE, -1, 1 - STRIDE, 1 + STRIDE, -1 + STRID
 export const TIGHT = { walk: 18, drive: 48 }
 export interface Point { x: number; z: number }
 
+const driveways = [...depots, ...workshops]
 const STEP = .29, HEAD = 1.86
 
 /** Clip the four edges of a tilted box to the height a person occupies.
@@ -53,6 +56,8 @@ export class Survey {
   readonly foot = new Uint8Array(AREA)
   readonly road = new Uint8Array(AREA)
   private readonly corner = new Uint8Array(AREA)
+  private driveway?: Uint8Array
+  private yard?: Point
   private workshop?: Uint8Array
   private forecourt?: Uint8Array
   private pumps?: Uint8Array
@@ -121,6 +126,23 @@ export class Survey {
    * destination. Other journeys keep the ordinary cost of crossing a
    * forecourt, so you can drive out without sending traffic through it. */
   roadTo(to: Point): Uint8Array {
+    if (to.x > RIVER.x) {
+      const stop = driveways.find(s => s.x === to.x && s.z === to.z)
+      if (!stop) return this.road
+      // A search consumes the costs synchronously. Reuse one buffer for
+      // every drive on the east bank without changing the through roads.
+      const lane = this.driveway ??= new Uint8Array(AREA)
+      if (this.yard !== stop) {
+        lane.set(this.road)
+        const reach = stop.drive ?? 18
+        for (let z = Math.ceil(stop.z - reach); z <= stop.z + reach; ++z) {
+          const k = cell(stop.x, z)
+          if (lane[k] === 45) lane[k] = 10
+        }
+        this.yard = stop
+      }
+      return lane
+    }
     if (to.x === PETROL.x && to.z === PETROL.z) {
       if (this.pumps) return this.pumps
       const lane = this.road.slice()

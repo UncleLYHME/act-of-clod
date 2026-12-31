@@ -1,8 +1,11 @@
 import type { Symbol } from '../game/places.ts'
+import { cityPaths } from './city-symbols.ts'
 import { svg } from './dom.ts'
 
 /** One set of printing plates for the fold-out and its key. */
-const paths: Record<Symbol, string> = {
+type Plate = Symbol | keyof typeof cityPaths
+const paths: Record<Plate, string> = {
+  ...cityPaths,
   customs: 'M2 18a10 10 0 0 1 20 0H2Zm10 0 5-9M5 12l2 1m1-4 1 2m3-4v3m7 2-1 1',
   fuel: 'M2 21h14M4 21V3h10v18M4 10h10m0 3h2q2 0 2 2v2a2 2 0 0 0 4 0V9l-4-5m1 2v3l3 2',
   taxi: 'M9 5V2h6v3M2 17v-5l2-2 2-5h12l2 5 2 2v5H2ZM4 10h16M5 17v4h2v-4m10 0v4h2v-4M5 13.5h2m10 0h2',
@@ -31,9 +34,17 @@ const paths: Record<Symbol, string> = {
   apple: 'M12 8C3 3 1 13 6 20q2 3 6 1 4 2 6-1C23 13 21 3 12 8zM12 8Q12 4 8 2m5 4q1-5 6-4-2 4-6 4M7 12l1-1',
   garden: 'M12 21V9m0 9Q3 18 3 10q9 0 9 8m0-3q0-9 9-9 0 9-9 9M8 22h8M12 9q-5-1-5-7 6 1 5 7',
 }
-const relief = new Map<Symbol, Path2D>()
-export const ink = (symbol: Symbol): string => {
+const relief = new Map<Plate, Path2D>()
+export const ink = (symbol: Plate): string => {
   switch (symbol) {
+    case 'peak': case 'tree': case 'park': case 'market': return '#176449'
+    case 'precinct': case 'book': case 'council': return '#383e7e'
+    case 'house': case 'four': return '#b7381d'
+    case 'office': return '#095f61'
+    case 'school': case 'keys': case 'shop': return '#995014'
+    case 'rose': case 'art': return '#b61555'
+    case 'shed': return '#774d36'
+    case 'spray': case 'quay':
     case 'fish': case 'light': case 'ferry': case 'launch': return '#116380'
     case 'garden': case 'apple': case 'ball': case 'mower': case 'mill': case 'press': return '#176449'
     case 'taxi': return '#a95c07'
@@ -52,7 +63,7 @@ export function key(symbol: keyof typeof paths): SVGElement {
     svg('path', { d: paths[symbol] }))
 }
 
-export function mark(c: CanvasRenderingContext2D, symbol: Symbol, x: number, z: number, r: number, colour: string): void {
+export function mark(c: CanvasRenderingContext2D, symbol: Plate, x: number, z: number, r: number, colour: string): void {
   let block = relief.get(symbol)
   if (!block) { block = new Path2D(paths[symbol]); relief.set(symbol, block) }
   c.save()

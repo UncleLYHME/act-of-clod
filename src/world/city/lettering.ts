@@ -4,26 +4,10 @@ import type { Trade } from '../../gfx/emblems.ts'
 import { sign } from '../../gfx/signs.ts'
 import { LOOK } from '../../gfx/surface.ts'
 import { place, type Site } from '../context.ts'
-import { address, type Lot } from './blocks.ts'
+import { tradeName, type Lot } from './blocks.ts'
 
 const enamel = ['#973c30', '#185e4c', '#273458', '#312439', '#633629', '#2c654b', '#2a5596', '#215038']
 const marks: (Trade | undefined)[] = ['bread', undefined, 'books', undefined, 'coffee', 'plants', undefined, 'bags']
-const shops = [
-  ['Rye & Error', 'Late Risers', 'Daily Bread'],
-  ['Second Opinion', 'Lozenge & Co', 'Pine Pharmacy'],
-  ['Dust Jacket Books', 'Well Read', 'Shelf Life'],
-  ['Scuff Records', 'Vinyl Verdict', 'B-Side'],
-  ['Spill the Beans', 'Grounds for Appeal', 'Double Shot'],
-  ['Stems & Conditions', 'Wild Bunch', 'Late Bloomers'],
-  ['Wet Paint', 'Mixed Media', 'Brush Off'],
-  ['Small Change', 'Odds & Ends', 'Good Produce'],
-] as const
-
-export function tradeName(l: Lot) {
-  if (l.use !== 'shop') return address(l)
-  const names = shops[l.variant]!
-  return names[Math.abs(Math.round(l.x * 2 + l.z)) % names.length]!
-}
 
 /** The shared sign atlas takes care of legibility in a drive-by.
  * The lettering, gilded rails and steel back come off together. */

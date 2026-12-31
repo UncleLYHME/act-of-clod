@@ -10,11 +10,11 @@ read_when:
 
 # After Fare game
 
-The two street jobs, the walk down from the sling, rooftop flips, waving, kicking, throwing people, the grappling hook, stealing cars and refuelling are playable in 0.7. The rest are ideas for later versions. The game stays in the browser.
+Version 0.7 connects the old town to the [East Bank](city.md) by road, train and water taxi. It also adds the walk down from the sling, rooftop flips, waving, kicking, throwing people, the grappling hook, taking cars, refuelling and upgrades. The game stays in the browser.
 
 ## Order of work
 
-Keep the town the size it is while we get the everyday interactions right. A suggestion can stay on this list for several versions.
+Build on the two banks and check everyday interactions before adding more districts. A suggestion can stay on this list for several versions.
 
 - **0.7, Handle with care.** The first two interrupted jobs are playable. Try the movers at number 16 and follow the glaziers to the racks in Premium Plaza. Use them to check what a nudge, a hard collision and a blocked route do to the next part of a job.
 - **0.8 or later.** Refine how much force it takes to knock people and props over. Keep the lighter objects playful. A small step off a kerb should feel like a step.
@@ -31,7 +31,7 @@ Run `node tools/removals.mjs` and `node tools/glassworks.mjs` with the game runn
 
 **Other street jobs.** Follow a crew from arrival to cleanup. Block its route or break its supplies and see how the crew changes its plans. Check that the player gets credit for trouble they caused only once.
 
-**Daily routines, later.** Follow one worker from an upstairs apartment to work and back home. Reuse the glaziers’ ground-floor exit, add the stairs and let a closed door change the route. Then try the return trip. Keep the bigger city on hold while one person can still get stuck or disappear on the way home.
+**Daily routines, later.** Follow one worker from an upstairs apartment to work and back home. Reuse the glaziers’ ground-floor exit, add the stairs and let a closed door change the route. Then try the return trip. Use the two existing banks for this test. Check that someone who gets stuck can find another way home.
 
 ## The sling roof in 0.7
 
@@ -111,12 +111,12 @@ Workers build during the day and down tools at night. Leave the partially built 
 
 The library recommends roughly 40 × 40 m or less per static patch. Its moving field keeps a limited history of tracks. Check the look, phone frame time, load cost and offline file size before adopting it. If we ship it, include its Apache 2.0 licence and NOTICE credit. Its demo images and film have separate terms.
 
-## A bigger city, later
+## The East Bank in 0.7
 
-See [A first neighbourhood across the river](city.md) for the district sketch, traffic signals, police station, school and a trip the player can follow from home to work.
+See [Lower Premium across the river](city.md) for the playable districts, train lines, school crossings, jobs, fuel and repairs. The baker’s home-to-work journey and the jail are future work.
 
-Keep Lower Premium's scale, colours, road rules, trees, original buildings and destructible interiors. Explore importing street and block outlines from a suitably licensed source and generating a small playable district from them. Check crossings, traffic, door access, jobs, parks and places to go before adding more streets. Measure load time and frame time on a phone.
+The city uses compressed Portland street lines from OpenStreetMap. The buildings, trees, furnishings and activities use the game’s own geometry. All 674 new addresses have a playable ground floor. Upstairs rooms in these buildings are a later step. Keep the original inspection book and its saved rooms intact.
 
-Start with the river crossing in the reference image. A bridge joins two different street grids, with paths along the banks and a choice of approaches. Try it with a pedestrian route, a taxi fare and a ferry stop. The image credits include OpenStreetMap and Overture Maps. Check the licence and attribution of each data source before using it.
+The river in the reference image inspired the three bridge approaches, riverside paths and paired landings. Keep the street data download and attribution in the map. Check door access, jobs, pedestrian routes and frame time on a phone as the city changes.
 
 Revisit [This Little Planet's first-light tour](https://karimbeyrouti.github.io/this-little-planet/?spin=1&tour=first-light) for ideas about revealing the city from above and moving between landmarks. Decide what helps players find activities before changing the map.

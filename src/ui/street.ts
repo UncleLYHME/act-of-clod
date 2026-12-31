@@ -13,6 +13,7 @@ import { h, svg, within } from './dom.ts'
 import { drawFloor, drawRoof, drawTower } from './floor-map.ts'
 import { icon } from './icons.ts'
 import { bearing } from './map.ts'
+import { nearestFuel } from '../game/city-stops.ts'
 import { drawMap } from './atlas.ts'
 import { key } from './pictograms.ts'
 
@@ -185,7 +186,7 @@ export class Street {
       this.destination.copy(via?.entry ?? g.door(g.target))
       this.near = via ? this.destination.distanceTo(g.at) < 12 : distance < 23 && remaining < distance + 4
       this.destination.y += 1.4
-      const service = g.target === g.garage ? this.wrench : g.target === g.fuel ? this.pump : g.target === g.customs ? this.customs : null
+      const service = g.target.building ? null : g.target.symbol === 'repairs' ? this.wrench : g.target.symbol === 'fuel' ? this.pump : g.target === g.customs ? this.customs : null
       if (!via && service) {
         if (this.marker.firstChild !== service) this.marker.replaceChildren(service)
       } else label(this.marker, via ? String(via.shop.number) : g.target.building ? String(g.addresses.indexOf(g.target) + 1) : '★')
@@ -218,16 +219,16 @@ export class Street {
       if (drive.canTune) return 'Clod Customs'
       return 'Stop on the gold circle'
     }
-    if (drive.car && g.target === g.garage && g.speed > 24 && g.metres(g.garage) < 22) return 'Slow down for the repair bay'
+    const symbol = g.target && !g.target.building ? g.target.symbol : null
+    if (drive.car && symbol === 'repairs' && g.speed > 24 && g.metres(g.target!) < 22) return 'Slow down for the repair bay'
     const repair = g.town.garages.nearest(g.at).hint(g.at, !!drive.car)
     if (repair) return repair
     const tank = drive.car?.spec.axles?.tank
     if (tank?.empty) return g.speed > 1 ? 'Out of fuel · Coasting' : 'Out of fuel'
-    if (tank && g.target === g.fuel && g.metres(g.fuel) < 17) return 'Park between the pumps'
+    if (tank && symbol === 'fuel' && g.metres(g.target!) < 17) return 'Park between the pumps'
     const warning = drive.car?.spec.axles?.wear.notice
     if (warning) return warning
     const { post, ices, taxi } = g.town.districts
-    const symbol = g.target && !g.target.building ? g.target.symbol : null
     if (!drive.car || drive.car === post.van || drive.car === ices.van || drive.car.spec.axles?.meter) {
       const device = document.documentElement.dataset.device
       const shortcut = !drive.car || device === 'touch' ? '' : device === 'pad' ? (isPlayStation() ? 'R1 · ' : 'RB · ') : 'F · '
@@ -299,10 +300,10 @@ export class Street {
     }
     if (drive.car) {
       if (tank?.low) {
-        if (!g.available(g.fuel)) return 'Low fuel · Station closed'
-        return g.trial || g.target === g.fuel ? 'Low fuel · ' + tank.percent + '%' : 'Low fuel · Map → Fuel'
+        if (!g.available(nearestFuel(g))) return 'Low fuel · Station closed'
+        return g.trial || symbol === 'fuel' ? 'Low fuel · ' + tank.percent + '%' : 'Low fuel · Map → Fuel'
       }
-      if (!g.trial && g.target !== g.garage && drive.car.spec.axles?.wear.damaged) return 'Find repairs on the map'
+      if (!g.trial && symbol !== 'repairs' && drive.car.spec.axles?.wear.damaged) return 'Find repairs on the map'
       if (!g.trial && taxi.serves(drive.car) && taxi.current && (!g.target || symbol === 'taxi')) {
         const cost = drive.car.spec.axles!.meter!.fare
         const fare = cost == null ? 'Taxi · ' + taxi.progress + ' fares' : 'Meter · $' + cost

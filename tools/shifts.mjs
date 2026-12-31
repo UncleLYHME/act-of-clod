@@ -79,14 +79,33 @@ await forecourt(Number(process.argv[2] ?? 60), async (page, shot) => {
       }
     }
   })
+  const checkMap = async job => {
+    await page.keyboard.press('m')
+    const note = await page.evaluate(job => {
+      const { g, town, wait, need } = bay
+      wait(.12)
+      const stop = town.districts[job].current
+      const pinned = document.querySelector('.city-map .directory [aria-pressed=true] em')
+      need(g.guide.target?.symbol === job && stop && pinned?.textContent === 'Next · ' + stop.name,
+        'lost the next ' + job + ' stop on the city map ' + [pinned?.textContent, stop?.name])
+      need(g.guide.driveUp && g.guide.trail, 'missing directions to ' + stop.name)
+      return pinned.textContent
+    }, job)
+    await shot('jobs-' + job)
+    await page.keyboard.press('m')
+    await page.evaluate(() => bay.wait(.18))
+    console.log(job, note)
+  }
   for (const i of [0, 1]) {
     await page.evaluate(i => bay.pickup(i), i)
     await shot('city-boarding-' + i)
     console.log(await page.evaluate(() => bay.finish()))
+    await checkMap('taxi')
   }
   for (const item of ['cone', 'box']) {
     await page.evaluate(item => bay[item](), item)
     await shot('city-' + item)
     await page.evaluate(() => bay.finish())
+    await checkMap(item === 'cone' ? 'ices' : 'post')
   }
 })
