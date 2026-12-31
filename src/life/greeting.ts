@@ -57,7 +57,7 @@ type Host = { actor: Actor; walking: boolean; stops: readonly Pick<Stop, 'on' | 
 
 /** Favour the person under the camera heading over somebody walking
  * past the edge of the picture. Ask just one neighbour to respond. */
-export function company(physics: Physics, pos: Vector3, yaw: number, street: Group, indoors: readonly Host[], extras: readonly Actor[]): Company {
+export function company(physics: Physics, pos: Vector3, yaw: number, street: Group, indoors: readonly Host[], extras: readonly Actor[], east: Group = []): Company {
   const u = Math.sin(yaw), v = Math.cos(yaw), result: Company = { kick: false }
   let best = Infinity, closest = Infinity
   const consider = (a: Actor, neighbour: boolean) => {
@@ -87,6 +87,7 @@ export function company(physics: Physics, pos: Vector3, yaw: number, street: Gro
     const stop = c.stops[c.i]
     consider(c.actor, !stop?.job && (c.walking || !stop?.on))
   }
+  for (const c of east) consider(c.actor, true)
   for (const a of extras) consider(a, false)
   return result
 }

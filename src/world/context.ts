@@ -112,7 +112,7 @@ export class Site {
     this.events = o.events
     this.rng = o.rng
     this.glass = new GlassField(o.scene)
-    this.crowd = new Crowd(o.scene, 160, { shadow: true, far: 130 })
+    this.crowd = new Crowd(o.scene, 240, { shadow: true, far: 130 })
     this.cabins = new Cabins(this)
     this.rubble = new Rubble(this)
     this.trees = new Trees(this)

@@ -10,6 +10,8 @@ import { Figure, type Crowd, type Look } from '../src/life/crowd.ts'
 import { somebody, type Order } from '../src/life/looks.ts'
 import { CONTENTS, Physics, RAPIER, RESIDENTS, STEP } from '../src/physics/physics.ts'
 import { Thing, type ThingSpec } from '../src/physics/thing.ts'
+import { BRIDGES, crown, RIVER } from '../src/world/city/avenues.ts'
+import { deck } from '../src/world/city/bridges.ts'
 import type { Site } from '../src/world/context.ts'
 
 await RAPIER.init()
@@ -274,4 +276,26 @@ test('someone resting against a wall or kerb can stand without crossing it', () 
       assert.ok(target.x < -.008 && target.x > -.35 && Math.abs(target.y - .85) < .01)
     } finally { physics.world.free() }
   }
+})
+
+test('a knockdown on either bridge ramp leaves room to stand on the sloping deck', () => {
+  const s = scenario(), { a, carry, physics } = s
+  const surface = deck()
+  try {
+    carry.stop()
+    for (const z of BRIDGES)
+      s.add({ name: 'Bridge', value: 0, cover: 'street', nature: 'fixed', at: [RIVER.x, 0, z],
+        shapes: [{ kind: 'mesh', geometry: surface, smooth: true }] })
+    physics.meet()
+    const room = new CarrySpace(physics, a)
+    for (const z of BRIDGES) for (const side of [-1, 1]) {
+      const x = RIVER.x + side * (RIVER.span + RIVER.ramp / 2)
+      const y = crown(x)
+      a.thing.body.setTranslation({ x, y: y + .35, z: z + 5.2 }, true)
+      physics.world.step()
+      const target = new Vector3()
+      assert.ok(room.floor(null, target), 'stuck on bridge ' + [x, z])
+      assert.ok(Math.abs(target.x - x) < .01 && Math.abs(target.y - y - .85) < .06)
+    }
+  } finally { physics.world.free(); surface.dispose() }
 })

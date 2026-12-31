@@ -127,6 +127,14 @@ Head south on 28th from East Burnside. Take the east path at (1064, −114), tur
 - The terrain grid in `src/world/city/terrain.ts` supplies elevation to the renderer, Rapier, walking directions, contact shadows and tree roots. Each square is bisected along the same diagonal. Preserve the old limit used for parcel generation when widening the edge of the world.
 - Run `node --test test/terrain.test.ts test/verges.test.ts test/bridges.test.ts`. Run `node tools/highlands.mjs 60` with the game running to climb, take a seat and walk down. Set `OUT` to a directory to see the views.
 
+### The people on the East Bank
+
+Street walkers choose turns at the next kerb. Their network connects the three bridges to the park and woodland paths. Staff come to the counter during opening hours, readers browse the shelves and more neighbours stay home on wet or cold days. The desk at the precinct stays staffed at night. An unoccupied shop can mean a shift ended, the floor is blocked or its employee is still in the player’s arms.
+
+`Neighbourhood` reserves a consistent appearance per job during the outing. It reuses up to 26 bodies for staff and visitors and 40 for passers-by, independent of the older town. Preserve a player’s grip and check the floor before restarting anyone’s route after a fall. Long-distance commutes remain future work.
+
+Run `node --test test/neighbourhood.test.ts test/pedestrians.test.ts` for the pavement links and `node tools/locals.mjs 60` for standing clearances, shift changes, a returned wave and carrying a member of staff.
+
 ## Future journeys
 
 The [activity list](roadmap.md) tracks later resident simulation work.

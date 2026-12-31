@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Wave to the librarian, cross paths with runners on the forest trail and find the desk officer on the night shift. Staff, visitors and residents keep different hours.
 - Climb the orange-marked trail to Clod Peak and sit above the city. Look for firs, hemlocks and berry canes in the foothills and wild oats and dandelions along the kerbs.
 
 - Follow the green signs to a 2.5 km forest walk, find benches on the river and look for a sunset mural on the old tunnel. Streetlamps light the way to 16 parked vehicles including two more taxis.

@@ -21,6 +21,9 @@ export class Walker {
   readonly actor: Actor
   private readonly site: Site
   private readonly fronts: Frontages | undefined
+  /** Use a shoulder sweep as well as the sight line in crowded rooms
+   * and on narrow pavements where there is no rectangular frontage. */
+  sweep = false
   private look = Math.random() * EVERY
   /** Which way they are going round something, and for how much longer. */
   private side = 0
@@ -170,7 +173,7 @@ export class Walker {
     else if (this.round > 0) way += this.side * 1.05
     // Keep a shoulder's width clear as they rejoin the foot traffic
     // beyond a stationary visitor. A centre ray can miss a coat sleeve.
-    const walker = this.fronts && act !== 'flee' ? this.site.events.pedestrian() : null
+    const walker = (this.fronts || this.sweep) && act !== 'flee' ? this.site.events.pedestrian() : null
     const nearby = walker && at.distanceToSquared(walker.pos) < 16 && Math.hypot(walker.vel.x, walker.vel.z) < .15
     return this.advance(way, far, v, act, h, nearby ? walker.pos : undefined)
   }
@@ -180,12 +183,14 @@ export class Walker {
     actor.turn(way, 9, h)
     const sx = Math.sin(actor.yaw), sz = Math.cos(actor.yaw)
     let room = far
-    if (visitor) {
+    if (visitor || this.sweep) {
       FROM.copy(at)
       DIR.set(sx, 0, sz)
       const hit = this.site.physics.world.castShape(FROM, UPRIGHT, DIR, SHOULDER, 0, LOOK, false,
         RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, WALKABLE, undefined, thing.body)
       if (hit) room = Math.min(room, hit.time_of_impact)
+    }
+    if (visitor) {
       const dx = at.x - visitor.x, dz = at.z - visitor.z
       const toward = -dx * sx - dz * sz, side = dx * sz - dz * sx
       if (toward > 0 && Math.abs(side) < .84) room = Math.min(room, Math.max(0, toward - Math.sqrt(.84 ** 2 - side ** 2)))
@@ -195,7 +200,7 @@ export class Walker {
     // nobody walks sideways: slow down to turn
     const off = Math.cos(way - actor.yaw), d = Math.min(room, Math.max(0, off) * this.speed * h)
     const blocked = this.round > 0 && this.look > EVERY * 0.9 && this.blocked(actor.yaw)
-    const stop = blocked || (visitor && room < .001) || this.fronts?.crosses(at.x, at.z, at.x + sx * d, at.z + sz * d)
+    const stop = blocked || ((visitor || this.sweep) && room < .001) || this.fronts?.crosses(at.x, at.z, at.x + sx * d, at.z + sz * d)
       || d > 0 && this.bumper(sx, sz, d)
     this.stuck = stop ? this.stuck + (blocked ? EVERY : h) : Math.max(0, this.stuck - h * 0.2)
     if (blocked) this.side = -this.side

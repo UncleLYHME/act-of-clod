@@ -18,6 +18,7 @@ import { Displays } from './displays.ts'
 import { Bees } from './bees.ts'
 import { Fish } from './fish.ts'
 import { Glaziers } from './glaziers.ts'
+import { Neighbourhood } from './neighbourhood.ts'
 import { Notices } from './notices.ts'
 import { Hoist } from './hoist.ts'
 import { Regulars } from './regulars.ts'
@@ -36,6 +37,7 @@ export class Life {
   lights!: Switchboard
   streets!: Streets
   traffic!: Traffic
+  east!: Neighbourhood
   director!: Director
   hoist!: Hoist
   glaziers!: Glaziers
@@ -65,6 +67,9 @@ export class Life {
     const { site } = this, suites = buildings.flatMap((b) => [...b.shell.rooms.values()])
     this.streets = new Streets(site, 46, buildings, shop)
     this.traffic = new Traffic(site, tram, vehicle)
+    this.east = new Neighbourhood(site, a => this.visitors.delete(a))
+    this.east.safe = at => !this.traffic.coming(at.x, at.z)
+    this.east.fallen = a => { if (!this.visitors.has(a)) this.visitors.set(a, { rest: 2.6 }) }
     this.streets.coming = (x, z) => this.traffic.coming(x, z)
     yield
     this.lights = new Switchboard(site, suites)
@@ -107,6 +112,7 @@ export class Life {
     if (!this.passenger?.held) this.passenger = undefined
     this.streets.step(h, entrance, this.glaziers.exiting, this.passenger?.at)
     this.traffic.step(h)
+    this.east.step(h)
     this.director.step(h)
     this.hoist.step(h)
     this.glaziers.step(h)
@@ -117,13 +123,14 @@ export class Life {
   scare(at: THREE.Vector3, radius: number): void {
     this.residents.scare(at, radius)
     this.streets.scare(at, radius)
+    this.east.scare(at, radius)
     this.hoist.scare(at, radius)
     this.regulars.scare(at, radius)
     this.site.trees.scare(at, radius * 0.5)
   }
 
   company(pos: THREE.Vector3, yaw: number): Company {
-    return company(this.site.physics, pos, yaw, this.streets.people, this.residents.people, this.site.extras)
+    return company(this.site.physics, pos, yaw, this.streets.people, this.residents.people, this.site.extras, this.east.people)
   }
 
   lift(actor: Actor): void {
@@ -160,7 +167,7 @@ export class Life {
   putDown(actor: Actor, floor: Collider): void {
     // Off their route, they depend on the new floor even if the
     // apartment they came from collapses across town.
-    const visiting = this.streets.putDown(actor) ?? this.residents.putDown(actor)
+    const visiting = this.streets.putDown(actor) ?? this.east.putDown(actor) ?? this.residents.putDown(actor)
     if (visiting) this.visitors.set(actor, { floor, rest: 2.6 })
     else this.visitors.delete(actor)
   }
@@ -193,6 +200,7 @@ export class Life {
     this.site.trees.draw(dt)
     this.director.stage.eye.copy(camera.position)
     for (const a of this.site.extras) if (a.shown) a.animate(dt)
+    for (const { actor } of this.east.people) if (actor.shown) actor.animate(dt)
     this.regulars.draw()
     this.hoist.pose()
     this.glaziers.hands()
@@ -210,6 +218,7 @@ export class Life {
     this.lights.reset()
     this.displays.reset()
     const r = this.rng, day = rhythm(this.time, this.weather)
+    this.east.reset(this.time, this.weather, this.wild)
     this.residents.cast(r, this.time, day)
     yield
     this.streets.cast(r, { rain: this.weather === 'rain' || this.weather === 'storm', cold: this.weather === 'snow' }, day)

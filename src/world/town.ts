@@ -221,7 +221,7 @@ export class Town {
     this.wheel.queue.fill(s)
     this.districts.fill(this.parked)
     this.lift.staff(this.districts.rounds)
-    this.pedestrians.push(...this.life.streets.people.map(p => p.actor), ...s.extras)
+    this.pedestrians.push(...this.life.streets.people.map(p => p.actor), ...this.life.east.people.map(p => p.actor), ...s.extras)
     for (const t of s.physics.things) if (t.spec.axles) this.vehicles.push(t)
     for (const t of this.vehicles) s.parts.reserve(t.spec.axles!)
     for (const t of s.physics.things) {

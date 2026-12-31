@@ -80,7 +80,11 @@ export class CarrySpace {
     const { a } = this
     const centre = this.under(origin, 0)
     if (!centre) return
-    target.copy(origin).y += FEET + .004 - centre.timeOfImpact
+    // A flat-bottomed standing cylinder needs clearance at its uphill
+    // rim too. Keep the shoe tests on the actual surface below it.
+    const { x, y, z } = centre.normal
+    const rise = Math.max(0, shape.radius * Math.hypot(x, z) / y - .018)
+    target.copy(origin).y += FEET + .004 + rise - centre.timeOfImpact
     if (pos) {
       if (Math.abs(target.y - pos.y) > .37 || !this.clear(target)) return
     } else if (centre.timeOfImpact > 1.02 || this.physics.world.intersectionWithShape(target, upright, shape,
